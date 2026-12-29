@@ -7,10 +7,11 @@
 /*
  * Tiny386's processor held to what an Intel 386EX did in real mode with some
  * 106,000 single instructions: every register, the flags that the instruction
- * defines, and memory, the exceptions included. The cases come from
- * tools/real386_cases.py, whose head has the file's layout, and are never in
- * git. Three SIB bytes that scale an index they do not name are left out: what
- * they address is undefined, and later processors do otherwise.
+ * defines, and memory, the exceptions included. A shift or a rotate is held to
+ * more, to what the 386 left in flags that Intel calls undefined, all but AF:
+ * it does so many single places. The cases come from tools/real386_cases.py,
+ * whose head has the file's layout, and are never in git. Three SIB bytes that scale an index they
+ * do not name are left out: what they address is undefined, and later processors do otherwise.
  *
  * Two more things a 386 does alone, and are passed over: its POPAD takes the
  * upper half of ESP from the stack, and an AAM by 0 has changed the flags by
@@ -34,6 +35,8 @@
 #define REGISTERS 17
 #define BYTE_SIZE 5U
 #define NO_EXCEPTION 255U
+/* Carry, parity, zero, sign and overflow. */
+#define FLAGS_OF_SHIFTS 0x08C5U
 #define HALT 0xF4U
 /* The instruction, its exception, and the HLT; one more shows a case that never ends. */
 #define STEPS_MOST 4
@@ -219,14 +222,35 @@ static uint8_t defined_at(const RecordedCase *recorded, uint32_t address)
     return 0xFFU;
 }
 
-/* What the engine is not held to, of the case that @p name has: see the head of this file. */
-static void pass_over(RecordedCase *recorded, const char *name, const uint32_t *registers)
+/* Whether @p name, an instruction's bytes in hexadecimal, is a shift or a rotate. */
+static bool is_shift(const char *name)
+{
+    static const char *const shifts[] = {"C0", "C1",   "D0",   "D1",   "D2",
+                                         "D3", "0FA4", "0FA5", "0FAC", "0FAD"};
+
+    while (strncmp(name, "66", 2) == 0 || strncmp(name, "67", 2) == 0) {
+        name += 2;
+    }
+    for (size_t at = 0; at < sizeof(shifts) / sizeof(shifts[0]); at++) {
+        if (strncmp(name, shifts[at], strlen(shifts[at])) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* What the engine is held to beyond Intel's word, and what not: see the head of this file. */
+static void hold_to(RecordedCase *recorded, const char *name, const uint32_t *registers)
 {
     if (strncmp(name, "6661", NAME_SIZE) == 0) {
         recorded->after[Esp] = (recorded->after[Esp] & 0xFFFFU) | (registers[Esp] & 0xFFFF0000U);
     }
     if (strncmp(name, "D4", NAME_SIZE) == 0 && recorded->exception == 0) {
         recorded->defined = 0;
+    }
+    if (recorded->exception == NO_EXCEPTION && is_shift(name)) {
+        recorded->defined |= FLAGS_OF_SHIFTS;
     }
 }
 
@@ -246,7 +270,7 @@ static bool holds(CPUI386 *cpu, RecordedCase *recorded, const char *name)
 
     bool same = run(cpu, recorded, registers);
 
-    pass_over(recorded, name, registers);
+    hold_to(recorded, name, registers);
     for (int at = Cr0; same && at <= Eip; at++) {
         same = registers[at] == recorded->after[at];
     }

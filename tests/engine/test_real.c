@@ -21,6 +21,7 @@
 #include "engine.h"
 #include "engine_test.h"
 #include "host_test.h"
+#include "real.h"
 #include "vmhost_fake.h"
 
 #define CODE_SEGMENT 0x0700U
@@ -196,6 +197,7 @@ static const uint8_t spin_code[] = {0xEB, 0xFE};                         /* jmp 
 static const uint8_t inc_code[] = {0x40, 0xF4};                          /* inc ax; hlt */
 static const uint8_t sti_code[] = {0xFA, 0xFB, 0x40, 0xF4};              /* cli; sti; inc ax; hlt */
 static const uint8_t sti_cli_code[] = {0xFB, 0xFA, 0xF4};                /* sti; cli; hlt */
+static const uint8_t sti_cli_inc_code[] = {0xFB, 0xFA, 0x40, 0xF4};      /* sti; cli; inc ax; hlt */
 static const uint8_t sti_int_code[] = {0xFB, 0xCD, 0x21};                /* sti; int 21h */
 static const uint8_t sti_pushf_code[] = {0xFB, 0x9C, 0xF4};              /* sti; pushf; hlt */
 static const uint8_t sti_sti_code[] = {0xFB, 0xFB, 0xF4};                /* sti; sti; hlt */
@@ -271,6 +273,9 @@ static void test_window(void)
                   CPU_FLAG_INTERRUPT);
     host_expect("and nothing after it", ax() == 0 && regs.esp == STACK_TOP);
     expect_window("STI, then CLI", sti_cli_code, sizeof(sti_cli_code), CpuStepHalt, 3, 0);
+    expect_window("STI, then CLI, and no trap after it", sti_cli_inc_code, sizeof(sti_cli_inc_code),
+                  CpuStepHalt, 4, 0);
+    host_expect("the next has run", ax() == 1);
     expect_window("STI, then INT", sti_int_code, sizeof(sti_int_code), CpuStepInterrupt, 3,
                   CPU_FLAG_INTERRUPT);
     expect_window("STI, then PUSHF", sti_pushf_code, sizeof(sti_pushf_code), CpuStepStopped, 2,
@@ -302,6 +307,31 @@ static void test_window(void)
     /* push 7000h; popf; pushf; pop ax; hlt */
     begin(nested_code, sizeof(nested_code), 0x58, CPU_FLAG_INTERRUPT);
     host_expect("NT is kept, and IOPL reads 3", step() == CpuStepHalt && ax() == 0x7002U);
+}
+
+/* IP and SP have 16 bits, whatever a host left above them. */
+static void test_halves(void)
+{
+    static const uint8_t code[] = {0x50, 0xF4}; /* push ax; hlt */
+
+    begin(code, sizeof(code), 0x30, 0);
+    regs.eip |= 0x00050000U;
+    regs.esp |= 0x00070000U;
+    host_expect("a host's upper halves", step() == CpuStepHalt);
+    host_expect("are cut off", regs.eip == 0x32 && regs.esp == STACK_TOP - 2U);
+}
+
+/* A refusal that names a selector is of what an instruction could not reach, and stays a fault. */
+static void test_named_refusal(void)
+{
+    static const uint8_t code[] = {0xF4};
+    cpu_step_t ended = CpuStepFault;
+
+    begin(code, sizeof(code), 0, 0);
+    event = (CpuEvent) {GENERAL_PROTECTION, 0x48, 0};
+    host_expect("a fault with an error code of another's",
+                real_ended(&vm, &regs, &event, false, &ended) && ended == CpuStepFault &&
+                    event.vector == GENERAL_PROTECTION && regs.eip == 0);
 }
 
 /* A stack that ends with the megabyte is the instruction's own fault, and changes nothing. */
@@ -384,6 +414,8 @@ void test_engine_real(void)
     test_flags();
     test_deadline();
     test_window();
+    test_halves();
+    test_named_refusal();
     test_stack_ends();
     test_closed();
     emulated_end(&vm);

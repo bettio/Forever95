@@ -238,11 +238,12 @@ static void test_memory_of_a_host(void)
     calls->host = &page;
     calls->page = host_page;
     calls->tables[1] = table;
-    calls->table_limits[1] = sizeof(table) - 1U;
+    calls->table_limits[1] = sizeof(table) - 9U;
     cpui386_set_state(cpu, &state);
+    host_expect("no DS past the table's end", !cpui386_load_seg(cpu, SEGMENT_DS, 0x17));
+    calls->table_limits[1] = sizeof(table) - 1U;
     host_expect("a CS from the host's table", cpui386_load_seg(cpu, SEGMENT_CS, 0x0F));
     host_expect("a DS from it", cpui386_load_seg(cpu, SEGMENT_DS, 0x17));
-    host_expect("none past its end", !cpui386_load_seg(cpu, SEGMENT_DS, 0x1F));
 
     host_expect("a store into a page to read", !cpui386_exec(cpu, STEPS_MOST));
     cpui386_get_state(cpu, &state);
@@ -259,6 +260,11 @@ static void test_memory_of_a_host(void)
     host_expect_u32("which a program may not", (uint32_t) cpui386_get_excno(cpu), 13);
     host_expect_u32("the page is asked for again", page.asked, 2);
     host_expect("the store has come through", memcmp(&memory[0x304], "ZZZZ", 4) == 0);
+
+    page.rights = 0;
+    cpui386_forget(cpu, HOST_LINEAR, 0x1000U);
+    host_expect("code that is gone", !cpui386_exec(cpu, 1));
+    host_expect_u32("cannot be read on", (uint32_t) cpui386_get_excno(cpu), 14);
     cpui386_delete(cpu);
 }
 
@@ -299,6 +305,7 @@ static void test_shutdown(void)
     cpui386_get_state(cpu, &state);
     host_expect_u32("a divide error in protected mode, with no table of handlers", state.ip,
                     CODE_AT + 2U);
+    host_expect("ends the processor's work", cpui386_halted(cpu));
     cpui386_delete(cpu);
 }
 

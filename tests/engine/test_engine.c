@@ -34,7 +34,10 @@
 #define STACK_FAULT 12U
 #define PAGE_FAULT 14U
 #define DEBUG_EXCEPTION 1U
+#define INVALID_OPCODE 6U
+#define FLAG_IOPL 0x3000U
 #define FLAG_NESTED 0x4000U
+#define FLAG_RESUME 0x10000U
 #define DESCRIPTOR_ACCESSED 0x00000100U
 
 #define CODE16 CPU_SELECTOR(1)
@@ -43,6 +46,11 @@
 #define ABSENT CPU_SELECTOR(4)
 #define CODE_ABSENT CPU_SELECTOR(5)
 #define EMPTY CPU_SELECTOR(6)
+/* No host's table has these: our kernel allows none (ldt_check.c). */
+#define GATE CPU_SELECTOR(12)
+#define TABLE CPU_SELECTOR(13)
+#define SYSTEMS_DATA CPU_SELECTOR(14)
+#define CONFORMING CPU_SELECTOR(15)
 #define HIGHEST CPU_SELECTOR(CPU_SELECTORS - 1U)
 
 static uint8_t memory[MEMORY_SIZE];
@@ -125,10 +133,12 @@ static void test_beginning(void)
         {"data for CS", DATA, DATA, 0, GENERAL_PROTECTION, DATA & ~3U},
         {"an empty entry for CS", EMPTY, DATA, 0, GENERAL_PROTECTION, EMPTY & ~3U},
         {"a CS that is not present", CODE_ABSENT, DATA, 0, NOT_PRESENT, CODE_ABSENT & ~3U},
-        {"EIP past the end", CODE16, 0, 0x7000U, GENERAL_PROTECTION, 0},
+        {"EIP past the end, before SS", CODE16, ABSENT, 0x7000U, GENERAL_PROTECTION, 0},
         {"no SS", CODE16, 0, 0, GENERAL_PROTECTION, 0},
         {"code for SS", CODE16, CODE16, 0, GENERAL_PROTECTION, CODE16 & ~3U},
         {"an SS that is not present", CODE16, ABSENT, 0, STACK_FAULT, ABSENT & ~3U},
+        {"a gate for CS", GATE, DATA, 0, GENERAL_PROTECTION, GATE & ~3U},
+        {"an SS of privilege 0", CODE16, SYSTEMS_DATA, 0, GENERAL_PROTECTION, SYSTEMS_DATA & ~3U},
     };
 
     for (size_t at = 0; at < sizeof(starts) / sizeof(starts[0]); at++) {
@@ -152,11 +162,77 @@ static void test_beginning(void)
     host_expect("data that is not there is null", regs.ds == 0 && regs.fs == 0);
     host_expect("what can be read stays", regs.es == CODE16);
     host_expect("the table's last entry is one of it", regs.gs == HIGHEST);
+
+    begin(code, sizeof(code), CODE16);
+    regs.ds = GATE;
+    regs.es = SYSTEMS_DATA;
+    regs.fs = CONFORMING;
+    regs.gs = TABLE;
+    run_to_fault(false);
+    host_expect("nor is what is no segment, or the system's own",
+                regs.ds == 0 && regs.es == 0 && regs.gs == 0);
+    host_expect("conforming code is anybody's to read", regs.fs == CONFORMING);
+}
+
+/* What a guest finds: an x87 as FNINIT leaves it, and no privilege from its host's flags. */
+static void test_start(void)
+{
+    static const uint8_t control[] = {0xD9, 0x3B}; /* fnstcw [ebx] */
+    static const uint8_t cli[] = {0xFA};
+
+    begin(control, sizeof(control), CODE32);
+    regs.ebx = 0x10;
+    run_to_fault(false);
+    host_expect("the x87's control word",
+                memory[DATA_AT + 0x10U] == 0x7F && memory[DATA_AT + 0x11U] == 0x03);
+    for (int is_real = 0; is_real < 2; is_real++) {
+        begin(cli, sizeof(cli), is_real ? CODE_AT >> 4 : CODE32);
+        regs.eflags |= FLAG_IOPL | FLAG_RESUME;
+        run_to_fault(is_real);
+        expect_fault("CLI, whatever IOPL its host says", GENERAL_PROTECTION, 0, 0);
+        host_expect_u32("at it", regs.eip, 0);
+        host_expect_u32("nor is it said again", regs.eflags & (FLAG_IOPL | FLAG_RESUME), 0);
+    }
+}
+
+/* A far jump, in protected mode and in real mode: where it cannot go, it has not gone. */
+static void test_far_jumps(void)
+{
+    uint8_t code[] = {0x66, 0xEA, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; /* jmp far, 32-bit offset */
+    static const struct
+    {
+        const char *what;
+        uint16_t to;
+        uint32_t vector;
+    } jumps[] = {
+        {"to data", DATA, GENERAL_PROTECTION},
+        {"to code that is not present", CODE_ABSENT, NOT_PRESENT},
+        {"to data that is not either", ABSENT, GENERAL_PROTECTION},
+    };
+
+    for (size_t at = 0; at < sizeof(jumps) / sizeof(jumps[0]); at++) {
+        code[6] = (uint8_t) jumps[at].to;
+        begin(code, sizeof(code), CODE16);
+        run_to_fault(false);
+        expect_fault(jumps[at].what, jumps[at].vector, jumps[at].to & ~3U, 0);
+        host_expect("at the jump", regs.eip == 0 && regs.cs == CODE16);
+    }
+    code[4] = 1;
+    code[6] = 0;
+    begin(code, sizeof(code), CODE_AT >> 4);
+    run_to_fault(true);
+    expect_fault("past 64 KB in real mode", GENERAL_PROTECTION, 0, 0);
+    host_expect("at the jump", regs.eip == 0 && regs.cs == CODE_AT >> 4);
 }
 
 static void test_count(void)
 {
     static const uint8_t code[] = {0x40, 0x40, 0x40, 0xEB, 0xFB}; /* three inc ax; jmp back */
+    static const uint8_t compared[] = {0x3B, 0xC0, 0x74, 0x10};   /* cmp ax, ax; je 14h */
+    static const uint8_t stepping[] = {
+        0x9C, 0x80, 0x4C, 0x24, 0x01, 0x01, 0x9D, /* pushf; or byte [esp + 1], 1; popf */
+        0x3B, 0xC0, 0x74, 0x10,                   /* cmp eax, eax; je .. */
+    };
 
     begin(code, sizeof(code), CODE16);
     host_expect("two instructions", engine->run(processor, table, &regs, 2, &event) == EngineRan);
@@ -171,6 +247,155 @@ static void test_count(void)
     run_to_fault(false);
     expect_fault("one instruction and its trap", DEBUG_EXCEPTION, 0, 0);
     host_expect("behind it", regs.eip == 1 && regs.eax == 1);
+
+    /* A comparison and its jump are two, though an engine may do them as one. */
+    begin(compared, sizeof(compared), CODE16);
+    regs.eflags |= CPU_FLAG_TRAP;
+    run_to_fault(false);
+    expect_fault("a comparison and its trap", DEBUG_EXCEPTION, 0, 0);
+    host_expect_u32("before the jump", regs.eip, 2);
+    run_to_fault(false);
+    expect_fault("the jump and its trap", DEBUG_EXCEPTION, 0, 0);
+    host_expect_u32("where it goes", regs.eip, 0x14);
+
+    begin(stepping, sizeof(stepping), CODE32);
+    run_to_fault(false);
+    expect_fault("a guest that steps by itself", DEBUG_EXCEPTION, 0, 0);
+    host_expect_u32("behind the first after its POPF", regs.eip, 9);
+}
+
+/* 40, then what comes at the very end of the segment, cut by it or not. */
+static void run_at_end(const uint8_t *code, uint32_t size, uint32_t limit)
+{
+    begin(code, size, CPU_SELECTOR(7));
+    table[7] = descriptor(CODE_AT, limit, 0xFB, true);
+    run_to_fault(false);
+}
+
+/*
+ * What an engine may do for several instructions at once has to come out as
+ * one after another: bytes read ahead, and a comparison with its jump.
+ */
+static void test_segment_end(void)
+{
+    static const uint8_t cut[] = {0x40, 0xB8, 0x78, 0x56, 0x34, 0x12}; /* inc eax; mov eax, .. */
+    static const uint8_t jump[] = {0x40, 0x3B, 0xC0, 0x74, 0x3B};      /* cmp eax, eax; je 40h */
+    static const uint8_t around[] = {0x40, 0xEB, 0xFC};                /* jmp to before it */
+
+    run_at_end(cut, sizeof(cut), 5);
+    expect_fault("a whole instruction, and then the end", GENERAL_PROTECTION, 0, 0);
+    host_expect("has run", regs.eip == 6 && regs.eax == 0x12345678U);
+    run_at_end(cut, sizeof(cut), 4);
+    expect_fault("one that the end cuts", GENERAL_PROTECTION, 0, 0);
+    host_expect("has not", regs.eip == 1 && regs.eax == 1);
+    run_at_end(jump, sizeof(jump), 0x40);
+    expect_fault("a jump to the last byte, a HLT", GENERAL_PROTECTION, 0, 0);
+    host_expect_u32("is made", regs.eip, 0x40);
+    run_at_end(jump, sizeof(jump), 0x3F);
+    expect_fault("a jump past it", GENERAL_PROTECTION, 0, 0);
+    host_expect_u32("faults where it is", regs.eip, 3);
+    run_at_end(around, sizeof(around), 0x0F);
+    expect_fault("so does one to before the start", GENERAL_PROTECTION, 0, 0);
+    host_expect_u32("where it is", regs.eip, 1);
+}
+
+/* Fifteen bytes are the most an instruction may have, whatever they are. */
+static void test_long_instructions(void)
+{
+    uint8_t code[17];
+
+    memset(code, 0x3E, sizeof(code)); /* DS: */
+    code[14] = 0x40;                  /* inc eax, the fifteenth */
+    code[15] = 0xF4;
+    begin(code, 16, CODE32);
+    run_to_fault(false);
+    host_expect("fifteen bytes", regs.eip == 15 && regs.eax == 1);
+    code[14] = 0x3E;
+    code[15] = 0x40;
+    code[16] = 0xF4;
+    begin(code, 17, CODE32);
+    run_to_fault(false);
+    expect_fault("sixteen", GENERAL_PROTECTION, 0, 0);
+    host_expect("have not run", regs.eip == 0 && regs.eax == 0);
+}
+
+/* A string's 16-bit index goes round inside a segment that goes on. */
+static void test_index_wraps(void)
+{
+    static const uint8_t code[] = {0x67, 0xF3, 0xAA}; /* rep stosb, by CX and DI */
+    const uint8_t *data = &memory[DATA_AT + 0x10U];
+
+    /* Not from a page's start, for an engine goes a page at a time. */
+    table[8] = descriptor(DATA_AT + 0x10U, 0x17FFFU, 0xF3, true);
+    begin(code, sizeof(code), CODE32);
+    regs.es = CPU_SELECTOR(8);
+    regs.eax = 0x5A;
+    regs.ecx = 0xABCD0004U;
+    regs.edi = 0x1234FFFEU;
+    run_to_fault(false);
+    host_expect_u32("behind it", regs.eip, 3);
+    host_expect("four bytes, two at each end",
+                data[0xFFFE] == 0x5A && data[0xFFFF] == 0x5A && data[0] == 0x5A && data[1] == 0x5A);
+    host_expect("and none past the top", data[0x10000] == 0xF4 && data[2] == 0xF4);
+    host_expect("the upper halves stay", regs.edi == 0x12340002U && regs.ecx == 0xABCD0000U);
+}
+
+/* POPA passes over the ESP it finds, but it has to be there to be passed over. */
+static void test_popa(void)
+{
+    static const uint8_t code[] = {0x61};
+
+    table[8] = descriptor(STACK_AT, 0x7FFFU, 0xF3, true);
+    begin(code, sizeof(code), CODE32);
+    regs.ss = CPU_SELECTOR(8);
+    regs.esp = ENGINE_PAGE_SIZE - 12U;
+    rights[STACK_AT / ENGINE_PAGE_SIZE + 1U] = EnginePageNone;
+    run_to_fault(false);
+    expect_fault("three registers there, and then none", PAGE_FAULT, 4,
+                 STACK_AT + ENGINE_PAGE_SIZE);
+    host_expect("nothing is popped", regs.esp == ENGINE_PAGE_SIZE - 12U && regs.edi == 0);
+}
+
+/* Bytes that mean nothing on a 486, whatever is behind them. */
+static void test_no_instructions(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint8_t code[4];
+    } none[] = {
+        {"MOV to CS", {0x8E, 0xC8}},
+        {"MOV to a seventh segment", {0x8E, 0xF0}},
+        {"MOV from a seventh segment", {0x8C, 0xF0}},
+        {"MOV of a byte by /1", {0xC6, 0xC8, 0x00}},
+        {"MOV of a word by /2", {0xC7, 0xD0, 0x00}},
+        {"POP by /1", {0x8F, 0xC8}},
+        {"LOCK before NOP", {0xF0, 0x90}},
+        {"LOCK before an ADD to a register", {0xF0, 0x01, 0xC0}},
+        {"CPUID", {0x0F, 0xA2}},
+        {"RDTSC", {0x0F, 0x31}},
+        {"CMOV", {0x0F, 0x44, 0xC0}},
+    };
+
+    for (size_t at = 0; at < sizeof(none) / sizeof(none[0]); at++) {
+        begin(none[at].code, sizeof(none[at].code), CODE32);
+        run_to_fault(false);
+        expect_fault(none[at].what, INVALID_OPCODE, 0, 0);
+        host_expect_u32("where it is", regs.eip, 0);
+    }
+}
+
+/* A segment that expands down from its very top has nothing in it. */
+static void test_down_to_nothing(void)
+{
+    static const uint8_t code[] = {0x67, 0xA0, 0x00, 0x00}; /* mov al, [0] */
+
+    table[8] = descriptor(DATA_AT, 0xFFFFU, 0xF7, false);
+    begin(code, sizeof(code), CODE32);
+    regs.ds = CPU_SELECTOR(8);
+    run_to_fault(false);
+    expect_fault("a byte of it", GENERAL_PROTECTION, 0, 0);
+    host_expect_u32("at the load", regs.eip, 0);
 }
 
 static void test_pages(void)
@@ -213,6 +438,43 @@ static void test_pages(void)
     run_to_fault(false);
     host_expect_u32("the BIOS's data at 40h", regs.eax, 0x12345678U);
     expect_fault("which ends before 300h", GENERAL_PROTECTION, 0, 0);
+}
+
+/* What a program at privilege 3 may never do, each refused before anything of it is done. */
+static void test_privileged(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint8_t code[4];
+    } system[] = {
+        {"HLT", {0xF4}},
+        {"CLTS", {0x0F, 0x06}},
+        {"INVD", {0x0F, 0x08}},
+        {"WBINVD", {0x0F, 0x09}},
+        {"MOV from CR0", {0x0F, 0x20, 0xC0}},
+        {"MOV to CR0", {0x0F, 0x22, 0xC0}},
+        {"MOV from DR7", {0x0F, 0x21, 0xF8}},
+        {"MOV to DR7", {0x0F, 0x23, 0xF8}},
+        {"MOV from TR6", {0x0F, 0x24, 0xF0}},
+        {"MOV to TR6", {0x0F, 0x26, 0xF0}},
+        {"LLDT", {0x0F, 0x00, 0xD0}},
+        {"LTR", {0x0F, 0x00, 0xD8}},
+        {"LGDT", {0x0F, 0x01, 0x13}},
+        {"LIDT", {0x0F, 0x01, 0x1B}},
+        {"LMSW", {0x0F, 0x01, 0xF0}},
+        {"INVLPG", {0x0F, 0x01, 0x3B}},
+    };
+
+    for (size_t at = 0; at < sizeof(system) / sizeof(system[0]); at++) {
+        begin(system[at].code, sizeof(system[at].code), CODE32);
+        /* A bad address would be a page fault, if it were looked at. */
+        regs.ebx = 0x2000;
+        rights[(DATA_AT + 0x2000U) / ENGINE_PAGE_SIZE] = EnginePageNone;
+        run_to_fault(false);
+        expect_fault(system[at].what, GENERAL_PROTECTION, 0, 0);
+        host_expect("not done", regs.eip == 0 && regs.eax == 0);
+    }
 }
 
 /* What is the host's to do stops real-mode code with the fault that the processor raises. */
@@ -312,12 +574,25 @@ void test_engine_interface(void)
     table[3] = descriptor(DATA_AT, 0x7FFFU, 0xF3, false);
     table[4] = descriptor(DATA_AT, 0x7FFFU, 0x73, false);
     table[5] = descriptor(CODE_AT, 0x6FFFU, 0x7B, false);
+    table[12] = descriptor(CODE_AT, 0x6FFFU, 0xEC, false);
+    table[13] = descriptor(DATA_AT, 0x7FFFU, 0xE2, false);
+    table[14] = descriptor(DATA_AT, 0x7FFFU, 0x93, false);
+    table[15] = descriptor(CODE_AT, 0x6FFFU, 0x9F, false);
     table[CPU_SELECTORS - 1U] = table[3];
     processor = engine->make(&(EngineHost) {memory, page, memory});
     host_expect("a processor", processor != NULL);
+    test_start();
     test_beginning();
+    test_far_jumps();
     test_count();
+    test_segment_end();
+    test_long_instructions();
+    test_down_to_nothing();
+    test_index_wraps();
+    test_popa();
+    test_no_instructions();
     test_pages();
+    test_privileged();
     test_real_mode();
     test_accessed();
     test_nested_return();

@@ -405,7 +405,10 @@ static void test_two_clients(void)
 /* The most calls into the guest at once that a test makes. */
 #define NESTING 3U
 
-/* What the host has seen of the guest, a letter each: its events, and its entries by number. */
+/*
+ * What the host has seen of the guest, a letter each: its events and its
+ * entries. A capital one has the interrupts on.
+ */
 static char seen[64];
 static uint32_t nesting;
 static cpu_run_t called_back;
@@ -420,11 +423,16 @@ static void see(char what)
     }
 }
 
+static bool interrupts_on(const GuestRegs *given)
+{
+    return (given->eflags & CPU_FLAG_INTERRUPT) != 0;
+}
+
 static cpu_next_t task_interrupt(Vm *vm, uint8_t vector, GuestRegs *given)
 {
     (void) vm;
-    (void) given;
-    see(vector == 0x21 ? 'i' : '?');
+    host_expect_u32("the vector", vector, 0x21);
+    see(interrupts_on(given) ? 'I' : 'i');
 
     return CpuGoOn;
 }
@@ -432,7 +440,8 @@ static cpu_next_t task_interrupt(Vm *vm, uint8_t vector, GuestRegs *given)
 static cpu_next_t task_port(Vm *vm, uint16_t port, GuestRegs *given)
 {
     (void) vm;
-    see(port == 0x60 ? 'p' : '?');
+    host_expect_u32("the port", port, 0x60);
+    see(interrupts_on(given) ? 'P' : 'p');
     given->eip += 2;
 
     return CpuGoOn;
@@ -467,7 +476,7 @@ static cpu_next_t entry_add(Vm *vm, GuestRegs *given)
                 cpu_read16(vm, given->ss, (given->esp & 0xFFFFU) + 6U, &first) &&
                     cpu_read16(vm, given->ss, (given->esp & 0xFFFFU) + 4U, &second));
     cpu_answer(vm, &given->eax, (uint32_t) first + second);
-    see((given->eflags & CPU_FLAG_INTERRUPT) != 0 ? 'A' : 'a');
+    see(interrupts_on(given) ? 'A' : 'a');
 
     return cpu_far_return(vm, given, 4) ? CpuGoOn : CpuStop;
 }
@@ -551,9 +560,9 @@ static void test_task_entries(void)
         0x6A, 0x01, 0x6A, 0x02,       /* push 1; push 2 */
         0x9A, 0x00, 0x00, 0x00, 0x00, /* 16: call it again */
         0xCD, 0x21, 0xE4, 0x60,       /* int 21h; in al, 60h */
-        0xFB,                         /* sti */
+        0xFB, 0xCD, 0x21,             /* sti; int 21h */
         0x6A, 0x01, 0x6A, 0x02,       /* push 1; push 2 */
-        0x9A, 0x00, 0x00, 0x00, 0x00, /* 30: and once more */
+        0x9A, 0x00, 0x00, 0x00, 0x00, /* 32: and once more */
         HALT,
     };
 
@@ -562,9 +571,9 @@ static void test_task_entries(void)
                     entries.first_index == ENTRIES_FIRST && entries.count == 4);
     call_entry(&code[4], ENTRY_ADD);
     call_entry(&code[16], ENTRY_ADD);
-    call_entry(&code[30], ENTRY_ADD);
+    call_entry(&code[32], ENTRY_ADD);
     host_expect("a program that calls its host", task_run(code, sizeof(code)) == CpuRunStopped);
-    host_expect("each in its turn, with the interrupts it has", strcmp(seen, "AaipAh") == 0);
+    host_expect("each in its turn, with the interrupts it has", strcmp(seen, "AaipIAh") == 0);
     host_expect_u32("the first sum", regs.ebx & 0xFFFFU, 12);
     host_expect_u32("the last, and the upper half its own", regs.eax, 0xAAAA0003U);
     host_expect_u32("the stack is even", regs.esp, 0x12340000U | STACK_TOP);
@@ -622,9 +631,79 @@ static void test_task_ends(void)
     host_expect("a HLT where a stub would be is a HLT",
                 task_run(own_halt, sizeof(own_halt)) == CpuRunStopped && strcmp(seen, "h") == 0);
 
+    call_entry(code, ENTRY_STOP);
+    code[1] += 3;
+    host_expect("a call into the middle of a stub is a HLT too",
+                task_run(code, sizeof(code)) == CpuRunStopped && strcmp(seen, "h") == 0);
+
     host_expect("no block of none", !cpu_entries_make(&guest->vm, 1, 0, &entries));
     host_expect("nor of more than a segment holds",
                 !cpu_entries_make(&guest->vm, 1, 10922, &entries));
+}
+
+/* An engine that does nothing but keep what it is told of its host's memory. */
+static uint32_t told_from;
+static uint32_t told_to;
+static uint32_t tellings;
+
+static EngineProcessor *deaf_make(const EngineHost *host)
+{
+    return (EngineProcessor *) (uintptr_t) host;
+}
+
+static void deaf_end(EngineProcessor *own)
+{
+    (void) own;
+}
+
+static engine_end_t deaf_run(EngineProcessor *own, CpuDescriptor *own_table, GuestRegs *given,
+                             uint32_t instructions, CpuEvent *fault)
+{
+    (void) own;
+    (void) own_table;
+    (void) given;
+    (void) instructions;
+    *fault = (CpuEvent) {0, 0, 0};
+
+    return EngineFaulted;
+}
+
+static void deaf_changed(EngineProcessor *own, uint32_t linear, uint32_t size)
+{
+    (void) own;
+    told_from = linear;
+    told_to = linear + (size - 1U);
+    tellings++;
+}
+
+static const Engine deaf_engine = {"deaf", deaf_make, deaf_end, deaf_run, deaf_changed};
+
+/* Whether the engine heard once that the page at @p linear may be another now. */
+static bool was_told(uint32_t linear)
+{
+    bool told = tellings == 1 && told_from <= linear && told_to >= linear + SEGMENT_SIZE - 1U;
+
+    tellings = 0;
+
+    return told;
+}
+
+/* An engine may keep any answer about a page, "nothing" too: what the VM changes is said to it. */
+static void test_told(void)
+{
+    const EngineHost host = {NULL, page, guest};
+    uint32_t block;
+
+    vmhost_fake_start(&guest->vm, &guest->fake, NULL, 0);
+    host_expect("the deaf engine",
+                emulated_start(&guest->vm, &guest->emulated, &deaf_engine, &host, clock_looked));
+    host_expect("two pages", cpu_memory_take(&guest->vm, 2U * SEGMENT_SIZE, &block));
+    host_expect("it heard of memory that is there now", was_told(block + SEGMENT_SIZE));
+    guest->vm.backend->memory_shrink(&guest->vm, block, SEGMENT_SIZE);
+    host_expect("of a block that is shorter", was_told(block + SEGMENT_SIZE));
+    guest->vm.backend->memory_release(&guest->vm, block);
+    host_expect("and of one that is gone", was_told(block));
+    emulated_end(&guest->vm);
 }
 
 static void task_make(void)
@@ -650,6 +729,8 @@ void test_engine_protected(void)
     test_client_memory();
     test_two_clients();
     emulated_end(&guest->vm);
+
+    test_told();
 
     task_make();
     test_task_entries();
