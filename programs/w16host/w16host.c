@@ -208,26 +208,6 @@ static cpu_next_t on_halt(Vm *machine, GuestRegs *regs)
     return dos_callouts.halt(machine, regs);
 }
 
-/* A fault as the table takes it: the instruction at CS:IP and its segments' descriptors. */
-static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestRegs *regs)
-{
-    const uint16_t selectors[Decode16NoSegment] = {regs->es, regs->cs, regs->ss,
-                                                   regs->ds, regs->fs, regs->gs};
-    Fault16Event fault;
-
-    fault.vector = event->vector;
-    fault.error = event->error;
-    fault.decoded = decode_at(machine, regs, &fault.instruction);
-    for (uint32_t i = 0; i < Decode16NoSegment; i++) {
-        CpuDescriptor descriptor;
-
-        fault.segments[i] = fault16_segment(
-            selectors[i], cpu_segment_get(machine, selectors[i], &descriptor) ? &descriptor : NULL);
-    }
-
-    return fault;
-}
-
 /* A module's name: eight letters at most. */
 #define MODULE_NAME_SIZE 9U
 
@@ -308,6 +288,36 @@ static uint16_t fault_place(const GuestRegs *regs, char *module, const char **pa
     return segment;
 }
 
+/* The bytes at CS:IP, up to @p size of them; how many there are before the segment's end. */
+static uint32_t code_at(Vm *machine, const GuestRegs *regs, uint8_t *bytes, uint32_t size)
+{
+    uint32_t count = 0;
+
+    while (count < size && cpu_read(machine, regs->cs, (regs->eip + count) & DOS_OFFSET_MASK,
+                                    &bytes[count], 1)) {
+        count++;
+    }
+
+    return count;
+}
+
+/* A fault as the table takes it: whose code it is in, the instruction at CS:IP, its segments. */
+static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestRegs *regs)
+{
+    char module[MODULE_NAME_SIZE];
+    const char *path;
+    Fault16Event fault = {
+        .vector = event->vector,
+        .in_module = fault_place(regs, module, &path) != 0,
+        .selectors = {regs->es, regs->cs, regs->ss, regs->ds, regs->fs, regs->gs},
+    };
+
+    fault.decoded = decode_at(machine, regs, &fault.instruction);
+    (void) code_at(machine, regs, fault.bytes, sizeof(fault.bytes));
+
+    return fault;
+}
+
 /*
  * The fatal box's owner: a hidden window, so that the box has no taskbar
  * button, as Windows 95's has none (W3's x07), while its caption stays a
@@ -338,12 +348,7 @@ static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
     details.segment = segment;
     details.offset = regs->eip;
     details.regs = *regs;
-    details.byte_count = 0;
-    while (details.byte_count < FAULTBOX_BYTES &&
-           cpu_read(machine, regs->cs, (regs->eip + details.byte_count) & DOS_OFFSET_MASK,
-                    &details.bytes[details.byte_count], 1)) {
-        details.byte_count++;
-    }
+    details.byte_count = code_at(machine, regs, details.bytes, FAULTBOX_BYTES);
     (void) faultbox_details(&details, text, sizeof(text));
     host.boxing = true;
     faultbox_show(fatal_owner(), module, text);
@@ -358,10 +363,10 @@ static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
 
 /*
  * The table's question (W3's x10): the white box, captioned with the module's
- * name, Close the default. Ignore goes on past the instruction (F2's DIV
- * skipped, its quotient left as it was); Close is the fatal box's, after.
+ * name, Close the default. Whether it was Ignore; Close is the fatal box's,
+ * after.
  */
-static bool ignored(const GuestRegs *regs, const Fault16Event *fault, uint32_t *eip_out)
+static bool is_ignored(const GuestRegs *regs)
 {
     static const uint16_t codes[3] = {SEB_CLOSE | SEB_DEFBUTTON, SEB_IGNORE, 0};
     char module[MODULE_NAME_SIZE];
@@ -370,23 +375,17 @@ static bool ignored(const GuestRegs *regs, const Fault16Event *fault, uint32_t *
 
     (void) fault_place(regs, module, &path);
     faultbox_caption(module, caption, sizeof(caption));
-    if (w16_white_box(&host, caption, FAULT_QUESTION, codes) != 2 || !fault->decoded) {
-        return false;
-    }
-    *eip_out = (regs->eip + fault->instruction.length) & DOS_OFFSET_MASK;
 
-    return true;
+    return w16_white_box(&host, caption, FAULT_QUESTION, codes) == 2;
 }
 
 /*
  * A fault in the task's code: a handler the task set for it with INT 21h's
  * 25h comes first, as Windows keeps a task's INT 0 its own (ADR-297; the
  * frame it gets is PROVISIONAL, B8). Then Windows 95's fault table
- * (ADR-293): a write through a null selector goes on past the instruction;
- * a question, the white box, goes on past it when Ignore is chosen; what
- * the table ends the task with, or Close, shows the fatal box first. A
- * redo, which QEMU's TCG never asks for (it checks no data segment), ends
- * the task with the fatal box, PROVISIONAL until a redo can be tested.
+ * (ADR-959): a question, the white box, goes on past the instruction when
+ * Ignore is chosen; what the table ends the task with, or Close, shows the
+ * fatal box first.
  */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
@@ -399,11 +398,8 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
     Fault16Event fault = fault_event(machine, event, regs);
     Fault16Answer answer = fault16_answer(&fault);
 
-    if (answer.action == Fault16Skip) {
-        regs->eip = (regs->eip + fault.instruction.length) & DOS_OFFSET_MASK;
-        return CpuGoOn;
-    }
-    if (answer.action == Fault16Ask && ignored(regs, &fault, &regs->eip)) {
+    if (answer.action == Fault16Skip || (answer.action == Fault16Ask && is_ignored(regs))) {
+        fault16_pass_over(&fault, regs);
         return CpuGoOn;
     }
     show_fatal(machine, regs, answer.kind);

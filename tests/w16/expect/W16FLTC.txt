@@ -1,0 +1,16 @@
+=W16FLT:before|case=1|byte=00
+=W16FLT:after|case=1|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000
+=W16FLT:before|case=7|byte=00
+=W16FLT:after|case=7|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000
+=W16FLT:before|case=9|byte=00
+=W16FLT:cs|changed=0|alias_same=1
+=W16FLT:after|case=9|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000
+=W16FLT:before|case=A|byte=00
+=W16FLT:word|last=11
+=W16FLT:after|case=A|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000
+=W16FLT:before|case=D|byte=00
+=W16FLT:after|case=D|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000
+=W16FLT:before|case=K|byte=00
+=W16FLT:after|case=K|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0247
+=W16FLT:before|case=T|byte=00
+=W16FLT:after|case=T|limit_now=51FF|limit_same=1|byte=00|read=99|quotient=0000

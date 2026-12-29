@@ -1,0 +1,10 @@
+# The white box asks seven times (W16FLT, a case after another): Ignore, by its
+# letter, each time. The keys wait for their boxes. The last is not let go: the
+# program ends on its own once it goes on.
+tap i
+tap i
+tap i
+tap i
+tap i
+tap i
+down i

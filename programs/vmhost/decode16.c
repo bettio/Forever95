@@ -7,12 +7,11 @@
 /*
  * The instruction a fault in protected-mode code stopped at (ADR-293): its
  * length, its prefixes, and the memory it reaches, through which segment and
- * at which offset, read or written, so that the fault table can tell a write
- * through a code segment from a read past a limit, skip an instruction, or do
- * it again elsewhere. In a 16-bit code segment 66h and 67h make an operand or
- * an address 32-bit, and in a Big one, a 32-bit DPMI client's, 16-bit
- * (ADR-336). The 486's instructions are known; anything later, and every
- * invalid opcode, is not.
+ * at which offset, read or written, so that whoever serves the fault can tell
+ * what the program wanted, do it for the program, or pass over it. In a 16-bit
+ * code segment 66h and 67h make an operand or an address 32-bit, and in a Big
+ * one, a 32-bit DPMI client's, 16-bit (ADR-336). The 486's instructions are
+ * known; anything later, and every invalid opcode, is not.
  */
 
 #include "decode16.h"

@@ -30,7 +30,7 @@ typedef struct
     const char *file;
     /* What it did: "caused an invalid page fault" and its kin, in the build's words. */
     const char *what;
-    /* The place: the module's segment number and the offset in it. */
+    /* The place: the module's segment number, 0 for code that is no module's, and the offset. */
     uint16_t segment;
     uint32_t offset;
     GuestRegs regs;

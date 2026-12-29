@@ -67,3 +67,32 @@ engine_w16_test(gmem W16GMEM.EXE 21 STDOUT_EXACT "${w16_expect}/W16GMEM.txt")
 engine_w16_test(blocks W16BLKS.EXE 43 STDOUT_EXACT "${w16_expect}/W16BLKS.txt")
 engine_w16_test(window W16WIN.EXE 16 STDOUT_EXACT "${w16_expect}/W16WIN.txt")
 engine_w16_test(catch W16CATCH.EXE 28 STDOUT_EXACT "${w16_expect}/W16CATCH.txt")
+
+# What QEMU's own processor lets pass is a fault on an engine, as on a PC, so what
+# the host makes of it is seen here alone (ADR-959). Windows 95 asks for each of
+# these, and Ignore passes over it: a byte written and one read past DGROUP's end,
+# a write into code, a word across the end, a read past the stack's end, an
+# addition to memory, and a near call past the code's end. The lines are its own.
+engine_w16_test(asked W16FLT.EXE 49 ARGS "179ADKT"
+    INPUT_SCRIPT "${CMAKE_SOURCE_DIR}/tests/input_events/ignore_boxes.script"
+    INPUT_READY "RUN: waiting for input"
+    STDOUT_EXACT "${w16_expect}/W16FLTC.txt")
+
+# These it ends the task for at once, with one box, which Enter closes: a string
+# store that runs over the end, a push with SP at 0, a call through a null far
+# pointer, and a write by code that lies in no module. After a question there
+# would be a second box, and the test would wait for good.
+foreach(case C E F Y)
+    string(TOLOWER "${case}" case_name)
+    forever95_add_runtime_test(
+        NAME run.engine_w16_ended_${case_name}
+        APP "${CMAKE_BINARY_DIR}/w16/W16FLT.EXE"
+        ARGS "${case}"
+        LIBRARIES "${engine_w16host}"
+        ${close_box}
+        LABELS "runtime;engine;win16;gui"
+        ALLOW_FAULTS "raised code=C0000005"
+        EXPECT "APP: entered" "APP_STDOUT: W16FLT:before|case=${case}|byte=00"
+               "USER_EXCEPTION: pid=1 tid=1 raised code=C0000005" "RUN: faulted" "RUN: done"
+        REJECT "W16FLT:after" "APP_EXIT:" "DLL_STUB:" "PE_ERROR:" "PANIC:" "CPU_EXCEPTION:")
+endforeach()

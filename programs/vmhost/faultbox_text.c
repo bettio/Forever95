@@ -15,6 +15,9 @@
 
 #include "faultbox.h"
 
+/* What it calls code that lies in no module's segment, such as one that a program made. */
+#define NO_MODULE "<unknown>"
+
 typedef struct
 {
     char *out;
@@ -68,7 +71,7 @@ uint32_t faultbox_details(const FaultBoxDetails *details, char *out, uint32_t si
     put(&writer, " ");
     put(&writer, details->what);
     put(&writer, " in module ");
-    put(&writer, details->file);
+    put(&writer, details->segment != 0 ? details->file : NO_MODULE);
     put(&writer, " at ");
     put_hex(&writer, details->segment, 4);
     put(&writer, ":");

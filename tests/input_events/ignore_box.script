@@ -1,3 +1,3 @@
-# The white box asks of a divide by zero (W16FLT case 2, W16INT0): Ignore, by its
-# letter. Nothing is let go: the program ends on its own once it goes on.
+# The white box asks of a divide by zero (W16INT0): Ignore, by its letter.
+# Nothing is let go: the program ends on its own once it goes on.
 down i
