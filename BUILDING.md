@@ -463,6 +463,15 @@ about 1,000 tests in the first tree and 2,000 in the second, and all of them are
 quarter of their time. `ctest -N` lists the tests, `-R` takes some by their names, and a test's log
 and its QEMU command are in the tree's `tests/logs/`.
 
+`host.engine_recorded` holds the processor that is to run DOS programs where there is no x86 to what
+an Intel 386 did with 106,776 single instructions. The results are SingleStepTests' and in the public
+domain, but too large for this repository. This fetches them once, some 38 MB, and the next
+configuration finds them:
+
+```sh
+python3 tools/real386_cases.py local/real386/cases.bin
+```
+
 ### 5. Run one
 
 ```sh

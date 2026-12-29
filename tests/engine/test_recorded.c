@@ -1,0 +1,339 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * Tiny386's processor held to what an Intel 386EX did in real mode with some
+ * 106,000 single instructions: every register, the flags that the instruction
+ * defines, and memory, the exceptions included. The cases come from
+ * tools/real386_cases.py, whose head has the file's layout, and are never in
+ * git. Three SIB bytes that scale an index they do not name are left out: what
+ * they address is undefined, and later processors do otherwise.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "engine_test.h"
+#include "host_test.h"
+#include "i386.h"
+
+/* How many cases still come out otherwise, and how many stretches leave a stray byte. */
+#define WRONG_KNOWN 9419U
+#define STRAY_KNOWN 157U
+
+/* The highest address that real mode reaches is 10FFEFh. */
+#define MEMORY_SIZE 0x110000U
+#define NAME_SIZE 12U
+#define NAMES_MOST 1024U
+#define REGISTERS 17
+#define BYTE_SIZE 5U
+#define NO_EXCEPTION 255U
+#define HALT 0xF4U
+/* The instruction, its exception, and the HLT; one more shows a case that never ends. */
+#define STEPS_MOST 4
+/* After how many cases the whole of memory is looked at. */
+#define STRETCH 256U
+
+/* The file's order of the registers. */
+enum
+{
+    Cr0,
+    Eax,
+    Ebx,
+    Ecx,
+    Edx,
+    Esi,
+    Edi,
+    Ebp,
+    Esp,
+    Cs,
+    Ds,
+    Es,
+    Fs,
+    Gs,
+    Ss,
+    Eip,
+    Eflags
+};
+
+/* Tiny386's, in that order's terms. */
+static const int general[8] = {Eax, Ecx, Edx, Ebx, Esp, Ebp, Esi, Edi};
+static const int segments[6] = {Es, Cs, Ss, Ds, Fs, Gs};
+#define SEGMENT_CS 1
+
+typedef struct
+{
+    uint16_t name;
+    uint16_t number;
+    uint8_t odd;
+    uint8_t exception;
+    uint16_t defined;
+    uint32_t flags_at;
+    uint32_t before[REGISTERS];
+    uint32_t after[REGISTERS];
+    uint16_t found;
+    uint16_t changed;
+    /* An address and a value each: what it finds, then what it changes. */
+    const uint8_t *bytes;
+} RecordedCase;
+
+static uint8_t memory[MEMORY_SIZE];
+static uint8_t expected[MEMORY_SIZE];
+
+static const uint8_t *take(const uint8_t *at, void *out, size_t size)
+{
+    memcpy(out, at, size);
+
+    return at + size;
+}
+
+static const uint8_t *case_read(const uint8_t *at, RecordedCase *out)
+{
+    at = take(at, &out->name, sizeof(out->name));
+    at = take(at, &out->number, sizeof(out->number));
+    at = take(at, &out->odd, sizeof(out->odd));
+    at = take(at, &out->exception, sizeof(out->exception));
+    at = take(at, &out->defined, sizeof(out->defined));
+    at = take(at, &out->flags_at, sizeof(out->flags_at));
+    at = take(at, out->before, sizeof(out->before));
+    at = take(at, out->after, sizeof(out->after));
+    at = take(at, &out->found, sizeof(out->found));
+    at = take(at, &out->changed, sizeof(out->changed));
+    out->bytes = at;
+
+    return at + BYTE_SIZE * ((size_t) out->found + out->changed);
+}
+
+static uint32_t byte_at(const RecordedCase *recorded, uint32_t index, uint8_t *value_out)
+{
+    uint32_t address;
+
+    take(take(&recorded->bytes[BYTE_SIZE * index], &address, sizeof(address)), value_out, 1);
+
+    return address;
+}
+
+/* Nothing is behind a port: a read gives ones. */
+static uint8_t read8(void *context, int port)
+{
+    (void) context;
+    (void) port;
+
+    return 0xFFU;
+}
+
+static uint16_t read16(void *context, int port)
+{
+    (void) context;
+    (void) port;
+
+    return 0xFFFFU;
+}
+
+static uint32_t read32(void *context, int port)
+{
+    (void) context;
+    (void) port;
+
+    return 0xFFFFFFFFU;
+}
+
+static void write8(void *context, int port, uint8_t value)
+{
+    (void) context;
+    (void) port;
+    (void) value;
+}
+
+static void write16(void *context, int port, uint16_t value)
+{
+    (void) context;
+    (void) port;
+    (void) value;
+}
+
+static void write32(void *context, int port, uint32_t value)
+{
+    (void) context;
+    (void) port;
+    (void) value;
+}
+
+/* The registers once the HLT has run; false when none was reached. */
+static bool run(CPUI386 *cpu, const RecordedCase *recorded, uint32_t *registers)
+{
+    CPUI386_State state = {.idt_limit = 0x3FF};
+
+    for (int at = 0; at < 8; at++) {
+        state.gpr[at] = recorded->before[general[at]];
+    }
+    state.ip = recorded->before[Eip];
+    state.flags = recorded->before[Eflags] & 0xFFFFU;
+    state.cr0 = recorded->before[Cr0];
+    cpui386_reset(cpu);
+    cpui386_set_state(cpu, &state);
+    for (int at = 0; at < 6; at++) {
+        cpui386_load_seg(cpu, at, (int) recorded->before[segments[at]]);
+    }
+    for (int step = 0; step < STEPS_MOST; step++) {
+        cpui386_step(cpu, 1);
+        cpui386_get_state(cpu, &state);
+        if (memory[((state.seg[SEGMENT_CS] << 4) + state.ip) % MEMORY_SIZE] == HALT) {
+            for (int at = 0; at < 8; at++) {
+                registers[general[at]] = state.gpr[at];
+            }
+            for (int at = 0; at < 6; at++) {
+                registers[segments[at]] = state.seg[at];
+            }
+            registers[Cr0] = state.cr0;
+            registers[Eip] = state.ip + 1U;
+            registers[Eflags] = state.flags;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* The bits that count of the byte at @p address: all, but for flags the instruction leaves
+ * undefined. */
+static uint8_t defined_at(const RecordedCase *recorded, uint32_t address)
+{
+    if (recorded->exception != NO_EXCEPTION && address - recorded->flags_at < 2U) {
+        return (uint8_t) (recorded->defined >> (8U * (address - recorded->flags_at)));
+    }
+
+    return 0xFFU;
+}
+
+/* Whether the case comes out as it did on the 386; memory is as before it afterwards. */
+static bool holds(CPUI386 *cpu, const RecordedCase *recorded)
+{
+    uint32_t registers[REGISTERS];
+    uint32_t bytes = (uint32_t) recorded->found + recorded->changed;
+    uint8_t value;
+
+    for (uint32_t at = 0; at < recorded->found; at++) {
+        uint32_t address = byte_at(recorded, at, &value);
+
+        memory[address] = value;
+        expected[address] = value;
+    }
+
+    bool same = run(cpu, recorded, registers);
+
+    for (int at = Cr0; same && at <= Eip; at++) {
+        same = registers[at] == recorded->after[at];
+    }
+    same = same && ((registers[Eflags] ^ recorded->after[Eflags]) & recorded->defined) == 0 &&
+           registers[Eflags] >> 16 == 0;
+    for (uint32_t at = 0; at < recorded->changed; at++) {
+        uint32_t address = byte_at(recorded, recorded->found + at, &value);
+
+        expected[address] = value;
+    }
+    for (uint32_t at = 0; at < bytes; at++) {
+        uint32_t address = byte_at(recorded, at, &value);
+
+        same = same && ((memory[address] ^ expected[address]) & defined_at(recorded, address)) == 0;
+    }
+    for (uint32_t at = 0; at < bytes; at++) {
+        uint32_t address = byte_at(recorded, at, &value);
+
+        memory[address] = 0;
+        expected[address] = 0;
+    }
+
+    return same;
+}
+
+static uint8_t *file_read(const char *path, size_t *size_out)
+{
+    FILE *file = fopen(path, "rb");
+
+    if (file == NULL) {
+        return NULL;
+    }
+    fseek(file, 0, SEEK_END);
+
+    size_t size = (size_t) ftell(file);
+    uint8_t *data = malloc(size);
+
+    rewind(file);
+    if (data != NULL && fread(data, 1, size, file) != size) {
+        free(data);
+        data = NULL;
+    }
+    fclose(file);
+    *size_out = size;
+
+    return data;
+}
+
+void test_engine_recorded(const char *path)
+{
+    static uint32_t cases[NAMES_MOST];
+    static uint32_t wrong[NAMES_MOST];
+    size_t size = 0;
+    uint8_t *data = path != NULL ? file_read(path, &size) : NULL;
+
+    if (data == NULL) {
+        host_expect("the file of recorded cases, as the second argument", path == NULL);
+        printf("no recorded cases: left out\n");
+        return;
+    }
+
+    CPU_CB *calls;
+    CPUI386 *cpu = cpui386_new(3, (char *) memory, MEMORY_SIZE, &calls);
+    const uint8_t *names = data + sizeof(uint32_t);
+    uint32_t names_count;
+    uint32_t held = 0;
+    uint32_t left_out = 0;
+    uint32_t wrong_count = 0;
+    uint32_t stray_count = 0;
+
+    calls->io_read8 = read8;
+    calls->io_read16 = read16;
+    calls->io_read32 = read32;
+    calls->io_write8 = write8;
+    calls->io_write16 = write16;
+    calls->io_write32 = write32;
+    take(data, &names_count, sizeof(names_count));
+    host_expect("the number of instructions", names_count <= NAMES_MOST);
+    for (const uint8_t *at = names + (size_t) names_count * NAME_SIZE; at < data + size;) {
+        RecordedCase recorded;
+
+        at = case_read(at, &recorded);
+        cases[recorded.name]++;
+        if (recorded.odd != 0) {
+            left_out++;
+            continue;
+        }
+        if (!holds(cpu, &recorded)) {
+            wrong[recorded.name]++;
+            wrong_count++;
+        }
+        held++;
+        if ((held % STRETCH == 0 || at == data + size) &&
+            memcmp(memory, expected, MEMORY_SIZE) != 0) {
+            stray_count++;
+            memset(memory, 0, MEMORY_SIZE);
+        }
+    }
+    cpui386_delete(cpu);
+    host_expect_u32("cases that come out otherwise than on a 386", wrong_count, WRONG_KNOWN);
+    host_expect_u32("stretches with a byte written elsewhere", stray_count, STRAY_KNOWN);
+    for (uint32_t name = 0; wrong_count != WRONG_KNOWN && name < names_count; name++) {
+        if (wrong[name] != 0) {
+            printf("%.12s: %u of %u\n", (const char *) &names[(size_t) name * NAME_SIZE],
+                   wrong[name], cases[name]);
+        }
+    }
+    printf("%u cases run, %u left out\n", held, left_out);
+    free(data);
+}
