@@ -17,6 +17,8 @@
 
 /* What it calls code that lies in no module's segment, such as one that a program made. */
 #define NO_MODULE "<unknown>"
+/* A processor sets it in the flags that a fault leaves, and Windows 95 does not show it. */
+#define FLAG_RESUME 0x00010000U
 
 typedef struct
 {
@@ -80,7 +82,7 @@ uint32_t faultbox_details(const FaultBoxDetails *details, char *out, uint32_t si
     put_register(&writer, "EAX", regs->eax, 8, " ");
     put_register(&writer, "CS", regs->cs, 4, " ");
     put_register(&writer, "EIP", regs->eip, 8, " ");
-    put_register(&writer, "EFLGS", regs->eflags, 8, "\r\n");
+    put_register(&writer, "EFLGS", regs->eflags & ~FLAG_RESUME, 8, "\r\n");
     put_register(&writer, "EBX", regs->ebx, 8, " ");
     put_register(&writer, "SS", regs->ss, 4, " ");
     put_register(&writer, "ESP", regs->esp, 8, " ");

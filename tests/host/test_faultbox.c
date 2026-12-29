@@ -130,6 +130,10 @@ void test_faultbox(void)
     host_expect("a small room is cut and ended",
                 length == sizeof(expected) - 1U && strlen(small) == sizeof(small) - 1U &&
                     memcmp(small, expected, sizeof(small) - 1U) == 0);
+    details.regs.eflags = 0x10202;
+    (void) faultbox_details(&details, text, sizeof(text));
+    host_expect("the resume flag, which a fault leaves set, is not shown (Q126)",
+                strcmp(text, expected) == 0);
     details.segment = 0;
     (void) faultbox_details(&details, text, sizeof(text));
     host_expect("code that is no module's (Q126)",
