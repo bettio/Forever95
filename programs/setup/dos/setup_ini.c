@@ -173,6 +173,40 @@ setup_ini_result_t setup_ini_set(const char *text, uint32_t length, const char *
     return output.overrun ? SetupIniTooLong : SetupIniOk;
 }
 
+setup_ini_result_t setup_ini_to_add(const char *text, uint32_t length, const char *section,
+                                    const char *ours, uint32_t ours_length, char *out,
+                                    uint32_t out_size, uint32_t *out_length)
+{
+    SetupOutput output = {out, out_size, 0, false};
+    const char *eol = setup_text_line_end(text, length);
+    bool inside = false;
+    uint32_t at = 0;
+
+    if (find_section(text, length, section, &at)) {
+        *out_length = 0;
+        return SetupIniOk;
+    }
+    if (length > 0) {
+        setup_text_put_string(&output, text[length - 1] != '\n' ? eol : "");
+        setup_text_put_string(&output, eol);
+    }
+    for (at = 0; at < ours_length;) {
+        SetupLine line = setup_text_line(ours, ours_length, at);
+        SetupSpan name;
+
+        if (header(ours, line, &name)) {
+            inside = setup_text_is(ours, name, section);
+        }
+        if (inside) {
+            setup_text_put(&output, ours + at, line.next - at);
+        }
+        at = line.next;
+    }
+    *out_length = output.length;
+
+    return output.overrun ? SetupIniTooLong : SetupIniOk;
+}
+
 setup_ini_result_t setup_ini_line(const char *text, uint32_t length, const char *section,
                                   uint32_t *cursor, char *line_out, uint32_t size)
 {

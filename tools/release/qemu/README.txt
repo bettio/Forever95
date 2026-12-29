@@ -92,6 +92,8 @@ The network
 
 Options, for both scripts, before the program
   --cd FILE   a CD in the CD-ROM drive, D:
+  --classic   DOS programs as on Windows 95, its limits too. In a few places
+              Forever95 does more than it did, so that more programs work
   --messages  Forever95's messages as it starts, not its small window
   --no-network
               leave the network card out of the machine

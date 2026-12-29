@@ -99,6 +99,13 @@ with your router's address, or any other computer's name, in place of
 that one: a line comes for each answer until you close the window. Among
 virtual machines QEMU has such a card, and VirtualBox has none.
 
+DOS programs as on Windows 95
+-----------------------------
+In a few places Forever95 does more than Windows 95 did, so that more DOS
+programs work. To have it as it was, limits too, open the file
+C:\WINDOWS\SYSTEM.INI in an editor and change the line Classic=0 to
+Classic=1. That counts for each DOS program you start after it.
+
 FreeDOS's games and tools
 -------------------------
 When the PC starts, its menu offers FreeDOS's command prompt. There each

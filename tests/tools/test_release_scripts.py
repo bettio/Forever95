@@ -28,9 +28,11 @@ For release/qemu, a program's folder with a space and a comma in its path:
     program's own takes the place of the boot's of that name; a file that is
     not a DLL stays out; --messages is the kernel's word messages, which the
     guide tells of;
-  - SYSTEM.INI starts the program with the arguments after --; C: is the
-    release's blank disk, snapshot=on; QEMU options before the program go
-    to QEMU; sound by PulseAudio unless SOUND=none; --cd and KVM as setup's;
+  - SYSTEM.INI starts the program with the arguments after --, and has
+    Classic=1 in [Forever95] with --classic alone (ADR-719), which the guide
+    tells of; C: is the release's blank disk, snapshot=on; QEMU options
+    before the program go to QEMU; sound by PulseAudio unless SOUND=none;
+    --cd and KVM as setup's;
   - a folder with two programs, a missing file and no program are refused,
     and --list lists the folders under local/ that hold a program.
 For release/live: the CD alone, read only in the secondary master, booted
@@ -365,8 +367,16 @@ def check_qemu(templates, work, failures):
     expect(status == 0 and "-append" in words
            and words[words.index("-append") + 1] == "exit=qemu messages"
            and "--messages" not in words, f"--messages leads to {words}")
+    result = subprocess.run([os.path.join(folder, "run-qemu.sh"), "--classic", "--print", local],
+                            capture_output=True, text=True, cwd="/")
+    expect(result.stdout.splitlines()[1:] == ["# SYSTEM.INI: [boot] shell=WINMINE.EXE "
+                                              " [Forever95] Classic=1 "],
+           f"--classic leads to {result.stdout.splitlines()[1:]}")
+    expect("--classic" not in result.stdout, "--classic goes to QEMU")
     with open(os.path.join(templates, "qemu", "README.txt"), encoding="utf-8") as guide:
-        expect("\n  --messages " in guide.read(), "README.txt does not explain --messages")
+        text = guide.read()
+    for option in ("--messages", "--classic"):
+        expect(f"\n  {option} " in text, f"README.txt does not explain {option}")
 
     words, status = run(folder, "run-kvm.sh", "--cd", cd, local)
     expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")

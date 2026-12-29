@@ -24,6 +24,8 @@ PROGRAM is an .EXE or .COM file, or a folder holding one, whose DLLs come
 with it; each FILE is another file the program loads (a DLL); the ARGUMENTs
 go to the program.
   --cd FILE   a CD in the CD-ROM drive (D:)
+  --classic   DOS programs as on Windows 95, its limits too, where Forever95
+              does more than it did
   --list      list the folders under local/ that hold a program
   --messages  show Forever95's messages as it starts, not its small window
   --no-network
@@ -57,6 +59,7 @@ files=()
 arguments=()
 print=no
 window=ours
+settings=""
 kernel_words="exit=qemu"
 while [ $# -gt 0 ]; do
     if [ -n "$program" ]; then
@@ -80,6 +83,9 @@ while [ $# -gt 0 ]; do
             fi
             cd_drive=(-drive "file=$(realpath "$2"),format=raw,if=ide,index=2,media=cdrom,readonly=on")
             shift 2 ;;
+        --classic)
+            settings=$'\r\n[Forever95]\r\nClassic=1\r\n'
+            shift ;;
         --list)
             if [ -d "$here/local" ]; then
                 find "$here/local" -type f \( -iname '*.exe' -o -iname '*.com' \) -printf '%h\n' |
@@ -153,7 +159,8 @@ trap 'rm -rf "$scratch"' EXIT
 ln -s "$here/boot/forever95.elf" "$scratch/k"
 name=$(basename "$program")
 # The program's name, then its arguments: INIT starts what SYSTEM.INI's shell names.
-printf '[boot]\r\nshell=%s%s\r\n' "$name" "${arguments[*]+ ${arguments[*]}}" > "$scratch/SYSTEM.INI"
+printf '[boot]\r\nshell=%s%s\r\n%s' "$name" "${arguments[*]+ ${arguments[*]}}" "$settings" \
+    > "$scratch/SYSTEM.INI"
 
 modules=()
 taken=" ${name^^} SYSTEM.INI "

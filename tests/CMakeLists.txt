@@ -10063,7 +10063,10 @@ if(FOREVER95_GUI)
         "dir \"WINDOWS\\Desktop\"\n")
     set(shell_disk_entries "dir WINDOWS\\INF\ndir WINDOWS\\MEDIA\n")
     set(shell_disk_files "")
-    forever95_manifest_files(shell_disk_entries shell_disk_files ${own_files})
+    # Setup makes an installed PC's SYSTEM.INI, so this one is none of the files it copies.
+    set(shell_system_ini "${CMAKE_SOURCE_DIR}/programs/init/SYSTEM.INI")
+    forever95_manifest_files(shell_disk_entries shell_disk_files ${own_files}
+        "WINDOWS\\SYSTEM.INI=${shell_system_ini}")
     if(EXISTS "${FOREVER95_CALC_EXE}")
         string(APPEND shell_links
             "link \"${programs_folder}\\Accessories\\Calculator.lnk\" WINDOWS\\CALC.EXE\n")
@@ -10363,7 +10366,10 @@ if(FOREVER95_GUI)
         set(live_programs "WINDOWS\\Start Menu\\Programs")
         set(live_entries "")
         set(live_files "")
+        # Nobody edits a file on it: README.txt says what to write behind this one (ADR-719).
+        forever95_system_ini(live_system_ini live "${FOREVER95_SHELL_PROGRAM}" "")
         forever95_manifest_files(live_entries live_files ${own_files}
+            "WINDOWS\\SYSTEM.INI=${live_system_ini}"
             "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
             "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
         string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
@@ -10845,7 +10851,8 @@ if(FOREVER95_GUI)
                 "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL")
             list(APPEND setup_disk_facts --cd-file "${entry}")
         endforeach()
-        list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}")
+        list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}"
+             --file "WINDOWS/SYSTEM.INI=${shell_system_ini}")
         forever95_add_f95_test(
             NAME runtime.setup_cd
             DISK blank_big
@@ -11122,7 +11129,8 @@ if(FOREVER95_GUI)
     # FDCONFIG.SYS: SETUP finds no batch file named, takes C:\AUTOEXEC.BAT,
     # adds F95 to it, and F95 starts the kernel with no XMS. An earlier Setup
     # has been here: its COMCTL32.DLL, by its date, and its sound under the long
-    # name are replaced; the CONTROL.INI is the person's own, and stays.
+    # name are replaced; the CONTROL.INI is the person's own, and stays. So does
+    # SYSTEM.INI but for the shell, with our section behind it (ADR-719).
     set(setup_earlier "${CMAKE_CURRENT_BINARY_DIR}/setup/earlier")
     forever95_write_if_changed("${setup_earlier}/SYSTEM/COMCTL32.DLL" "An earlier Setup's.\n")
     forever95_write_if_changed("${setup_earlier}/MEDIA/Glass Start.wav" "An earlier Setup's.\n")
@@ -11134,6 +11142,7 @@ if(FOREVER95_GUI)
             DISK setup_bare_freedos
             PUT "${setup_test_tree}=F95SETUP" "${setup_earlier}=WINDOWS"
             FILE "C:\\WINDOWS\\CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
+                 "C:\\WINDOWS\\SYSTEM.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_system.ini"
                  "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_again.txt"
             BOOTS 2
             TIMEOUT 300
@@ -11143,7 +11152,17 @@ if(FOREVER95_GUI)
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
-            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
+            REJECT "SETUP: cannot" "SETUP: SYSTEM.INI is without"
+                   "INIT: the session ended to shut down")
+        add_test(NAME runtime.f95_setup_bare_freedos_disk
+            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_system_ini.py"
+                    "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.f95_setup_bare_freedos.img"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/setup/own_system.ini" "${shell_system_ini}")
+        set_tests_properties(runtime.f95_setup_bare_freedos
+            PROPERTIES FIXTURES_SETUP f95_setup_bare_freedos)
+        set_tests_properties(runtime.f95_setup_bare_freedos_disk PROPERTIES
+            FIXTURES_REQUIRED f95_setup_bare_freedos LABELS "runtime;f95")
     endif()
     # The same on MS-DOS 7.1 as Windows 95's own SYS leaves a disk (local,
     # ADR-463): its MSDOS.SYS holds no setting (";SYS"), so SETUP adds F95 to

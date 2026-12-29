@@ -41,3 +41,5 @@ DosDateTimeToFileTime@12
 LocalFileTimeToFileTime@8
 DeleteFileA@4
 FileTimeToDosDateTime@12
+SetFilePointer@16
+SizeofResource@8

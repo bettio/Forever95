@@ -71,18 +71,29 @@ void setup_file_release(BYTE *bytes)
     }
 }
 
-BOOL setup_file_write(const char *path, const void *bytes, DWORD length)
+static BOOL write_out(const char *path, DWORD disposition, const void *bytes, DWORD length)
 {
-    HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, 0, disposition, FILE_ATTRIBUTE_NORMAL, 0);
     DWORD written = 0;
     BOOL wrote;
 
     if (file == INVALID_HANDLE_VALUE) {
         return FALSE;
     }
+    SetFilePointer(file, 0, 0, FILE_END);
     wrote = length == 0 || (WriteFile(file, bytes, length, &written, 0) && written == length);
 
     return CloseHandle(file) && wrote;
+}
+
+BOOL setup_file_write(const char *path, const void *bytes, DWORD length)
+{
+    return write_out(path, CREATE_ALWAYS, bytes, length);
+}
+
+BOOL setup_file_append(const char *path, const void *bytes, DWORD length)
+{
+    return write_out(path, OPEN_EXISTING, bytes, length);
 }
 
 BOOL setup_file_put_aside(const char *path)

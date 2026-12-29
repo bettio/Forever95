@@ -28,6 +28,9 @@ The build's own graph says what each target reaches:
   - each release has every one of Forever95's own files, which OWN_FILES lists
     as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk or
     its CD, or in boot/ where it starts one program and no desktop;
+  - a user finds how to have all as on Windows 95 (ADR-719): SYSTEM.INI on a
+    desktop's disk has the section for it, but the live CD's, which nobody
+    edits and which two more lines can be written behind, and each guide tells;
   - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists;
   - a release meant to be shared that has FreeDOS's COMMAND.COM on a disk has
     the package it is from on its CD, with the sources (ADR-712);
@@ -174,6 +177,29 @@ def lacking(name, own, build, carried, reached):
     return missing
 
 
+def classic_faults(build, source, name, on_disks):
+    """What release-@p name does not tell a user of the switch back to Windows 95's ways."""
+    faults = []
+    guide = os.path.join(source, "tools", "release", name, "README.txt")
+    with open(guide, encoding="utf-8") as text:
+        lines = text.read()
+    told = "[Forever95]>>c:\\windows\\system.ini" if name == "live" else "Classic=0"
+    if name != MODULE_RELEASE and not ("Classic=1" in lines and told in lines):
+        faults.append(f"release-{name}'s guide does not tell of Classic=1")
+    if name in WHOLE_DISKS:
+        files = [os.path.join(build, origin) for path, origin in on_disks
+                 if path.upper() == "WINDOWS\\SYSTEM.INI"]
+        content = b""
+        if files:
+            with open(files[-1], "rb") as file:
+                content = file.read()
+        rest = content.removeprefix(b"[boot]\r\nshell=SHELL.EXE\r\n")
+        switch = re.fullmatch(rb"\r\n\[Forever95\]\r\n(;[^\r\n]*\r\n)+Classic=0\r\n", rest)
+        if rest == content or (rest if name == "live" else not switch):
+            faults.append(f"release-{name}'s SYSTEM.INI is {content!r}")
+    return faults
+
+
 def menu_faults(build, name):
     """What is wrong with the menu of release-@p name's CD."""
     try:
@@ -239,6 +265,7 @@ def main():
         carried = {disk_name.upper() for disk_name, _ in on_disks}
         failures.extend(f"release-{name} does not carry {path}"
                         for path in lacking(name, own, build, carried, reached))
+        failures.extend(classic_faults(build, source, name, on_disks))
         for path in sorted(reached):
             if DISK.match(path) and path in default:
                 failures.append(f"the default build makes {path}, a disk release-{name} uses")

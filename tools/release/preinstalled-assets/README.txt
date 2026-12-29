@@ -29,6 +29,13 @@ What is on C:
   DirectDraw demo (C:\DX), the 16-bit demos (C:\WIN16) and the DOS hello
   programs (C:\DOS).
 
+DOS programs as on Windows 95
+  In a few places Forever95 does more than Windows 95 did, so that more DOS
+  programs work. To have it as it was, limits too, open C:\WINDOWS\SYSTEM.INI
+  in Notepad, change Classic=0 to Classic=1 and save it. That counts for each
+  DOS program you start after it, until you close QEMU: the next start has a
+  new C:, with --d too.
+
 Your own D:
   ./run-kvm.sh --d /path/to/d.qcow2    (a raw disk works too)
   Without --d the machine has no D:.

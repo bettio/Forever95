@@ -873,6 +873,9 @@ add_custom_command(
     COMMENT "Making the license of Setup's page"
     VERBATIM)
 string(APPEND setup_rc_lines "LICENSE RCDATA \"${setup_license}\"\n")
+# What a disk's SYSTEM.INI has: a section of it goes into the one that Setup leaves.
+set(setup_system_ini "${CMAKE_CURRENT_SOURCE_DIR}/init/SYSTEM.INI")
+string(APPEND setup_rc_lines "SYSTEMINI RCDATA \"${setup_system_ini}\"\n")
 set(setup_resources "${setup_made}/setup.rc")
 forever95_write_if_changed("${setup_resources}" "${setup_rc_lines}")
 forever95_build_program(
@@ -884,7 +887,7 @@ forever95_build_program(
             target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
             ../dos16/libc.c
     RESOURCES "${setup_resources}"
-    RESOURCE_INPUTS ${setup_icons} "${setup_license}"
+    RESOURCE_INPUTS ${setup_icons} "${setup_license}" "${setup_system_ini}"
     IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/parts_page.h"

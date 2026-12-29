@@ -44,6 +44,11 @@ void setup_file_release(BYTE *bytes);
 BOOL setup_file_write(const char *path, const void *bytes, DWORD length);
 
 /**
+ * @brief Write behind what a file has, all of which stays
+ */
+BOOL setup_file_append(const char *path, const void *bytes, DWORD length);
+
+/**
  * @brief Move the file at @p path, if there is one, to its place in C:\F95OLD,
  *        unless an earlier Setup kept one there
  */

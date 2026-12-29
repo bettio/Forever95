@@ -38,6 +38,14 @@ DOS commands and batch files
   FREECOM.ZIP. None of FreeDOS's other programs are here; Forever95's Setup CD
   has them.
 
+DOS programs as on Windows 95
+  In a few places Forever95 does more than Windows 95 did, so that more DOS
+  programs work. To have it as it was, limits too, type at the MS-DOS Prompt:
+    echo [Forever95]>>c:\windows\system.ini
+    echo Classic=1>>c:\windows\system.ini
+  That counts for each DOS program you start after it, until the machine
+  stops.
+
 C: is in memory: everything written goes when the machine stops. Shut Down
 ends the session.
 
