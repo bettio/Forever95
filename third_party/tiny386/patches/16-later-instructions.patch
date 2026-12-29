@@ -1,0 +1,38 @@
+Which processor is asked for made no difference to the instructions there are:
+a 386 knew CPUID and CMOV. An instruction that came later than the processor
+is an invalid opcode now, before its operand is looked at, so that a program
+that finds out by trying gets a true answer.
+
+--- a/i386.c
++++ b/i386.c
+@@ -4033,6 +4033,13 @@ noinline static bool lock_allowed(CPUI386 *cpu)
+ 	return modrm < 0xc0 && (regs >> ((modrm >> 3) & 7) & 1);
+ }
+ 
++/* the processor that brought each two-byte instruction, where it is later than the 386 */
++static const u8 since[256] = {
++	[0x08 ... 0x09] = 4, [0x0d] = 6, [0x19 ... 0x1f] = 6,
++	[0x30 ... 0x32] = 5, [0x34 ... 0x35] = 6, [0x40 ... 0x4f] = 6,
++	[0xa2] = 5, [0xb0 ... 0xb1] = 4, [0xc0 ... 0xc1] = 4, [0xc7] = 5, [0xc8 ... 0xcf] = 4,
++};
++
+ static bool verbose;
+ 
+ #define ARGCOUNT_IMPL(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, ...) _17
+@@ -4300,6 +4307,7 @@ GRPEND
+ 
+ 	ecase(0x0f): { // two byte
+ 		TRY(fetch8(cpu, &b1));
++		if (unlikely(cpu->gen < since[b1])) THROW0(EX_UD);
+ 		switch(b1) {
+ #define I2(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
+ #include "i386ins.def"
+@@ -4316,6 +4324,8 @@ GRPEND
+ 		}
+ 
+ 		case 0x01: { // G7
++			TRY(peek8a(cpu, &modrm));
++			if (cpu->gen < 4 && (modrm & 0x38) == 0x38) THROW0(EX_UD); /* INVLPG */
+ 			GRPSYSTEM(0xcc)
+ GRPBEG
+ #define IG7 GRPCASE
