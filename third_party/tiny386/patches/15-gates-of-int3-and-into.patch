@@ -1,0 +1,50 @@
+INT 3 and INTO were raised as exceptions 3 and 4 whatever their gates allow. A
+program makes them, so a processor looks at the gate's privilege first, as for
+any INT, and refuses one that is not open with a general protection fault that
+names the gate. That is how our hosts hear of them.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2388,29 +2388,27 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	} else if (reg == 4) { \
+ 	} else THROW0(EX_UD);
+ 
+-#define INT3() \
+-	cpu->ip = cpu->next_ip; \
+-	THROW0(EX_BP);
++static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+-#define INTO() \
+-	if (get_OF(cpu)) { \
+-		cpu->ip = cpu->next_ip; \
+-		THROW0(EX_OF); \
++/* an interrupt that the program makes: its gate has to be open to it */
++#define SOFTINT(no) \
++	uword oldip = cpu->ip; \
++	cpu->ip = cpu->next_ip; \
++	if (!call_isr(cpu, no, false, 0)) { \
++		cpu->ip = oldip; \
++		return false; \
+ 	}
+ 
+-static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+-
+ #define INT(i, li, _) \
+ 	/*dolog("int %02x %08x %04x:%08x\n", li(i), REGi[0], SEGi(SEG_CS), cpu->ip);*/ \
+ 	if ((cpu->flags & VM)) { \
+ 		if(get_IOPL(cpu) < 3) THROW(EX_GP, 0); \
+ 	} \
+-	uword oldip = cpu->ip; \
+-	cpu->ip = cpu->next_ip; \
+-	if (!call_isr(cpu, li(i), false, 0)) { \
+-		cpu->ip = oldip; \
+-		return false; \
+-	}
++	SOFTINT(li(i))
++
++#define INT3() SOFTINT(3)
++
++#define INTO() if (get_OF(cpu)) { SOFTINT(4) }
+ 
+ /* after the flags have changed: see exec_traced() */
+ #define TRACED() if (cpu->flags & TF) stepcount = 1;

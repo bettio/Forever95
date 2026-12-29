@@ -8,7 +8,8 @@
  * Tiny386's processor in real mode: a few small programs, each to its HLT, so
  * that a tree without the results recorded from a real 386 still runs it.
  * Arithmetic and a loop, a string copied, a divide error that its handler
- * takes, and the x87. Then a divide error that nobody can take.
+ * takes, and the x87. Then a divide error that nobody can take, and the
+ * interrupts that a program makes at privilege 3.
  */
 #include <string.h>
 #include <stdint.h>
@@ -129,6 +130,40 @@ static void test_x87(void)
     host_expect_u32("the square root of 7, to the nearest", memory[CODE_AT + 0x300U], 3);
 }
 
+/* What stops @p code, flat and at privilege 3, with no gate for any interrupt: vector and error
+ * code. */
+static uint32_t stopped_by(int generation, const uint8_t *code, uint32_t size)
+{
+    CPUI386 *cpu = cpui386_new(generation, (char *) memory, MEMORY_SIZE, NULL);
+    CPUI386_State state = {.seg = {[SEGMENT_CS] = 3}, .ip = CODE_AT, .flags = 2, .cr0 = 1};
+    uint32_t fault;
+
+    memset(&memory[CODE_AT], HALT, 32);
+    memcpy(&memory[CODE_AT], code, size);
+    cpui386_set_state(cpu, &state);
+    host_expect("a fault", !cpui386_exec(cpu, STEPS_MOST));
+    cpui386_get_state(cpu, &state);
+    fault = ((uint32_t) cpui386_get_excno(cpu) << 16) |
+            (cpui386_get_excno(cpu) == 13 ? cpui386_get_excerr(cpu) : 0);
+    host_expect_u32("at the last instruction", state.ip, CODE_AT + size - 1U);
+    cpui386_delete(cpu);
+
+    return fault;
+}
+
+/* An INT is refused at its gate, whichever way it is written, and named by it. */
+static void test_gates(void)
+{
+    static const uint8_t int3[] = {0xF8, 0xCC};
+    static const uint8_t into_without[] = {0x31, 0xC0, 0xCE, HALT};
+    static const uint8_t into[] = {0xB0, 0x7F, 0xFE, 0xC0, 0xCE};
+
+    host_expect_u32("INT 3", stopped_by(4, int3, sizeof(int3)), 0x000D001AU);
+    host_expect_u32("INTO with nothing over", stopped_by(4, into_without, sizeof(into_without)),
+                    0x000D0000U);
+    host_expect_u32("INTO", stopped_by(4, into, sizeof(into)), 0x000D0022U);
+}
+
 /* A real processor shuts down for it: the program stands still, and its host goes on. */
 static void test_shutdown(void)
 {
@@ -158,4 +193,5 @@ void test_engine_tiny386(void)
     test_divide_error();
     test_x87();
     test_shutdown();
+    test_gates();
 }
