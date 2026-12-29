@@ -21,8 +21,8 @@
 # with Windows 95's assets (FOREVER95_WIN95_ASSETS) has Microsoft's pictures,
 # fonts and words in its kernel and its programs, so there every release meant
 # to be shared is refused, with FOREVER95_RELEASE_NOT_SHARED for the reason.
-# A tree where DOS programs run on an engine (FOREVER95_ENGINE, ADR-955) is for
-# tests, so none is made there, and its guard says so.
+# A tree where 16-bit programs run on an engine (FOREVER95_ENGINE, ADR-955) is
+# for tests, so none is made there, and its guard says so.
 
 string(CONCAT FOREVER95_RELEASE_NOT_SHARED
     "this tree is built with Windows 95's own pictures, fonts and words (FOREVER95_WIN95_ASSETS), "
@@ -81,7 +81,7 @@ function(forever95_add_release name)
     endif()
     if(NOT TARGET release_guard AND FOREVER95_ENGINE)
         add_custom_target(release_guard
-            COMMAND ${CMAKE_COMMAND} -E echo "no release: in this tree DOS programs run on \
+            COMMAND ${CMAKE_COMMAND} -E echo "no release: in this tree 16-bit programs run on \
 ${FOREVER95_ENGINE}, for tests (FOREVER95_ENGINE). Make it in a tree without it."
             COMMAND ${CMAKE_COMMAND} -E false
             BYPRODUCTS "${FOREVER95_RELEASE_COMMIT}"

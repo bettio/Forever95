@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Hold what release/ gets: the release targets' files only, none from local/.
 
-  test_release.py [--never FILE] NINJA BUILD_DIR SOURCE_DIR OWN_FILES [REFUSED...]
+  test_release.py [--never FILE]... NINJA BUILD_DIR SOURCE_DIR OWN_FILES [REFUSED...]
 
 Each release is a folder of <tree>/release/ (ADR-418), made by its
 release-<name> target, part of releases, which the default build leaves out.
@@ -33,8 +33,8 @@ The build's own graph says what each target reaches:
     the package it is from on its CD, with the sources (ADR-712);
   - a release's CD waits three seconds in its GRUB menu, whose last entry is
     the first with the word messages, which none but it has (ADR-800);
-  - no release reaches the --never file, the DOSHOST.EXE that only tests have
-    (ADR-955).
+  - no release reaches a --never file, the DOSHOST.EXE and the W16HOST.EXE that
+    only tests have (ADR-955, ADR-958).
 """
 import argparse
 import os

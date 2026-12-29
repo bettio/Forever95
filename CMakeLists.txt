@@ -45,12 +45,14 @@ option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
 option(FOREVER95_OWN_OLEDLG "Give the MFC programs our own OLEDLG.DLL rather than Windows 95's"
        OFF)
 message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
-# A tree for tests alone, where DOS programs run on an engine and not on the
-# PC's own processor (ADR-955). No release is made in it (cmake/Release.cmake).
-set(FOREVER95_ENGINE "" CACHE STRING "The engine DOS programs run on, for tests: tiny386, or none")
+# A tree for tests alone, where DOS and 16-bit Windows programs run on an engine
+# and not on the PC's own processor (ADR-955, ADR-958). No release is made in it
+# (cmake/Release.cmake).
+set(FOREVER95_ENGINE "" CACHE STRING "The engine 16-bit programs run on, for tests: tiny386, or none")
 set_property(CACHE FOREVER95_ENGINE PROPERTY STRINGS "" tiny386)
 if(FOREVER95_ENGINE STREQUAL "tiny386")
-    message(STATUS "DOS programs run on ${FOREVER95_ENGINE}: a tree for tests, without releases")
+    message(STATUS "DOS and 16-bit Windows programs run on ${FOREVER95_ENGINE}: a tree for tests, "
+                   "without releases")
 elseif(FOREVER95_ENGINE)
     message(FATAL_ERROR "FOREVER95_ENGINE: there is no engine called ${FOREVER95_ENGINE}")
 endif()
@@ -750,14 +752,18 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
 endif()
 
-# The DOSHOST.EXE that tests/engine links from the first one's object files. In
-# a tree that tries an engine it is the one that every disk, CD and boot has.
-# And the W16HOST.EXE that it links the same way.
+# The DOSHOST.EXE and the W16HOST.EXE that tests/engine links from the first
+# ones' object files. In a tree that tries an engine they are the ones that every
+# disk, CD and boot has.
 set(FOREVER95_ENGINE_DOSHOST "${CMAKE_BINARY_DIR}/tests/engine/doshost/DOSHOST.EXE")
 set(FOREVER95_ENGINE_W16HOST "${CMAKE_BINARY_DIR}/tests/engine/w16host/W16HOST.EXE")
 set(FOREVER95_NATIVE_DOSHOST "${FOREVER95_DOSHOST_PROGRAM}")
+set(FOREVER95_NATIVE_W16HOST "${FOREVER95_W16HOST_PROGRAM}")
 if(FOREVER95_ENGINE)
     set(FOREVER95_DOSHOST_PROGRAM "${FOREVER95_ENGINE_DOSHOST}")
+    if(FOREVER95_GUI)
+        set(FOREVER95_W16HOST_PROGRAM "${FOREVER95_ENGINE_W16HOST}")
+    endif()
 endif()
 
 # Every GUI boot carries our COMDLG32.DLL, built above from programs/, as the

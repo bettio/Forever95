@@ -11297,10 +11297,11 @@ if(FOREVER95_GUI)
     # nothing; and that each release has all of Forever95's own files.
     if(CMAKE_GENERATOR MATCHES "Ninja")
         get_property(refused_releases GLOBAL PROPERTY FOREVER95_REFUSED_RELEASES)
-        # In a tree with an engine they would all have it, and none is made.
+        # In a tree with an engine they would all have them, and none is made.
         set(never_released "")
         if(NOT FOREVER95_ENGINE)
-            set(never_released --never "${FOREVER95_ENGINE_DOSHOST}")
+            set(never_released --never "${FOREVER95_ENGINE_DOSHOST}"
+                               --never "${FOREVER95_ENGINE_W16HOST}")
         endif()
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
