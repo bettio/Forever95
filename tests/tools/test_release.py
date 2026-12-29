@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Hold what release/ gets: the release targets' files only, none from local/.
 
-  test_release.py NINJA BUILD_DIR SOURCE_DIR OWN_FILES [REFUSED...]
+  test_release.py [--never FILE] NINJA BUILD_DIR SOURCE_DIR OWN_FILES [REFUSED...]
 
 Each release is a folder of <tree>/release/ (ADR-418), made by its
 release-<name> target, part of releases, which the default build leaves out.
@@ -32,8 +32,11 @@ The build's own graph says what each target reaches:
   - a release meant to be shared that has FreeDOS's COMMAND.COM on a disk has
     the package it is from on its CD, with the sources (ADR-712);
   - a release's CD waits three seconds in its GRUB menu, whose last entry is
-    the first with the word messages, which none but it has (ADR-800).
+    the first with the word messages, which none but it has (ADR-800);
+  - no release reaches the --never file, the DOSHOST.EXE that only tests have
+    (ADR-955).
 """
+import argparse
 import os
 import re
 import subprocess
@@ -198,13 +201,22 @@ def menu_faults(build, name):
 
 
 def main():
-    ninja, build, source, own_list = sys.argv[1:5]
-    refused = set(sys.argv[5:])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--never", action="append", default=[])
+    parser.add_argument("places", nargs=4)
+    parser.add_argument("refused", nargs="*")
+    options = parser.parse_args()
+    ninja, build, source, own_list = options.places
+    refused = set(options.refused)
+    never = {os.path.relpath(path, build) for path in options.never}
     failures = []
     with open(own_list, encoding="utf-8") as lines:
         own = dict(line.strip().partition("=")[::2] for line in lines if line.strip())
     if not own:
         failures.append(f"{own_list} lists nothing")
+    # A file the build does not make would be reached by nothing.
+    failures.extend(f"the build does not make {path}, which no release may have"
+                    for path in sorted(never - outputs(ninja, build)))
     # The query tool: inputs leaves out what build.ninja itself is made from.
     if not any(line.endswith("/tools/freedos-set.txt")
                for line in ninja_tool(ninja, build, "query", "build.ninja").splitlines()):
@@ -233,6 +245,8 @@ def main():
                         if not os.path.exists(os.path.join(build, path)))
         if name in MENUS:
             failures.extend(menu_faults(build, name))
+        failures.extend(f"release-{name} reaches {path}, which only tests may have"
+                        for path in sorted(never & reached))
         on_disks = []
         for path in sorted(reached):
             on_disks.extend(manifest(build, path) or ())

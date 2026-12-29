@@ -292,7 +292,7 @@ forever95_build_program(
     OUT_OBJECTS doshost_objects
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
-# For the second one, which only tests have (tests/engine).
+# For the second one, which only tests have (tests/engine, ADR-955).
 set(FOREVER95_DOSHOST_OBJECTS "${doshost_objects}" PARENT_SCOPE)
 
 if(NOT FOREVER95_GUI)

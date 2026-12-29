@@ -77,7 +77,8 @@ endfunction()
 # not among them: INIT.EXE, SHELL.EXE and CONSOLE.EXE, which a boot carries as
 # its modules, and F95SETUP.EXE, which is Setup's. CMake stops here for any
 # other that programs/ makes and this list does not name: no disk would have
-# it.
+# it. A tree that tries an engine has another DOSHOST.EXE on its disks than the
+# one programs/ makes.
 function(forever95_own_files files_variable)
     set(system "WINDOWS\\SYSTEM")
     forever95_glass_sounds(sounds folder)
@@ -124,7 +125,8 @@ function(forever95_own_files files_variable)
     endif()
 
     set(named "${FOREVER95_INIT_PROGRAM}" "${FOREVER95_SHELL_PROGRAM}"
-              "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_SETUP_PROGRAM}")
+              "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_SETUP_PROGRAM}"
+              "${FOREVER95_NATIVE_DOSHOST}")
     foreach(pair IN LISTS files)
         string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
         list(APPEND named "${file}")

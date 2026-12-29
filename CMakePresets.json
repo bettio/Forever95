@@ -54,6 +54,17 @@
         "FOREVER95_GUI": "ON",
         "FOREVER95_WIN95_ASSETS": "${sourceDir}/local/win95"
       }
+    },
+    {
+      "name": "test-gui-engine",
+      "inherits": "base",
+      "displayName": "Test kernel and suites with the GUI, DOS programs on an engine (tests only)",
+      "cacheVariables": {
+        "FOREVER95_GUI": "ON",
+        "FOREVER95_ENGINE": "tiny386",
+        "FOREVER95_TEST_TIMEOUT_SECONDS": "60",
+        "FOREVER95_CTEST_TIMEOUT_SECONDS": "65"
+      }
     }
   ],
   "buildPresets": [
@@ -62,7 +73,8 @@
     { "name": "dev-gui", "configurePreset": "dev-gui", "targets": ["forever95.elf"] },
     { "name": "test-gui", "configurePreset": "test-gui" },
     { "name": "dev-gui-win95", "configurePreset": "dev-gui-win95", "targets": ["forever95.elf"] },
-    { "name": "test-gui-win95", "configurePreset": "test-gui-win95" }
+    { "name": "test-gui-win95", "configurePreset": "test-gui-win95" },
+    { "name": "test-gui-engine", "configurePreset": "test-gui-engine" }
   ],
   "testPresets": [
     {
@@ -80,6 +92,12 @@
     {
       "name": "test-gui-win95",
       "configurePreset": "test-gui-win95",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8 }
+    },
+    {
+      "name": "test-gui-engine",
+      "configurePreset": "test-gui-engine",
       "output": { "outputOnFailure": true },
       "execution": { "jobs": 8 }
     }

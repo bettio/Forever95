@@ -472,6 +472,16 @@ configuration finds them:
 python3 tools/real386_cases.py local/real386/cases.bin
 ```
 
+A third tree runs DOS programs on that processor, inside Forever95: the DOSHOST.EXE on its disks and
+CDs is the second one, which goes on an engine instead of the PC's own processor. About 160 tests start
+a DOS program, and there they say whether the two agree. The tree is for tests alone and makes no
+release; in the others only the `run.engine_*` tests have that program.
+
+```sh
+cmake --preset test-gui-engine && cmake --build --preset test-gui-engine
+ctest --test-dir build-test-gui-engine -j8 --output-on-failure -R '\.(dos|dpmi)_'
+```
+
 ### 5. Run one
 
 ```sh

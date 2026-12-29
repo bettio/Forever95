@@ -45,6 +45,15 @@ option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
 option(FOREVER95_OWN_OLEDLG "Give the MFC programs our own OLEDLG.DLL rather than Windows 95's"
        OFF)
 message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
+# A tree for tests alone, where DOS programs run on an engine and not on the
+# PC's own processor (ADR-955). No release is made in it (cmake/Release.cmake).
+set(FOREVER95_ENGINE "" CACHE STRING "The engine DOS programs run on, for tests: tiny386, or none")
+set_property(CACHE FOREVER95_ENGINE PROPERTY STRINGS "" tiny386)
+if(FOREVER95_ENGINE STREQUAL "tiny386")
+    message(STATUS "DOS programs run on ${FOREVER95_ENGINE}: a tree for tests, without releases")
+elseif(FOREVER95_ENGINE)
+    message(FATAL_ERROR "FOREVER95_ENGINE: there is no engine called ${FOREVER95_ENGINE}")
+endif()
 
 # -march=i386 keeps the generated code inside the 80386 instruction set, and
 # the stack boundary options restore the 4-byte alignment of the pre-SSE ABI
@@ -739,6 +748,14 @@ endif()
 
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
+endif()
+
+# The DOSHOST.EXE that tests/engine links from the first one's object files. In
+# a tree that tries an engine it is the one that every disk, CD and boot has.
+set(FOREVER95_ENGINE_DOSHOST "${CMAKE_BINARY_DIR}/tests/engine/doshost/DOSHOST.EXE")
+set(FOREVER95_NATIVE_DOSHOST "${FOREVER95_DOSHOST_PROGRAM}")
+if(FOREVER95_ENGINE)
+    set(FOREVER95_DOSHOST_PROGRAM "${FOREVER95_ENGINE_DOSHOST}")
 endif()
 
 # Every GUI boot carries our COMDLG32.DLL, built above from programs/, as the

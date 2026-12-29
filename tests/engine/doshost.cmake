@@ -5,18 +5,20 @@
 # A second DOSHOST.EXE, whose guest runs on an engine and not on the PC's own
 # processor (ADR-955): the first one's object files, linked again. It has a
 # folder of its own here, where neither a disk nor a CD nor a release looks for
-# programs of ours, and none may have it.
+# programs of ours, and no release may have it. A tree that is set up with
+# FOREVER95_ENGINE gives it to every test that starts a DOS program.
 if(NOT FOREVER95_DOSHOST_OBJECTS)
     return()
 endif()
 set(vmhost_dir "${CMAKE_SOURCE_DIR}/programs/vmhost")
+get_filename_component(engine_doshost_dir "${FOREVER95_ENGINE_DOSHOST}" DIRECTORY)
 file(GLOB engine_doshost_headers CONFIGURE_DEPENDS "${vmhost_dir}/*.h" "${vmhost_dir}/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h")
 forever95_build_program(
     NAME DOSHOST.EXE
     DIRECTORY vmhost
-    PLACE "${CMAKE_CURRENT_BINARY_DIR}/doshost"
+    PLACE "${engine_doshost_dir}"
     CONSOLE
     SOURCES on_engine.c plain.c emulated.c real.c ../wsock32/memory.c
     OBJECTS ${FOREVER95_DOSHOST_OBJECTS} ${tiny386_program_objects}
@@ -44,14 +46,16 @@ endfunction()
 # guest has the PC's own processor, which has it.
 engine_run_test(cpu CPU.COM
     EXPECT "APP_STDOUT: This processor has no CPUID, as a 486." "APP_EXIT: 0")
-forever95_add_runtime_test(
-    NAME run.dos_cpu
-    APP "${CMAKE_BINARY_DIR}/dos/CPU.COM"
-    LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
-    LABELS "runtime;process;win32"
-    EXPECT "APP: entered" "APP_STDOUT: This processor has CPUID." "RUN: exited" "APP_EXIT: 1"
-           "RUN: done"
-    REJECT "DLL_STUB:" "PE_ERROR:" "PANIC:" "CPU_EXCEPTION:" "USER_EXCEPTION:")
+if(NOT FOREVER95_ENGINE)
+    forever95_add_runtime_test(
+        NAME run.dos_cpu
+        APP "${CMAKE_BINARY_DIR}/dos/CPU.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;process;win32"
+        EXPECT "APP: entered" "APP_STDOUT: This processor has CPUID." "RUN: exited" "APP_EXIT: 1"
+               "RUN: done"
+        REJECT "DLL_STUB:" "PE_ERROR:" "PANIC:" "CPU_EXCEPTION:" "USER_EXCEPTION:")
+endif()
 if(NOT FOREVER95_CAN_BUILD_NE_FIXTURES)
     return()
 endif()

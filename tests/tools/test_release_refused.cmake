@@ -6,7 +6,8 @@
 # with one release and that one refused: the default build does not meet it;
 # release-part and releases fail and say why; release/ is not there after. And
 # forever95_add_release in a tree with Windows 95's assets, which stops CMake
-# at a release meant to be shared and lets a LOCAL one be.
+# at a release meant to be shared and lets a LOCAL one be; and in a tree where
+# DOS programs run on an engine, which makes neither, whatever is asked of it.
 #
 #   cmake -DMODULE=<cmake/Release.cmake> -DWORK=<folder> -DGENERATOR=<generator>
 #         -DMAKE_PROGRAM=<ninja> -P test_release_refused.cmake
@@ -66,6 +67,30 @@ foreach(release IN ITEMS "shared" "own LOCAL")
         expect("a local release does not: ${said}" result EQUAL 0 AND at EQUAL -1)
     endif()
 endforeach()
+
+file(REMOVE_RECURSE "${WORK}")
+file(WRITE "${WORK}/CMakeLists.txt"
+     "cmake_minimum_required(VERSION 3.21)\n"
+     "project(engine LANGUAGES NONE)\n"
+     "include(\"${MODULE}\")\n"
+     "forever95_add_release(own LOCAL)\n")
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -S "${WORK}" -B "${WORK}/build" -G "${GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${MAKE_PROGRAM}" "-DFOREVER95_ENGINE=tiny386"
+    RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+expect("a tree with an engine is configured: ${said}" result EQUAL 0)
+foreach(unchecked IN ITEMS 0 1)
+    foreach(target IN ITEMS release-own releases)
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E env FOREVER95_RELEASE_UNCHECKED=${unchecked}
+                    "${CMAKE_COMMAND}" --build "${WORK}/build" --target ${target}
+            RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+        string(FIND "${said}" "no release: in this tree DOS programs run on tiny386" at)
+        expect("${target} says why and fails: ${said}" NOT result EQUAL 0 AND at GREATER -1)
+    endforeach()
+endforeach()
+expect("nothing is written for it" NOT EXISTS "${WORK}/build/release" AND
+       NOT EXISTS "${WORK}/build/release_commit.txt")
 
 if(failures EQUAL 0)
     file(REMOVE_RECURSE "${WORK}")

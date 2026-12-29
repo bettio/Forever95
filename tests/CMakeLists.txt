@@ -11297,9 +11297,14 @@ if(FOREVER95_GUI)
     # nothing; and that each release has all of Forever95's own files.
     if(CMAKE_GENERATOR MATCHES "Ninja")
         get_property(refused_releases GLOBAL PROPERTY FOREVER95_REFUSED_RELEASES)
+        # In a tree with an engine they would all have it, and none is made.
+        set(never_released "")
+        if(NOT FOREVER95_ENGINE)
+            set(never_released --never "${FOREVER95_ENGINE_DOSHOST}")
+        endif()
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
-                    "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
+                    ${never_released} "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
                     "${own_list}" ${refused_releases})
         set_tests_properties(tools.release PROPERTIES
             LABELS "host"
@@ -11316,7 +11321,8 @@ if(FOREVER95_GUI)
         LABELS "host"
         PASS_REGULAR_EXPRESSION "own_files: PASS")
     # A release a tree cannot make whole, in a project of its own: its target
-    # and releases say why and fail, and nothing is written.
+    # and releases say why and fail, and nothing is written. So does every one
+    # in a tree with an engine.
     add_test(NAME tools.release_refused
         COMMAND ${CMAKE_COMMAND} "-DMODULE=${CMAKE_SOURCE_DIR}/cmake/Release.cmake"
                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/release_refused"
