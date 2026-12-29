@@ -23,6 +23,10 @@
 extern "C" {
 #endif
 
+/* Where a graphics card shows the guest a part of its memory. */
+#define PLAIN_WINDOW 0xA0000U
+#define PLAIN_WINDOW_SIZE 0x10000U
+
 /**
  * @brief Give @p vm its megabyte and a backend that keeps its memory, but
  * runs nothing: that is for emulated_start() to add
@@ -33,6 +37,20 @@ bool plain_start(Vm *vm);
 
 /** @brief An EngineHost's page(): where that memory is; it needs no context. */
 engine_page_t plain_page(void *context, uint32_t linear, uint8_t **place_out);
+
+/**
+ * @brief Let the guest reach a card's memory whole as well, at the host's own
+ * address of it, which is the one that DPMI names to a client
+ */
+void plain_card(uint8_t *memory, uint32_t size);
+
+/**
+ * @brief Have @p size bytes at @p place in the card's window, and nothing
+ * behind them; with NULL the megabyte's own memory is there again
+ *
+ * Whoever has told an engine of these places tells it of the change.
+ */
+void plain_window(uint8_t *place, uint32_t size);
 
 #ifdef __cplusplus
 }

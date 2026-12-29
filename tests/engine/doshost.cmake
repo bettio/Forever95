@@ -20,7 +20,7 @@ forever95_build_program(
     CONSOLE
     SOURCES on_engine.c plain.c emulated.c real.c ../wsock32/memory.c
     OBJECTS ${FOREVER95_DOSHOST_OBJECTS} ${tiny386_program_objects}
-    LINK_OPTIONS --wrap=v86_start
+    LINK_OPTIONS --wrap=v86_start --wrap=viewer_window
     LATER_PROCESSOR "the engine's numbers are SSE2's (cmake/Engine.cmake)"
     IMPORTS kernel32.def
     HEADERS ${engine_doshost_headers}
@@ -76,3 +76,14 @@ engine_run_test(memory D3MEM.EXE ARGS "/B:32 /T" EXPECT "APP_EXIT: 0"
         "(:block_.*zero)=[01]" "\\1=*"
         "fff0=[0-9A-F]+" "fff0=*"
         "(:physical[|]of=00200000[|])cf=[01]" "\\1cf=*")
+
+# A card's memory in the window at A000h: each kind of instruction on its four
+# planes, where the window is closed and opened for one instruction, for a
+# client of 32 bits; and VESA's 640x480 in 256 colours, a part after another.
+engine_run_test(planes PLANES.EXE ARGS "/B:32" EXPECT "APP_EXIT: 0"
+    STDOUT_EXACT "${dos_expect}/PLANES32.txt")
+engine_run_test(vesa D3VID.EXE ARGS "/M:101 /W:0 /T" EXPECT "APP_EXIT: 0"
+    STDOUT_EXACT "${dos_expect}/D3VID101.txt"
+    STDOUT_MASK
+        "(:raw_mode.*A00000)[0-9A-F]+" "\\1*"
+        "(:int10[|]of=4f07_get[|].*)cx=....[|]dx=...." "\\1cx=*|dx=*")

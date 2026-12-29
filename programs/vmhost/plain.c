@@ -36,12 +36,21 @@ struct Block
 
 static uint8_t *low;
 static Block *blocks;
+/* What is in the card's window; NULL while it is the megabyte's own memory. */
+static uint8_t *window;
+static uint32_t window_size;
 
 /* Where the guest's byte at @p linear is, and how many go on from it; NULL where it has none. */
 static uint8_t *place_of(uint32_t linear, uint32_t *length_out)
 {
+    uint32_t in_window = linear - PLAIN_WINDOW;
+
+    if (window != NULL && in_window < PLAIN_WINDOW_SIZE) {
+        *length_out = window_size - in_window;
+        return in_window < window_size ? &window[in_window] : NULL;
+    }
     if (linear < LOW_SIZE) {
-        *length_out = LOW_SIZE - linear;
+        *length_out = (window != NULL && linear < PLAIN_WINDOW ? PLAIN_WINDOW : LOW_SIZE) - linear;
         return &low[linear];
     }
     for (const Block *block = blocks; block != NULL; block = block->next) {
@@ -64,22 +73,25 @@ engine_page_t plain_page(void *context, uint32_t linear, uint8_t **place_out)
     return *place_out != NULL ? EnginePageWrite : EnginePageNone;
 }
 
-/* The host's bytes out of the guest's or into them, where all of these are there. */
+/* The host's bytes out of the guest's or into them: all, or none where one is not there. */
 static bool copy(uint32_t linear, uint8_t *bytes, uint32_t size, bool is_write)
 {
-    uint32_t length = 0;
-    uint8_t *place = place_of(linear, &length);
+    uint32_t length;
 
-    if (size == 0) {
-        return true;
+    for (uint32_t at = 0; at < size; at += length) {
+        if (place_of(linear + at, &length) == NULL) {
+            return false;
+        }
     }
-    if (place == NULL || length < size) {
-        return false;
-    }
-    if (is_write) {
-        memcpy(place, bytes, size);
-    } else {
-        memcpy(bytes, place, size);
+    for (uint32_t at = 0; at < size; at += length) {
+        uint8_t *place = place_of(linear + at, &length);
+
+        length = length < size - at ? length : size - at;
+        if (is_write) {
+            memcpy(place, &bytes[at], length);
+        } else {
+            memcpy(&bytes[at], place, length);
+        }
     }
 
     return true;
@@ -195,6 +207,22 @@ static uint32_t memory_free(Vm *vm)
     GlobalMemoryStatus(&status);
 
     return status.dwAvailPhys - status.dwAvailPhys / LEFT_TO_OTHERS;
+}
+
+void plain_card(uint8_t *memory, uint32_t size)
+{
+    static Block card;
+
+    if (card.size == 0) {
+        card = (Block) {blocks, (uint32_t) (uintptr_t) memory, size};
+        blocks = &card;
+    }
+}
+
+void plain_window(uint8_t *place, uint32_t size)
+{
+    window = place;
+    window_size = size;
 }
 
 static const CpuBackend plain_backend = {.read = read_guest,
