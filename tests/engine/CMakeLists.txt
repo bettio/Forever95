@@ -69,3 +69,111 @@ if(engine_recorded_cases)
 else()
     message(STATUS "no results of a real 386 in local/real386, host.engine_recorded is left out")
 endif()
+
+# DOSHOST's own layers over an engine, in a process of this machine
+# (dos_box.c), each file of theirs that asks nothing of Windows.
+set(engine_box "${CMAKE_CURRENT_BINARY_DIR}/dos_box")
+set(engine_box_sources "${CMAKE_CURRENT_SOURCE_DIR}/dos_box.c"
+    "${CMAKE_SOURCE_DIR}/programs/engine/tiny386.c"
+    "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c")
+foreach(part bios cmos cpu decode16 dma dos_dirs dos_files dos_memory dos_process dos_searches dpmi
+        dpmi_calls dpmi_dos dpmi_exec dpmi_faults dpmi_interrupts dpmi_levels dpmi_memory dpmi_real
+        dpmi_segments emulated keyboard load machine mouse multiplex packet pc protected real
+        segments services soundblaster xms)
+    list(APPEND engine_box_sources "${CMAKE_SOURCE_DIR}/programs/vmhost/${part}.c")
+endforeach()
+file(GLOB engine_box_headers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/programs/vmhost/*.h")
+add_custom_command(
+    OUTPUT "${engine_box}"
+    COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -O2 -g
+            -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
+            -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
+            -I "${CMAKE_SOURCE_DIR}/programs/vmhost" -I "${tiny386_dir}"
+            -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
+            -o "${engine_box}" ${engine_box_sources} "${tiny386_host_object}" -lm
+    DEPENDS ${engine_box_sources} ${engine_box_headers} ${engine_test_headers}
+            "${tiny386_host_object}"
+    COMMENT "Building the DOS box over an engine"
+    VERBATIM)
+add_custom_target(engine_dos_box ALL DEPENDS "${engine_box}")
+
+# engine_dos_test(NAME PROGRAM EXIT_CODE ...) runs one of tests/dos's programs in
+# the box; tests/tools/test_engine_dos.py says what the rest means.
+function(engine_dos_test name program exit_code)
+    add_test(NAME host.engine_dos_${name}
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_engine_dos.py"
+                "${engine_box}" "${CMAKE_BINARY_DIR}/dos/${program}" "${exit_code}" ${ARGN})
+    set_tests_properties(host.engine_dos_${name} PROPERTIES LABELS "host;engine" TIMEOUT 30)
+endfunction()
+
+engine_dos_test(hello_com HELLO.COM 7 --line "Hello, world!")
+engine_dos_test(hello_exe HELLO.EXE 8 --line "Hello, world!")
+engine_dos_test(vectors VECTORS.COM 127 --stub "DOS!INT21.26" --stub "DOS!INT7A")
+engine_dos_test(control CONTROL.COM 63)
+engine_dos_test(capital CAPITAL.COM 15)
+
+# What Windows 95's DOS box answered these in D1 and D3, with the masks of the
+# same programs' runs under QEMU (tests/CMakeLists.txt says what each is). Two
+# are the engine's own, for in both Windows 95 ran on QEMU and not on a
+# processor: a CS that IRET loads has its descriptor marked; and an access past
+# a segment's limit, or through a null selector, or a write to code, is a fault.
+if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+    set(expect "${CMAKE_SOURCE_DIR}/tests/dos/expect")
+    set(marked_cs --mask "(of=cs[|].*rights=[0-9A-F]+)[AB][|]" "\\1*|")
+
+    engine_dos_test(memory D1MEM.EXE 0 --expect "${expect}/D1MEM.txt")
+    engine_dos_test(environment D1ENV.EXE 0 --tail "a b c" --expect "${expect}/D1ENV.txt")
+    engine_dos_test(entry_com D1ENTC.COM 0 --tail "a b c" --expect "${expect}/D1ENTC.txt")
+    engine_dos_test(ticks D1TMR.EXE 0 --expect "${expect}/D1TMR.txt")
+    engine_dos_test(timer INSTEP.EXE 0 --expect "${expect}/INSTEP.txt")
+    # Its loop is over before the box's clock has made its eight ticks.
+    engine_dos_test(high HIGH.EXE 0 --tail /W --expect "${expect}/HIGH.txt"
+        --mask "(:ticks[|]seen=)[01]" "\\1*")
+    engine_dos_test(xms D3XMS.EXE 0 --expect "${expect}/D3XMS.txt")
+    engine_dos_test(dpmi_timer D3TMR.EXE 0 --tail "/B:32 /T" --expect "${expect}/D3TMR.txt")
+    foreach(bits IN ITEMS 16 32)
+        set(client --tail "/B:${bits} /T" --mask "bits=${bits}" "bits=*")
+
+        engine_dos_test(dpmi_entry${bits} D3ENTRY.EXE 0 ${client}
+            --expect "${expect}/D3ENTRY${bits}.txt" ${marked_cs}
+            --mask "esp_high=[0-9A-F]+" "esp_high=*"
+            --mask "(:environment.*)limit=[0-9A-F]+" "\\1limit=*")
+        engine_dos_test(dpmi_sel${bits} D3SEL.EXE 0 ${client}
+            --expect "${expect}/D3SEL${bits}.txt"
+            --mask "(:alias.*)ax=[0-9A-F]+[4C]$" "\\1ax=rpl0"
+            --mask "(:alias.*)ax=[0-9A-F]+[7F]$" "\\1ax=rpl3")
+        engine_dos_test(dpmi_int${bits} D3INT.EXE 0 ${client}
+            --expect "${expect}/D3INT${bits}.txt"
+            --mask "(:frame.*[|]vif=[0-9A-F]+[|])if=[01]" "\\1if=*"
+            --mask "(:state.*[|])if=[01]" "\\1if=*"
+            --mask "(:held[|])clock=[01]" "\\1clock=*")
+        engine_dos_test(dpmi_real${bits} D3REAL.EXE 0 ${client} --expect "${expect}/D3REAL.txt"
+            --mask "reserved=[0-9A-F]+" "reserved=*"
+            --mask "(:callback_ds.*rights=00F)[23](.*base=).*" "\\1*\\2*"
+            --mask "(:callback_entered.*[|])if=[01]" "\\1if=*")
+        engine_dos_test(dpmi_exc${bits} D3EXC.EXE 0 ${client} --expect "${expect}/D3EXC.txt"
+            --stub "DOS!INT31.0B00" --leave-out "of=(stack|limit|null|code)"
+            --mask "(vector=0[013456][|]error=)[0-9A-F]+" "\\1*"
+            --mask "(of=absent[|]vector=0B[|]error=00B)[4C]" "\\1*"
+            --mask "(:watching[|]).*" "\\1*")
+        engine_dos_test(dpmi_info${bits} D3INFO.EXE 0 ${client} --expect "${expect}/D3INFO.txt"
+            --stub "DOS!INT4B" --stub "DOS!INT31.0B00" --stub "DOS!INT31.0B01"
+            --stub "DOS!INT31.0B02" --stub "DOS!INT31.0B03"
+            --mask "(real[|]of=2f_4310[|]cf=0[|]ax=4310[|]bx=)[0-9A-F]+" "\\1*"
+            --mask "(of=15_e801[|]).*" "\\1*" --mask "(int_4b[|]).*" "\\1*"
+            --mask "(of=4b_8102[|]).*" "\\1*" --mask "(vendor_0100[|]by=168a[|]).*" "\\1*"
+            --mask "(watch_set[|]).*" "\\1*")
+        engine_dos_test(dpmi_mem${bits} D3MEM.EXE 0 ${client} --expect "${expect}/D3MEM${bits}.txt"
+            --mask "(:dos_(?:smaller|larger)[|]of=[0-9a-f]+[|]cf=0[|])ax=[0-9A-F]+" "\\1ax=*"
+            --mask "(:block_.*zero)=[01]" "\\1=*" --mask "fff0=[0-9A-F]+" "fff0=*"
+            --mask "(:physical[|]of=00200000[|])cf=[01]" "\\1cf=*"
+            --mask "(:int21_49[|]of=1[08]00[|]).*" "\\1*")
+    endforeach()
+endif()
+
+# A 32-bit program behind DOS/32A, which has no file to write here and no VESA.
+if(FOREVER95_DOS_EXTENDER)
+    engine_dos_test(extender D3LE32A.EXE 55 --tail /T --session
+        --expect "${CMAKE_SOURCE_DIR}/tests/dos/expect/SESSION_EXTENDER.txt" ${marked_cs}
+        --stub "DOS!INT10" --stub "DOS!INT33" --leave-out ":(create|write|read|delete|vesa)[|]")
+endif()
