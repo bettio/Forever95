@@ -181,6 +181,7 @@ int WINAPI listen(SOCKET s, int backlog)
     if ((look.found & (NET_STATE_BOUND | NET_STATE_LISTENING)) != NET_STATE_BOUND) {
         return socket_answer(WSAEINVAL);
     }
+    /* None, and less than none, are one (Q114LST). */
     if (backlog < 1) {
         backlog = 1;
     }
@@ -201,8 +202,6 @@ SOCKET WINAPI accept(SOCKET s, void *addr, int *addrlen)
     }
     if ((look.flags & NOTED_DATAGRAMS) != 0) {
         error = WSAEOPNOTSUPP;
-    } else if ((look.found & NET_STATE_LISTENING) == 0) {
-        error = WSAEINVAL;
     } else if (!address_fits(addr, addrlen)) {
         error = WSAEFAULT;
     }

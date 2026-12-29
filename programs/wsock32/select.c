@@ -107,11 +107,13 @@ static int keep_those(const Selection *selection)
     return (int) left;
 }
 
-/* For ever without a time, and with one below 0 seconds; no time at all for less than 0 of a part.
+/*
+ * For ever without a time, and 49 days for seconds below 0, which count as very
+ * many; no time at all for less than 0 of a part.
  */
 static DWORD milliseconds_of(const TIMEVAL *timeout)
 {
-    if (timeout == 0 || timeout->tv_sec < 0) {
+    if (timeout == 0) {
         return NET_WAIT_FOR_EVER;
     }
 

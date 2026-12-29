@@ -193,6 +193,7 @@ int WINAPI recvfrom(SOCKET s, void *buf, int len, int flags, void *from, int *fr
         error = wait_again(thread, &ask, &look, urgent ? NET_STATE_URGENT : NET_STATE_READABLE,
                            NET_NOTE_RECEIVE_TIME);
     }
+    /* Of a stream nobody is told whom it is from (PROVISIONAL: as documented, no run has asked). */
     if (error == 0 && datagram) {
         address_write(from, fromlen, &ask.address);
         if ((ask.results[1] & NET_FLAG_TRUNCATED) != 0) {

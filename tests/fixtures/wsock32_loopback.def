@@ -23,3 +23,4 @@ WSAGetLastError@0
 WSASetBlockingHook@4
 WSAStartup@8
 WSAUnhookBlockingHook@0
+shutdown@8

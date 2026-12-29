@@ -42,6 +42,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 /* One that comes without more room asked for, and the largest there is. */
 #define COMMON_DATAGRAM 32768
 #define LARGEST_DATAGRAM 65507
+#define WSAEISCONN 10056
 #define CALLERS 20U
 /* A fifth of a second for each would be far too long. */
 #define SINGLE_BYTES 100
@@ -49,6 +50,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define SENT_AND_SEEN 500
 /* More than a program can have handles. */
 #define SOCKETS_MAX 256U
+
+__declspec(dllimport) int __stdcall shutdown(SOCKET s, int how);
 
 static char much[MUCH];
 static char received[MUCH];
@@ -200,6 +203,8 @@ static unsigned long __stdcall receive_all(void *argument)
 }
 
 /* accept waits for a caller, recv for what it says, and then for its end. */
+static int refuses(int answer, int error);
+
 static int check_stream(void)
 {
     static Job caller;
@@ -215,8 +220,15 @@ static int check_stream(void)
 
     right = called != INVALID_SOCKET && size == sizeof(from) && from.sin_family == AF_INET &&
             from.sin_addr == LOOPBACK && right;
-    right = recv(called, got, sizeof(got), 0) == 5 && app_bytes_equal(got, "hello", 5) && right;
+    /* Whom it is from is not told, so the room for that may be any. */
+    from.sin_addr = 0;
+    size = 1;
+    right = recvfrom(called, got, sizeof(got), 0, &from, &size) == 5 &&
+            app_bytes_equal(got, "hello", 5) && size == 1 && from.sin_addr == 0 && right;
     right = recv(called, got, sizeof(got), 0) == 0 && WSAGetLastError() == 0 && right;
+    /* Over on both sides, it is no socket to call with for all that. */
+    right = shutdown(called, 1) == 0 &&
+            refuses(connect(called, &caller.at, sizeof(caller.at)), WSAEISCONN) && right;
     finish(caller.thread);
 
     return close_two(called, listening) && caller.result && right;
@@ -465,10 +477,10 @@ static unsigned int connected_at(int backlog)
     return connected;
 }
 
-/* As many wait as the program asked for, and one, which is there on its way. */
+/* As many wait as the program asked for, one at least, and one more, which is there on its way. */
 static int check_callers(void)
 {
-    return connected_at(1) == 2 && connected_at(8) == 9 && connected_at(100) == CALLERS;
+    return connected_at(0) == 2 && connected_at(-1) == 2 && connected_at(1) == 2 && connected_at(8) == 9 && connected_at(100) == CALLERS;
 }
 
 static unsigned int hooked;
