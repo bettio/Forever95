@@ -5,16 +5,17 @@
  */
 
 /*
- * An engine that takes its host's pages on trust, for the host has the program's
- * memory at the program's own addresses and its processor refuses what may not be
- * done (EngineHost.own_size), held to one that asks about each. test_native.c
- * holds an engine to a real processor. Here random programs run in both ways,
- * each on a memory of its own with the same in it, and have to come out the same:
- * the registers and the flags, the x87, the memory, and the fault that ends them.
+ * An engine's two ways through a flat program, held to each other. Where the
+ * host keeps the program's memory at the program's own addresses
+ * (EngineHost.own_size), Tiny386 has a loop of its own for it, which looks
+ * nothing up before an access and leaves what it does not know to the whole one.
+ * test_native.c holds the whole one to a real processor. Here random programs
+ * run on both, each on a memory of its own with the same in it, and have to come
+ * out the same: the registers and the flags, the x87, the memory, and the fault
+ * that ends them.
  *
  * What the host's processor refuses is a signal here, and handled as W32HOST
- * handles it: the engine is left, hears of the page, and begins again. That is the
- * quick way, and the other one the whole.
+ * handles it: the engine is left, hears of the page, and begins again.
  */
 
 /* The signals and the memory calls are not in standard C. */

@@ -35,8 +35,10 @@ add_custom_command(
 # Its x87 computes in double, and must give the same on every machine: no
 # product and sum in one step, which some processors round differently, and no
 # function but the one that is written, which a compiler may put another for.
+# With the loop of its own for a flat program that is in its host's own memory
+# (EngineHost.own_size).
 set(tiny386_flags -std=gnu11 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
-    -fno-builtin-pow -DI386_ENABLE_FPU)
+    -fno-builtin-pow -DI386_ENABLE_FPU -DI386_FLAT_PROGRAM)
 
 # A host with addresses of 32 bits has its guest's memory from address 0 on
 # (EngineHost.base), and an engine that knows it has less to do at each access.

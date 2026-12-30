@@ -1,0 +1,685 @@
+Nearly every Win32 program is flat: 32-bit code, and all segments from address
+0 on without an end. Where its memory is its host's own as well, there is
+nothing to look up before a byte is read or written, and most of what the main
+loop does for an instruction is just that. The main loop is compiled a second
+time for such a program, with other words for the same things. An instruction
+there goes on to the next one by itself, and a comparison to a jump that knows
+what was compared. What has to do with segments, ports, interrupts or 16-bit
+addresses is left to the whole loop, before anything is done of it, and so is
+an access to the host's own range.
+
+An instruction takes about 34 of the host's instructions there, and 86 in the
+whole loop. INC and DEC keep the carry without a call in both.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1,3 +1,5 @@
++/* with EXEC_FLAT, the main loop alone: see where it is read again, behind it */
++#ifndef EXEC_FLAT
+ #include "i386.h"
+ #include <stdlib.h>
+ #include <assert.h>
+@@ -133,6 +135,10 @@ struct CPUI386 {
+ 	bool careful;
+ 	uword asks_from;
+ 	uword asks_size;
++#ifdef I386_FLAT_PROGRAM
++	/* the segments are those of a flat program */
++	bool plain;
++#endif
+ 
+ 	int gen;
+ 	struct {
+@@ -175,6 +181,7 @@ struct CPUI386 {
+ //#define SET_BIT(w, f, m) do { if (f) (w) |= (m); else (w) &= ~(m); } while (0)
+ 
+ enum {
++	EX_LEAVE = -1, /* none: what one main loop leaves to the other */
+ 	EX_DE,
+ 	EX_DB,
+ 	EX_NMI,
+@@ -1108,7 +1115,7 @@ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
+ 		if (after > left) after = left;
+ 		cpu->ifetch.ip = cpu->next_ip - before;
+ 		cpu->ifetch.size = before + after + 1;
+-		/* 15 bytes, and the two of a jump behind them (TRY_JCC8) */
++		/* 15 bytes, and the two of a jump behind them (JCC_BEHIND) */
+ 		cpu->ifetch.ahead = cpu->ifetch.size > 17 ? cpu->ifetch.size - 17 : 0;
+ 		cpu->ifetch.base = paddr - before;
+ 	}
+@@ -1357,6 +1364,13 @@ static void seg_settle(CPUI386 *cpu, int seg)
+ 	}
+ 	if (cpu->seg[seg].low == 0 && cpu->seg[seg].span == 0xffffffff)
+ 		cpu->seg[seg].ask = cpu->seg[seg].deny;
++#ifdef I386_FLAT_PROGRAM
++	/* all four from address 0 on, without an end, the data to be written too */
++	cpu->plain = true;
++	for (int i = SEG_ES; i <= SEG_DS; i++)
++		if (cpu->seg[i].base || (i == SEG_CS ? cpu->seg[i].limit != 0xffffffff : cpu->seg[i].ask))
++			cpu->plain = false;
++#endif
+ }
+ 
+ static uword desc_limit(uword w1, uword w2)
+@@ -2029,8 +2043,11 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	cpu->cc.op = CC_ ## NAME; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF;
+ 
++/* the carry stays: it is in the flags already behind another INC or DEC, and most
++   often the one of a comparison */
+ #define INCDEC_helper(NAME, BIT, OP, a, la, sa) \
+-	int cf = get_CF(cpu); \
++	int cf = !(cpu->cc.mask & CF) ? cpu->flags & CF : \
++		likely(cpu->cc.op == CC_SUB) ? cpu->cc.src1 < cpu->cc.src2 : get_CF(cpu); \
+ 	uword dst = sext ## BIT(sext ## BIT(la(a)) OP 1); \
+ 	sa(a, dst); \
+ 	cpu->cc.dst = dst; \
+@@ -2044,29 +2061,13 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	sa(a, dst); \
+ 	SET_CC(CC_NEG ## BIT, src1, cpu->cc.src2, dst)
+ 
+-/* the short jump behind a comparison, two of three times JZ or JNZ: it goes by
+-   what was compared, and is done with it */
+-#define TRY_JCC8() \
+-	if (likely(paddr)) { \
+-		u8 op = pload8(cpu, paddr); \
+-		if ((op & ~1) == 0x74 && !(cpu->flags & TF)) { \
+-			if ((dst == 0) ^ (op & 1)) { \
+-				uword to = next_ip + (s8) pload8(cpu, paddr + 1) + 2; \
+-				if (code16) to &= 0xffff; \
+-				/* the jump faults by itself */ \
+-				if (likely(to <= cpu->seg[SEG_CS].limit)) \
+-					next_ip = to; \
+-			} \
+-		} \
+-	}
+-
+ #define CMP_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+ 	AOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+-	TRY_JCC8()
++	JCC_BEHIND(src1, src2)
+ 
+ #define TEST_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+ 	LOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+-	TRY_JCC8()
++	JCC_BEHIND(dst, 0)
+ 
+ #define ADCb(...) ACOP_helper(ADC, ADD,  8, +, __VA_ARGS__)
+ #define ADCw(...) ACOP_helper(ADC, ADD, 16, +, __VA_ARGS__)
+@@ -4343,12 +4344,27 @@ static bool verbose;
+ 	u ## BIT code = pload ## BIT(cpu, at); \
+ 	__asm__ volatile("" : : "r"(code)); \
+ 	code; })
++#endif /* EXEC_FLAT */
+ 
+ /* The place of the next byte of code, in the segment and in memory, is where the
+    main loop has it, in two registers: with both in the processor each byte
+    waited for the one before it to be stored. Whoever is called and reads code,
+    or goes elsewhere, finds it there and leaves it there. */
++#undef NEXT_IP
++#undef CALLED
++#undef LEAVE_LOOP
++#undef FETCH
++#undef fetch8
++#undef fetch16
++#undef fetch32
++#undef peek8a
++#undef modsib
+ #define NEXT_IP next_ip
++#define LEAVE_LOOP() do { cpu->next_ip = next_ip; return true; } while (0)
++#define fetch8(cpu, val) FETCH(8, val)
++#define fetch16(cpu, val) FETCH(16, val)
++#define fetch32(cpu, val) FETCH(32, val)
++#ifndef EXEC_FLAT
+ #define CALLED(call) ({ \
+ 	cpu->next_ip = next_ip; \
+ 	cpu->ifetch.paddr = paddr; \
+@@ -4356,7 +4372,6 @@ static bool verbose;
+ 	next_ip = cpu->next_ip; \
+ 	paddr = cpu->ifetch.paddr; \
+ 	done; })
+-#define LEAVE_LOOP() do { cpu->next_ip = next_ip; return true; } while (0)
+ 
+ #define FETCH(BIT, val) ({ \
+ 	bool there = true; \
+@@ -4369,9 +4384,6 @@ static bool verbose;
+ 		*(val) = far.v ## BIT; \
+ 	} \
+ 	there; })
+-#define fetch8(cpu, val) FETCH(8, val)
+-#define fetch16(cpu, val) FETCH(16, val)
+-#define fetch32(cpu, val) FETCH(32, val)
+ #define peek8a(cpu, val) ({ \
+ 	bool there = true; \
+ 	if (likely(paddr)) { \
+@@ -4404,6 +4416,107 @@ static bool verbose;
+ 	} \
+ 	there; })
+ 
++/* a comparison looks at the short jump behind it, two of three times JZ or JNZ,
++   which goes by what was compared, and is done with it */
++#define JCC_BEHIND(a, b) \
++	if (likely(paddr)) { \
++		u8 op = pload8(cpu, paddr); \
++		if ((op & ~1) == 0x74 && !(cpu->flags & TF)) { \
++			if ((dst == 0) ^ (op & 1)) { \
++				uword to = next_ip + (s8) pload8(cpu, paddr + 1) + 2; \
++				if (code16) to &= 0xffff; \
++				/* the jump faults by itself */ \
++				if (likely(to <= cpu->seg[SEG_CS].limit)) \
++					next_ip = to; \
++			} \
++		} \
++	}
++#else
++/* The loop once more, for a flat program in its host's own address space: code of
++   32 bits and all data from address 0 on, each page where the program has it, and
++   the host's own processor to refuse what it may not do there. So there is
++   nothing to look up before a byte is read or written, but whether it is one of
++   the host's. What a program hardly has is left, before anything is done of it,
++   to the whole loop above (EX_LEAVE), and so is all of a program that is not flat. */
++#define cpu_exec1 cpu_exec_flat
++
++#define CALLED(call) ({ \
++	cpu->next_ip = next_ip; \
++	bool done = (call); \
++	next_ip = cpu->next_ip; \
++	done; })
++#define FETCH(BIT, val) ({ \
++	*(val) = CODE(BIT, next_ip); \
++	next_ip += BIT / 8; \
++	true; })
++#define peek8a(cpu, val) ({ *(val) = pload8(cpu, next_ip); true; })
++#define modsib(cpu, adsz16, mod, rm, addr, seg) ({ \
++	uword at; \
++	int by = rm; \
++	if (likely(by != 4)) { \
++		if (unlikely((mod) == 0 && by == 5)) \
++			(void) fetch32(cpu, &at); \
++		else \
++			at = REGi(by); \
++	} else { \
++		u8 sib; \
++		(void) fetch8(cpu, &sib); \
++		by = sib & 7; \
++		if (unlikely((mod) == 0 && by == 5)) \
++			(void) fetch32(cpu, &at); \
++		else \
++			at = REGi(by); \
++		if ((sib & 0x38) != 0x20) \
++			at += REGi((sib >> 3) & 7) << (sib >> 6); \
++	} \
++	if ((mod) == 1) { \
++		at += (s8) pload8(cpu, next_ip); \
++		next_ip++; \
++	} else if ((mod) == 2) { \
++		at += pload32(cpu, next_ip); \
++		next_ip += 4; \
++	} \
++	*(addr) = at; \
++	/* which only the x87 asks for */ \
++	*(seg) = by == 4 || (by == 5 && (mod) != 0) ? SEG_SS : SEG_DS; \
++	true; })
++
++#define FLAT(res_, rwm, addr) ({ \
++	uword at = (addr); \
++	if (unlikely(at - cpu->cb.own_from < cpu->cb.own_size)) \
++		goto leave; \
++	(res_)->res = (rwm) == 3 ? ADDR_RMW : ADDR_MEM; \
++	(res_)->addr1 = at; \
++	true; })
++#define translate8(cpu, res, rwm, seg, addr) FLAT(res, rwm, addr)
++#define translate16(cpu, res, rwm, seg, addr) FLAT(res, rwm, addr)
++#define translate32(cpu, res, rwm, seg, addr) FLAT(res, rwm, addr)
++/* a segment that is loaded may be the program's last flat one */
++#undef CALLFAR
++#undef JMPFAR
++#define CALLFAR(addr, seg) goto leave;
++#define JMPFAR(addr, seg) goto leave;
++/* nor is there code of the program's in what is the host's; a short jump does not
++   get there, for the pages beside it are not the program's */
++#undef NEAR
++#define NEAR(to, target) \
++	uword to = (target) & (opsz16 ? 0xffff : 0xffffffff); \
++	if (unlikely(to - cpu->cb.own_from < cpu->cb.own_size)) \
++		goto leave;
++
++/* a comparison goes on to a jump behind it that knows what was compared */
++#define JCC_BEHIND(a, b) \
++	first = (a); \
++	second = (b); \
++	result = dst; \
++	GO_ON(behind)
++#define GO_ON(table) \
++	cpu->ip = next_ip; \
++	b1 = pload8(cpu, next_ip); \
++	next_ip++; \
++	goto *table[b1];
++#endif
++
+ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ {
+ #ifndef I386_OPT2
+@@ -4417,18 +4530,345 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #else
+ #define eswitch(b)
+ #define ecase(a)   f ## a
++#undef ebreak
++#ifndef EXEC_FLAT
+ #define ebreak     continue
++#else
++#define ebreak     GO_ON(label)
++#endif
+ #define edefault   f0xf1
+ #define default_ud THROW0(EX_UD)
+ #undef CX
+ #define CX(_1) f ## _1:
+ #endif
+ 
++#define GRPBEG TRY(peek8a(cpu, &modrm)); switch((modrm >> 3) & 7) {
++#define GRPCASE(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
++#define GRPEND default: default_ud; } ebreak;
++
+ 	u8 b1;
+ 	u8 modrm;
+ 	OptAddr meml;
+ 	uword addr;
+ 	uword next_ip = cpu->next_ip;
++#ifdef EXEC_FLAT
++	/* where each instruction is done, and what is left to the whole loop: all
++	   that has to do with segments, ports, interrupts and 16-bit addresses, and
++	   what a prefix makes of most of them */
++#define TABLE(j0, j1, j2, j3, j4, j5, j6, j7, j8, j9, ja, jb, jc, jd, je, jf) { \
++/* 0x00 */	&&f0x00, &&f0x01, &&f0x02, &&f0x03, &&f0x04, &&f0x05, &&leave, &&leave, \
++/* 0x08 */	&&f0x08, &&f0x09, &&f0x0a, &&f0x0b, &&f0x0c, &&f0x0d, &&leave, &&two, \
++/* 0x10 */	&&f0x10, &&f0x11, &&f0x12, &&f0x13, &&f0x14, &&f0x15, &&leave, &&leave, \
++/* 0x18 */	&&f0x18, &&f0x19, &&f0x1a, &&f0x1b, &&f0x1c, &&f0x1d, &&leave, &&leave, \
++/* 0x20 */	&&f0x20, &&f0x21, &&f0x22, &&f0x23, &&f0x24, &&f0x25, &&leave, &&leave, \
++/* 0x28 */	&&f0x28, &&f0x29, &&f0x2a, &&f0x2b, &&f0x2c, &&f0x2d, &&leave, &&leave, \
++/* 0x30 */	&&f0x30, &&f0x31, &&f0x32, &&f0x33, &&f0x34, &&f0x35, &&leave, &&leave, \
++/* 0x38 */	&&f0x38, &&f0x39, &&f0x3a, &&f0x3b, &&f0x3c, &&f0x3d, &&leave, &&leave, \
++/* 0x40 */	&&f0x40, &&f0x41, &&f0x42, &&f0x43, &&f0x44, &&f0x45, &&f0x46, &&f0x47, \
++/* 0x48 */	&&f0x48, &&f0x49, &&f0x4a, &&f0x4b, &&f0x4c, &&f0x4d, &&f0x4e, &&f0x4f, \
++/* 0x50 */	&&f0x50, &&f0x51, &&f0x52, &&f0x53, &&f0x54, &&f0x55, &&f0x56, &&f0x57, \
++/* 0x58 */	&&f0x58, &&f0x59, &&f0x5a, &&f0x5b, &&f0x5c, &&f0x5d, &&f0x5e, &&f0x5f, \
++/* 0x60 */	&&f0x60, &&f0x61, &&leave, &&leave, &&thread, &&leave, &&word, &&leave, \
++/* 0x68 */	&&f0x68, &&f0x69, &&f0x6a, &&f0x6b, &&leave, &&leave, &&leave, &&leave, \
++/* 0x70 */	&&j0, &&j1, &&j2, &&j3, &&j4, &&j5, &&j6, &&j7, \
++/* 0x78 */	&&j8, &&j9, &&ja, &&jb, &&jc, &&jd, &&je, &&jf, \
++/* 0x80 */	&&f0x80, &&f0x81, &&f0x82, &&f0x83, &&f0x84, &&f0x85, &&f0x86, &&f0x87, \
++/* 0x88 */	&&f0x88, &&f0x89, &&f0x8a, &&f0x8b, &&leave, &&f0x8d, &&leave, &&f0x8f, \
++/* 0x90 */	&&f0x90, &&f0x91, &&f0x92, &&f0x93, &&f0x94, &&f0x95, &&f0x96, &&f0x97, \
++/* 0x98 */	&&f0x98, &&f0x99, &&leave, &&f0x9b, &&leave, &&leave, &&f0x9e, &&f0x9f, \
++/* 0xa0 */	&&f0xa0, &&f0xa1, &&f0xa2, &&f0xa3, &&f0xa4, &&f0xa5, &&f0xa6, &&f0xa7, \
++/* 0xa8 */	&&f0xa8, &&f0xa9, &&f0xaa, &&f0xab, &&f0xac, &&f0xad, &&f0xae, &&f0xaf, \
++/* 0xb0 */	&&f0xb0, &&f0xb1, &&f0xb2, &&f0xb3, &&f0xb4, &&f0xb5, &&f0xb6, &&f0xb7, \
++/* 0xb8 */	&&f0xb8, &&f0xb9, &&f0xba, &&f0xbb, &&f0xbc, &&f0xbd, &&f0xbe, &&f0xbf, \
++/* 0xc0 */	&&f0xc0, &&f0xc1, &&f0xc2, &&f0xc3, &&leave, &&leave, &&f0xc6, &&f0xc7, \
++/* 0xc8 */	&&leave, &&f0xc9, &&leave, &&leave, &&leave, &&f0xcd, &&leave, &&leave, \
++/* 0xd0 */	&&f0xd0, &&f0xd1, &&f0xd2, &&f0xd3, &&leave, &&leave, &&leave, &&leave, \
++/* 0xd8 */	&&f0xd8, &&f0xd9, &&f0xda, &&f0xdb, &&f0xdc, &&f0xdd, &&f0xde, &&f0xdf, \
++/* 0xe0 */	&&f0xe0, &&f0xe1, &&f0xe2, &&f0xe3, &&leave, &&leave, &&leave, &&leave, \
++/* 0xe8 */	&&f0xe8, &&f0xe9, &&leave, &&always, &&leave, &&leave, &&leave, &&leave, \
++/* 0xf0 */	&&leave, &&leave, &&unlike, &&repeat, &&leave, &&leave, &&f0xf6, &&f0xf7, \
++/* 0xf8 */	&&f0xf8, &&f0xf9, &&leave, &&leave, &&f0xfc, &&leave, &&f0xfe, &&f0xff, \
++	}
++	static const void *const label[256] = TABLE(
++		f0x70, f0x71, f0x72, f0x73, zero, not_zero, f0x76, f0x77,
++		f0x78, f0x79, f0x7a, f0x7b, f0x7c, f0x7d, f0x7e, f0x7f);
++	/* behind a comparison, whose three numbers are at hand */
++	static const void *const behind[256] = TABLE(
++		f0x70, f0x71, below, not_below, equal, not_equal, not_above, above,
++		sign, no_sign, f0x7a, f0x7b, less, not_less, not_greater, greater);
++	uword first, second, result;
++	const bool code16 = false;
++	const uword sp_mask = 0xffffffff;
++	for (;;) {
++	const bool opsz16 = false;
++	const bool adsz16 = false;
++	int rep = 0;
++	int curr_seg = -1;
++	GO_ON(label)
++
++#define JUMP(name, condition) name: { \
++	sword d = (s8) CODE(8, next_ip); \
++	next_ip++; \
++	if (condition) \
++		next_ip += d; \
++	GO_ON(label) }
++	JUMP(always, true)
++	JUMP(zero, get_ZF(cpu))
++	JUMP(not_zero, !get_ZF(cpu))
++	JUMP(below, first < second)
++	JUMP(not_below, first >= second)
++	JUMP(equal, result == 0)
++	JUMP(not_equal, result != 0)
++	JUMP(not_above, first <= second)
++	JUMP(above, first > second)
++	JUMP(sign, (sword) result < 0)
++	JUMP(no_sign, (sword) result >= 0)
++	JUMP(less, (sword) first < (sword) second)
++	JUMP(not_less, (sword) first >= (sword) second)
++	JUMP(not_greater, (sword) first <= (sword) second)
++	JUMP(greater, (sword) first > (sword) second)
++
++	/* what programs do most at FS, their thread's own block: the frames of its
++	   exception handlers */
++thread:	b1 = pload8(cpu, next_ip);
++	next_ip++;
++	{
++	int reg = 0;
++	if (b1 == 0xa1 || b1 == 0xa3) {
++		(void) fetch32(cpu, &addr);
++	} else if (b1 == 0x8b || b1 == 0x89 || b1 == 0xff || b1 == 0x8f) {
++		(void) fetch8(cpu, &modrm);
++		reg = (modrm >> 3) & 7;
++		/* PUSH and POP alone of the last two; POP's own ESP is the one after it */
++		if (modrm >= 0xc0 || (b1 == 0xff && reg != 6) ||
++		    (b1 == 0x8f && (reg || (modrm & 7) == 4)))
++			goto leave;
++		(void) modsib(cpu, adsz16, modrm >> 6, modrm & 7, &addr, &curr_seg);
++	} else {
++		goto leave;
++	}
++	if (cpu->seg[SEG_FS].low || cpu->seg[SEG_FS].deny || cpu->seg[SEG_FS].span < 3 ||
++	    addr > cpu->seg[SEG_FS].span - 3)
++		goto leave;
++	addr += cpu->seg[SEG_FS].base;
++	OptAddr stack;
++	TRY(translate32(cpu, &meml, 2, SEG_FS, addr));
++	if (b1 == 0xa1 || b1 == 0x8b) {
++		REGi(reg) = laddr32(&meml);
++	} else if (b1 == 0xa3 || b1 == 0x89) {
++		saddr32(&meml, REGi(reg));
++	} else if (b1 == 0xff) {
++		TRY(translate32(cpu, &stack, 2, SEG_SS, REGi(4) - 4));
++		saddr32(&stack, laddr32(&meml));
++		REGi(4) -= 4;
++	} else {
++		TRY(translate32(cpu, &stack, 1, SEG_SS, REGi(4)));
++		saddr32(&meml, laddr32(&stack));
++		REGi(4) += 4;
++	}
++	}
++	GO_ON(label)
++
++	/* A string upwards, to the end of a page at a time: where the next one is
++	   refused, the registers say how far it has come. An element over the end is
++	   one by itself. */
++#define ROOM(at, size) ({ \
++	uword n = (0x1000 - ((at) & 0xfff)) / (size); \
++	n ? n : 1; })
++#define STRING(BIT, moves) \
++	if (cpu->flags & DF) goto leave; \
++	while (REGi(1)) { \
++		uword n = ROOM(REGi(7), BIT / 8); \
++		if (moves && n > ROOM(REGi(6), BIT / 8)) \
++			n = ROOM(REGi(6), BIT / 8); \
++		if (n > REGi(1)) \
++			n = REGi(1); \
++		OptAddr from, to; \
++		if (moves) TRY(translate ## BIT(cpu, &from, 1, SEG_DS, REGi(6))); \
++		TRY(translate ## BIT(cpu, &to, 2, SEG_ES, REGi(7))); \
++		u ## BIT value = REGi(0); \
++		for (uword i = 0; i < n * (BIT / 8); i += BIT / 8) { \
++			if (moves) value = pload ## BIT(cpu, from.addr1 + i); \
++			pstore ## BIT(cpu, to.addr1 + i, value); \
++		} \
++		if (moves) REGi(6) += n * (BIT / 8); \
++		REGi(7) += n * (BIT / 8); \
++		REGi(1) -= n; \
++	}
++repeat:	b1 = pload8(cpu, next_ip);
++	next_ip++;
++	{
++	const int rep = 1;
++	switch (b1) {
++	case 0xa4: { STRING(8, true) } GO_ON(label)
++	case 0xa5: { STRING(32, true) } GO_ON(label)
++	case 0xa6: { CMPS_helper(8) } GO_ON(label)
++	case 0xa7: { CMPS_helper(32) } GO_ON(label)
++	case 0xaa: { STRING(8, false) } GO_ON(label)
++	case 0xab: { STRING(32, false) } GO_ON(label)
++	case 0xae: { SCAS_helper(8) } GO_ON(label)
++	case 0xaf: { SCAS_helper(32) } GO_ON(label)
++	}
++	}
++	goto leave;
++unlike:	b1 = pload8(cpu, next_ip);
++	next_ip++;
++	{
++	const int rep = 2;
++	switch (b1) {
++	case 0xa6: { CMPS_helper(8) } GO_ON(label)
++	case 0xa7: { CMPS_helper(32) } GO_ON(label)
++	case 0xae: { SCAS_helper(8) } GO_ON(label)
++	case 0xaf: { SCAS_helper(32) } GO_ON(label)
++	}
++	}
++	goto leave;
++
++	/* what a 386 and a 486 have behind 0Fh for any program */
++two:	b1 = CODE(8, next_ip);
++	next_ip++;
++	switch (b1) {
++#undef CX
++#define CX(_1) case _1:
++#define DOES(codes, does) case codes: { does } GO_ON(label)
++	DOES(0x80 ... 0x8f, Jv(0, JCC))
++	DOES(0x90 ... 0x9f, Eb(2, SETCCb))
++	DOES(0xa3, BTEvGv(1, BT))
++	DOES(0xa4, EvGvIb(3, SHLD))
++	DOES(0xa5, EvGvCL(3, SHLD))
++	DOES(0xab, BTEvGv(3, BTS))
++	DOES(0xac, EvGvIb(3, SHRD))
++	DOES(0xad, EvGvCL(3, SHRD))
++	DOES(0xaf, GvEv(1, IMUL2))
++	DOES(0xb0, EbGb(3, CMPXCHb))
++	DOES(0xb1, EvGv(3, CMPXCH))
++	DOES(0xb3, BTEvGv(3, BTR))
++	DOES(0xb6, GvEb(1, MOVZX))
++	DOES(0xb7, GvEw(1, MOVZX))
++	DOES(0xbb, BTEvGv(3, BTC))
++	DOES(0xbc, GvEv(1, BSF))
++	DOES(0xbd, GvEv(1, BSR))
++	DOES(0xbe, GvEb(1, MOVSX))
++	DOES(0xbf, GvEw(1, MOVSX))
++	DOES(0xc0, EbGb(3, XADDb))
++	DOES(0xc1, EvGv(3, XADD))
++	DOES(0xc8 ... 0xcf, PlusRegv(0, BSWAP))
++	case 0xba: {
++GRPBEG
++#define IG8 GRPCASE
++#include "i386ins.def"
++#undef IG8
++GRPEND
++	}
++	}
++	goto leave;
++
++	/* with operands of 16 bits: a program that has any has a lot of them */
++word:	b1 = pload8(cpu, next_ip);
++	next_ip++;
++	{
++	const bool opsz16 = true;
++	switch (b1) {
++#define THREE(code, does, rwm) \
++	DOES(code + 1, EvGv(rwm, does)) DOES(code + 3, GvEv(1, does)) DOES(code + 5, AXIv(0, does))
++	THREE(0x00, ADD, 3) THREE(0x08, OR, 3) THREE(0x10, ADC, 3) THREE(0x18, SBB, 3)
++	THREE(0x20, AND, 3) THREE(0x28, SUB, 3) THREE(0x30, XOR, 3) THREE(0x38, CMP, 1)
++	DOES(0x40 ... 0x47, PlusRegv(0, INC))
++	DOES(0x48 ... 0x4f, PlusRegv(0, DEC))
++	DOES(0x50 ... 0x57, PlusRegv(0, PUSH))
++	DOES(0x58 ... 0x5f, PlusRegv(0, POPReg))
++	DOES(0x68, Iv(0, PUSH))
++	DOES(0x69, GvEvIv(1, IMUL2))
++	DOES(0x6a, Ib(0, PUSHb))
++	DOES(0x6b, GvEvIb(1, IMUL2))
++	DOES(0x85, EvGv(1, TEST))
++	DOES(0x87, EvGv(3, XCHG))
++	DOES(0x89, EvGv(2, MOV))
++	DOES(0x8b, GvEv(1, MOV))
++	DOES(0x91 ... 0x97, XCHGAX())
++	DOES(0x98, CBW_CWDE())
++	DOES(0x99, CWD_CDQ())
++	DOES(0xa1, AXOv(1, MOV))
++	DOES(0xa3, OvAX(2, MOV))
++	DOES(0xa5, MOVS())
++	DOES(0xa9, AXIv(0, TEST))
++	DOES(0xab, STOS())
++	DOES(0xb8 ... 0xbf, PlusRegIv(0, MOV))
++	DOES(0xc7, EvIvalone(2, MOV))
++
++	case 0x81: {
++GRPBEG
++#define IG1v GRPCASE
++#include "i386ins.def"
++#undef IG1v
++GRPEND
++	}
++	case 0x83: {
++GRPBEG
++#define IG1vIb GRPCASE
++#include "i386ins.def"
++#undef IG1vIb
++GRPEND
++	}
++	case 0xc1: {
++GRPBEG
++#define IG2v GRPCASE
++#include "i386ins.def"
++#undef IG2v
++GRPEND
++	}
++	case 0xd1: {
++GRPBEG
++#define IG2v1 GRPCASE
++#include "i386ins.def"
++#undef IG2v1
++GRPEND
++	}
++	case 0xd3: {
++GRPBEG
++#define IG2vC GRPCASE
++#include "i386ins.def"
++#undef IG2vC
++GRPEND
++	}
++	case 0xf7: {
++GRPBEG
++#define IG3v GRPCASE
++#include "i386ins.def"
++#undef IG3v
++GRPEND
++	}
++	case 0xff: {
++GRPBEG
++#define IG5 GRPCASE
++#include "i386ins.def"
++#undef IG5
++GRPEND
++	}
++
++	case 0x0f:
++		(void) fetch8(cpu, &b1);
++		switch (b1) {
++		DOES(0xaf, GvEv(1, IMUL2))
++		DOES(0xb6, GvEb(1, MOVZX))
++		DOES(0xb7, GvEw(1, MOVZX))
++		DOES(0xbe, GvEb(1, MOVSX))
++		DOES(0xbf, GvEw(1, MOVSX))
++		}
++		goto leave;
++	case 0xf3:
++		(void) fetch8(cpu, &b1);
++		switch (b1) {
++		DOES(0xa5, STRING(16, true))
++		DOES(0xab, STRING(16, false))
++		}
++		goto leave;
++#undef CX
++#define CX(_1) f ## _1:
++	}
++	}
++	goto leave;
++#else
+ 	uword paddr = 0;
+ 	/* what the calls that are hardly ever made bring back, one place for all */
+ 	union { u8 v8; u16 v16; u32 v32; } far;
+@@ -4540,6 +4980,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 		HANDLE_PREFIX(f2, rep = 2) // REPNE
+ 		HANDLE_PREFIX(f0, if (!CALLED(lock_allowed(cpu))) THROW0(EX_UD))
+ #undef HANDLE_PREFIX
++#endif
+ #endif
+ 	eswitch(b1) {
+ #define I(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
+@@ -4548,9 +4989,6 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 
+ #undef CX
+ #define CX(_1) case _1:
+-#define GRPBEG TRY(peek8a(cpu, &modrm)); switch((modrm >> 3) & 7) {
+-#define GRPCASE(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
+-#define GRPEND default: default_ud; } ebreak;
+ /* those of a group that are the system's, refused before their operand is looked at */
+ #define GRPSYSTEM(members) \
+ 	TRY(peek8a(cpu, &modrm)); \
+@@ -4738,11 +5176,30 @@ again:
+ 	/* another thread came between this instruction's load and its store, and
+ 	   it is as good as never begun */
+ 	next_ip = cpu->ip;
++#ifdef EXEC_FLAT
++	continue;
++
++leave:
++	/* nothing is done of it yet */
++	THROW0(EX_LEAVE);
++#else
+ 	stepcount++;
++#endif
+ 	}
+ 	LEAVE_LOOP();
+ }
+ 
++#ifndef EXEC_FLAT
++#ifdef I386_FLAT_PROGRAM
++#define EXEC_FLAT
++#include "i386.c"
++#undef EXEC_FLAT
++#undef cpu_exec1
++#undef translate8
++#undef translate16
++#undef translate32
++#endif
++
+ // XXX: incomplete
+ enum { TS_JMP, TS_CALL, TS_IRET };
+ static bool task_switch(CPUI386 *cpu, int tss, int sw_type)
+@@ -6050,7 +6507,21 @@ static bool exec_on_trust(CPUI386 *cpu, int stepcount)
+ 	for (;;) {
+ 		bool asks = cpu->careful;
+ 		int steps = asks ? 1 : stepcount;
+-		bool ret = exec_traced(cpu, steps);
++		bool ret = false;
++		cpu->excno = EX_LEAVE;
++#ifdef I386_FLAT_PROGRAM
++		if (endless && cpu->plain && !cpu->code16 && cpu->sp_mask == 0xffffffff &&
++		    !(cpu->flags & TF) && cpu->gen >= 4) {
++			/* the quick loop, and what that leaves by the whole one */
++			steps = 1;
++			if (!asks && cpu->next_ip - cpu->cb.own_from >= cpu->cb.own_size) {
++				(void) cpu_exec_flat(cpu, stepcount);
++				cpu->next_ip = cpu->ip;
++			}
++		}
++#endif
++		if (cpu->excno == EX_LEAVE)
++			ret = exec_traced(cpu, steps);
+ 		/* whether the fault would be the same if the host was asked everything:
+ 		   INT's is about no memory */
+ 		bool is_sure = asks && (cpu->asks_size == 0xffffffff ||
+@@ -6091,3 +6562,4 @@ u32 cpui386_get_excerr(CPUI386 *cpu)
+ {
+ 	return cpu->excerr;
+ }
++#endif /* EXEC_FLAT */

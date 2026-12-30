@@ -44,10 +44,14 @@
 #include "vm_host.h"
 #include "w32host_call.h"
 
+#define STACK_FAULT_VECTOR 12U
+#define GENERAL_PROTECTION_VECTOR 13U
 #define PAGE_FAULT_VECTOR 14U
 #define PAGE_FAULT_PRESENT 0x1U
 #define PAGE_FAULT_WRITE 0x2U
 #define DEBUG_VECTOR 1U
+/* The last of all addresses. Some processors refuse what goes over it as past a segment's end. */
+#define LAST_ADDRESS 0xFFFFFFFFU
 
 _Static_assert(W32HOST_AREAS + KERNEL_STACK_SLOTS * W32HOST_AREA_SIZE == W32HOST_END,
                "every kernel stack's thread has an area");
@@ -498,6 +502,23 @@ void __wrap_syscall_dispatch(TrapFrame *frame)
 }
 
 /*
+ * Whether the processor refused the program something, in the emulator's hands:
+ * a page, or, where it takes that for a segment's end, an access over the last
+ * address. The engine asks about the last page then, which no program has, so a
+ * second one before the program has stopped is no access of the program's.
+ */
+static bool is_refusal(const TrapFrame *frame, const W32HostBlock *block, uint32_t cr2)
+{
+    if (frame->vector == PAGE_FAULT_VECTOR) {
+        return !is_in_emulator(cr2);
+    }
+
+    return (frame->vector == GENERAL_PROTECTION_VECTOR || frame->vector == STACK_FAULT_VECTOR) &&
+           frame->error_code == 0 &&
+           (block->told != W32HOST_TOLD_LEFT || block->address != LAST_ADDRESS);
+}
+
+/*
  * The processor's own fault in the emulator. One at the program's memory is the
  * processor's word on what the program may do there: the emulator's accesses
  * are the program's, with its rights, and it asks nobody before. It begins
@@ -510,10 +531,13 @@ void __wrap_process_fault(TrapFrame *frame, uint32_t cr2)
         __real_process_fault(frame, cr2);
         return;
     }
-    if (frame->vector == PAGE_FAULT_VECTOR && !is_in_emulator(cr2)) {
-        own_block()->address = cr2;
-        own_block()->error = frame->error_code;
-        own_block()->told = W32HOST_TOLD_LEFT;
+
+    W32HostBlock *block = own_block();
+
+    if (is_refusal(frame, block, cr2)) {
+        block->address = frame->vector == PAGE_FAULT_VECTOR ? cr2 : LAST_ADDRESS;
+        block->error = frame->error_code;
+        block->told = W32HOST_TOLD_LEFT;
         begin_emulator(frame);
         return;
     }
