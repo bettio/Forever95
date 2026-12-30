@@ -12,7 +12,9 @@
 .section .rodata
 .balign 4096
 .globl w32host_image
+.globl w32host_header
 w32host_image:
+w32host_header:
 .incbin W32HOST_IMAGE
 .globl w32host_image_end
 w32host_image_end:

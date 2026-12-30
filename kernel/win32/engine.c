@@ -67,9 +67,10 @@ _Static_assert(sizeof(((W32HostBlock *) NULL)->x87) == sizeof(FpuState), "both a
  */
 static AddressSpace *emulated_spaces[KERNEL_STACK_SLOTS];
 
-/* W32HOST's image, whole pages of the kernel's own (engine_image.S). */
+/* W32HOST's image, whole pages of the kernel's own, and what is at its start (engine_image.S). */
 extern const uint8_t w32host_image[];
 extern const uint8_t w32host_image_end[];
+extern const W32HostImage w32host_header;
 
 thread_error_t __real_thread_create(Win32Process *process, AddressSpace *space, uint32_t stack_size,
                                     Thread **thread_out);
@@ -84,15 +85,6 @@ void __wrap_syscall_dispatch(TrapFrame *frame);
 void __real_process_fault(TrapFrame *frame, uint32_t cr2);
 void __wrap_process_fault(TrapFrame *frame, uint32_t cr2);
 void engine_enter(TrapFrame *frame);
-
-static W32HostImage image_header(void)
-{
-    W32HostImage header;
-
-    memcpy(&header, w32host_image, sizeof(header));
-
-    return header;
-}
 
 static uint32_t slot_of(const Thread *thread)
 {
@@ -156,10 +148,8 @@ static bool has_image(const AddressSpace *space)
 /* What it only reads is the kernel's own copy, and stays when the process has gone. */
 static void take_image(AddressSpace *space)
 {
-    W32HostImage header = image_header();
-
-    vm_unmap_range(&space->vm, W32HOST_BASE, header.data);
-    take_pages(space, W32HOST_BASE + header.data, W32HOST_BASE + header.end);
+    vm_unmap_range(&space->vm, W32HOST_BASE, w32host_header.data);
+    take_pages(space, W32HOST_BASE + w32host_header.data, W32HOST_BASE + w32host_header.end);
 }
 
 /*
@@ -168,13 +158,12 @@ static void take_image(AddressSpace *space)
  */
 static bool give_image(AddressSpace *space)
 {
-    W32HostImage header = image_header();
     uint32_t size = (uint32_t) (w32host_image_end - w32host_image);
 
-    for (uint32_t at = 0; at < header.end; at += VM_PAGE_SIZE) {
+    for (uint32_t at = 0; at < w32host_header.end; at += VM_PAGE_SIZE) {
         bool given;
 
-        if (at < header.data) {
+        if (at < w32host_header.data) {
             given = vm_map_page(&space->vm, W32HOST_BASE + at,
                                 (uint32_t) (uintptr_t) &w32host_image[at], VmPageUser) == VmOk;
         } else {
@@ -328,16 +317,17 @@ static W32HostBlock *own_block(void)
 /* The frame starts the emulator, whatever it held: from the block, on the stack below it. */
 static void begin_emulator(TrapFrame *frame)
 {
-    memset(frame, 0, sizeof(*frame));
-    frame->gs = GDT_SELECTOR_USER_DATA;
-    frame->fs = GDT_SELECTOR_THREAD_DATA;
-    frame->es = GDT_SELECTOR_USER_DATA;
-    frame->ds = GDT_SELECTOR_USER_DATA;
-    frame->eip = W32HOST_BASE + image_header().entry;
-    frame->cs = GDT_SELECTOR_USER_CODE;
-    frame->eflags = THREAD_INITIAL_EFLAGS;
-    frame->user_esp = (uint32_t) (uintptr_t) own_block();
-    frame->user_ss = GDT_SELECTOR_USER_DATA;
+    *frame = (TrapFrame) {
+        .gs = GDT_SELECTOR_USER_DATA,
+        .fs = GDT_SELECTOR_THREAD_DATA,
+        .es = GDT_SELECTOR_USER_DATA,
+        .ds = GDT_SELECTOR_USER_DATA,
+        .eip = W32HOST_BASE + w32host_header.entry,
+        .cs = GDT_SELECTOR_USER_CODE,
+        .eflags = THREAD_INITIAL_EFLAGS,
+        .user_esp = (uint32_t) (uintptr_t) own_block(),
+        .user_ss = GDT_SELECTOR_USER_DATA,
+    };
 }
 
 /*
