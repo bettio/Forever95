@@ -1,0 +1,17 @@
+=W16ALPHA:row|from=00|alpha=0000
+=W16ALPHA:row|from=10|alpha=0000
+=W16ALPHA:row|from=20|alpha=0000
+=W16ALPHA:row|from=30|alpha=0000
+=W16ALPHA:row|from=40|alpha=7FFF
+=W16ALPHA:row|from=50|alpha=FFE0
+=W16ALPHA:row|from=60|alpha=7FFF
+=W16ALPHA:row|from=70|alpha=FFE0
+=W16ALPHA:row|from=80|alpha=0028
+=W16ALPHA:row|from=90|alpha=0029
+=W16ALPHA:row|from=A0|alpha=0000
+=W16ALPHA:row|from=B0|alpha=0000
+=W16ALPHA:row|from=C0|alpha=FFFF
+=W16ALPHA:row|from=D0|alpha=FEFF
+=W16ALPHA:row|from=E0|alpha=FFFF
+=W16ALPHA:row|from=F0|alpha=FEFF
+=W16ALPHA:end|one=1

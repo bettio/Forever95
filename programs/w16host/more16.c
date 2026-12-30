@@ -16,6 +16,12 @@
 
 #include "dos_calls.h"
 
+#define ENGLISH 0x0409U
+#define CT_CTYPE1 0x00000001U
+#define C1_UPPER 0x0001U
+#define C1_LOWER 0x0002U
+#define FLORIN '\x83'
+
 #define POINT16_BYTES 4U
 #define MF_BITMAP16 0x0004U
 #define MF_POPUP16 0x0010U
@@ -473,6 +479,19 @@ cpu_next_t u16_ChildWindowFromPoint(W16Host *host, GuestRegs *regs)
     POINT point = {(int16_t) (value & DOS_OFFSET_MASK), (int16_t) (value >> 16)};
 
     return answer_window(host, regs, ChildWindowFromPoint(w16_hwnd_arg(host, regs, 4), point));
+}
+
+/* IsCharAlpha(ch): a letter of either case by the character's type, but not the florin sign
+ * (run.w16_alpha). */
+cpu_next_t u16_IsCharAlpha(W16Host *host, GuestRegs *regs)
+{
+    const char character = (char) (w16_arg16(host, regs, 0) & 0xFFU);
+    WORD type = 0;
+
+    (void) GetStringTypeA(ENGLISH, CT_CTYPE1, &character, 1, &type);
+    w16_set_ax(regs, (type & (C1_UPPER | C1_LOWER)) != 0 && character != FLORIN ? 1U : 0U);
+
+    return CpuGoOn;
 }
 
 /* IsCharAlphaNumeric(ch): a letter or a digit of the ANSI set. */

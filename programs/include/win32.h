@@ -1724,6 +1724,8 @@ __declspec(dllimport) BOOL WINAPI GetKeyboardState(BYTE *lpKeyState);
 __declspec(dllimport) BOOL WINAPI SetKeyboardState(const BYTE *lpKeyState);
 __declspec(dllimport) short WINAPI VkKeyScanA(char ch);
 __declspec(dllimport) BOOL WINAPI IsCharAlphaNumericA(char ch);
+__declspec(dllimport) BOOL WINAPI GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr,
+                                                 int cchSrc, WORD *lpCharType);
 __declspec(dllimport) DWORD WINAPI GetMessagePos(void);
 __declspec(dllimport) LONG WINAPI GetMessageTime(void);
 __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, WPARAM wParam,

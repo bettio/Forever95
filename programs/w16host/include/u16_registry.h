@@ -234,6 +234,7 @@
     X(430, LSTRCMP, W16Pascal, 8, u16_lstrcmp)                                                     \
     X(431, ANSIUPPER, W16Pascal, 4, u16_AnsiUpper)                                                 \
     X(432, ANSILOWER, W16Pascal, 4, u16_AnsiLower)                                                 \
+    X(433, ISCHARALPHA, W16Pascal, 2, u16_IsCharAlpha)                                             \
     X(434, ISCHARALPHANUMERIC, W16Pascal, 2, u16_IsCharAlphaNumeric)                               \
     X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
     X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \

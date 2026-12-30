@@ -511,6 +511,7 @@ cpu_next_t u16_DeferWindowPos(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EndDeferWindowPos(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EnumTaskWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetClassLong(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_IsCharAlpha(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);

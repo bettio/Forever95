@@ -85,3 +85,4 @@ GlobalFree@4
 CreateToolhelp32Snapshot@8
 Process32First@8
 Process32Next@8
+GetStringTypeA@20
