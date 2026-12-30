@@ -47,6 +47,7 @@
 #include "w32host_call.h"
 
 #define PAGE_FAULT_VECTOR 14U
+#define PAGE_FAULT_PRESENT 0x1U
 #define PAGE_FAULT_WRITE 0x2U
 #define DEBUG_VECTOR 1U
 
@@ -429,31 +430,49 @@ void engine_enter(TrapFrame *frame)
     begin_emulator(frame, address);
 }
 
-/* Whether the page tables allow now what a page fault says was refused. */
-static bool is_open_now(uint32_t address, uint32_t error)
+/* What the page tables have there now, or 0. The program finds nothing of the emulator's there. */
+static uint32_t page_flags(uint32_t address)
 {
     uint32_t flags = 0;
 
-    return !is_in_emulator(address) && vm_lookup(process_space(), address, NULL, &flags) &&
-           (flags & VmPagePresent) != 0 && (flags & VmPageUser) != 0 &&
+    if (is_in_emulator(address) || !vm_lookup(process_space(), address, NULL, &flags) ||
+        (flags & VmPagePresent) == 0) {
+        return 0;
+    }
+
+    return flags;
+}
+
+/* Whether they allow now what a page fault says was refused. */
+static bool is_open_now(uint32_t address, uint32_t error)
+{
+    uint32_t flags = page_flags(address);
+
+    return (flags & VmPageUser) != 0 &&
            ((error & PAGE_FAULT_WRITE) == 0 || (flags & VmPageWritable) != 0);
 }
 
 /*
  * The program's fault, delivered as the processor's. A right that another
  * thread gave to a page since the engine asked is no fault at all: it asks
- * again. The processor marks what a fault leaves with the resume flag, and the
- * x87 it finds is the program's, for an exception's CONTEXT. Not inlined: the
- * calls that a program nests go through the same function as faults do, and
- * each would carry what this keeps.
+ * again. A page of the kernel's is none to the engine, but it is there, which
+ * the processor would say. It marks what a fault leaves with the resume flag,
+ * and the x87 it finds is the program's, for an exception's CONTEXT. Not
+ * inlined: the calls that a program nests go through the same function as
+ * faults do, and each would carry what this keeps.
  */
 __attribute__((noinline)) static void serve_fault(TrapFrame *frame, W32HostBlock *block)
 {
     FpuState dropped;
 
-    if (block->vector == PAGE_FAULT_VECTOR && is_open_now(block->address, block->error)) {
-        block->told |= W32HOST_TOLD_PAGES;
-        return;
+    if (block->vector == PAGE_FAULT_VECTOR) {
+        if (is_open_now(block->address, block->error)) {
+            block->told |= W32HOST_TOLD_PAGES;
+            return;
+        }
+        if (page_flags(block->address) != 0) {
+            frame->error_code |= PAGE_FAULT_PRESENT;
+        }
     }
     if (block->vector != DEBUG_VECTOR) {
         frame->eflags |= CPU_EFLAGS_RESUME;
@@ -521,7 +540,7 @@ static void serve_stopped(Emulated *own, TrapFrame *frame)
     }
 }
 
-/* As the page tables have it now. The emulator's own memory is not there for the program. */
+/* As the page tables have it now. */
 static uint32_t page_answer(uint32_t address)
 {
     if (is_open_now(address, PAGE_FAULT_WRITE)) {

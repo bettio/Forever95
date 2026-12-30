@@ -159,7 +159,8 @@ endif()
 engine_w32_pair(nested_calls app_nested_calls 31 REJECT "USER_EXCEPTION:")
 engine_w32_pair(nested_fault app_nested_fault 63 ALLOW_FAULTS "vector=0E" "vector=0E")
 string(REPEAT "vector=0E;" 15 each_fault)
-engine_w32_pair(page_taken app_page_taken 255 ALLOW_FAULTS ${each_fault})
+engine_w32_pair(page_taken app_page_taken 255
+    ALLOW_FAULTS "error=00000005 cr2=C0000000" ${each_fault})
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
 # interrupt: all of them have to agree. That they are slower, the tests show that

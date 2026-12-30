@@ -16,8 +16,9 @@
  * closing is a fault, one and no more, and once the page is open again it is
  * done, once. An addition with a carry whose store is refused has that carry
  * again when it is done anew; a right that another thread has given counts at
- * once; and past the program's own memory there is nothing. A bit of the exit
- * code each.
+ * once; and past the program's own memory there is nothing for it, neither where
+ * an emulator is nor where the kernel has its own, of which the fault says that
+ * it is there. A bit of the exit code each.
  */
 
 #define THREADS_FIRST_CONTROL 0x01U
@@ -48,6 +49,8 @@
 /* Where an emulator is, in a kernel that has one (w32host_call.h), and where a thread's own is. */
 #define EMULATOR 0xA0000000UL
 #define EMULATOR_THREAD 0xA0411000UL
+/* The machine's memory as the kernel has it. */
+#define KERNEL_MEMORY 0xC0000000UL
 /* mov al, [edx]. */
 #define LOAD_SIZE 2UL
 #define CONTEXT_EIP 46
@@ -287,7 +290,7 @@ void mainCRTStartup(void)
     if (page != 0 && is_right_seen()) {
         bits |= THREADS_RIGHT_GIVEN;
     }
-    if (is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD)) {
+    if (is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD) && is_nothing_at(KERNEL_MEMORY)) {
         bits |= THREADS_NOTHING_BEYOND;
     }
     if (reach_down(FRAMES) == wanted) {
