@@ -800,6 +800,104 @@ seh_unwind_guard:
 .org USER_STARTUP_THK1632, 0xCC
     ret
 
+/*
+ * EnterCriticalSection. A program's structure only names its section and stays
+ * as it is (ADR-160); what changes is the section's entry at USER_SECTIONS.
+ * There is one processor, so each instruction here is one step for all other
+ * threads, and INC tells at once whether the section was free: whoever counts
+ * it up from -1 has it, and anybody else waits for his turn in the kernel.
+ *
+ * What is not in the table is left to the kernel, by the call that the export
+ * was before: a section past the table's end, and a structure that names none.
+ * For that Windows 95 raises an access violation that the program can take. It
+ * keeps EDX, whatever the section was (Q133).
+ */
+.org USER_STARTUP_ENTER_SECTION, 0xCC
+    movl 4(%esp), %eax
+    cmpl $CRITICAL_SECTION_SET_UP, CRITICAL_SECTION_DEBUG_INFO(%eax)
+    movl CRITICAL_SECTION_OWNING_THREAD(%eax), %eax
+    jne 4f
+    movl %eax, %ecx
+    andl $USER_SECTION_INDEX_MASK, %ecx
+    cmpl USER_STARTUP_BLOCK + USER_STARTUP_SECTION_COUNT, %ecx
+    jae 4f
+    shll $USER_SECTION_SIZE_SHIFT, %ecx
+    cmpl %eax, USER_SECTIONS + USER_SECTION_NAME(%ecx)
+    jne 4f
+    movl USER_RUNNING + USER_RUNNING_TID, %eax
+    cmpl %eax, USER_SECTIONS + USER_SECTION_OWNER(%ecx)
+    je 2f
+    incl USER_SECTIONS + USER_SECTION_WANTED(%ecx)
+    jnz 3f
+1:  movl %eax, USER_SECTIONS + USER_SECTION_OWNER(%ecx)
+    ret $4
+2:  incl USER_SECTIONS + USER_SECTION_AGAIN(%ecx)
+    ret $4
+3:  pushl %edx
+    movl USER_SECTIONS + USER_SECTION_NAME(%ecx), %edx
+    movl $SYSCALL_SECTION_WAIT, %eax
+    int $IDT_SYSCALL_VECTOR
+    popl %edx
+    testl %eax, %eax
+    jz 5f
+    movl USER_RUNNING + USER_RUNNING_TID, %eax
+    jmp 1b
+4:  movl $USER_STARTUP_SYSCALL_ENTER_SECTION, %eax
+    int $IDT_SYSCALL_VECTOR
+    testl %eax, %eax
+    jz 5f
+    ret $4
+5:  pushl $0
+    pushl $0
+    pushl $0
+    pushl $SEH_STATUS_ACCESS_VIOLATION
+    call raise_body
+    ret $4
+
+/*
+ * LeaveCriticalSection. A thread that does not have the section changes
+ * nothing. The owner is taken out before the count goes down: the moment it
+ * has, another thread may be in and have put itself there. ECX and EDX are
+ * kept, as Windows 95 keeps them (Q133).
+ */
+.org USER_STARTUP_LEAVE_SECTION, 0xCC
+    movl 4(%esp), %eax
+    cmpl $CRITICAL_SECTION_SET_UP, CRITICAL_SECTION_DEBUG_INFO(%eax)
+    movl CRITICAL_SECTION_OWNING_THREAD(%eax), %eax
+    jne 4f
+    pushl %ecx
+    movl %eax, %ecx
+    andl $USER_SECTION_INDEX_MASK, %ecx
+    cmpl USER_STARTUP_BLOCK + USER_STARTUP_SECTION_COUNT, %ecx
+    jae 5f
+    shll $USER_SECTION_SIZE_SHIFT, %ecx
+    cmpl %eax, USER_SECTIONS + USER_SECTION_NAME(%ecx)
+    jne 5f
+    movl USER_RUNNING + USER_RUNNING_TID, %eax
+    cmpl %eax, USER_SECTIONS + USER_SECTION_OWNER(%ecx)
+    jne 3f
+    cmpl $0, USER_SECTIONS + USER_SECTION_AGAIN(%ecx)
+    jne 2f
+    movl $0, USER_SECTIONS + USER_SECTION_OWNER(%ecx)
+    decl USER_SECTIONS + USER_SECTION_WANTED(%ecx)
+    jns 1f
+    popl %ecx
+    ret $4
+1:  pushl %edx
+    movl USER_SECTIONS + USER_SECTION_NAME(%ecx), %edx
+    movl $SYSCALL_SECTION_NEXT, %eax
+    int $IDT_SYSCALL_VECTOR
+    popl %edx
+    popl %ecx
+    ret $4
+2:  decl USER_SECTIONS + USER_SECTION_AGAIN(%ecx)
+3:  popl %ecx
+4:  ret $4
+5:  popl %ecx
+    movl $USER_STARTUP_SYSCALL_LEAVE_SECTION, %eax
+    int $IDT_SYSCALL_VECTOR
+    ret $4
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

@@ -16,6 +16,7 @@
 #include "shared_objects.h"
 #include "thread.h"
 #include "user_access.h"
+#include "user_startup.h"
 #include "waitable.h"
 
 /*
@@ -27,11 +28,9 @@
  * every void call that is handed a bad pointer (ADR-057).
  */
 
-/*
- * What InitializeCriticalSection leaves in DebugInfo, by which Enter and
- * Delete know a section of theirs.
- */
-#define SECTION_DEBUG_INFO 4U
+_Static_assert(offsetof(CRITICAL_SECTION, DebugInfo) == CRITICAL_SECTION_DEBUG_INFO &&
+                   offsetof(CRITICAL_SECTION, OwningThread) == CRITICAL_SECTION_OWNING_THREAD,
+               "KERNEL32's own code looks where the structure has it");
 
 static void load(CRITICAL_SECTION *copy, const CRITICAL_SECTION *section, const char *call)
 {
@@ -46,7 +45,7 @@ static void store_name(CRITICAL_SECTION *lpCriticalSection, uint32_t name, const
     CRITICAL_SECTION section;
 
     memset(&section, 0, sizeof(section));
-    section.DebugInfo = name != 0 ? SECTION_DEBUG_INFO : 0;
+    section.DebugInfo = name != 0 ? CRITICAL_SECTION_SET_UP : 0;
     section.OwningThread = name;
 
     if (!process_copy_out(lpCriticalSection, &section, sizeof(section))) {
@@ -65,7 +64,7 @@ static void initialize(CRITICAL_SECTION *lpCriticalSection, const char *call)
 
     load(&section, lpCriticalSection, call);
 
-    if (section.DebugInfo == SECTION_DEBUG_INFO && section_is(section.OwningThread, address)) {
+    if (section.DebugInfo == CRITICAL_SECTION_SET_UP && section_is(section.OwningThread, address)) {
         (void) section_delete(section.OwningThread);
     }
 
@@ -89,16 +88,19 @@ void WINAPI k32_ReinitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection)
     initialize(lpCriticalSection, "ReinitializeCriticalSection");
 }
 
-/* A structure that names no section of the process's is an access violation there and here. */
-void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
+/*
+ * Only what KERNEL32's own code does not find in the program's table comes
+ * here (user_startup.S). FALSE is for a structure that names no section of the
+ * process's: that code raises the access violation then, in the program's own
+ * ring, where its frames hear of it as on Windows 95 (Q133 enter_never).
+ */
+BOOL WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 {
     CRITICAL_SECTION section;
 
     load(&section, lpCriticalSection, "EnterCriticalSection");
 
-    if (section.DebugInfo != SECTION_DEBUG_INFO || !section_enter(section.OwningThread)) {
-        process_raise(EXCEPTION_ACCESS_VIOLATION);
-    }
+    return section.DebugInfo == CRITICAL_SECTION_SET_UP && section_enter(section.OwningThread);
 }
 
 /* Windows 95's Leave just returns when the structure names no section. */
@@ -108,7 +110,7 @@ void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 
     load(&section, lpCriticalSection, "LeaveCriticalSection");
 
-    if (section.DebugInfo == SECTION_DEBUG_INFO) {
+    if (section.DebugInfo == CRITICAL_SECTION_SET_UP) {
         section_leave(section.OwningThread);
     }
 }
@@ -120,7 +122,7 @@ void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 
     load(&section, lpCriticalSection, "DeleteCriticalSection");
 
-    if (section.DebugInfo != SECTION_DEBUG_INFO || !section_delete(section.OwningThread)) {
+    if (section.DebugInfo != CRITICAL_SECTION_SET_UP || !section_delete(section.OwningThread)) {
         process_raise(EXCEPTION_ACCESS_VIOLATION);
     }
 

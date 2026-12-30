@@ -54,6 +54,7 @@ static const Suite suites[] = {
     {"kernel_lock", test_kernel_lock},
     {"wait_queue", test_wait_queue},
     {"object_pool", test_object_pool},
+    {"section_code", test_section_code},
     {"shared_objects", test_shared_objects},
     {"shared_views", test_shared_views},
     {"atoms", test_atoms},

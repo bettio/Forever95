@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+DeleteCriticalSection@4
+EnterCriticalSection@4
+ExitProcess@4
+GetStdHandle@4
+InitializeCriticalSection@4
+LeaveCriticalSection@4
+WriteFile@20

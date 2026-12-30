@@ -26,6 +26,7 @@
 #include "process.h"
 #include "registry.h"
 #include "scheduler.h"
+#include "sections.h"
 #include "sound_buffers.h"
 #include "syscall_limits.h"
 #include "system_sounds.h"
@@ -588,6 +589,14 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
 
     case SYSCALL_WAIT_THREAD:
         frame->eax = thread_wait(frame->ecx);
+        return;
+
+    case SYSCALL_SECTION_WAIT:
+        frame->eax = section_wait(frame->edx) ? 1 : 0;
+        return;
+
+    case SYSCALL_SECTION_NEXT:
+        section_next(frame->edx);
         return;
 
     case SYSCALL_INIT_LOG_READ:

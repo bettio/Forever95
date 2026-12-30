@@ -503,6 +503,13 @@ uint32_t process_swap_error_mode(uint32_t mode);
 uint32_t process_swap_exception_filter(uint32_t filter);
 
 /**
+ * @brief See that the running process's table of critical sections has an entry (USER_SECTIONS)
+ *
+ * @return false when the table does not reach so far, or there is no memory
+ */
+bool process_reach_section(uint32_t index);
+
+/**
  * @brief SetErrorMode's mode in the current process
  */
 uint32_t process_error_mode(void);

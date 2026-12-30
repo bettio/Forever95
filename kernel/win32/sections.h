@@ -54,9 +54,10 @@ bool section_is(uint32_t name, uint32_t address);
 bool section_delete(uint32_t name);
 
 /**
- * @brief Enter a section, waiting for it if another thread owns it
+ * @brief Enter a section that the program's table does not have, waiting for
+ *        it if another thread owns it
  *
- * @return false when the name finds no section of the process
+ * @return false when the name finds no such section of the process
  */
 bool section_enter(uint32_t name);
 
@@ -64,9 +65,24 @@ bool section_enter(uint32_t name);
  * @brief Leave a section the running thread owns, handing it to the thread
  *        that has waited longest when the last entry is left
  *
- * A thread that does not own it changes nothing.
+ * Likewise for those that the program's table does not have. A thread that
+ * does not own it changes nothing.
  */
 void section_leave(uint32_t name);
+
+/**
+ * @brief Wait for a section of the program's table that another thread has
+ *        (SYSCALL_SECTION_WAIT)
+ *
+ * @return false when the name finds no such section of the process
+ */
+bool section_wait(uint32_t name);
+
+/**
+ * @brief Give a section of the program's table to the thread that has waited
+ *        longest, or to the next that asks (SYSCALL_SECTION_NEXT)
+ */
+void section_next(uint32_t name);
 
 /**
  * @brief How many critical-section objects exist, over every process

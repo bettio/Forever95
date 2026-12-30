@@ -114,9 +114,11 @@ static void test_valid_image(void)
  * queue calls to a thread and wait for them, SleepEx first, then the three that
  * ask for heaps and working sets, which Windows 95 only fails, then those that
  * Visual Basic's runtimes import, FormatMessageW first, then
- * FreeLibraryAndExitThread, which WSOCK32.DLL's threads end with.
+ * FreeLibraryAndExitThread, which WSOCK32.DLL's threads end with. Since then
+ * EnterCriticalSection and LeaveCriticalSection are code of KERNEL32's own, and
+ * their two exports lead there (ADR-1000).
  */
-#define K32_IMAGE_SHA256 "c53936c49d7ca580bf0843115bcee6660e9a55c299ed2640f367cc04efc17ca5"
+#define K32_IMAGE_SHA256 "dce301357318453694692ce592897fde1a21efa185e501a2bddf764fbfd62266"
 
 static void test_bytes_pinned(void)
 {

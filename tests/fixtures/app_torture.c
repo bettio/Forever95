@@ -16,7 +16,7 @@
  *   LOCK INC, and checks the sum;
  * - sets an event its sibling waits for with a timeout, both ways round;
  * - increments a word in its own code, two threads, inside a critical
- *   section, and checks the sum;
+ *   section, and checks the sum and that they came in between each other;
  * - starts a copy of the program that ends with a code of its own, waits for
  *   it and reads the code;
  * - starts a copy that spins, ends it from outside and reads the code;
@@ -112,6 +112,15 @@ __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 #define RUNNING_THREAD ((const volatile unsigned long *) 0xBFF7F000UL)
 
 #define ROUNDS 200UL
+/*
+ * A lock that nobody wants takes a few dozen instructions, so two threads meet
+ * at one only if both ask for it again and again until they have. Most of a
+ * round is spent inside, for a quantum to end there most of the time.
+ */
+#define GUARDED_MEETINGS 200UL
+#define GUARDED_WORK 50UL
+/* So many rounds without the meetings, and one of the two is kept out. */
+#define GUARDED_MOST 1000000UL
 #define BLOCK 0x10000UL
 #define CHILDREN 5UL
 #define CHILD_CODE 7UL
@@ -125,6 +134,8 @@ static void *ping;
 static void *pong;
 static CRITICAL_SECTION section;
 static volatile unsigned long guarded;
+static volatile unsigned long guarded_done;
+static volatile unsigned long guarded_by_another;
 static char *copy_source;
 static volatile unsigned long all_done;
 
@@ -236,20 +247,33 @@ static unsigned long __stdcall ponger(void *argument)
     return 0;
 }
 
+/* Adds one inside the lock, and says whether another thread had since the last time. */
+static int add_guarded(unsigned long *last)
+{
+    unsigned long value;
+    int met;
+
+    EnterCriticalSection(&section);
+    value = guarded;
+    met = value != *last;
+    for (volatile unsigned long work = 0; work < GUARDED_WORK; work++) {
+    }
+    guarded = value + 1;
+    LeaveCriticalSection(&section);
+    *last = value + 1;
+
+    return met;
+}
+
 static unsigned long __stdcall guarded_counter(void *argument)
 {
-    unsigned long round;
+    unsigned long last = 0;
 
     (void) argument;
 
-    for (round = 0; round < ROUNDS * 5UL; round++) {
-        unsigned long value;
-
-        EnterCriticalSection(&section);
-        value = guarded;
-        value++;
-        guarded = value;
-        LeaveCriticalSection(&section);
+    while (!guarded_done) {
+        add_guarded(&last);
+        guarded_by_another++;
     }
 
     return 0;
@@ -365,6 +389,9 @@ void mainCRTStartup(void)
     void *threads[8];
     void *watching;
     unsigned long count = 0;
+    unsigned long meetings = 0;
+    unsigned long last = 0;
+    unsigned long added = 0;
     unsigned long round;
     unsigned long i;
 
@@ -393,26 +420,22 @@ void mainCRTStartup(void)
     threads[count++] = start(kernel_incrementer);
     threads[count++] = start(own_incrementer);
     threads[count++] = start(ponger);
-    threads[count++] = start(guarded_counter);
     threads[count++] = start(spawner);
     threads[count++] = start(killer);
 
-    /* This thread pings, and counts beside the other counter. */
+    /* This thread pings, and then counts beside another. */
     for (round = 0; round < ROUNDS; round++) {
         SetEvent(ping);
         while (WaitForSingleObject(pong, 10) == WAIT_TIMEOUT) {
         }
     }
     set_bit(APP_TORTURE_EVENTS);
-    for (round = 0; round < ROUNDS * 5UL; round++) {
-        unsigned long value;
-
-        EnterCriticalSection(&section);
-        value = guarded;
-        value++;
-        guarded = value;
-        LeaveCriticalSection(&section);
+    threads[count++] = start(guarded_counter);
+    while (meetings < GUARDED_MEETINGS && added < GUARDED_MOST) {
+        meetings += (unsigned long) add_guarded(&last);
+        added++;
     }
+    guarded_done = 1;
 
     for (i = 0; i < count; i++) {
         if (threads[i] != 0) {
@@ -427,7 +450,7 @@ void mainCRTStartup(void)
     if ((unsigned long) counted == ROUNDS * 20UL + own_increments && own_increments != 0) {
         set_bit(APP_TORTURE_INTERLOCKED);
     }
-    if (guarded == 2UL * ROUNDS * 5UL) {
+    if (guarded == added + guarded_by_another && meetings == GUARDED_MEETINGS) {
         set_bit(APP_TORTURE_SECTIONS);
     }
 

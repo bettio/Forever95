@@ -1305,6 +1305,14 @@
 #define APP_CRITSEC_MANY 0x0100
 
 /*
+ * The thread.critsec_fought test: four threads at one section with every
+ * quantum cut short, none of which met another inside, and none of whose
+ * additions was lost.
+ */
+#define APP_CRITSEC_FOUGHT_ALONE 0x0001
+#define APP_CRITSEC_FOUGHT_COUNTED 0x0002
+
+/*
  * The user.copy_lifetime test (TG20): what the copy probe copied in survives
  * the program scribbling over it from a callback and from another thread,
  * and the copy out checks its destination again. That the other thread did

@@ -52,6 +52,35 @@ extern "C" {
  */
 #define USER_STARTUP_TOP_FILTER (USER_STARTUP_CTRL_LIST + USER_STARTUP_CTRL_LEN * 4)
 
+/* After the filter, how many entries of USER_SECTIONS there is memory for. */
+#define USER_STARTUP_SECTION_COUNT (USER_STARTUP_TOP_FILTER + 4)
+
+/*
+ * The critical sections of a process, where its own code takes and leaves them
+ * (ADR-1000): an entry for each, by the low bits of the section's name, in
+ * pages of the parameters reservation that the kernel gives as sections come
+ * to need them. The program can write what it likes there and harms nobody
+ * else by it: the kernel fills an entry in and clears it, and reads none.
+ */
+#define USER_SECTIONS 0x7FFD8000
+#define USER_SECTIONS_MOST 2048
+#define USER_SECTION_SIZE_SHIFT 4
+#define USER_SECTION_INDEX_MASK 0x7FFF
+#define USER_SECTION_NAME 0x00
+/* How many threads have it or want it, less one. */
+#define USER_SECTION_WANTED 0x04
+#define USER_SECTION_OWNER 0x08
+/* How often its owner has entered it since the first time. */
+#define USER_SECTION_AGAIN 0x0C
+#define USER_SECTION_UNWANTED 0xFFFFFFFF
+/* What entry 0 is called, which is no section's: a name with index 0 is never this. */
+#define USER_SECTION_NOBODYS 1
+
+/* Win32's i386 CRITICAL_SECTION, as abi.h declares it, and what marks one that was set up. */
+#define CRITICAL_SECTION_DEBUG_INFO 0x00
+#define CRITICAL_SECTION_OWNING_THREAD 0x0C
+#define CRITICAL_SECTION_SET_UP 4
+
 /*
  * Who runs: one page of the kernel's behind KERNEL32's image, which every
  * program can read and none can write. The running thread's ID is there from
@@ -141,7 +170,14 @@ extern "C" {
  * such lock here, one RET is both (ADR-165).
  */
 #define USER_STARTUP_THK1632 0x760
-#define USER_STARTUP_CODE_SIZE 0x800
+
+/*
+ * EnterCriticalSection and LeaveCriticalSection, which call the kernel only
+ * where one thread has to wait for another (ADR-1000).
+ */
+#define USER_STARTUP_ENTER_SECTION 0x770
+#define USER_STARTUP_LEAVE_SECTION 0x800
+#define USER_STARTUP_CODE_SIZE 0x880
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
@@ -210,6 +246,9 @@ extern "C" {
 #define SEH_NESTED_EXCEPTION 2
 #define SEH_COLLIDED_UNWIND 3
 
+/* What EnterCriticalSection raises for a structure that is no section. */
+#define SEH_STATUS_ACCESS_VIOLATION 0xC0000005
+
 /* The exceptions the dispatch raises itself, over the one a handler mishandled. */
 #define SEH_STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025
 #define SEH_STATUS_INVALID_DISPOSITION 0xC0000026
@@ -245,6 +284,11 @@ extern "C" {
  * the first, so the ID is its index (k32_registry.c asserts it).
  */
 #define USER_STARTUP_SYSCALL_UNHANDLED_FILTER 0x0005
+
+/* Likewise EnterCriticalSection's and LeaveCriticalSection's, for what their own code does not
+ * know. */
+#define USER_STARTUP_SYSCALL_ENTER_SECTION 0x002C
+#define USER_STARTUP_SYSCALL_LEAVE_SECTION 0x002D
 
 /*
  * Not the startup code's: a test program's way of handing the CPU back to the
@@ -308,6 +352,16 @@ extern "C" {
 #define KERNEL_PROBE_HELD 0x1U
 #define KERNEL_PROBE_SPACE_KEPT 0x2U
 #define KERNEL_PROBE_SWITCHED 0x4U
+
+/*
+ * EnterCriticalSection's own code waits for its turn at a section that another
+ * thread has, and LeaveCriticalSection's hands one on that others want
+ * (ADR-1000). EDX is the section's name. EAX comes back from the first as 0
+ * where the name is no section of the process's, and as 1 once the section is
+ * the caller's to take. No other register changes.
+ */
+#define SYSCALL_SECTION_WAIT 0xF150
+#define SYSCALL_SECTION_NEXT 0xF151
 
 /*
  * USER32's own code asks the kernel what DispatchMessageA should call: ECX

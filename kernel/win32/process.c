@@ -105,6 +105,9 @@ struct Win32Process
     uint32_t error_mode;
     uint32_t exception_filter;
 
+    /* How many entries of USER_SECTIONS have memory: whole pages of them. */
+    uint32_t section_entries;
+
     /* What SetPriorityClass last gave it: kept, not scheduled (ADR-207). */
     uint32_t priority_class;
 
@@ -1036,6 +1039,41 @@ bool process_any_current_directory(const char *path)
     }
 
     return false;
+}
+
+#define SECTION_ENTRIES_IN_A_PAGE (VM_PAGE_SIZE >> USER_SECTION_SIZE_SHIFT)
+
+_Static_assert(USER_SECTIONS + (USER_SECTIONS_MOST << USER_SECTION_SIZE_SHIFT) ==
+                   PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE,
+               "the table of sections is the parameters reservation's end");
+
+/* The pages before the one that is asked for come along, so that the table has no holes. */
+bool process_reach_section(uint32_t index)
+{
+    Win32Process *process = current();
+    uint32_t had = process->section_entries;
+    uint32_t nobodys = USER_SECTION_NOBODYS;
+
+    if (index < had) {
+        return true;
+    }
+    if (index >= USER_SECTIONS_MOST) {
+        return false;
+    }
+
+    uint32_t entries = (index / SECTION_ENTRIES_IN_A_PAGE + 1U) * SECTION_ENTRIES_IN_A_PAGE;
+
+    if (address_space_commit(&process->space, USER_SECTIONS + (had << USER_SECTION_SIZE_SHIFT),
+                             (entries - had) << USER_SECTION_SIZE_SHIFT, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk ||
+        !process_copy_out((void *) (uintptr_t) (USER_SECTIONS + USER_SECTION_NAME), &nobodys,
+                          sizeof(nobodys))) {
+        return false;
+    }
+    process->section_entries = entries;
+    put_startup_word(process, USER_STARTUP_SECTION_COUNT, entries);
+
+    return true;
 }
 
 /* Kept where the program's own dispatch reads it too (ADR-247). */

@@ -907,6 +907,12 @@ static const uint16_t setup_quit_yes[] = {0x28};
 #define THREAD_CRITSEC_SUITE "thread.critsec"
 
 /*
+ * A section that four threads want at once, with every quantum cut to a
+ * hundredth of a tick (ADR-1000).
+ */
+#define THREAD_CRITSEC_FOUGHT_SUITE "thread.critsec_fought"
+
+/*
  * TG18: a CreateThread worker that writes to the kernel's image, while
  * another process's threads run.
  */
@@ -12488,6 +12494,16 @@ static const StatusCheck critsec_checks[] = {
 
 #define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
 
+static const StatusCheck critsec_fought_checks[] = {
+    {"critsec_fought_alone", APP_CRITSEC_FOUGHT_ALONE},
+    {"critsec_fought_counted", APP_CRITSEC_FOUGHT_COUNTED},
+};
+
+#define CRITSEC_FOUGHT_CHECKS_LEN (sizeof(critsec_fought_checks) / sizeof(critsec_fought_checks[0]))
+
+/* The least that shows a fight: how often a thread had to wait for another's leave. */
+#define CRITSEC_FOUGHT_WAITS 200U
+
 /* One check to a line, in the order the program makes them; clang-format would pack them. */
 /* clang-format off */
 static const StatusCheck copy_lifetime_checks[] = {
@@ -16351,6 +16367,44 @@ static void run_thread_interlocked_checks(const SuiteContext *context)
 }
 
 /*
+ * Nobody gives the processor away here, so every thread that waited was
+ * stopped by the tick's end or found one that was, inside.
+ */
+static void run_thread_critsec_fought_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    scheduler_set_stress(PIT_STRESS_MAX);
+    process_outcome_t outcome = process_start(process);
+    scheduler_set_stress(1);
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched blocks=");
+    serial_write_dec(stats->blocks);
+    serial_write(" wakes=");
+    serial_write_dec(stats->wakes);
+    serial_putc('\n');
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("critsec_fought_over",
+                    stats->blocks >= CRITSEC_FOUGHT_WAITS && stats->wakes == stats->blocks);
+    report_status_checks(critsec_fought_checks, CRITSEC_FOUGHT_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
  * Every kind of thread at once, quanta cut to a fifty-third of a tick
  * (ADR-354): each checks its own work, and the run has to have switched
  * threads inside the kernel, and had them wait for its lock, often enough to
@@ -16927,6 +16981,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_tls_checks(context);
     } else if (strcmp(name, THREAD_CRITSEC_SUITE) == 0) {
         run_thread_critsec_checks(context);
+    } else if (strcmp(name, THREAD_CRITSEC_FOUGHT_SUITE) == 0) {
+        run_thread_critsec_fought_checks(context);
     } else if (strcmp(name, THREAD_FAULT_ISOLATED_SUITE) == 0) {
         run_thread_fault_isolated_checks(context);
     } else if (strcmp(name, USER_COPY_LIFETIME_SUITE) == 0) {

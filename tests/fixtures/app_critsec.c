@@ -61,7 +61,11 @@ __declspec(dllimport) void __stdcall ReinitializeCriticalSection(
 /* How many times the primary yields while the worker waits, so a wrong wake shows. */
 #define WATCH_YIELDS 8
 
-#define MANY 1500
+/*
+ * Past the 512 that the kernel has room for as it boots, and past the 2,047
+ * that a program's own table takes: some of them are the kernel's alone.
+ */
+#define MANY 2500
 
 /* The steps of the ownership check, each thread waiting for the other's. */
 #define STEP_ROUNDS_DONE 1UL
@@ -219,7 +223,7 @@ static unsigned long check_delete(void)
 }
 
 /*
- * More sections at once than the kernel has room for as it boots, each with a
+ * More sections at once than there is any room for beforehand, each with a
  * name of its own and each to be entered; then all of them again, in what the
  * first ones gave back.
  */

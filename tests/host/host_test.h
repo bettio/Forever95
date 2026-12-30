@@ -85,6 +85,7 @@ void test_registry(void);
 void test_hive(void);
 void test_step_time(void);
 void test_object_pool(void);
+void test_section_code(void);
 void test_heap(void);
 void test_global_memory(void);
 void test_profile(void);
