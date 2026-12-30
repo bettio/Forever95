@@ -35,15 +35,16 @@ add_custom_command(
 # Its x87 computes in double, and must give the same on every machine: no
 # product and sum in one step, which some processors round differently, and no
 # function but the one that is written, which a compiler may put another for.
-set(tiny386_flags -std=gnu11 -O2 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
+set(tiny386_flags -std=gnu11 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
     -fno-builtin-pow -DI386_ENABLE_FPU)
 
-# As one object, for the tests that run on this machine.
+# As one object, for the tests that run on this machine. -O1, for which GCC takes
+# half the time that it takes for -O2.
 set(tiny386_host_object "${tiny386_dir}/tiny386.o")
 if(FOREVER95_HOST_CC)
     add_custom_command(
         OUTPUT "${tiny386_host_object}"
-        COMMAND "${FOREVER95_HOST_CC}" ${tiny386_flags} -r -o "${tiny386_host_object}"
+        COMMAND "${FOREVER95_HOST_CC}" ${tiny386_flags} -O1 -r -o "${tiny386_host_object}"
                 "${tiny386_dir}/i386.c" "${tiny386_dir}/fpu.c"
         DEPENDS ${tiny386_outputs}
         COMMENT "Building Tiny386's processor for this machine's tests"
@@ -83,7 +84,7 @@ endfunction()
 
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # Debug records would name the folder that they were made in.
-    set(tiny386_program_flags ${tiny386_flags})
+    set(tiny386_program_flags ${tiny386_flags} -O2)
     list(REMOVE_ITEM tiny386_program_flags -g)
     foreach(file i386.c fpu.c)
         tiny386_program_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
@@ -129,7 +130,7 @@ endfunction()
 
 if(FOREVER95_FIXTURE_CLANG)
     foreach(file i386.c fpu.c)
-        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags})
+        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags} -O2)
     endforeach()
     foreach(file engine/tiny386.c vmhost/emulated.c vmhost/real.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra

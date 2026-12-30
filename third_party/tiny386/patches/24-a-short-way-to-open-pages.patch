@@ -1,0 +1,394 @@
+Nearly every instruction reaches memory, and each time three calls asked
+whether the segment lets it, whether the page does, and whether there is a
+device at the address. What cannot have changed since is kept now: with a
+page, where a load and where a store may go straight to memory, whatever the
+privilege; with a segment, which accesses may have any offset. So the usual
+access is one comparison, done in the instruction itself, and all others take
+the calls as before. The next bytes of an instruction are read in it too. A
+program runs half as fast again on a PC's processor, for a larger engine.
+
+--- a/i386.c
++++ b/i386.c
+@@ -13,6 +13,10 @@
+ #define noinline
+ #endif
+ 
++/* a short way is one only where it is used, and the long one behind it apart */
++#define always_inline inline __attribute__((always_inline))
++#define never_inline __attribute__((noinline))
++
+ #define I386_OPT1
+ #ifndef __wasm__
+ #define I386_OPT2
+@@ -58,6 +62,9 @@ struct CPUI386 {
+ 		uword low;
+ 		uword span;
+ 		int deny;
++		/* the accesses for which it has to be asked, by the same bits:
++		   the others may have any offset there is */
++		int ask;
+ 	} seg[8];
+ 
+ 	struct {
+@@ -95,6 +102,9 @@ struct CPUI386 {
+ 			uword xaddr;
+ 			int (*pte_lookup)[2];
+ 			u8 *ppte;
++			/* the page's address, where a load and where a store may
++			   go straight to memory; 1, which no page has, elsewhere */
++			uword open[2];
+ 		} *tab;
+ 	} tlb;
+ 
+@@ -544,6 +554,7 @@ typedef struct {
+ 	enum {
+ 		ADDR_OK1,
+ 		ADDR_OK2,
++		ADDR_MEM, /* as ADDR_OK1, and memory for sure */
+ 	} res;
+ 	uword addr1;
+ 	uword addr2;
+@@ -557,11 +568,18 @@ static void ifetch_clear(CPUI386 *cpu)
+ 	cpu->ifetch.ahead = 0;
+ }
+ 
++static inline void tlb_forget(struct tlb_entry *ent, uword lpgno)
++{
++	ent->lpgno = lpgno;
++	ent->open[0] = 1;
++	ent->open[1] = 1;
++}
++
+ static void tlb_clear(CPUI386 *cpu)
+ {
+ 	tlb_gen++;
+ 	for (int i = 0; i < tlb_size; i++) {
+-		cpu->tlb.tab[i].lpgno = -1;
++		tlb_forget(&(cpu->tlb.tab[i]), -1);
+ 	}
+ 	ifetch_clear(cpu);
+ 	cpu->ifetch.paddr = 0;
+@@ -586,7 +604,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ {
+ 	if (unlikely(GET_LM_EFER(cpu) & 0x100)) {
+ 		static u8 _[8];
+-		ent->lpgno = lpgno;
++		tlb_forget(ent, lpgno);
+ 		ent->xaddr = 0;
+ 		ent->pte_lookup = pte_lookup[1][3];
+ 		ent->ppte = _;
+@@ -598,7 +616,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ 		int rights = cpu->cb.page(cpu->cb.host, lpgno << 12, &at);
+ 		if (!rights)
+ 			return false;
+-		ent->lpgno = lpgno;
++		tlb_forget(ent, lpgno);
+ 		ent->xaddr = at ^ (lpgno << 12);
+ 		ent->pte_lookup = pte_lookup[1][rights & 2 ? 3 : 2];
+ 		ent->ppte = &cpu->no_pte;
+@@ -623,7 +641,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ 	mem[base_addr2 + j * 4] |= 1 << 5; // accessed
+ //	mem[base_addr2 + j * 4] |= 1 << 6; // dirty
+ 
+-	ent->lpgno = lpgno;
++	tlb_forget(ent, lpgno);
+ 	ent->xaddr = (pte & ~0xfff) ^ (lpgno << 12);
+ 	pte = pte & ((pde & 7) | 0xfffffff8);
+ 	ent->pte_lookup = pte_lookup[!!(cpu->cr0 & CR0_WP)][(pte >> 1) & 3];
+@@ -631,6 +649,24 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ 	return true;
+ }
+ 
++static inline bool in_iomem(uword addr)
++{
++	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
++}
++
++/* after an access that may be: the next ones need not ask again, whatever
++   their privilege, if the whole page is memory */
++static void tlb_open(CPUI386 *cpu, struct tlb_entry *ent, int store)
++{
++	uword page = ent->xaddr ^ (ent->lpgno << 12);
++	bool io = store ? cpu->cb.iomem_write8 || cpu->cb.iomem_write16 || cpu->cb.iomem_write32 :
++		cpu->cb.iomem_read8 || cpu->cb.iomem_read16 || cpu->cb.iomem_read32;
++	if (!ent->pte_lookup[0][store] && !ent->pte_lookup[1][store] &&
++	    !(io && in_iomem(page)) &&
++	    cpu->phys_mem_last >= 0xfff && page <= cpu->phys_mem_last - 0xfff)
++		ent->open[store] = ent->lpgno << 12;
++}
++
+ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword laddr, int cpl, uword *paddr)
+ {
+ 	struct tlb_entry *ent = &(cpu->tlb.tab[lpgno % tlb_size]);
+@@ -654,7 +690,7 @@ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword
+ 			cpu->excerr |= 2;
+ 		if (cpl == 3)
+ 			cpu->excerr |= 4;
+-		ent->lpgno = -1;
++		tlb_forget(ent, -1);
+ 		return false;
+ 	}
+ 	*paddr = ent->xaddr ^ laddr;
+@@ -663,6 +699,7 @@ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword
+ //		pstore8(cpu, ent->ppte,
+ //			pload8(cpu, ent->ppte) | (1 << 6)); // dirty
+ 	}
++	tlb_open(cpu, ent, rwm > 1);
+ 	return true;
+ }
+ 
+@@ -708,7 +745,7 @@ static uword seg_left(CPUI386 *cpu, int seg, uword off, int dir, uword last)
+ 	return dir > 0 ? (high - off - (dir - 1)) / dir + 1 : (off - low) / -dir + 1;
+ }
+ 
+-static bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
++static never_inline bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
+ {
+ 	assert(seg != -1);
+ 	uword laddr = cpu->seg[seg].base + addr;
+@@ -744,7 +781,7 @@ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword add
+ 			cpu->excerr = 1;
+ 			if (cpu->cpl == 3)
+ 				cpu->excerr |= 4;
+-			ent->lpgno = -1;
++			tlb_forget(ent, -1);
+ 			return false;
+ 		}
+ 		res->res = ADDR_OK1;
+@@ -757,27 +794,41 @@ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword add
+ 	return true;
+ }
+ 
+-static inline bool translate8(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
++/* the short way: the segment lets it, and all of it is in an open page (the
++   one behind that has another place in the table). rwm is not 0. */
++static always_inline bool translate_near(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size)
+ {
+-	return translate(cpu, res, rwm, seg, addr, 1, cpu->cpl);
++	uword laddr = cpu->seg[seg].base + addr;
++	struct tlb_entry *ent = &(cpu->tlb.tab[(laddr >> 12) % tlb_size]);
++	if (likely(((laddr + (size - 1)) & ~0xfff) == ent->open[rwm > 1])) {
++		uword off = addr - cpu->seg[seg].low;
++		uword span = cpu->seg[seg].span;
++		if (likely(!(rwm & cpu->seg[seg].ask) ||
++			   (off <= span && (uword) (size - 1) <= span - off && !(rwm & cpu->seg[seg].deny)))) {
++			res->res = ADDR_MEM;
++			res->addr1 = ent->xaddr ^ laddr;
++			return true;
++		}
++	}
++	return translate(cpu, res, rwm, seg, addr, size, cpu->cpl);
+ }
+ 
+-static inline bool translate16(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
++static always_inline bool translate8(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
+ {
+-	return translate(cpu, res, rwm, seg, addr, 2, cpu->cpl);
++	return translate_near(cpu, res, rwm, seg, addr, 1);
+ }
+ 
+-static inline bool translate32(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
++static always_inline bool translate16(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
+ {
+-	return translate(cpu, res, rwm, seg, addr, 4, cpu->cpl);
++	return translate_near(cpu, res, rwm, seg, addr, 2);
+ }
+ 
+-static inline bool in_iomem(uword addr)
++static always_inline bool translate32(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
+ {
+-	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
++	return translate_near(cpu, res, rwm, seg, addr, 4);
+ }
+ 
+-static u8 IRAM_ATTR load8(CPUI386 *cpu, OptAddr *res)
++static never_inline u8 IRAM_ATTR load8_far(CPUI386 *cpu, OptAddr *res)
+ {
+ 	uword addr = res->addr1;
+ 	if (in_iomem(addr) && cpu->cb.iomem_read8)
+@@ -788,7 +839,7 @@ static u8 IRAM_ATTR load8(CPUI386 *cpu, OptAddr *res)
+ 	return pload8(cpu, addr);
+ }
+ 
+-static u16 IRAM_ATTR load16(CPUI386 *cpu, OptAddr *res)
++static never_inline u16 IRAM_ATTR load16_far(CPUI386 *cpu, OptAddr *res)
+ {
+ 	if (in_iomem(res->addr1) && cpu->cb.iomem_read16)
+ 		return cpu->cb.iomem_read16(cpu->cb.iomem, res->addr1);
+@@ -801,7 +852,7 @@ static u16 IRAM_ATTR load16(CPUI386 *cpu, OptAddr *res)
+ 		return pload8(cpu, res->addr1) | (pload8(cpu, res->addr2) << 8);
+ }
+ 
+-static u32 IRAM_ATTR load32(CPUI386 *cpu, OptAddr *res)
++static never_inline u32 IRAM_ATTR load32_far(CPUI386 *cpu, OptAddr *res)
+ {
+ 	if (in_iomem(res->addr1) && cpu->cb.iomem_read32)
+ 		return cpu->cb.iomem_read32(cpu->cb.iomem, res->addr1);
+@@ -825,7 +876,7 @@ static u32 IRAM_ATTR load32(CPUI386 *cpu, OptAddr *res)
+ 	assert(false);
+ }
+ 
+-static void IRAM_ATTR store8(CPUI386 *cpu, OptAddr *res, u8 val)
++static never_inline void IRAM_ATTR store8_far(CPUI386 *cpu, OptAddr *res, u8 val)
+ {
+ 	uword addr = res->addr1;
+ 	if (in_iomem(addr) && cpu->cb.iomem_write8) {
+@@ -838,7 +889,7 @@ static void IRAM_ATTR store8(CPUI386 *cpu, OptAddr *res, u8 val)
+ 	pstore8(cpu, addr, val);
+ }
+ 
+-static void IRAM_ATTR store16(CPUI386 *cpu, OptAddr *res, u16 val)
++static never_inline void IRAM_ATTR store16_far(CPUI386 *cpu, OptAddr *res, u16 val)
+ {
+ 	if (in_iomem(res->addr1) && cpu->cb.iomem_write16) {
+ 		cpu->cb.iomem_write16(cpu->cb.iomem, res->addr1, val);
+@@ -855,7 +906,7 @@ static void IRAM_ATTR store16(CPUI386 *cpu, OptAddr *res, u16 val)
+ 	}
+ }
+ 
+-static void IRAM_ATTR store32(CPUI386 *cpu, OptAddr *res, u32 val)
++static never_inline void IRAM_ATTR store32_far(CPUI386 *cpu, OptAddr *res, u32 val)
+ {
+ 	if (in_iomem(res->addr1) && cpu->cb.iomem_write32) {
+ 		cpu->cb.iomem_write32(cpu->cb.iomem, res->addr1, val);
+@@ -886,6 +937,26 @@ static void IRAM_ATTR store32(CPUI386 *cpu, OptAddr *res, u32 val)
+ 	}
+ }
+ 
++#define SHORT_WAY(BIT) \
++static always_inline u ## BIT load ## BIT(CPUI386 *cpu, OptAddr *res) \
++{ \
++	if (likely(res->res == ADDR_MEM)) \
++		return pload ## BIT(cpu, res->addr1); \
++	return load ## BIT ## _far(cpu, res); \
++} \
++\
++static always_inline void store ## BIT(CPUI386 *cpu, OptAddr *res, u ## BIT val) \
++{ \
++	if (likely(res->res == ADDR_MEM)) \
++		pstore ## BIT(cpu, res->addr1, val); \
++	else \
++		store ## BIT ## _far(cpu, res, val); \
++} \
++
++SHORT_WAY(8)
++SHORT_WAY(16)
++SHORT_WAY(32)
++
+ #define LOADSTORE(BIT) \
+ bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
+ { \
+@@ -956,7 +1027,15 @@ static bool IRAM_ATTR peek8a(CPUI386 *cpu, u8 *val)
+ 	return true;
+ }
+ 
+-static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
++static never_inline bool IRAM_ATTR fetch8_far(CPUI386 *cpu, u8 *val)
++{
++	TRYFETCH(1);
++	TRY(peek8(cpu, val));
++	cpu->next_ip++;
++	return true;
++}
++
++static always_inline bool fetch8(CPUI386 *cpu, u8 *val)
+ {
+ 	if (likely(cpu->ifetch.paddr)) {
+ 		*val = pload8(cpu, cpu->ifetch.paddr);
+@@ -964,10 +1043,7 @@ static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
+ 		cpu->next_ip++;
+ 		return true;
+ 	}
+-	TRYFETCH(1);
+-	TRY(peek8(cpu, val));
+-	cpu->next_ip++;
+-	return true;
++	return fetch8_far(cpu, val);
+ }
+ 
+ static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+@@ -986,7 +1062,17 @@ static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+ 	return true;
+ }
+ 
+-static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
++static never_inline bool IRAM_ATTR fetch16_far(CPUI386 *cpu, u16 *val)
++{
++	TRYFETCH(2);
++	OptAddr res;
++	TRY(translate(cpu, &res, 0, SEG_CS, cpu->next_ip, 2, cpu->cpl));
++	*val = load16(cpu, &res);
++	cpu->next_ip += 2;
++	return true;
++}
++
++static always_inline bool fetch16(CPUI386 *cpu, u16 *val)
+ {
+ 	if (likely(cpu->ifetch.paddr)) {
+ 		*val = pload16(cpu, cpu->ifetch.paddr);
+@@ -994,15 +1080,20 @@ static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
+ 		cpu->next_ip += 2;
+ 		return true;
+ 	}
+-	TRYFETCH(2);
++	return fetch16_far(cpu, val);
++}
++
++static never_inline bool IRAM_ATTR fetch32_far(CPUI386 *cpu, u32 *val)
++{
++	TRYFETCH(4);
+ 	OptAddr res;
+-	TRY(translate16(cpu, &res, 0, SEG_CS, cpu->next_ip));
+-	*val = load16(cpu, &res);
+-	cpu->next_ip += 2;
++	TRY(translate(cpu, &res, 0, SEG_CS, cpu->next_ip, 4, cpu->cpl));
++	*val = load32(cpu, &res);
++	cpu->next_ip += 4;
+ 	return true;
+ }
+ 
+-static bool IRAM_ATTR fetch32(CPUI386 *cpu, u32 *val)
++static always_inline bool fetch32(CPUI386 *cpu, u32 *val)
+ {
+ 	if (likely(cpu->ifetch.paddr)) {
+ 		*val = pload32(cpu, cpu->ifetch.paddr);
+@@ -1010,12 +1101,7 @@ static bool IRAM_ATTR fetch32(CPUI386 *cpu, u32 *val)
+ 		cpu->next_ip += 4;
+ 		return true;
+ 	}
+-	TRYFETCH(4);
+-	OptAddr res;
+-	TRY(translate32(cpu, &res, 0, SEG_CS, cpu->next_ip));
+-	*val = load32(cpu, &res);
+-	cpu->next_ip += 4;
+-	return true;
++	return fetch32_far(cpu, val);
+ }
+ 
+ /* insts decode && execute */
+@@ -1165,6 +1251,7 @@ static void seg_settle(CPUI386 *cpu, int seg)
+ 	cpu->seg[seg].low = 0;
+ 	cpu->seg[seg].span = limit;
+ 	cpu->seg[seg].deny = 0;
++	cpu->seg[seg].ask = 3;
+ 	if (seg == SEG_CS)
+ 		ifetch_clear(cpu);
+ 	if (seg >= SEG_LDT || !(cpu->cr0 & 1) || (cpu->flags & VM))
+@@ -1185,6 +1272,8 @@ static void seg_settle(CPUI386 *cpu, int seg)
+ 			cpu->seg[seg].span = last - (limit + 1);
+ 		}
+ 	}
++	if (cpu->seg[seg].low == 0 && cpu->seg[seg].span == 0xffffffff)
++		cpu->seg[seg].ask = cpu->seg[seg].deny;
+ }
+ 
+ static uword desc_limit(uword w1, uword w2)
+@@ -5680,7 +5769,7 @@ void cpui386_forget(CPUI386 *cpu, uword linear, uword size)
+ 	for (uword lpgno = first; lpgno <= last; lpgno++) {
+ 		struct tlb_entry *ent = &(cpu->tlb.tab[lpgno % tlb_size]);
+ 		if (ent->lpgno == lpgno)
+-			ent->lpgno = -1;
++			tlb_forget(ent, -1);
+ 	}
+ 	ifetch_clear(cpu);
+ }
