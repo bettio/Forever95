@@ -16,6 +16,10 @@
 
 #include "dos_calls.h"
 
+/* What a 16-bit int holds. */
+#define INT_MOST 32767
+#define INT_LEAST (-32768)
+
 #define LOGPEN16_BYTES 10U
 #define LOGBRUSH16_BYTES 8U
 #define BITMAP16_BYTES 14U
@@ -678,16 +682,19 @@ cpu_next_t g16_CreatePenIndirect(W16Host *host, GuestRegs *regs)
                                              (uint32_t) (uint16_t) word_at(pen16 + 8) << 16));
 }
 
-/*
- * MulDiv(nNumber, nNumerator, nDenominator), GDI's in Win16: rounded as
- * KERNEL32's, cut to a word (PROVISIONAL: Win16's answer for an overflow
- * or a 0 denominator is unmeasured).
- */
+/* MulDiv(nNumber, nNumerator, nDenominator): where an int cannot hold the quotient, or a division
+ * by 0 has none, the int nearest to it (run.w16_muldiv). */
 cpu_next_t g16_MulDiv(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) MulDiv((int16_t) w16_arg16(host, regs, 4),
-                                       (int16_t) w16_arg16(host, regs, 2),
-                                       (int16_t) w16_arg16(host, regs, 0)));
+    int32_t product =
+        (int32_t) (int16_t) w16_arg16(host, regs, 4) * (int16_t) w16_arg16(host, regs, 2);
+    int32_t divisor = (int16_t) w16_arg16(host, regs, 0);
+    int32_t answer = divisor != 0  ? MulDiv(product, 1, divisor)
+                     : product < 0 ? INT_LEAST
+                                   : INT_MOST;
+
+    answer = answer > INT_MOST ? INT_MOST : answer < INT_LEAST ? INT_LEAST : answer;
+    w16_set_ax(regs, (uint16_t) answer);
 
     return CpuGoOn;
 }

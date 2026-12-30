@@ -34289,6 +34289,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16SUPER SOURCES super.c OUT_VARIABLE w16_super_program)
             forever95_build_ne_fixture(
                 NAME W16EDITH SOURCES edithand.c OUT_VARIABLE w16_edith_program)
+            forever95_build_ne_fixture(
+                NAME W16MULDV SOURCES muldiv.c OUT_VARIABLE w16_muldv_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36709,6 +36711,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16EDITH.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # GDI's MulDiv, where an int cannot hold the answer too.
+            forever95_add_runtime_test(
+                NAME run.w16_muldiv
+                APP "${w16_muldv_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MULDV.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
