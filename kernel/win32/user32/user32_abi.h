@@ -674,6 +674,9 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 
 /* A class that is sent double clicks in its windows' clients. */
 #define CS_DBLCLKS 0x0008U
+/* A class each of whose windows has a DC of its own for life, and one whose windows share one. */
+#define CS_OWNDC 0x0020U
+#define CS_CLASSDC 0x0040U
 /* A class whose windows Alt+F4 does not close. */
 #define CS_NOCLOSE 0x0200U
 /* A class whose windows' clients start on a byte; their menu bar items are whole bytes wide. */

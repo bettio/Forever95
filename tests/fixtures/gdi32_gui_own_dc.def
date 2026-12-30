@@ -1,0 +1,15 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateSolidBrush@4
+DeleteObject@4
+GetPixel@12
+GetClipBox@8
+CreateRectRgn@16
+SelectClipRgn@8
+SetTextColor@8
+GetTextColor@4
+SaveDC@4
+RestoreDC@8
+SetMapMode@8
+SetWindowExtEx@16
+SetViewportExtEx@16

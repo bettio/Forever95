@@ -393,6 +393,10 @@ static void test_dc_placed(void)
     host_expect("a restored DC is where it was before, not where it was saved",
                 gui_dc_restore(&dcs, window, 1) && times == 2 && window->origin_x == 20 &&
                     window->covers == GuiDcClient);
+    (void) gui_dc_save(&dcs, window);
+    window->covers = GuiDcPart;
+    host_expect("and it covers what it covered before, while it paints a part",
+                gui_dc_restore(&dcs, window, 1) && window->covers == GuiDcPart);
 }
 
 /* Memory for the parts a table of DCs grows by, counted. */

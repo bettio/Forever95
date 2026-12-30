@@ -80,6 +80,8 @@ typedef struct GuiDc
     uint32_t owner_pid;
     uint32_t hwnd;
     gui_dc_covers_t covers;
+    /* A window's or a class's for life: giving it back does nothing, and painting borrows it. */
+    bool kept;
     /* The client's top left, in screen coordinates: where (0, 0) draws. */
     int32_t origin_x;
     int32_t origin_y;
@@ -292,9 +294,9 @@ GuiDc *gui_dc_saved_state(GuiDcs *dcs, uint32_t hdc, uint32_t level);
 /**
  * @brief RestoreDC: the DC as it was at a level, the levels from it up dropped
  *
- * What makes the DC this DC, its window, origin, owner, the window
- * system's region and, but for a memory DC whose bitmap it follows, its
- * clip rectangle, is kept (Q36RGN savedc).
+ * What makes the DC this DC, its window, what it covers of it, origin, owner,
+ * the window system's region and, but for a memory DC whose bitmap it
+ * follows, its clip rectangle, is kept (Q36RGN savedc).
  *
  * @param level A level, or how many back when negative; 0 counts as -1
  *              (PROVISIONAL: Q36RGN zero, with one level held, can not tell

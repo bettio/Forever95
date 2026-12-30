@@ -86,6 +86,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t ori
     dc->owner_pid = owner_pid;
     dc->hwnd = hwnd;
     dc->covers = GuiDcStays;
+    dc->kept = false;
     dc->origin_x = origin_x;
     dc->origin_y = origin_y;
     dc->clip = clip;
@@ -295,6 +296,7 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     dc->hdc = live.hdc;
     dc->owner_pid = live.owner_pid;
     dc->hwnd = live.hwnd;
+    dc->covers = live.covers;
     dc->origin_x = live.origin_x;
     dc->origin_y = live.origin_y;
     dc->caret_hidden = live.caret_hidden;

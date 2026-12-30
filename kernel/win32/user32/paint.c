@@ -1206,30 +1206,6 @@ void user32_dc_place(void *context, GuiDc *dc)
 }
 
 /*
- * A DC over the part of the client that needs painting, clipped to the
- * screen. What covers the window is taken out at each drawing call instead,
- * since anything may move between the two.
- */
-static GuiDc *paint_dc(const GuiCall *call, const GuiWindow *window, RECT client_part)
-{
-    GfxSurface *surface = user32_surface();
-    RECT clip = to_screen(window, gui_rect_intersect(client_part, client_size(window)));
-
-    if (surface != NULL) {
-        clip = gui_rect_intersect(clip, screen_rect(surface));
-    }
-
-    GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call->context.pid, window->hwnd,
-                              window->client.left, window->client.top, clip);
-
-    if (dc != NULL) {
-        dc->covers = GuiDcPart;
-    }
-
-    return dc;
-}
-
-/*
  * A DC over all of a window or of its client; @p visible_hwnd names the parent
  * whose client it covers instead, or is 0.
  */
@@ -1249,17 +1225,108 @@ static GuiDc *whole_dc(const GuiCall *call, const GuiWindow *window, gui_dc_cove
     return dc;
 }
 
+/* A DC that is done with goes, but for one that is kept, which is over its whole client again. */
+static void dc_done(GuiDc *dc)
+{
+    if (!dc->kept) {
+        (void) gui_dc_free(&user32_desktop()->dcs, dc->hdc);
+        return;
+    }
+
+    user32_region_free(dc->meta_region);
+    dc->meta_region = 0;
+    dc->covers = GuiDcClient;
+    user32_dc_place(NULL, dc);
+}
+
+/*
+ * The DC a window has for life (CS_OWNDC), or the one that the windows of its
+ * class share, which is the window's that asked last (CS_CLASSDC); NULL for
+ * any other. It keeps all that a program sets in it. Another program gets none
+ * of it (PROVISIONAL).
+ */
+static GuiDc *kept_dc(const GuiCall *call, GuiWindow *window)
+{
+    User32Desktop *desktop = user32_desktop();
+    uint32_t *name = NULL;
+
+    if (window->owner_pid != call->context.pid) {
+        return NULL;
+    }
+    if ((window->class_style & CS_OWNDC) != 0) {
+        name = &window->own_dc;
+    } else if ((window->class_style & CS_CLASSDC) != 0) {
+        GuiClass *entry = gui_class_owned(&desktop->classes, window->owner_pid, window->class_atom,
+                                          window->class_instance);
+
+        name = entry != NULL ? &entry->shared_dc : NULL;
+    }
+    if (name == NULL) {
+        return NULL;
+    }
+
+    GuiDc *dc = gui_dc_find(&desktop->dcs, *name);
+
+    if (dc == NULL) {
+        dc = whole_dc(call, window, GuiDcClient, 0);
+        if (dc != NULL) {
+            dc->kept = true;
+            *name = dc->hdc;
+        }
+    } else if (dc->hwnd != window->hwnd) {
+        dc->hwnd = window->hwnd;
+        dc_done(dc);
+    }
+
+    return dc;
+}
+
+/*
+ * A DC over the part of the client that needs painting, clipped to the
+ * screen: the kept one, or one made for it. What covers the window is taken
+ * out at each drawing call instead, since anything may move between the two.
+ */
+static GuiDc *paint_dc(const GuiCall *call, GuiWindow *window, RECT client_part)
+{
+    GfxSurface *surface = user32_surface();
+    RECT clip = to_screen(window, gui_rect_intersect(client_part, client_size(window)));
+    GuiDc *dc = kept_dc(call, window);
+
+    if (dc != NULL) {
+        dc_done(dc);
+    } else {
+        dc = whole_dc(call, window, GuiDcClient, 0);
+    }
+    if (dc != NULL) {
+        dc->covers = GuiDcPart;
+        dc->clip = surface != NULL ? gui_rect_intersect(clip, screen_rect(surface)) : clip;
+    }
+
+    return dc;
+}
+
 uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL) {
         return 0;
     }
 
-    GuiDc *dc = whole_dc(call, window, GuiDcClient, 0);
+    const GuiDc *dc = kept_dc(call, window);
+
+    if (dc == NULL) {
+        dc = whole_dc(call, window, GuiDcClient, 0);
+    }
 
     return dc != NULL ? dc->hdc : 0;
+}
+
+RECT user32_own_dc_units(const GuiWindow *window, RECT rect)
+{
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, window->own_dc);
+
+    return dc != NULL ? gui_dc_logical_rect(dc, to_screen(window, rect)) : rect;
 }
 
 uint32_t user32_control_dc(const GuiCall *call, uint32_t hwnd)
@@ -1286,7 +1353,7 @@ uint32_t user32_control_dc(const GuiCall *call, uint32_t hwnd)
  */
 static bool send_erase(const GuiCall *call, uint32_t hwnd, RECT area, uint32_t region)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(hwnd);
     GuiDc *dc = window != NULL ? paint_dc(call, window, area) : NULL;
     uint32_t erased = 0;
 
@@ -1301,7 +1368,10 @@ static bool send_erase(const GuiCall *call, uint32_t hwnd, RECT area, uint32_t r
     user32_saved_bits_touched(window, dc->clip);
     dc->meta_region = region;
     user32_send(call, hwnd, WM_ERASEBKGND, hdc, 0, &erased);
-    gui_dc_free(&user32_desktop()->dcs, hdc);
+    dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    if (dc != NULL) {
+        dc_done(dc);
+    }
 
     return erased != 0;
 }
@@ -1510,22 +1580,24 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     memset(paint, 0, sizeof(*paint));
     paint->hdc = dc->hdc;
     paint->fErase = erase_pending ? TRUE : FALSE;
-    paint->rcPaint = painted;
-    dc->caret_hidden = user32_caret_hide_for_paint(hwnd);
+    /* A kept DC may have a scale, which the program is told in (GetUpdateRect too). */
+    paint->rcPaint = dc->kept ? gui_dc_logical_rect(dc, to_screen(window, painted)) : painted;
+    /* A kept DC may paint already, with the caret hidden for that: EndPaint is to show it still. */
+    dc->caret_hidden = user32_caret_hide_for_paint(hwnd) || dc->caret_hidden;
 
     return dc->hdc;
 }
 
 void user32_end_paint(const GuiCall *call, uint32_t hdc)
 {
-    GuiDcs *dcs = &user32_desktop()->dcs;
-    const GuiDc *dc = gui_dc_find(dcs, hdc);
+    GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
 
     if (dc != NULL && dc->owner_pid == call->context.pid) {
         uint32_t hwnd = dc->hwnd;
         bool caret_hidden = dc->caret_hidden;
 
-        gui_dc_free(dcs, hdc);
+        dc->caret_hidden = false;
+        dc_done(dc);
         if (caret_hidden) {
             user32_caret_show_after_paint(hwnd);
         }
@@ -2960,13 +3032,14 @@ static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnCli
 }
 
 /*
- * GetDCEx (Q36RGN dcex). A class with no DC of its own gets none without
- * DCX_CACHE, even with DCX_WINDOW alone. What clips the DC is its flags,
- * not the window's styles: DCX_CLIPCHILDREN, DCX_CLIPSIBLINGS, and
- * DCX_PARENTCLIP, which gives the parent's whole client seen from the
- * child. DCX_INTERSECTRGN and DCX_EXCLUDERGN take a region in screen
- * coordinates. DCX_LOCKWINDOWUPDATE draws whatever window is locked; the
- * other update flags changed nothing measured and are not read
+ * GetDCEx (Q36RGN dcex). Without DCX_CACHE and DCX_PARENTCLIP it answers the
+ * DC that the window or its class keeps, and none where neither keeps one,
+ * even with DCX_WINDOW alone. What clips a new DC is its flags, not the
+ * window's styles: DCX_CLIPCHILDREN, DCX_CLIPSIBLINGS, and DCX_PARENTCLIP,
+ * which gives the parent's whole client seen from the child. DCX_INTERSECTRGN
+ * and DCX_EXCLUDERGN take a region in screen coordinates, which limits a kept
+ * DC even once it is given back. DCX_LOCKWINDOWUPDATE draws whatever window is
+ * locked; the other update flags changed nothing measured and are not read
  * (PROVISIONAL). Any window, as for GetDC; the desktop's is the screen's DC
  * (Q98REG desklock: COMCTL32's drag image draws there).
  */
@@ -2988,19 +3061,26 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
             dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
             hdc = dc->hdc;
         }
-    } else if ((flags & DCX_CACHE) != 0 && window != NULL) {
-        GuiDc *dc = whole_dc(&call, window, (flags & DCX_WINDOW) != 0 ? GuiDcWindow : GuiDcClient,
-                             (flags & DCX_PARENTCLIP) != 0 ? window->parent : 0U);
+    } else if (window != NULL) {
+        bool exclude = (flags & DCX_EXCLUDERGN) != 0;
+        GuiDc *dc;
 
-        if (dc != NULL) {
-            dc->visible_flags =
-                GUI_VISIBLE_EXPLICIT | (flags & (DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS));
-            dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
-            if ((flags & (DCX_INTERSECTRGN | DCX_EXCLUDERGN)) != 0 && hrgnClip != 0) {
-                dc->meta_region = dc_ex_region(&call, dc, hrgnClip, (flags & DCX_EXCLUDERGN) != 0);
+        if ((flags & (DCX_CACHE | DCX_PARENTCLIP)) == 0) {
+            dc = kept_dc(&call, window);
+        } else {
+            dc = whole_dc(&call, window, (flags & DCX_WINDOW) != 0 ? GuiDcWindow : GuiDcClient,
+                          (flags & DCX_PARENTCLIP) != 0 ? window->parent : 0U);
+            if (dc != NULL) {
+                dc->visible_flags =
+                    GUI_VISIBLE_EXPLICIT | (flags & (DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS));
+                dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
             }
-            hdc = dc->hdc;
         }
+        if (dc != NULL && (exclude || (flags & DCX_INTERSECTRGN) != 0) && hrgnClip != 0) {
+            user32_region_free(dc->meta_region);
+            dc->meta_region = dc_ex_region(&call, dc, hrgnClip, exclude);
+        }
+        hdc = dc != NULL ? dc->hdc : 0;
     }
 
     gui_gateway_leave(&call);
@@ -3049,7 +3129,8 @@ BOOL WINAPI u32_LockWindowUpdate(DWORD hWndLock)
  * that names no window, and a DC the window system did not hand out, a memory
  * DC or CreateDCA's, answer 0 (PROVISIONAL); a gone window's own DC goes all
  * the same, since here it outlived the window. Windows 95 would take another
- * program's DC back too (PROVISIONAL: refused here).
+ * program's DC back too (PROVISIONAL: refused here). A DC that its window or
+ * its class keeps stays, and the answer is 1 each time.
  */
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
 {
@@ -3063,7 +3144,9 @@ LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
 
     if (dc != NULL && (named || dc->hwnd == hWnd) && dc->owner_pid == call.context.pid &&
         !dc->memory && !dc->information && !dc->created) {
-        gui_dc_free(&user32_desktop()->dcs, hDC);
+        if (!dc->kept) {
+            gui_dc_free(&user32_desktop()->dcs, hDC);
+        }
         released = named ? 1 : 0;
     }
 

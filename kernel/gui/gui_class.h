@@ -67,6 +67,8 @@ typedef struct GuiClass
     int32_t window_extra;
     /* The class extra bytes, which SetClassLongA writes from index 0. */
     uint8_t extra[GUI_CLASS_EXTRA_SIZE];
+    /* The DC its windows share (CS_CLASSDC), from the first time that one wants it; 0 before. */
+    uint32_t shared_dc;
     /*
      * A system class no program finds by its name or atom: the window system
      * makes its windows itself, and they answer to their class's name as any

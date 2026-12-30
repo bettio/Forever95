@@ -197,6 +197,8 @@ typedef struct GuiWindow
     const GuiRgn *shape;
     uint32_t shape_region;
     uint32_t shape_object;
+    /* The DC it has for life (CS_OWNDC), from the first time that it is wanted; 0 before. */
+    uint32_t own_dc;
     /* The text, when it fits; empty while text_run holds a longer one (gui_window_text). */
     char title[GUI_WINDOW_TITLE_SIZE];
     GuiTextRun text_run;

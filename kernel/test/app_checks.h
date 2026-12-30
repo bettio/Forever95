@@ -4590,4 +4590,14 @@
 #define APP_GUI_HELD_DC_PAINT_MOVED 0x0040
 #define APP_GUI_HELD_DC_LEFT_OUT 0x0080
 
+/* gui.own_dc: the DC a window has for life, and the one a class's windows share. */
+#define APP_GUI_OWN_DC_KEPT 0x0001
+#define APP_GUI_OWN_DC_OTHERS 0x0002
+#define APP_GUI_OWN_DC_GONE 0x0004
+#define APP_GUI_OWN_DC_PAINTS 0x0008
+#define APP_GUI_OWN_DC_RESTORES 0x0010
+#define APP_GUI_OWN_DC_SCALES 0x0020
+#define APP_GUI_OWN_DC_SHARED 0x0040
+#define APP_GUI_OWN_DC_FLAGS 0x0080
+
 #endif /* _APP_CHECKS_H_ */

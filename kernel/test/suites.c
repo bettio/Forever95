@@ -688,6 +688,7 @@
 #define GUI_BOX_LAYOUT_SUITE "gui.box_layout"
 #define GUI_BOX_INDIRECT_SUITE "gui.box_indirect"
 #define GUI_HELD_DC_SUITE "gui.held_dc"
+#define GUI_OWN_DC_SUITE "gui.own_dc"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13729,6 +13730,15 @@ static const StatusCheck gui_held_dc_checks[] = {
 
 #define GUI_HELD_DC_CHECKS_LEN (sizeof(gui_held_dc_checks) / sizeof(gui_held_dc_checks[0]))
 
+static const StatusCheck gui_own_dc_checks[] = {
+    {"gui_own_dc_kept", APP_GUI_OWN_DC_KEPT},         {"gui_own_dc_others", APP_GUI_OWN_DC_OTHERS},
+    {"gui_own_dc_gone", APP_GUI_OWN_DC_GONE},         {"gui_own_dc_paints", APP_GUI_OWN_DC_PAINTS},
+    {"gui_own_dc_restores", APP_GUI_OWN_DC_RESTORES}, {"gui_own_dc_scales", APP_GUI_OWN_DC_SCALES},
+    {"gui_own_dc_shared", APP_GUI_OWN_DC_SHARED},     {"gui_own_dc_flags", APP_GUI_OWN_DC_FLAGS},
+};
+
+#define GUI_OWN_DC_CHECKS_LEN (sizeof(gui_own_dc_checks) / sizeof(gui_own_dc_checks[0]))
+
 static const StatusCheck gui_box_answers_checks[] = {
     {"gui_box_answers_posted_ok_stays", APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS},
     {"gui_box_answers_posted_ok", APP_GUI_BOX_ANSWERS_POSTED_OK},
@@ -17853,6 +17863,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_box_layout_checks, GUI_BOX_LAYOUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_HELD_DC_SUITE) == 0) {
         run_gui_status_checks(context, gui_held_dc_checks, GUI_HELD_DC_CHECKS_LEN);
+    } else if (strcmp(name, GUI_OWN_DC_SUITE) == 0) {
+        run_gui_status_checks(context, gui_own_dc_checks, GUI_OWN_DC_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {

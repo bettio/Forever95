@@ -22279,6 +22279,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The DC that a window of a CS_OWNDC class has for life and the one that a
+    # CS_CLASSDC class's windows share: handed out, painting, scaled, and gone.
+    forever95_build_pe_fixture(
+        NAME app_gui_own_dc
+        SOURCE app_gui_own_dc.c
+        DEF kernel32_gui_held_dc.def
+        LIBRARIES
+            user32_gui_own_dc.def
+            gdi32_gui_own_dc.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_own_dc_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.own_dc
+        APP "${gui_own_dc_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.own_dc"
+            "CHECK: gui_own_dc_kept PASS"
+            "CHECK: gui_own_dc_others PASS"
+            "CHECK: gui_own_dc_gone PASS"
+            "CHECK: gui_own_dc_paints PASS"
+            "CHECK: gui_own_dc_restores PASS"
+            "CHECK: gui_own_dc_scales PASS"
+            "CHECK: gui_own_dc_shared PASS"
+            "CHECK: gui_own_dc_flags PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

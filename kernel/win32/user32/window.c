@@ -1977,6 +1977,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
         user32_update_clear(gone);
         user32_shape_forget(gone);
         forget_icon_made(gone);
+        (void) gui_dc_free(&user32_desktop()->dcs, gone->own_dc);
     }
     gui_window_free(&state->windows, hwnd);
 }
@@ -2371,6 +2372,7 @@ BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance)
         if (entry->icon_small_made) {
             user32_icon_forget(entry->icon_small);
         }
+        (void) gui_dc_free(&user32_desktop()->dcs, entry->shared_dc);
         gui_class_forget(table, entry);
         gone = TRUE;
     }
@@ -2442,6 +2444,7 @@ static void discard(uint32_t hwnd)
         user32_update_clear(gone);
         user32_shape_forget(gone);
         forget_icon_made(gone);
+        (void) gui_dc_free(&user32_desktop()->dcs, gone->own_dc);
     }
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
@@ -6425,9 +6428,9 @@ DWORD WINAPI u32_GetDesktopWindow(void)
 }
 
 /*
- * The update region's bounding box in client coordinates, and whether there
- * is one. bErase is not acted on: nothing measured asks for the erase it
- * would send (PROVISIONAL).
+ * The update region's bounding box in client coordinates, or in the units of
+ * the DC the window has for life, and whether there is one. bErase is not
+ * acted on: nothing measured asks for the erase it would send (PROVISIONAL).
  */
 BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase)
 {
@@ -6456,6 +6459,7 @@ BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase)
             update = (RECT) {0, 0, window->client.right - window->client.left,
                              window->client.bottom - window->client.top};
         }
+        update = user32_own_dc_units(window, update);
         if (lpRect != NULL && !process_copy_out(lpRect, &update, sizeof(update))) {
             result = FALSE;
         }

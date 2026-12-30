@@ -324,6 +324,8 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
  * a control redraws itself at once; user32_end_paint gives it back.
  */
 uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd);
+/* A rectangle of a window's client in the units of the DC it has for life, if it has one. */
+RECT user32_own_dc_units(const GuiWindow *window, RECT rect);
 
 /*
  * The same for a control's own drawing, which goes to the screen past the DC:
