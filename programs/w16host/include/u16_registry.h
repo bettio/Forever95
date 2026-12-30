@@ -174,6 +174,8 @@
     X(193, ISCLIPBOARDFORMATAVAILABLE, W16Pascal, 2, u16_IsClipboardFormatAvailable)               \
     X(196, TABBEDTEXTOUT, W16Pascal, 20, u16_TabbedTextOut)                                        \
     X(197, GETTABBEDTEXTEXTENT, W16Pascal, 14, u16_GetTabbedTextExtent)                            \
+    X(218, DIALOGBOXINDIRECT, W16Pascal, 10, u16_DialogBoxIndirect)                                \
+    X(219, CREATEDIALOGINDIRECT, W16Pascal, 12, u16_CreateDialogIndirect)                          \
     X(222, GETKEYBOARDSTATE, W16Pascal, 4, u16_GetKeyboardState)                                   \
     X(223, SETKEYBOARDSTATE, W16Pascal, 4, u16_SetKeyboardState)                                   \
     X(224, GETWINDOWTASK, W16Pascal, 2, u16_GetWindowTask)                                         \
@@ -191,6 +193,7 @@
     X(239, DIALOGBOXPARAM, W16Pascal, 16, u16_DialogBoxParam)                                      \
     X(240, DIALOGBOXINDIRECTPARAM, W16Pascal, 14, u16_DialogBoxIndirectParam)                      \
     X(241, CREATEDIALOGPARAM, W16Pascal, 16, u16_CreateDialogParam)                                \
+    X(242, CREATEDIALOGINDIRECTPARAM, W16Pascal, 16, u16_CreateDialogIndirectParam)                \
     X(243, GETDIALOGBASEUNITS, W16Pascal, 0, u16_GetDialogBaseUnits)                               \
     X(244, EQUALRECT, W16Pascal, 8, u16_EqualRect)                                                 \
     X(247, GETCURSOR, W16Pascal, 0, u16_GetCursor)                                                 \

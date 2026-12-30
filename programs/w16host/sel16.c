@@ -164,6 +164,13 @@ cpu_next_t k16_GetSelectorBase(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+uint32_t w16_segment_size(W16Host *host, uint16_t selector)
+{
+    CpuDescriptor descriptor;
+
+    return present(host, selector, &descriptor) ? limit_of(descriptor) + 1U : 0U;
+}
+
 cpu_next_t k16_GetSelectorLimit(W16Host *host, GuestRegs *regs)
 {
     CpuDescriptor descriptor;

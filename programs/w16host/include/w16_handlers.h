@@ -520,6 +520,9 @@ cpu_next_t u16_EnumTaskWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetClassLong(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_IsCharAlpha(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EnumWindows(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CreateDialogIndirect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CreateDialogIndirectParam(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DialogBoxIndirect(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_CountClipboardFormats(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EnumClipboardFormats(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetClipboardOwner(W16Host *host, GuestRegs *regs);
@@ -663,6 +666,9 @@ cpu_next_t ver16_VerQueryValue(W16Host *host, GuestRegs *regs);
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_called(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
+
+/** @brief The bytes of a segment, by its selector; 0 for one that is none. */
+uint32_t w16_segment_size(W16Host *host, uint16_t selector);
 
 /**
  * @brief The number by which USER32 knows the module that @p handle names:

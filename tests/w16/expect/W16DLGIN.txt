@@ -1,0 +1,5 @@
+=W16DLGIN:plain|made=1|label=one|instance=1|initialized=1|given=00000000
+=W16DLGIN:param|made=1|label=one|instance=1|initialized=1|given=12345678
+=W16DLGIN:within|made=1|label=one|instance=1|initialized=1|given=00000000
+=W16DLGIN:modal|answer=42|initialized=1
+=W16DLGIN:end|done=1

@@ -136,21 +136,67 @@ cpu_next_t u16_DialogBoxParam(W16Host *host, GuestRegs *regs)
 }
 
 /*
- * DialogBoxIndirectParam(hInstance, hDialogTemplate, hWndOwner, lpDialogFunc,
- * dwInitParam): the template in a block of global memory.
+ * DialogBoxIndirect and DialogBoxIndirectParam (hInstance, hDialogTemplate,
+ * hWndOwner, lpDialogFunc[, dwInitParam]): the template in a block of global
+ * memory.
  */
-cpu_next_t u16_DialogBoxIndirectParam(W16Host *host, GuestRegs *regs)
+static cpu_next_t box_indirect(W16Host *host, GuestRegs *regs, bool param)
 {
-    uint16_t block = w16_arg16(host, regs, 10);
+    uint32_t base = param ? 4U : 0U;
+    uint16_t block = w16_arg16(host, regs, base + 6U);
     uint32_t length = w16_global_size(host->global, block);
     const uint8_t *template16 =
         length != 0 ? cpu_host_at(host->vm, w16_global_selector(block), 0, length, false) : NULL;
 
-    w16_set_ax(regs, (uint16_t) make_dialog(host, w16_arg16(host, regs, 12), template16, length,
-                                            w16_hwnd_arg(host, regs, 8), w16_arg32(host, regs, 4),
-                                            (LPARAM) w16_arg32(host, regs, 0), true));
+    w16_set_ax(regs, (uint16_t) make_dialog(host, w16_arg16(host, regs, base + 8U), template16,
+                                            length, w16_hwnd_arg(host, regs, base + 4U),
+                                            w16_arg32(host, regs, base),
+                                            param ? (LPARAM) w16_arg32(host, regs, 0) : 0, true));
 
     return CpuGoOn;
+}
+
+cpu_next_t u16_DialogBoxIndirect(W16Host *host, GuestRegs *regs)
+{
+    return box_indirect(host, regs, false);
+}
+
+cpu_next_t u16_DialogBoxIndirectParam(W16Host *host, GuestRegs *regs)
+{
+    return box_indirect(host, regs, true);
+}
+
+/*
+ * CreateDialogIndirect and CreateDialogIndirectParam (hInstance, lpDialogTemplate,
+ * hWndParent, lpDialogFunc[, dwInitParam]): the template where the program
+ * has it, which is taken to reach to its segment's end.
+ */
+static cpu_next_t create_indirect(W16Host *host, GuestRegs *regs, bool param)
+{
+    uint32_t base = param ? 4U : 0U;
+    uint32_t far = w16_arg32(host, regs, base + 6U);
+    uint32_t offset = far & DOS_OFFSET_MASK;
+    uint32_t end = w16_segment_size(host, (uint16_t) (far >> 16));
+    const uint8_t *template16 =
+        offset < end ? cpu_host_at(host->vm, (uint16_t) (far >> 16), offset, end - offset, false)
+                     : NULL;
+    int32_t answer = make_dialog(host, w16_arg16(host, regs, base + 10U), template16, end - offset,
+                                 w16_hwnd_arg(host, regs, base + 4U), w16_arg32(host, regs, base),
+                                 param ? (LPARAM) w16_arg32(host, regs, 0) : 0, false);
+
+    w16_set_ax(regs, w16_window16(host, (uint32_t) answer));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_CreateDialogIndirect(W16Host *host, GuestRegs *regs)
+{
+    return create_indirect(host, regs, false);
+}
+
+cpu_next_t u16_CreateDialogIndirectParam(W16Host *host, GuestRegs *regs)
+{
+    return create_indirect(host, regs, true);
 }
 
 /* EndDialog(hDlg, nResult). */
