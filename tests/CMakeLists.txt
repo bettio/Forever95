@@ -34234,6 +34234,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16DIBS SOURCES dibs.c OUT_VARIABLE w16_dibs_program)
             forever95_build_ne_fixture(
                 NAME W16NOPRN SOURCES noprint.c OUT_VARIABLE w16_noprn_program)
+            forever95_build_ne_fixture(NAME W16META SOURCES meta.c OUT_VARIABLE w16_meta_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36216,6 +36217,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NOPRN.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Metafiles, whose handles are blocks of memory to a 16-bit program:
+            # drawn, played, copied, walked, given up as bits and taken back.
+            forever95_add_runtime_test(
+                NAME run.w16_meta
+                APP "${w16_meta_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16META.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

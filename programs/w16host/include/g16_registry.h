@@ -83,13 +83,22 @@
     X(103, PTVISIBLE, W16Pascal, 6, g16_PtVisible)                                                 \
     X(104, RECTVISIBLE, W16Pascal, 6, g16_RectVisible)                                             \
     X(106, SETBITMAPBITS, W16Pascal, 10, g16_SetBitmapBits)                                        \
+    X(123, PLAYMETAFILE, W16Pascal, 4, g16_PlayMetaFile)                                           \
+    X(125, CREATEMETAFILE, W16Pascal, 4, g16_CreateMetaFile)                                       \
+    X(126, CLOSEMETAFILE, W16Pascal, 2, g16_CloseMetaFile)                                         \
+    X(127, DELETEMETAFILE, W16Pascal, 2, g16_DeleteMetaFile)                                       \
     X(128, MULDIV, W16Pascal, 6, g16_MulDiv)                                                       \
     X(148, SETBRUSHORG, W16Pascal, 6, g16_SetBrushOrg)                                             \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
+    X(151, COPYMETAFILE, W16Pascal, 6, g16_CopyMetaFile)                                           \
     X(153, CREATEIC, W16Pascal, 16, g16_CreateIC)                                                  \
     X(154, GETNEARESTCOLOR, W16Pascal, 6, g16_GetNearestColor)                                     \
     X(156, CREATEDISCARDABLEBITMAP, W16Pascal, 6, g16_CreateDiscardableBitmap)                     \
+    X(159, GETMETAFILEBITS, W16Pascal, 2, g16_GetMetaFileBits)                                     \
+    X(160, SETMETAFILEBITS, W16Pascal, 2, g16_SetMetaFileBits)                                     \
     X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
+    X(175, ENUMMETAFILE, W16Pascal, 12, g16_EnumMetaFile)                                          \
+    X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
     X(349, SETMAPPERFLAGS, W16Pascal, 6, g16_SetMapperFlags)                                       \

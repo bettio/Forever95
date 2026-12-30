@@ -1737,6 +1737,30 @@ __declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpsz
 __declspec(dllimport) HWND WINAPI SetClipboardViewer(HWND hWndNewViewer);
 __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWndNewNext);
 
+#define INVALID_FILE_SIZE 0xFFFFFFFFUL
+typedef HANDLE HMETAFILE;
+typedef struct tagHANDLETABLE
+{
+    HGDIOBJ objectHandle[1];
+} HANDLETABLE;
+typedef struct tagMETARECORD
+{
+    DWORD rdSize;
+    WORD rdFunction;
+    WORD rdParm[1];
+} METARECORD;
+typedef int(WINAPI *MFENUMPROC)(HDC hdc, HANDLETABLE *lpht, METARECORD *lpMR, int nObj,
+                                LPARAM lParam);
+__declspec(dllimport) HDC WINAPI CreateMetaFileA(const char *lpszFile);
+__declspec(dllimport) HMETAFILE WINAPI CloseMetaFile(HDC hdc);
+__declspec(dllimport) UINT WINAPI GetMetaFileBitsEx(HMETAFILE hMF, UINT cbBuffer, void *lpData);
+__declspec(dllimport) HMETAFILE WINAPI SetMetaFileBitsEx(UINT cbBuffer, const BYTE *lpData);
+__declspec(dllimport) BOOL WINAPI PlayMetaFile(HDC hdc, HMETAFILE hmf);
+__declspec(dllimport) BOOL WINAPI EnumMetaFile(HDC hdc, HMETAFILE hmf, MFENUMPROC proc,
+                                               LPARAM param);
+__declspec(dllimport) BOOL WINAPI PlayMetaFileRecord(HDC hdc, HANDLETABLE *lpHandleTable,
+                                                     METARECORD *lpMR, UINT noObjs);
+
 __declspec(dllimport) BOOL WINAPI SetWindowOrgEx(HDC hdc, int x, int y, POINT *lppt);
 __declspec(dllimport) BOOL WINAPI SetViewportOrgEx(HDC hdc, int x, int y, POINT *lppt);
 __declspec(dllimport) BOOL WINAPI OffsetWindowOrgEx(HDC hdc, int x, int y, POINT *lppt);

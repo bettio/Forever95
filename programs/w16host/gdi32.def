@@ -69,6 +69,14 @@ CombineRgn@16
 SetRectRgn@20
 CreateICA@16
 SetDIBitsToDevice@48
+DeleteMetaFile@4
+GetMetaFileBitsEx@12
+SetMetaFileBitsEx@8
+EnumMetaFile@16
+PlayMetaFileRecord@16
+PlayMetaFile@8
+CreateMetaFileA@4
+CloseMetaFile@4
 SetWindowOrgEx@16
 SetViewportOrgEx@16
 SetViewportExtEx@16
