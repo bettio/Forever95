@@ -152,6 +152,7 @@ static cpu_next_t destroy(W16Host *host, GuestRegs *regs)
             return CpuGoOn;
         }
     }
+    w16_icon_forget(host, w16_arg16(host, regs, 0));
     w16_set_ax(regs, DestroyIcon((HICON) (uintptr_t) icon) ? 1U : 0U);
 
     return CpuGoOn;

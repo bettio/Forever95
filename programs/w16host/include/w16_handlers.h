@@ -791,6 +791,16 @@ uint16_t w16_object16(W16Host *host, w16_handle_t kind, uint32_t full);
 
 /** @brief The DC, menu or icon @p low names: the value last seen for it, else @p low. */
 uint32_t w16_object32(W16Host *host, w16_handle_t kind, uint16_t low);
+
+/** @brief The global block with @p icon's picture (iconmem16.c); 0 for what is no icon or cursor.
+ */
+uint16_t w16_icon_memory(W16Host *host, uint16_t icon);
+
+/** @brief The block that @p handle locks: its own, or an icon's (heap16.c). */
+uint16_t w16_block_of(W16Host *host, uint16_t handle);
+
+/** @brief The block of an icon that is destroyed goes with it. */
+void w16_icon_forget(W16Host *host, uint16_t icon);
 uint16_t w16_library_instance(const W16Library *library);
 /**
  * @brief A library loaded, or used once more: by its file's name, or as a

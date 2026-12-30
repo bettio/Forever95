@@ -212,3 +212,4 @@ WindowFromDC@4
 FindWindowExA@16
 EnumThreadWindows@12
 SetClassLongA@12
+GetIconInfo@8

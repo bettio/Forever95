@@ -42,10 +42,23 @@ cpu_next_t k16_GlobalFree(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* An icon's handle is a block to a program that locks it (iconmem16.c). */
+uint16_t w16_block_of(W16Host *host, uint16_t handle)
+{
+    uint16_t icon = 0;
+
+    if (host->icon_block != NULL && w16_global_size(host->global, handle) == 0) {
+        icon = host->icon_block(host, handle);
+    }
+
+    return icon != 0 ? icon : handle;
+}
+
 /* GlobalLock(hMem): the block's first byte, its selector:0, or NULL. */
 cpu_next_t k16_GlobalLock(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, w16_global_lock(host->global, w16_arg16(host, regs, 0)));
+    w16_set_dx_ax(regs,
+                  w16_global_lock(host->global, w16_block_of(host, w16_arg16(host, regs, 0))));
 
     return CpuGoOn;
 }
@@ -53,7 +66,9 @@ cpu_next_t k16_GlobalLock(W16Host *host, GuestRegs *regs)
 /* GlobalUnlock(hMem): whether the block is still locked. */
 cpu_next_t k16_GlobalUnlock(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, w16_global_unlock(host->global, w16_arg16(host, regs, 0)) ? 1U : 0U);
+    w16_set_ax(regs, w16_global_unlock(host->global, w16_block_of(host, w16_arg16(host, regs, 0)))
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }
@@ -75,7 +90,8 @@ cpu_next_t k16_GlobalUnfix(W16Host *host, GuestRegs *regs)
 /* GlobalSize(hMem): its bytes, rounded as the heap rounds them. */
 cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, w16_global_size(host->global, w16_arg16(host, regs, 0)));
+    w16_set_dx_ax(regs,
+                  w16_global_size(host->global, w16_block_of(host, w16_arg16(host, regs, 0))));
 
     return CpuGoOn;
 }

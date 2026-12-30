@@ -1214,6 +1214,7 @@ void WinMainCRTStartup(void)
     host.os_context = &handles;
     host.ne = &ne;
     host.imports = &imports;
+    host.icon_block = w16_icon_memory;
     host.loaded = &loaded;
     /* The libraries the program imports are searched for through DOS's system, before dos_start. */
     host.dos.os = &w16_dos_os;

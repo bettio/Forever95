@@ -701,6 +701,7 @@ typedef struct
     HGDIOBJ hbmColor;
 } ICONINFO;
 
+__declspec(dllimport) BOOL WINAPI GetIconInfo(HICON hIcon, ICONINFO *piconinfo);
 __declspec(dllimport) HICON WINAPI CreateIconIndirect(const ICONINFO *piconinfo);
 __declspec(dllimport) UINT WINAPI ExtractIconExA(const char *lpszFile, int nIconIndex,
                                                  HICON *phiconLarge, HICON *phiconSmall,

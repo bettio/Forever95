@@ -1,0 +1,11 @@
+=W16ICMEM:icon|name=one|locked=1|same=1|hot_x=16|hot_y=16|w=32|h=32|row=4|planes=1|deep=1|size=1
+=W16ICMEM:bytes|of=mask|b=01|b=04|b=07|b=0A|b=0D|b=10|b=13|b=16
+=W16ICMEM:bytes|of=next|b=0D|b=10|b=13|b=16|b=19|b=1C|b=1F|b=22
+=W16ICMEM:bytes|of=image|b=02|b=07|b=0C|b=11|b=16|b=1B|b=20|b=25
+=W16ICMEM:bytes|of=end|b=5A|b=5F|b=64|b=69|b=6E|b=73|b=78|b=7D
+=W16ICMEM:icon|name=colored|locked=1|same=1|hot_x=16|hot_y=16|w=32|h=32|row=4|planes=1|deep=1|size=1
+=W16ICMEM:bytes|of=mask|b=01|b=04|b=07|b=0A|b=0D|b=10|b=13|b=16
+=W16ICMEM:pixels|p=030201|p=0000FF|p=FF0000|p=070809|p=000000
+=W16ICMEM:icon|name=arrow|locked=1|same=1|hot_x=0|hot_y=0|w=32|h=32|row=4|planes=1|deep=1|size=1
+=W16ICMEM:gone|locked=0|size=0
+=W16ICMEM:end|done=1

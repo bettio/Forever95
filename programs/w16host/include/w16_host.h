@@ -62,6 +62,8 @@ typedef enum
 } w16_kind_t;
 
 typedef struct W16Host W16Host;
+typedef struct W16IconMemory W16IconMemory;
+typedef struct W16EditText W16EditText;
 
 /* What kind of control a window is, by its class, for the numbers of its messages. */
 typedef enum
@@ -295,6 +297,12 @@ struct W16Host
      * anything else as it is; NULL until a box is opened.
      */
     uint32_t (*shown_structure)(W16Host *host, uint32_t flat);
+    /* The icons that were locked as memory, and what finds or makes an icon's block, 0 for a
+     * handle that is none (iconmem16.c). */
+    W16IconMemory *icon_memory;
+    uint16_t (*icon_block)(W16Host *host, uint16_t icon);
+    /* The edit boxes whose text a program asked for as a block of its heap (edit16.c). */
+    W16EditText *edit_texts;
     /* The DC that one a 16-bit handle names stands for: a window's own is made anew where the
      * window went (own16.c); NULL until a window has one. */
     uint32_t (*current_dc)(uint32_t full);

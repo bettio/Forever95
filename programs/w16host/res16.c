@@ -193,10 +193,11 @@ cpu_next_t k16_LoadResource(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* LockResource(hResData): GlobalLock's answer. */
+/* LockResource(hResData): GlobalLock's answer, for an icon's handle too. */
 cpu_next_t k16_LockResource(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, w16_global_lock(host->global, w16_arg16(host, regs, 0)));
+    w16_set_dx_ax(regs,
+                  w16_global_lock(host->global, w16_block_of(host, w16_arg16(host, regs, 0))));
 
     return CpuGoOn;
 }
