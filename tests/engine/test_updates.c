@@ -37,6 +37,8 @@
 #define NUMBER_AT 0x00002010U
 /* Half of it is on the next page. */
 #define BETWEEN_AT 0x00002FFEU
+/* What a host can have for itself, far from all that a program here reaches. */
+#define OWN_AT 0x00100000U
 
 #define USER_CODE 0x1BU
 #define USER_DATA 0x23U
@@ -48,7 +50,8 @@
 #define SIGNALS 400U
 #define SIGNAL_MICROSECONDS 50
 #define LOOPS 1000U
-#define MANY 100000U
+/* As many as there can be: an engine has its quickest way for no fewer. */
+#define MANY 0x7FFFFFFFU
 
 static uint8_t *memory;
 static CpuDescriptor entries[ENTRIES];
@@ -314,16 +317,24 @@ void test_engine_updates(void)
     host_expect("the guest's memory", memory != MAP_FAILED);
     entries[3] = FLAT_CODE;
     entries[4] = FLAT_DATA;
-    processor = tiny386_engine.make(&(EngineHost) {.base = memory, .page = page});
-    host_expect("a processor", processor != NULL);
-    tiny386_engine.system(processor, entries, ENTRIES);
-    sigaction(SIGALRM, &action, &before);
-    for (size_t number = 0; number < sizeof(updates) / sizeof(updates[0]); number++) {
-        test_update(processor, number);
+    /* One that asks about each page, and one that has the program's memory at hand. */
+    for (uint32_t way = 0; way < 2; way++) {
+        const EngineHost host = {.base = memory,
+                                 .page = page,
+                                 .own_from = OWN_AT,
+                                 .own_size = way == 0 ? 0 : ENGINE_PAGE_SIZE};
+
+        processor = tiny386_engine.make(&host);
+        host_expect("a processor", processor != NULL);
+        tiny386_engine.system(processor, entries, ENTRIES);
+        sigaction(SIGALRM, &action, &before);
+        for (size_t number = 0; number < sizeof(updates) / sizeof(updates[0]); number++) {
+            test_update(processor, number);
+        }
+        sigaction(SIGALRM, &before, NULL);
+        test_eight_bytes(processor, true);
+        test_eight_bytes(processor, false);
+        tiny386_engine.end(processor);
     }
-    sigaction(SIGALRM, &before, NULL);
-    test_eight_bytes(processor, true);
-    test_eight_bytes(processor, false);
-    tiny386_engine.end(processor);
     munmap(memory, MEMORY_SIZE);
 }

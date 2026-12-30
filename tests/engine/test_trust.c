@@ -78,6 +78,9 @@
 #define PUSHED_MOST 132U
 #define PROGRAM_MOST 96U
 
+/* Segments of 16 bits that have no end either, for a few of the programs. */
+#define SMALL_CODE 0x0BU
+#define SMALL_DATA 0x13U
 #define USER_CODE 0x1BU
 #define USER_DATA 0x23U
 #define THREAD_DATA 0x33U
@@ -175,6 +178,8 @@ static void make_way(Way *way, bool is_quick)
         host.own_from = OWN_AT;
         host.own_size = ENGINE_PAGE_SIZE;
     }
+    way->system[1] = (CpuDescriptor) {0x0000FFFFU, 0x008FFB00U};
+    way->system[2] = (CpuDescriptor) {0x0000FFFFU, 0x008FF300U};
     way->system[3] = FLAT_CODE;
     way->system[4] = FLAT_DATA;
     way->system[6] =
@@ -482,8 +487,8 @@ static void draw_program(Seen *seen)
                      .edi = draw_number(),
                      .eip = code_at,
                      .eflags = (next() & FLAGS_DRAWN) | FLAG_FIXED | CPU_FLAG_INTERRUPT,
-                     .cs = USER_CODE,
-                     .ss = USER_DATA,
+                     .cs = below(64) == 0 ? SMALL_CODE : USER_CODE,
+                     .ss = below(64) == 0 ? SMALL_DATA : USER_DATA,
                      .ds = below(64) == 0 ? THREAD_DATA : USER_DATA,
                      .es = below(64) == 0 ? 0 : USER_DATA,
                      .fs = THREAD_DATA};

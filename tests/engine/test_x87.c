@@ -59,9 +59,12 @@
 #define REGISTERS 8U
 #define REGISTER_SIZE 10U
 #define EMPTY 3U
+#define EXCEPTIONS 0x7FU
 /* All of the status word but for C1, which says which way a result was rounded. */
 #define STATUS_MASK 0xFDFFU
 #define STATUS_ALL 0xFFFFU
+/* And without that it was rounded, for a number that an engine rounds before a PC does. */
+#define STATUS_ROUNDED 0xFDDFU
 
 typedef enum
 {
@@ -338,6 +341,7 @@ typedef enum
     Tenth,
     VeryLarge,
     Zero,
+    WideInteger,
     AllMasked,
     ZeroLetThrough,
     PARTICULARS
@@ -354,6 +358,7 @@ static const uint64_t particulars[PARTICULARS] = {
     [Infinite] = 0x7FF0000000000000ULL,
     [Tenth] = 0x3FB999999999999AULL,
     [VeryLarge] = 0x46293E5939A08CEAULL, /* 1e30 */
+    [WideInteger] = 0x7FFFFFFFFFFFFE01ULL,
     /* Two control words: with all exceptions masked, and with a division by zero let through. */
     [AllMasked] = 0x027FULL,
     [ZeroLetThrough] = 0x027BULL,
@@ -472,6 +477,7 @@ static void test_given_and_taken(EngineProcessor *processor)
     };
     GuestRegs regs = {.esp = STACK_TOP, .cs = CODE, .ss = DATA, .ds = DATA, .es = DATA};
     const uint8_t *stored = &engine_memory[STATES_AT];
+    volatile double own_number = 3.0;
     EngineX87 state;
     EngineX87 again;
     CpuEvent event;
@@ -483,9 +489,13 @@ static void test_given_and_taken(EngineProcessor *processor)
 
     put_numbers(engine_memory);
     memcpy(engine_memory, code, sizeof(code));
+    /* The host computes something of its own before, and it comes out inexact. */
+    own_number = 1.0 / own_number;
     (void) tiny386_engine.run(processor, table, &regs, 100, &event);
     host_expect_u32("the first HLT", regs.eip, 10);
     tiny386_engine.x87_give(processor, &state);
+    host_expect_u32("nothing of what its host has computed",
+                    environment_at(state.bytes, StateSaved, 1) & EXCEPTIONS, 0);
     host_expect_u32("three are in use: a number, a zero and a number",
                     environment_at(state.bytes, StateSaved, 2), 0xFFFF13FFU);
     tiny386_engine.x87_give(processor, &again);
@@ -541,6 +551,9 @@ static const struct
      {{{0xDD, 0x05}, FROM(LargeDouble)}, {{0xD9, 0x1D}, TO(0)}}},
     {"too small for one", STATUS_MASK, {{{0xDD, 0x05}, FROM(SmallDouble)}, {{0xD9, 0x1D}, TO(0)}}},
     {"too many digits", STATUS_ALL, {{{0xDD, 0x05}, FROM(LargeDouble)}, {{0xDF, 0x35}, TO(0)}}},
+    {"a wide integer that becomes a double",
+     STATUS_ROUNDED,
+     {{{0xDF, 0x2D}, FROM(WideInteger)}, {{0xDD, 0x1D}, TO(0)}}},
     {"an integer that has no room",
      STATUS_ALL,
      {{{0xDD, 0x05}, FROM(LargeDouble)}, {{0xDF, 0x3D}, TO(0)}}},
