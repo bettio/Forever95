@@ -12452,6 +12452,9 @@ static const StatusCheck interlocked_checks[] = {
 
 #define INTERLOCKED_CHECKS_LEN (sizeof(interlocked_checks) / sizeof(interlocked_checks[0]))
 
+/* How often a tick has to have stopped a thread for the run to mean anything. */
+#define INTERLOCKED_SWITCHES 50U
+
 /* thread.interlocked's quanta: a fifty-third of a tick, a fifth of a millisecond. */
 #define INTERLOCKED_STRESS 53U
 
@@ -16334,9 +16337,9 @@ static void run_sched_kernel_preempt_checks(const SuiteContext *context)
 
 /*
  * The interlocked calls are one step against the program's own LOCK INC and
- * XCHG on the same value (ADR-353), with quanta so short that a switch in
- * the middle of a call comes often: the suite cuts them for the run, and
- * the calls are counted switched in.
+ * XCHG on the same value (ADR-353), with quanta so short that a thread is often
+ * stopped in the middle of one: the suite cuts them for the run, and counts the
+ * switches that a tick made in the program's own code.
  */
 static void run_thread_interlocked_checks(const SuiteContext *context)
 {
@@ -16361,7 +16364,7 @@ static void run_thread_interlocked_checks(const SuiteContext *context)
 
     inspect(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
-    qemu_test_check("interlocked_switched_in", stats->kernel_preemptions > 0);
+    qemu_test_check("interlocked_switched_in", stats->preemptions >= INTERLOCKED_SWITCHES);
     report_status_checks(interlocked_checks, INTERLOCKED_CHECKS_LEN, process_exit_code());
 
     check_reaped(context, &process, 1, baseline);

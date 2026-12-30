@@ -952,6 +952,39 @@ seh_unwind_guard:
     xorl %eax, %eax
     ret $8
 
+/*
+ * Windows 95 runs on a 386, which has no XADD, so its increment and decrement
+ * answer only the sign of the new value: 1, 0 or -1, wrapping as the processor
+ * does (Q42SYS il). MOV leaves the flags of INC and DEC as they are. EDX is
+ * kept in all three, as there (Q133).
+ */
+.org USER_STARTUP_INTERLOCKED_INCREMENT, 0xCC
+    movl 4(%esp), %ecx
+    incl (%ecx)
+    movl $0, %eax
+    jz 1f
+    movl $1, %eax
+    jns 1f
+    negl %eax
+1:  ret $4
+
+.org USER_STARTUP_INTERLOCKED_DECREMENT, 0xCC
+    movl 4(%esp), %ecx
+    decl (%ecx)
+    movl $0, %eax
+    jz 1f
+    movl $1, %eax
+    jns 1f
+    negl %eax
+1:  ret $4
+
+/* XCHG is a 386 instruction, so this one answers the old value itself (Q42SYS xchg). */
+.org USER_STARTUP_INTERLOCKED_EXCHANGE, 0xCC
+    movl 4(%esp), %ecx
+    movl 8(%esp), %eax
+    xchgl %eax, (%ecx)
+    ret $8
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

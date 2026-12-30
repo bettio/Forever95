@@ -12,8 +12,8 @@
  *
  * - commits, fills, checks and releases memory;
  * - copies memory through the kernel and checks each copy;
- * - increments a word through the kernel while a sibling increments it with
- *   LOCK INC, and checks the sum;
+ * - increments a word by the call while a sibling increments it with LOCK INC,
+ *   and checks the sum;
  * - sets an event its sibling waits for with a timeout, both ways round;
  * - increments a word in its own code, two threads, inside a critical
  *   section, and checks the sum and that they came in between each other;
@@ -112,6 +112,8 @@ __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 #define RUNNING_THREAD ((const volatile unsigned long *) 0xBFF7F000UL)
 
 #define ROUNDS 200UL
+/* A call that takes ten instructions has to be made often, or it is over in one quantum. */
+#define INCREMENTS 400000UL
 /*
  * A lock that nobody wants takes a few dozen instructions, so two threads meet
  * at one only if both ask for it again and again until they have. Most of a
@@ -206,13 +208,13 @@ static unsigned long __stdcall mover(void *argument)
     return 0;
 }
 
-static unsigned long __stdcall kernel_incrementer(void *argument)
+static unsigned long __stdcall incrementer(void *argument)
 {
     unsigned long round;
 
     (void) argument;
 
-    for (round = 0; round < ROUNDS * 20UL; round++) {
+    for (round = 0; round < INCREMENTS; round++) {
         InterlockedIncrement(&counted);
     }
     counting_done = 1;
@@ -417,7 +419,7 @@ void mainCRTStartup(void)
     watching = start(watcher);
     threads[count++] = start(allocator);
     threads[count++] = start(mover);
-    threads[count++] = start(kernel_incrementer);
+    threads[count++] = start(incrementer);
     threads[count++] = start(own_incrementer);
     threads[count++] = start(ponger);
     threads[count++] = start(spawner);
@@ -447,7 +449,7 @@ void mainCRTStartup(void)
     WaitForSingleObject(watching, INFINITE);
     CloseHandle(watching);
 
-    if ((unsigned long) counted == ROUNDS * 20UL + own_increments && own_increments != 0) {
+    if ((unsigned long) counted == INCREMENTS + own_increments && own_increments != 0) {
         set_bit(APP_TORTURE_INTERLOCKED);
     }
     if (guarded == added + guarded_by_another && meetings == GUARDED_MEETINGS) {

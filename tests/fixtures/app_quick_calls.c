@@ -74,6 +74,9 @@ __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION *lpCr
 __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) long __stdcall InterlockedDecrement(long *lpAddend);
+__declspec(dllimport) long __stdcall InterlockedExchange(long *Target, long Value);
+__declspec(dllimport) long __stdcall InterlockedIncrement(long *lpAddend);
 __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned long __stdcall TlsAlloc(void);
@@ -329,12 +332,44 @@ static void ask_slots(void)
     ask_slot("tls_set_none", TlsSetValue, 2, TLS_SLOTS, 1);
 }
 
+static void ask_number(const char *name, void *function, unsigned long count, long before)
+{
+    static long number;
+
+    number = before;
+    called = (Call) {function, count, {(unsigned long) &number, 5}, ANSWERS | KEEPS_EDX};
+    ask(name);
+    put_field("  now=", (unsigned long) number);
+    put("\n");
+}
+
+static void ask_nowhere(const char *name, void *function, unsigned long count, void *place)
+{
+    called = (Call) {function, count, {(unsigned long) place, 1}, 0};
+    ask(name);
+}
+
+static void ask_numbers(void)
+{
+    ask_number("increment", InterlockedIncrement, 1, 6);
+    ask_number("increment_to_0", InterlockedIncrement, 1, -1);
+    ask_number("increment_below_0", InterlockedIncrement, 1, -6);
+    ask_number("decrement", InterlockedDecrement, 1, 6);
+    ask_number("decrement_to_0", InterlockedDecrement, 1, 1);
+    ask_number("decrement_below_0", InterlockedDecrement, 1, 0);
+    ask_number("exchange", InterlockedExchange, 2, 9);
+    ask_nowhere("increment_null", InterlockedIncrement, 1, 0);
+    ask_nowhere("decrement_wild", InterlockedDecrement, 1, NOWHERE);
+    ask_nowhere("exchange_wild", InterlockedExchange, 2, NOWHERE);
+}
+
 void mainCRTStartup(void)
 {
     output = GetStdHandle(STD_OUTPUT_HANDLE);
     ask_locks();
     ask_words();
     ask_slots();
+    ask_numbers();
 
     ExitProcess(0);
 }

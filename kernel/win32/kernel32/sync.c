@@ -130,12 +130,11 @@ void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 }
 
 /*
- * Windows 95 has no XADD to lean on (it runs on a 386), so its increment and
- * decrement answer only the sign of the new value: 1, 0 or -1, wrapping as
- * the hardware does (Q42SYS il). The copy in, the change and the copy out are
- * one step with interrupts off, so neither another call nor another thread's
- * own LOCK INC on the same value comes between them (ADR-353). A value the
- * program cannot reach faults there, and ends the process here.
+ * KERNEL32's own code does the interlocked calls without the kernel
+ * (user_startup.S), so only a program that makes them by their numbers comes
+ * here. Then the copy in, the change and the copy out are one step with
+ * interrupts off, so neither another call nor another thread's own LOCK INC on
+ * the same value comes between them (ADR-353). The answers are the same.
  */
 static LONG sign_of(LONG value)
 {
@@ -176,7 +175,6 @@ LONG WINAPI k32_InterlockedDecrement(LONG *lpAddend)
     return add_to(lpAddend, 0xFFFFFFFFU, "InterlockedDecrement");
 }
 
-/* XCHG is a 386 instruction, so this one answers the old value itself (Q42SYS xchg). */
 LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value)
 {
     LONG old = 0;

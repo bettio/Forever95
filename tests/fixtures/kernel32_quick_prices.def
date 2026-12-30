@@ -4,6 +4,9 @@ ExitProcess@4
 GetCurrentThreadId@0
 GetLastError@0
 GetStdHandle@4
+InterlockedDecrement@4
+InterlockedExchange@8
+InterlockedIncrement@4
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
 SetLastError@4

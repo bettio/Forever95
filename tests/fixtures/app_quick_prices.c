@@ -23,6 +23,9 @@ typedef struct
 
 __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) long __stdcall InterlockedDecrement(long *lpAddend);
+__declspec(dllimport) long __stdcall InterlockedExchange(long *Target, long Value);
+__declspec(dllimport) long __stdcall InterlockedIncrement(long *lpAddend);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(LARGE_INTEGER *count);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(LARGE_INTEGER *frequency);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
@@ -68,6 +71,29 @@ static void tls_set_value(void)
     }
 }
 
+static long number;
+
+static void increment(void)
+{
+    for (unsigned long call = 0; call < CALLS; call++) {
+        InterlockedIncrement(&number);
+    }
+}
+
+static void decrement(void)
+{
+    for (unsigned long call = 0; call < CALLS; call++) {
+        InterlockedDecrement(&number);
+    }
+}
+
+static void exchange(void)
+{
+    for (unsigned long call = 0; call < CALLS; call++) {
+        InterlockedExchange(&number, 1);
+    }
+}
+
 static const struct
 {
     const char *name;
@@ -79,6 +105,9 @@ static const struct
     {"GetCurrentThreadId: ", get_thread_id, 7},
     {"TlsGetValue: ", tls_get_value, 15},
     {"TlsSetValue: ", tls_set_value, 19},
+    {"InterlockedIncrement: ", increment, 14},
+    {"InterlockedDecrement: ", decrement, 14},
+    {"InterlockedExchange: ", exchange, 11},
 };
 
 #define PRICES (sizeof(prices) / sizeof(prices[0]))

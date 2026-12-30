@@ -8427,7 +8427,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # exceptions a program's own frame hears of for a structure that is no
     # section or a pointer to nothing: the lines are Windows 95's (Q133). Where
     # the pointer is null it names no address, FFFFFFFF, and we name 0, as at any
-    # other access there.
+    # other access there. An instruction that reads and writes, as INC does, is a
+    # write to a PC's processor and to Windows 95, but a read to QEMU's own.
     forever95_build_pe_fixture(
         NAME app_quick_calls
         SOURCE app_quick_calls.c
@@ -8441,7 +8442,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SUITE w95t.run
         APP "${quick_calls_fixture}"
         LABELS "thread;win32"
-        ALLOW_FAULTS "vector=0E" "vector=0E" "vector=0E" "vector=0E"
+        ALLOW_FAULTS "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=0E"
         EXPECT
             "APP_STDOUT: enter_free|edx=kept|rest=kept"
             "APP_STDOUT: enter_again|edx=kept|rest=kept"
@@ -8472,6 +8473,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: tls_get_none|eax=00000000|rest=kept"
             "APP_STDOUT: tls_set_none|eax=00000000|rest=kept"
             "APP_STDOUT:   error=00000057"
+            "APP_STDOUT: increment|eax=00000001|edx=kept|rest=kept"
+            "APP_STDOUT:   now=00000007"
+            "APP_STDOUT: increment_to_0|eax=00000000|edx=kept|rest=kept"
+            "APP_STDOUT: increment_below_0|eax=FFFFFFFF|edx=kept|rest=kept"
+            "APP_STDOUT:   now=FFFFFFFB"
+            "APP_STDOUT: decrement|eax=00000001|edx=kept|rest=kept"
+            "APP_STDOUT: decrement_to_0|eax=00000000|edx=kept|rest=kept"
+            "APP_STDOUT: decrement_below_0|eax=FFFFFFFF|edx=kept|rest=kept"
+            "APP_STDOUT:   now=FFFFFFFF"
+            "APP_STDOUT: exchange|eax=00000009|edx=kept|rest=kept"
+            "APP_STDOUT: increment_null|raised=C0000005|flags=00000000|np=00000002|"
+            "APP_STDOUT: decrement_wild|raised=C0000005|flags=00000000|np=00000002|at=7FFF0000|write="
+            "APP_STDOUT: exchange_wild|raised=C0000005|flags=00000000|np=00000002|at=7FFF0000|write="
             "CHECK: space_destroyed PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"

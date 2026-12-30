@@ -194,7 +194,16 @@ extern "C" {
  */
 #define USER_STARTUP_TLS_GET_VALUE 0x8B0
 #define USER_STARTUP_TLS_SET_VALUE 0x8E0
-#define USER_STARTUP_CODE_SIZE 0x910
+
+/*
+ * InterlockedIncrement, InterlockedDecrement and InterlockedExchange: one
+ * instruction each that no other thread can come into, for there is one
+ * processor.
+ */
+#define USER_STARTUP_INTERLOCKED_INCREMENT 0x910
+#define USER_STARTUP_INTERLOCKED_DECREMENT 0x930
+#define USER_STARTUP_INTERLOCKED_EXCHANGE 0x950
+#define USER_STARTUP_CODE_SIZE 0x960
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
