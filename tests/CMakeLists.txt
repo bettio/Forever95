@@ -21438,6 +21438,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A scroll bar's track by what its parent answers for a brush: none, a
+    # colour's number, which is none too, a white brush and the highlight's own;
+    # and one of a class made of SCROLLBAR, which asks nothing.
+    forever95_build_pe_fixture(
+        NAME app_gui_scrollbar_brush
+        SOURCE app_gui_scrollbar_brush.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_scrollbar_brush.def gdi32_scrollbar_brush.def
+        PROFILE minimal
+        OUT_VARIABLE gui_scrollbar_brush_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.scrollbar_brush
+        APP "${gui_scrollbar_brush_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.scrollbar_brush"
+            "CHECK: gui_scrollbar_brush_none PASS"
+            "CHECK: gui_scrollbar_brush_number PASS"
+            "CHECK: gui_scrollbar_brush_white PASS"
+            "CHECK: gui_scrollbar_brush_highlight PASS"
+            "CHECK: gui_scrollbar_brush_derived PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Text made bold, slanted and both, in the columns Windows 95 puts it in: on
     # push buttons, check boxes, group boxes and labels, and as DrawTextA
     # measures it.

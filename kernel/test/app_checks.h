@@ -2068,6 +2068,13 @@
 #define APP_GUI_COMBO_SIMPLE_WIDER 0x0008
 #define APP_GUI_COMBO_SIMPLE_NOT_CUT 0x0010
 
+/* gui.scrollbar_brush, one bit per answer to a scroll bar that asks for its brush. */
+#define APP_GUI_SCROLLBAR_BRUSH_NONE 0x0001
+#define APP_GUI_SCROLLBAR_BRUSH_NUMBER 0x0002
+#define APP_GUI_SCROLLBAR_BRUSH_WHITE 0x0004
+#define APP_GUI_SCROLLBAR_BRUSH_HIGHLIGHT 0x0008
+#define APP_GUI_SCROLLBAR_BRUSH_DERIVED 0x0010
+
 /* gui.made_text, one bit per check of where controls put text made bold or slanted. */
 #define APP_GUI_MADE_TEXT_PUSH 0x0001
 #define APP_GUI_MADE_TEXT_LINES 0x0002

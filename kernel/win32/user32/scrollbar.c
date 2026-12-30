@@ -19,7 +19,9 @@
  *
  * - Every scroll bar call names it as SB_CTL and reaches it as an SBM_*
  *   message, which it answers as Windows 95 does (Q32SBAR, calls and sbm).
- * - Before it draws, it asks its parent WM_CTLCOLORSCROLLBAR, and lays its
+ * - Before it draws, it asks its parent WM_CTLCOLORSCROLLBAR, but for a bar of
+ *   a class that a program made of this one, which has the frame's own track
+ *   (asked of Windows 95, 2026-12-30: Visual Basic's bars). It lays its
  *   track in the brush answered: DefWindowProcA's halftone as a checkerboard
  *   in the DC's two colours, any other brush solid. Its loop draws a press
  *   with the brush last answered, asking nothing.
@@ -68,7 +70,9 @@ static int32_t length_of(const GuiWindow *window)
  * press holds a page, the frame's held colours); a solid brush fills it
  * between two-pixel sides, and no brush gets the frame's own track (Q32SBAR,
  * brush_def, brush_red and brush_zero; a solid brush's held page is
- * PROVISIONAL).
+ * PROVISIONAL). A system colour's number and one, which stands for a brush
+ * elsewhere, is no brush here, and the highlight's own brush fills the track
+ * from side to side (asked of Windows 95, 2026-12-30).
  */
 static GuiTrack track_of(uint32_t brush, const GuiDc *dc, const GuiWindow *window)
 {
@@ -80,10 +84,10 @@ static GuiTrack track_of(uint32_t brush, const GuiDc *dc, const GuiWindow *windo
         track.odd = dc->background_color;
         track.origin_x = dc->origin_x;
         track.origin_y = dc->origin_y;
-    } else if (brush != 0 && user32_brush_color(dc, brush, &solid)) {
+    } else if (brush > GUI_SYSTEM_COLORS && user32_brush_color(dc, brush, &solid)) {
         track.even = solid;
         track.odd = solid;
-        track.sides = true;
+        track.sides = brush != gui_gdi_system_brush(GUI_COLOR_BTNHIGHLIGHT);
         track.held_even = solid ^ GFX_RGB(0xFF, 0xFF, 0xFF);
         track.held_odd = track.held_even;
     }
@@ -143,7 +147,8 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool ask)
     if (window == NULL) {
         return;
     }
-    if (ask && !is_size_box(window) && window->parent != 0) {
+    if (ask && !is_size_box(window) && window->parent != 0 &&
+        window->class_atom == USER32_SCROLLBAR_ATOM) {
         brush = 0;
         user32_send(call, window->parent, WM_CTLCOLORSCROLLBAR, hdc, hwnd, &brush);
         window = user32_window(hwnd);

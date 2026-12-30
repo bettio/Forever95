@@ -638,6 +638,7 @@
 #define GUI_LISTBOX_TABS_SUITE "gui.listbox_tabs"
 #define GUI_LIST_MANY_SUITE "gui.list_many"
 #define GUI_MADE_TEXT_SUITE "gui.made_text"
+#define GUI_SCROLLBAR_BRUSH_SUITE "gui.scrollbar_brush"
 #define GUI_COMBO_SIMPLE_SUITE "gui.combo_simple"
 #define GUI_LIST_HEIGHTS_SUITE "gui.list_heights"
 #define GUI_MANY_DCS_SUITE "gui.many_dcs"
@@ -13356,6 +13357,17 @@ static const StatusCheck gui_combo_simple_checks[] = {
 #define GUI_COMBO_SIMPLE_CHECKS_LEN                                                                \
     (sizeof(gui_combo_simple_checks) / sizeof(gui_combo_simple_checks[0]))
 
+static const StatusCheck gui_scrollbar_brush_checks[] = {
+    {"gui_scrollbar_brush_none", APP_GUI_SCROLLBAR_BRUSH_NONE},
+    {"gui_scrollbar_brush_number", APP_GUI_SCROLLBAR_BRUSH_NUMBER},
+    {"gui_scrollbar_brush_white", APP_GUI_SCROLLBAR_BRUSH_WHITE},
+    {"gui_scrollbar_brush_highlight", APP_GUI_SCROLLBAR_BRUSH_HIGHLIGHT},
+    {"gui_scrollbar_brush_derived", APP_GUI_SCROLLBAR_BRUSH_DERIVED},
+};
+
+#define GUI_SCROLLBAR_BRUSH_CHECKS_LEN                                                             \
+    (sizeof(gui_scrollbar_brush_checks) / sizeof(gui_scrollbar_brush_checks[0]))
+
 static const StatusCheck gui_made_text_checks[] = {
     {"gui_made_text_push", APP_GUI_MADE_TEXT_PUSH},
     {"gui_made_text_lines", APP_GUI_MADE_TEXT_LINES},
@@ -17735,6 +17747,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMBO_SIMPLE_SUITE) == 0) {
         run_gui_status_checks(context, gui_combo_simple_checks, GUI_COMBO_SIMPLE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SCROLLBAR_BRUSH_SUITE) == 0) {
+        run_gui_status_checks(context, gui_scrollbar_brush_checks, GUI_SCROLLBAR_BRUSH_CHECKS_LEN);
     } else if (strcmp(name, GUI_MADE_TEXT_SUITE) == 0) {
         run_gui_status_checks(context, gui_made_text_checks, GUI_MADE_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_LIST_MANY_SUITE) == 0) {
