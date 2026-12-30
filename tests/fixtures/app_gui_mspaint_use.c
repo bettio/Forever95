@@ -668,6 +668,10 @@ static void type_into(void *box, int id, const char *text)
 /* A box closed by one of its buttons, and what that has Paint do done. */
 static int closed_with(void *box, unsigned int button)
 {
+    /* A message box numbers a lone OK IDCANCEL. */
+    if (button == IDOK && GetDlgItem(box, IDOK) == 0) {
+        button = IDCANCEL;
+    }
     (void) PostMessageA(box, WM_COMMAND, button, 0);
     if (!gone(box)) {
         return 0;

@@ -27,6 +27,7 @@
 #define WH_GETMESSAGE 3
 #define MB_OK 0U
 #define IDOK 1
+#define IDCANCEL 2
 #define VK_ESCAPE 0x1BU
 #define SCAN_ESCAPE 0x01
 #define KEYEVENTF_KEYUP 0x0002UL
@@ -201,7 +202,8 @@ static void *shown(const char *window_class, const char *title)
 static unsigned long __stdcall answer_box(void *parameter)
 {
     (void) parameter;
-    PostMessageA(shown(0, "hooked"), WM_COMMAND, IDOK, 0);
+    /* A lone OK is numbered IDCANCEL. */
+    PostMessageA(shown(0, "hooked"), WM_COMMAND, IDCANCEL, 0);
 
     return 0;
 }

@@ -25,7 +25,8 @@ LRESULT FAR PASCAL __export W16OwnWnd(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         KillTimer(hwnd, 1);
         owned = box != hwnd && GetWindow(box, GW_OWNER) == hwnd;
         enabled = IsWindowEnabled(hwnd);
-        PostMessage(box, WM_COMMAND, IDOK, 0L);
+        /* A lone OK is numbered IDCANCEL. */
+        PostMessage(box, WM_COMMAND, IDCANCEL, 0L);
         return 0;
     }
     return DefWindowProc(hwnd, msg, wp, lp);

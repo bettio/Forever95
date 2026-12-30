@@ -89,6 +89,8 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 #define WM_USER 0x0400U
 #define WM_COMMAND 0x0111U
 #define IDOK 1
+/* The number of a lone OK. */
+#define IDCANCEL 2
 #define MB_OK 0U
 
 static void *active_inside;
@@ -119,7 +121,7 @@ static unsigned long __stdcall answer_box(void *unused)
         void *box = FindWindowA("#32770", "F95 box");
 
         if (box != 0) {
-            (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
+            (void) PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
             return 1;
         }
         Sleep(20);

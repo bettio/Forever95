@@ -164,6 +164,8 @@ typedef struct MessageBoxState
      * (Q86ERR, Q99BARE2: def=0x534B0001 with the focus on button 2).
      */
     bool lone_ok;
+    /* A key is being taken by the box, whose Enter comes as IDOK. */
+    bool takes_key;
     /* The icon drawn, or NULL for none. */
     const GfxIconImage *icon;
     bool done;
@@ -642,7 +644,9 @@ static bool has_button(const MessageBoxState *state, uint32_t id)
 /*
  * A button pressed, or Enter and Esc as the dialog keys make them, reach
  * the box as WM_COMMAND. Esc is IDCANCEL, which only a box with Cancel or
- * with OK alone answers to (Q21MBOX, mb_yesno and mb_calc).
+ * with OK alone answers to (Q21MBOX, mb_yesno and mb_calc). An IDOK that a
+ * program posts to a box with OK alone names no button of it, and changes
+ * nothing (Q119BOX plain); Enter's own is taken wherever the focus is.
  */
 uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                       uint32_t wparam, uint32_t lparam)
@@ -663,7 +667,7 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
             return 0;
         }
         if (state != NULL && (has_button(state, wparam & 0xFFFFU) ||
-                              (state->lone_ok && (wparam & 0xFFFFU) == IDOK))) {
+                              (state->takes_key && state->lone_ok && (wparam & 0xFFFFU) == IDOK))) {
             state->answer = state->lone_ok ? IDOK : (wparam & 0xFFFFU);
             state->done = true;
         }
@@ -746,7 +750,9 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
         }
 
         /* What the box hands back to dispatch it has already translated. */
+        state->takes_key = true;
         uint32_t taken = user32_dialog_key(call, box, &message, 0);
+        state->takes_key = false;
 
         if (taken == 1U) {
             continue;

@@ -345,8 +345,11 @@ static int import_back(void)
     if (!wait_box_gone() || !wait_box("Registry Editor")) {
         return 0;
     }
-    /* "Information in C:\X.REG has been successfully entered into the registry." */
-    PostMessageA(box, WM_COMMAND, IDOK, 0);
+    /*
+     * "Information in C:\X.REG has been successfully entered into the registry." Its lone OK is numbered
+     * IDCANCEL, as every such box's.
+     */
+    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
     return wait_box_gone() && pump_until(value_back, WAIT_MS);
 }
 
@@ -366,7 +369,7 @@ static int connect_refused(void)
     /* "Unable to connect to Nosuch. Make sure that this computer is on the network, ..." */
     refused = wait_box("Error Connecting Network Registry");
     if (refused) {
-        PostMessageA(box, WM_COMMAND, IDOK, 0);
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
         refused = wait_box_gone();
     }
     if (IsWindow(connect)) {
@@ -384,7 +387,7 @@ static int print_refused(void)
     if (!wait_box("Registry Editor")) {
         return 0;
     }
-    PostMessageA(box, WM_COMMAND, IDOK, 0);
+    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
     return wait_box_gone();
 }
 

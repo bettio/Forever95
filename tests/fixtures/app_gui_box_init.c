@@ -319,7 +319,7 @@ static long __stdcall owner_procedure(void *hwnd, unsigned int message, unsigned
         KillTimer(hwnd, BOX_TIMER);
         if (box != 0) {
             GetWindowRect(box, &shown);
-            PostMessageA(box, WM_COMMAND, IDOK, 0);
+            PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
         }
         return 0;
     }

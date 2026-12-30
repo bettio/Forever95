@@ -679,6 +679,7 @@
 #define USER_CHAR_CLASS_SUITE "user.char_class"
 #define USER_RUNTIME_CALLS_SUITE "user.runtime_calls"
 #define GUI_RUNTIME_DRAW_SUITE "gui.runtime_draw"
+#define GUI_BOX_ANSWERS_SUITE "gui.box_answers"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13644,6 +13645,21 @@ static const StatusCheck gui_mdi_rules_checks[] = {
 
 #define GUI_MDI_RULES_CHECKS_LEN (sizeof(gui_mdi_rules_checks) / sizeof(gui_mdi_rules_checks[0]))
 
+static const StatusCheck gui_box_answers_checks[] = {
+    {"gui_box_answers_posted_ok_stays", APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS},
+    {"gui_box_answers_posted_ok", APP_GUI_BOX_ANSWERS_POSTED_OK},
+    {"gui_box_answers_posted_cancel", APP_GUI_BOX_ANSWERS_POSTED_CANCEL},
+    {"gui_box_answers_click", APP_GUI_BOX_ANSWERS_CLICK},
+    {"gui_box_answers_space", APP_GUI_BOX_ANSWERS_SPACE},
+    {"gui_box_answers_enter", APP_GUI_BOX_ANSWERS_ENTER},
+    {"gui_box_answers_enter_unfocused", APP_GUI_BOX_ANSWERS_ENTER_UNFOCUSED},
+    {"gui_box_answers_escape", APP_GUI_BOX_ANSWERS_ESCAPE},
+    {"gui_box_answers_close", APP_GUI_BOX_ANSWERS_CLOSE},
+};
+
+#define GUI_BOX_ANSWERS_CHECKS_LEN                                                                 \
+    (sizeof(gui_box_answers_checks) / sizeof(gui_box_answers_checks[0]))
+
 static const StatusCheck gui_runtime_draw_checks[] = {
     {"gui_runtime_draw_pixel", APP_GUI_RUNTIME_DRAW_PIXEL},
     {"gui_runtime_draw_region", APP_GUI_RUNTIME_DRAW_REGION},
@@ -17722,6 +17738,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, false);
     } else if (strcmp(name, GUI_MDI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, true);
+    } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {
         run_gui_status_checks(context, gui_runtime_draw_checks, GUI_RUNTIME_DRAW_CHECKS_LEN);
     } else if (strcmp(name, USER_RUNTIME_CALLS_SUITE) == 0) {

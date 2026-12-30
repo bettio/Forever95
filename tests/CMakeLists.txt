@@ -22418,6 +22418,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
+    # What answers a box with OK alone, whose button is numbered IDCANCEL: not
+    # a posted IDOK (Q119BOX plain), but its keys, a click and its close box.
+    forever95_build_pe_fixture(
+        NAME app_gui_box_answers
+        SOURCE app_gui_box_answers.c
+        DEF kernel32_gui_box_answers.def
+        LIBRARIES user32_gui_box_answers.def
+        PROFILE minimal
+        OUT_VARIABLE gui_box_answers_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.box_answers
+        APP "${gui_box_answers_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.box_answers"
+            "CHECK: gui_box_answers_posted_ok_stays PASS"
+            "CHECK: gui_box_answers_posted_ok PASS"
+            "CHECK: gui_box_answers_posted_cancel PASS"
+            "CHECK: gui_box_answers_click PASS"
+            "CHECK: gui_box_answers_space PASS"
+            "CHECK: gui_box_answers_enter PASS"
+            "CHECK: gui_box_answers_enter_unfocused PASS"
+            "CHECK: gui_box_answers_escape PASS"
+            "CHECK: gui_box_answers_close PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Drawing calls that Visual Basic's runtimes import: a pixel set without
     # its colour being answered, and regions made of data.
     forever95_build_pe_fixture(

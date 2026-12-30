@@ -78,7 +78,8 @@ __declspec(dllimport) int __stdcall CloseClipboard(void);
 #define WM_CLOSE 0x0010U
 #define WM_COMMAND 0x0111U
 #define CF_TEXT 1U
-#define IDOK 1U
+/* The number of a lone OK. */
+#define IDCANCEL 2U
 #define POLL_MS 10UL
 #define POLLS 2000
 /* Longer than the display driver takes to send a screen that has been drawn. */
@@ -212,7 +213,7 @@ void mainCRTStartup(void)
     say_terminal(telnet);
 
     /* It empties the terminal once the box is answered. */
-    PostMessageA(box, WM_COMMAND, IDOK, 0);
+    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
     window_named(0, TITLE_UNCONNECTED);
     app_report(out, "TELNET: ", TITLE_UNCONNECTED);
     PostMessageA(telnet, WM_CLOSE, 0, 0);

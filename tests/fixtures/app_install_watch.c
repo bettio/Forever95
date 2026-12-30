@@ -147,6 +147,7 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define INVALID_HANDLE ((void *) -1)
 #define WAIT_OBJECT_0 0UL
 #define WM_CLOSE 0x0010U
+#define IDCANCEL 2
 #define WM_COMMAND 0x0111U
 #define DM_GETDEFID 0x0400U
 #define DC_HASDEFID 0x534BU
@@ -426,6 +427,10 @@ static int __stdcall answer(void *hwnd, long lparam)
     /* Let it settle, as a person reads a box before answering it. */
     Sleep(SETTLE);
     id &= 0xFFFFUL;
+    /* A lone OK is numbered IDCANCEL, though its box names IDOK as its default. */
+    if (GetDlgItem(hwnd, (int) id) == 0) {
+        id = IDCANCEL;
+    }
     if (PostMessageA(hwnd, WM_COMMAND, id, (long) GetDlgItem(hwnd, (int) id)) &&
         answered_count < ANSWERED_MOST) {
         answered[answered_count++] = hwnd;

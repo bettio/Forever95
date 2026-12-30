@@ -101,7 +101,8 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
 #define WAIT_OBJECT_0 0UL
 #define SMTO_ABORTIFHUNG 0x0002U
 #define WM_COMMAND 0x0111U
-#define IDOK 1
+/* The number of a lone OK. */
+#define IDCANCEL 2
 #define PROGRESS_POSITION 0x0492U
 #define WATCH_TIME 90000UL
 #define END_WAIT 30000UL
@@ -272,7 +273,7 @@ static unsigned long watch(char **lines, const PROCESS_INFORMATION *process)
                 if (same_files(lines[2], lines[3])) {
                     checks |= APP_W16_WATCH_UNPACKED;
                 }
-                if (PostMessageA(box, WM_COMMAND, IDOK, (long) GetDlgItem(box, IDOK))) {
+                if (PostMessageA(box, WM_COMMAND, IDCANCEL, (long) GetDlgItem(box, IDCANCEL))) {
                     checks |= APP_W16_WATCH_ANSWERED;
                 }
                 return checks;

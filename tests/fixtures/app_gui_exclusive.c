@@ -140,6 +140,8 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define WM_COMMAND 0x0111U
 #define WM_DISPLAYCHANGE 0x007EU
 #define IDOK 1U
+/* The number of a lone OK. */
+#define IDCANCEL 2U
 #define BOX_CAPTION "Over"
 #define WS_BORDER 0x00800000UL
 #define COLOR_WINDOW 5
@@ -205,7 +207,7 @@ static unsigned long __stdcall closer(void *parameter)
     }
     Sleep(500);
     if (box != 0) {
-        PostMessageA(box, WM_COMMAND, IDOK, 0);
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
     }
 
     return 0;

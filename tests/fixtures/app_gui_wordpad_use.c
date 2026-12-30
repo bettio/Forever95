@@ -182,6 +182,8 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define BLACK 0x000000UL
 #define IDOK 1
 #define IDCANCEL 2
+/* A message box numbers a lone OK so. */
+#define LONE_OK IDCANCEL
 #define IDNO 7
 #define EDT1 0x0480
 #define EDT2 0x0481
@@ -727,7 +729,7 @@ static void use_edit(void)
          * which waits inside the command until it is answered.
          */
         (void) PostMessageA(dialog, WM_COMMAND, REPLACE_ALL, 0);
-        if (press(box("WordPad"), IDOK) && press(dialog, IDCANCEL) &&
+        if (press(box("WordPad"), LONE_OK) && press(dialog, IDCANCEL) &&
             text_is("1 2 three", TEXT_MS)) {
             checks |= APP_WORDPAD_EDIT_REPLACED;
         }
@@ -881,11 +883,11 @@ static int answers(unsigned int id, const char *title, unsigned int button)
  */
 static void use_boxes(void)
 {
-    if (answers(ID_FILE_PAGE_SETUP, NO_PRINTER, IDOK) && press(box("Page Setup"), IDCANCEL)) {
+    if (answers(ID_FILE_PAGE_SETUP, NO_PRINTER, LONE_OK) && press(box("Page Setup"), IDCANCEL)) {
         checks |= APP_WORDPAD_BOXES_PAGE_SETUP;
     }
-    if (answers(ID_FILE_PRINT, NO_PRINTER, IDOK) &&
-        answers(ID_FILE_PRINT_PREVIEW, NO_PRINTER, IDOK)) {
+    if (answers(ID_FILE_PRINT, NO_PRINTER, LONE_OK) &&
+        answers(ID_FILE_PRINT_PREVIEW, NO_PRINTER, LONE_OK)) {
         checks |= APP_WORDPAD_BOXES_PRINT;
     }
     command(ID_VIEW_OPTIONS);
@@ -895,7 +897,7 @@ static void use_boxes(void)
     if (answers(ID_INSERT_OBJECT, "Insert Object", IDCANCEL)) {
         checks |= APP_WORDPAD_BOXES_INSERT_OBJECT;
     }
-    if (answers(ID_APP_ABOUT, "About WordPad", IDOK) && answers(ID_HELP_TOPICS, "Help", IDOK)) {
+    if (answers(ID_APP_ABOUT, "About WordPad", IDOK) && answers(ID_HELP_TOPICS, "Help", LONE_OK)) {
         checks |= APP_WORDPAD_BOXES_ABOUT_HELP;
     }
     type("x");

@@ -113,6 +113,8 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define MB_ICONHAND 0x0010U
 #define MB_ICONASTERISK 0x0040U
 #define IDOK 1
+/* The number of a lone OK. */
+#define IDCANCEL 2
 #define WM_COMMAND 0x0111U
 
 #define SCHEME "AppEvents\\Schemes\\Apps\\.Default\\"
@@ -265,7 +267,7 @@ static void *start_mmtask(void)
     return process.hProcess;
 }
 
-/* Closes the box with IDOK once it has shown for half a second. */
+/* Closes the box by its lone OK, which is numbered IDCANCEL, once it has shown for half a second. */
 static unsigned long __stdcall closer(void *parameter)
 {
     (void) parameter;
@@ -274,7 +276,7 @@ static unsigned long __stdcall closer(void *parameter)
 
         if (box != 0) {
             Sleep(500);
-            PostMessageA(box, WM_COMMAND, IDOK, 0);
+            PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
             return 1;
         }
         Sleep(50);
