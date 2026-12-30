@@ -380,7 +380,9 @@ extern "C" {
     X(ToAscii)                                                                                     \
     X(DestroyAcceleratorTable)                                                                     \
     X(GetClassInfoExA)                                                                             \
-    X(MessageBoxIndirectA)
+    X(MessageBoxIndirectA)                                                                         \
+    X(EnumPropsA)                                                                                  \
+    X(EnumPropsExA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -653,6 +655,8 @@ DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);
 DWORD WINAPI u32_GetPropA(DWORD hWnd, const char *lpString);
 DWORD WINAPI u32_RemovePropA(DWORD hWnd, const char *lpString);
+LONG WINAPI u32_EnumPropsA(DWORD hWnd, DWORD lpEnumFunc);
+LONG WINAPI u32_EnumPropsExA(DWORD hWnd, DWORD lpEnumFunc, LONG lParam);
 BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl);
 BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl);
 DWORD WINAPI u32_GetMessagePos(void);

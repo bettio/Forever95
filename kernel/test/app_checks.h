@@ -4506,6 +4506,14 @@
 #define APP_GUI_MAPPED_COPY_SOURCE 0x0002
 #define APP_GUI_MAPPED_COPY_ACROSS 0x0004
 
+/* user.enum_props, one bit per check of what a window's properties are told as. */
+#define APP_USER_ENUM_PROPS_NONE 0x0001
+#define APP_USER_ENUM_PROPS_EACH 0x0002
+#define APP_USER_ENUM_PROPS_STOP 0x0004
+#define APP_USER_ENUM_PROPS_REMOVED 0x0008
+#define APP_USER_ENUM_PROPS_STACK_BALANCE 0x0010
+#define APP_USER_ENUM_PROPS_DESKTOP 0x0020
+
 /* user.runtime_calls: USER32's calls that Visual Basic's runtimes import. */
 #define APP_USER_RUNTIME_ALPHA 0x0001
 #define APP_USER_RUNTIME_ASCII 0x0002

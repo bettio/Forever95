@@ -88,6 +88,22 @@ bool gui_prop_remove(GuiProps *props, uint32_t hwnd, uint16_t atom, uint32_t *va
     return true;
 }
 
+bool gui_prop_next(const GuiProps *props, uint32_t hwnd, uint32_t *place, uint16_t *atom_out,
+                   uint32_t *value_out)
+{
+    while (hwnd != 0 && *place < GUI_PROP_CAPACITY) {
+        const GuiProp *entry = &props->entries[(*place)++];
+
+        if (entry->hwnd == hwnd) {
+            *atom_out = entry->atom;
+            *value_out = entry->value;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void gui_props_release_window(GuiProps *props, uint32_t hwnd, void (*release)(uint16_t atom))
 {
     for (uint32_t index = 0; index < GUI_PROP_CAPACITY; index++) {

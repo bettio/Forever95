@@ -74,6 +74,26 @@ void test_gui_prop(void)
     host_expect("one that held nothing gives nothing back",
                 gui_prop_remove(&props, 0x282, 0xC011, &value, &held) && !held);
 
+    uint32_t place = 0;
+    uint16_t atom = 0;
+
+    gui_prop_set(&props, 0x282, 0xC013, 0x5555, false, &spare);
+    host_expect("the walk begins with one of the window's",
+                gui_prop_next(&props, 0x282, &place, &atom, &value));
+
+    uint16_t first = atom;
+
+    gui_prop_remove(&props, 0x282, first, &value, &held);
+    host_expect("and goes on when that one was taken off",
+                gui_prop_next(&props, 0x282, &place, &atom, &value) && atom != first &&
+                    value == (atom == 0xC013 ? 0x5555U : 0x4444U));
+    host_expect("past another window's to the end",
+                !gui_prop_next(&props, 0x282, &place, &atom, &value));
+    place = 0;
+    host_expect("no window has none to walk", !gui_prop_next(&props, 0, &place, &atom, &value));
+    gui_prop_remove(&props, 0x282, 0xC013, &value, &held);
+    gui_prop_set(&props, 0x282, 0x1234, 0x4444, true, &spare);
+
     released_count = 0;
     gui_props_release_window(&props, 0x282, release);
     host_expect("the window's are gone with it", !gui_prop_get(&props, 0x282, 0x1234, &value));

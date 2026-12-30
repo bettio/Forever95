@@ -70,6 +70,15 @@ bool gui_prop_remove(GuiProps *props, uint32_t hwnd, uint16_t atom, uint32_t *va
                      bool *held_out);
 
 /**
+ * @brief Walk the properties of @p hwnd, which may lose the one just told meanwhile
+ *
+ * @param[in,out] place Where the walk is: 0 before the first
+ * @return false when there are no more
+ */
+bool gui_prop_next(const GuiProps *props, uint32_t hwnd, uint32_t *place, uint16_t *atom_out,
+                   uint32_t *value_out);
+
+/**
  * @brief Forget every property of a window that is gone
  *
  * @param release Called with each atom an entry held a reference on

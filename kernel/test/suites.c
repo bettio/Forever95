@@ -678,6 +678,7 @@
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
 #define GUI_CLIP_CARRY_SUITE "gui.clip_carry"
 #define USER_CHAR_CLASS_SUITE "user.char_class"
+#define USER_ENUM_PROPS_SUITE "user.enum_props"
 #define USER_RUNTIME_CALLS_SUITE "user.runtime_calls"
 #define GUI_RUNTIME_DRAW_SUITE "gui.runtime_draw"
 #define GUI_BOX_ANSWERS_SUITE "gui.box_answers"
@@ -13709,6 +13710,18 @@ static const StatusCheck gui_runtime_draw_checks[] = {
 #define GUI_RUNTIME_DRAW_CHECKS_LEN                                                                \
     (sizeof(gui_runtime_draw_checks) / sizeof(gui_runtime_draw_checks[0]))
 
+static const StatusCheck user_enum_props_checks[] = {
+    {"user_enum_props_none", APP_USER_ENUM_PROPS_NONE},
+    {"user_enum_props_each", APP_USER_ENUM_PROPS_EACH},
+    {"user_enum_props_stop", APP_USER_ENUM_PROPS_STOP},
+    {"user_enum_props_removed", APP_USER_ENUM_PROPS_REMOVED},
+    {"user_enum_props_desktop", APP_USER_ENUM_PROPS_DESKTOP},
+    {"user_enum_props_stack_balance", APP_USER_ENUM_PROPS_STACK_BALANCE},
+};
+
+#define USER_ENUM_PROPS_CHECKS_LEN                                                                 \
+    (sizeof(user_enum_props_checks) / sizeof(user_enum_props_checks[0]))
+
 static const StatusCheck user_runtime_calls_checks[] = {
     {"user_runtime_alpha", APP_USER_RUNTIME_ALPHA},
     {"user_runtime_ascii", APP_USER_RUNTIME_ASCII},
@@ -17788,6 +17801,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {
         run_gui_status_checks(context, gui_runtime_draw_checks, GUI_RUNTIME_DRAW_CHECKS_LEN);
+    } else if (strcmp(name, USER_ENUM_PROPS_SUITE) == 0) {
+        run_gui_status_checks(context, user_enum_props_checks, USER_ENUM_PROPS_CHECKS_LEN);
     } else if (strcmp(name, USER_RUNTIME_CALLS_SUITE) == 0) {
         run_gui_status_checks(context, user_runtime_calls_checks, USER_RUNTIME_CALLS_CHECKS_LEN);
     } else if (strcmp(name, USER_CHAR_CLASS_SUITE) == 0) {

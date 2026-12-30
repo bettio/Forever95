@@ -922,6 +922,12 @@ void user32_release_property_atom(uint16_t atom)
     atoms_delete(atoms_machine(), ATOMS_GLOBAL, atom);
 }
 
+/* The desktop's window takes properties as any other does; the tables here have no entry for it. */
+static bool takes_properties(uint32_t hwnd)
+{
+    return hwnd == USER32_DESKTOP_WINDOW || user32_window(hwnd) != NULL;
+}
+
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData)
 {
     GuiCall call;
@@ -932,7 +938,7 @@ BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData)
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) != NULL && property_atom(lpString, true, &atom, &held)) {
+    if (takes_properties(hWnd) && property_atom(lpString, true, &atom, &held)) {
         set =
             gui_prop_set(&user32_desktop()->props, hWnd, atom, hData, held, &spare) ? TRUE : FALSE;
         if (held && (set == FALSE || spare)) {
@@ -954,7 +960,7 @@ DWORD WINAPI u32_GetPropA(DWORD hWnd, const char *lpString)
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) == NULL || !property_atom(lpString, false, &atom, &held) ||
+    if (!takes_properties(hWnd) || !property_atom(lpString, false, &atom, &held) ||
         !gui_prop_get(&user32_desktop()->props, hWnd, atom, &value)) {
         value = 0;
     }
@@ -974,7 +980,7 @@ DWORD WINAPI u32_RemovePropA(DWORD hWnd, const char *lpString)
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) == NULL || !property_atom(lpString, false, &atom, &held) ||
+    if (!takes_properties(hWnd) || !property_atom(lpString, false, &atom, &held) ||
         !gui_prop_remove(&user32_desktop()->props, hWnd, atom, &value, &was_held)) {
         value = 0;
     } else if (was_held) {
@@ -984,6 +990,57 @@ DWORD WINAPI u32_RemovePropA(DWORD hWnd, const char *lpString)
     gui_gateway_leave(&call);
 
     return value;
+}
+
+/*
+ * Each property's name and value to the program, until it answers FALSE; the
+ * answer is the last one's, and -1 for a window with no property, as
+ * documented. The name is a string in the program's memory (a program that
+ * calls EnumPropsA from Visual Basic reads one). It may take off the property
+ * it is told of. PROVISIONAL: the order, and what is told of a property set
+ * under an integer atom, which is "#" and its number here.
+ */
+static LONG each_property(uint32_t hwnd, uint32_t procedure, const LONG *lparam)
+{
+    GuiCall call;
+    LONG last = -1;
+    uint32_t place = 0;
+    uint16_t atom;
+    uint32_t value;
+
+    gui_gateway_enter(&call, GuiOpFindWindows);
+
+    while (last != 0 && takes_properties(hwnd) &&
+           gui_prop_next(&user32_desktop()->props, hwnd, &place, &atom, &value)) {
+        char name[ATOM_NAME_SIZE];
+
+        if (!atoms_name(atoms_machine(), ATOMS_GLOBAL, atom, name)) {
+            continue;
+        }
+
+        uint32_t arguments[4] = {hwnd, 0, value, lparam != NULL ? (uint32_t) *lparam : 0};
+        uint32_t answer = 0;
+
+        if (!gui_gateway_call_procedure_with(&call, procedure, arguments, lparam != NULL ? 4U : 3U,
+                                             name, (uint32_t) strlen(name) + 1U, 1, &answer)) {
+            process_abort("property enumeration depth");
+        }
+        last = (LONG) answer;
+    }
+
+    gui_gateway_leave(&call);
+
+    return last;
+}
+
+LONG WINAPI u32_EnumPropsA(DWORD hWnd, DWORD lpEnumFunc)
+{
+    return each_property(hWnd, lpEnumFunc, NULL);
+}
+
+LONG WINAPI u32_EnumPropsExA(DWORD hWnd, DWORD lpEnumFunc, LONG lParam)
+{
+    return each_property(hWnd, lpEnumFunc, &lParam);
 }
 
 /* A window's rectangle where its parent's client starts, or on the screen. */

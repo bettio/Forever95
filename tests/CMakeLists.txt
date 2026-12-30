@@ -22569,6 +22569,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window's properties told to the program one by one: each name and value,
+    # until it answers FALSE, one it takes off meanwhile among them.
+    forever95_build_pe_fixture(
+        NAME app_user_enum_props
+        SOURCE app_user_enum_props.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_enum_props.def
+        PROFILE minimal
+        OUT_VARIABLE user_enum_props_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.enum_props
+        APP "${user_enum_props_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.enum_props"
+            "CHECK: user_enum_props_none PASS"
+            "CHECK: user_enum_props_each PASS"
+            "CHECK: user_enum_props_stop PASS"
+            "CHECK: user_enum_props_removed PASS"
+            "CHECK: user_enum_props_desktop PASS"
+            "CHECK: user_enum_props_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Calls of USER32's that Visual Basic's runtimes import: a character that is
     # a letter, the one a key makes in a key state, an accelerator table
     # destroyed, and a class told with its small icon.
