@@ -37286,6 +37286,28 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
 
+            # A program without the library it imports: a box says which one, and Enter
+            # ends the program with the host's code for it.
+            forever95_add_runtime_test(
+                NAME run.w16_nolib
+                APP "${w16_clsm_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/enter_box.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 258"
+                    "RUN: done"
+                REJECT
+                    "W16CLSM:"
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
             # W2's Q102BC16 within one task: HWND_BROADCAST from 16-bit code, sent
             # to every top-level window but no child, in z-order, and posted to
             # every one but the owned; its name matched without case.

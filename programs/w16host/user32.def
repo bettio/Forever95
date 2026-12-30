@@ -221,3 +221,4 @@ CountClipboardFormats@0
 EnumClipboardFormats@4
 GetClipboardOwner@0
 ScrollDC@28
+wsprintfA

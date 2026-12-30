@@ -111,12 +111,25 @@ static void say_constant(w16_module_t module, const W16Export *entry)
     dos_os_stub(&handles, name);
 }
 
-/*
- * An import from KERNEL, USER, GDI or KEYBOARD: the stub of its entry in the
- * module's block, built or not; a constant's value, 0 and said once until it
- * is built. A name Windows 95's module lacks binds to ordinal 0's stub, which
- * names itself when called (PROVISIONAL).
- */
+/* The first library that is not there, by its file's name; empty while all are. */
+static char missing_library[W16_LIBRARY_PATH_SIZE];
+
+static void note_missing(const char *module, uint32_t length)
+{
+    static const char ending[] = ".DLL";
+    uint32_t at = 0;
+
+    if (missing_library[0] != '\0' || length + sizeof(ending) > sizeof(missing_library)) {
+        return;
+    }
+    for (; at < length; at++) {
+        missing_library[at] = module[at];
+    }
+    for (uint32_t from = 0; from < sizeof(ending); from++) {
+        missing_library[at + from] = ending[from];
+    }
+}
+
 /*
  * An import from a 16-bit library: the library loaded once for every module
  * that imports it, its usage the one reference (PROVISIONAL: Windows counts
@@ -130,6 +143,9 @@ static bool resolve_library(const char *module, uint32_t module_length, uint16_t
     uint16_t error = 0;
 
     if (found < 0 && !w16_library_load(&host, module, module_length, true, &index, &error)) {
+        if (error == ERROR_FILE_NOT_FOUND) {
+            note_missing(module, module_length);
+        }
         return false;
     }
 
@@ -142,6 +158,12 @@ static bool resolve_library(const char *module, uint32_t module_length, uint16_t
     return ordinal != 0 && w16_load_entry(&library->ne, &library->loaded, ordinal, out);
 }
 
+/*
+ * An import from KERNEL, USER, GDI or KEYBOARD: the stub of its entry in the
+ * module's block, built or not; a constant's value, 0 and said once until it
+ * is built. A name Windows 95's module lacks binds to ordinal 0's stub, which
+ * names itself when called (PROVISIONAL).
+ */
 static bool resolve(void *context, const char *module, uint32_t module_length, uint16_t ordinal,
                     const char *name, uint32_t name_length, W16Target *out)
 {
@@ -171,6 +193,32 @@ static bool resolve(void *context, const char *module, uint32_t module_length, u
 }
 
 static const W16Imports imports = {resolve, NULL};
+
+/*
+ * A program that lacks a library does not start, and nobody else can tell its
+ * user: whoever started it saw this host start (run.w16_nolib).
+ */
+static void say_missing(const char *path)
+{
+    char text[2U * W16_LIBRARY_PATH_SIZE + 160U];
+    char system[W16_LIBRARY_PATH_SIZE];
+    const char *name = path;
+
+    if (missing_library[0] == '\0') {
+        return;
+    }
+    for (const char *at = path; *at != '\0'; at++) {
+        name = *at == '\\' ? at + 1 : name;
+    }
+    if (GetSystemDirectoryA(system, sizeof(system)) == 0) {
+        system[0] = '\0';
+    }
+    (void) wsprintfA(text,
+                     "%s needs the library %s, which is not there. It belongs beside the program "
+                     "or into %s.",
+                     path, missing_library, system);
+    (void) MessageBoxA(NULL, text, name, MB_OK | MB_ICONEXCLAMATION);
+}
 
 /* Each system module's block of stubs, one for every ordinal its table goes to. */
 static BOOL make_entries(void)
@@ -1292,6 +1340,7 @@ void WinMainCRTStartup(void)
         w16_load(&global, &ne, &imports, &loaded) != W16LoadOk ||
         !w16_task_lay(&global, &ne, &loaded, tail, length, strings, strings_size(strings),
                       show_command(), &host.task)) {
+        say_missing(host.path);
         ExitProcess(W16_EXIT_NOT_LOADED);
     }
     host.module = loaded.module;
