@@ -1,0 +1,7 @@
+=W16CLASS:set|known=1|answer=1|now=1|window=1
+=W16CLASS:before|answer=11110001|first=1|second=0
+=W16CLASS:after|answer=11110001|first=1|second=1
+=W16CLASS:bytes|old=00000000|next=00000000|old=12345678|next=9ABCDEF0|past=00000000
+=W16CLASS:wrong|window=00000000|index=00000000
+=W16CLASS:back|answer=11110001|first=1|second=0
+=W16CLASS:end|done=1

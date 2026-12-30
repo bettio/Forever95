@@ -1,0 +1,9 @@
+=W16TWINS:none|answer=1|calls=0
+=W16TWINS:three|w=owned|w=second|w=first|answer=1|calls=3|given=12345678
+=W16TWINS:stopped|w=owned|w=second|answer=0|calls=2|given=12345678
+=W16TWINS:raised|w=owned|w=first|w=second|answer=1|calls=3|given=12345678
+=W16TWINS:no_task|answer=0|calls=0
+=W16TWINS:wild|answer=0|calls=0
+=W16TWINS:task|same=1
+=W16TWINS:gone|answer=1|calls=0
+=W16TWINS:end|done=1

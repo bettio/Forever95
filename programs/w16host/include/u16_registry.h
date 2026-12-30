@@ -119,6 +119,7 @@
     X(128, VALIDATERGN, W16Pascal, 4, u16_ValidateRgn)                                             \
     X(129, GETCLASSWORD, W16Pascal, 4, u16_GetClassWord)                                           \
     X(131, GETCLASSLONG, W16Pascal, 4, u16_GetClassLong)                                           \
+    X(132, SETCLASSLONG, W16Pascal, 8, u16_SetClassLong)                                           \
     X(133, GETWINDOWWORD, W16Pascal, 4, u16_GetWindowWord)                                         \
     X(134, SETWINDOWWORD, W16Pascal, 6, u16_SetWindowWord)                                         \
     X(135, GETWINDOWLONG, W16Pascal, 4, u16_GetWindowLong)                                         \
@@ -172,6 +173,7 @@
     X(222, GETKEYBOARDSTATE, W16Pascal, 4, u16_GetKeyboardState)                                   \
     X(223, SETKEYBOARDSTATE, W16Pascal, 4, u16_SetKeyboardState)                                   \
     X(224, GETWINDOWTASK, W16Pascal, 2, u16_GetWindowTask)                                         \
+    X(225, ENUMTASKWINDOWS, W16Pascal, 10, u16_EnumTaskWindows)                                    \
     X(227, GETNEXTDLGGROUPITEM, W16Pascal, 6, u16_GetNextDlgGroupItem)                             \
     X(228, GETNEXTDLGTABITEM, W16Pascal, 6, u16_GetNextDlgTabItem)                                 \
     X(229, GETTOPWINDOW, W16Pascal, 2, u16_GetTopWindow)                                           \

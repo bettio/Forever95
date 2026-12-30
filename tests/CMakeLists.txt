@@ -34276,6 +34276,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 OUT_VARIABLE w16_copy_library)
             forever95_build_ne_fixture(
                 NAME W16CTLCO SOURCES ctlcolor.c OUT_VARIABLE w16_ctlco_program)
+            forever95_build_ne_fixture(
+                NAME W16TWINS SOURCES taskwins.c OUT_VARIABLE w16_twins_program)
+            forever95_build_ne_fixture(
+                NAME W16CLASS SOURCES classlng.c OUT_VARIABLE w16_class_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36536,6 +36540,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CTLCO.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The windows of a task that have no parent, one by one.
+            forever95_add_runtime_test(
+                NAME run.w16_taskwins
+                APP "${w16_twins_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16TWINS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A class given another procedure, and its own bytes, by SetClassLong.
+            forever95_add_runtime_test(
+                NAME run.w16_classlng
+                APP "${w16_class_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLASS.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

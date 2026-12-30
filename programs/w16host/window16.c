@@ -103,12 +103,12 @@ static void remember_menu(W16Host *host, uint16_t atom, uint16_t instance, uint3
 }
 
 /* The class a class name or atom names, if it has a menu. */
-static const W16ClassMenu *class_menu(W16Host *host, uint32_t class_far)
+static W16ClassMenu *class_menu(W16Host *host, uint32_t class_far)
 {
     const char *name = name_at(host, class_far);
 
     for (uint32_t index = 0; name != NULL && index < W16_CLASS_MENUS; index++) {
-        const W16ClassMenu *kept = &host->class_menus[index];
+        W16ClassMenu *kept = &host->class_menus[index];
 
         if (kept->atom != 0 &&
             ((class_far >> 16) == 0 ? kept->atom == (class_far & DOS_OFFSET_MASK)
@@ -522,6 +522,51 @@ cpu_next_t u16_GetClassLong(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* A class's menu name changed; what it was. */
+static uint32_t change_menu(W16Host *host, HWND hwnd, uint32_t menu)
+{
+    uint16_t atom = (uint16_t) GetClassLongA(hwnd, GCW_ATOM);
+    W16ClassMenu *kept = class_menu(host, atom);
+    uint32_t old = kept != NULL ? kept->menu : 0;
+    char name[W16_CLASS_NAME_SIZE];
+
+    if (kept != NULL) {
+        kept->menu = menu;
+    } else if (GetClassNameA(hwnd, name, sizeof(name)) != 0) {
+        remember_menu(host, atom, host->task.hinstance, menu, atom, name);
+    }
+
+    return old;
+}
+
+/*
+ * SetClassLong(hWnd, nIndex, dwNewLong): the class's procedure or menu name,
+ * or four of its own bytes; what was there. The class is the window's own
+ * program's: USER32 changes none of the system's.
+ */
+cpu_next_t u16_SetClassLong(W16Host *host, GuestRegs *regs)
+{
+    uint32_t value = w16_arg32(host, regs, 0);
+    int16_t index = (int16_t) w16_arg16(host, regs, 4);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
+    uint32_t old = 0;
+
+    if (index == GCL_WNDPROC) {
+        uint32_t proc32 = own_window(hwnd) ? w16_proc32(host, value, W16ProcWindow) : 0;
+
+        if (proc32 != 0) {
+            old = w16_proc16(host, SetClassLongA(hwnd, GCL_WNDPROC, (LONG) proc32));
+        }
+    } else if (index == GCL_MENUNAME && own_window(hwnd)) {
+        old = change_menu(host, hwnd, value);
+    } else if (index >= 0) {
+        old = SetClassLongA(hwnd, index, (LONG) value);
+    }
+    w16_set_dx_ax(regs, old);
+
+    return CpuGoOn;
+}
+
 /*
  * GetWindowTask(hWnd): the task whose window it is. Another process's has no
  * task database here: its process's number stands for it, as TOOLHELP lists
@@ -545,6 +590,40 @@ static BOOL WINAPI each_child(HWND hwnd, LPARAM data)
                                (uint16_t) (callback->data >> 16), (uint16_t) callback->data};
 
     return (w16_call_back(callback, words, 3) & 0xFFFFU) != 0;
+}
+
+/* What EnumTaskWindows calls, and whether that ended it. */
+typedef struct
+{
+    W16Callback callback;
+    bool ended;
+} TaskWindows;
+
+static BOOL WINAPI each_of_task(HWND hwnd, LPARAM data)
+{
+    TaskWindows *windows = (TaskWindows *) data;
+
+    windows->ended = !each_child(hwnd, (LPARAM) &windows->callback);
+
+    return !windows->ended;
+}
+
+/* EnumTaskWindows(hTask, lpEnumFunc, lParam): the task's windows that have no parent, if any; 0
+ * when the function ended it, or for a task that is none. */
+cpu_next_t u16_EnumTaskWindows(W16Host *host, GuestRegs *regs)
+{
+    TaskWindows windows = {
+        w16_callback(host, regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0)), false};
+    DWORD thread = w16_thread_of(host, w16_arg16(host, regs, 8));
+
+    if (windows.callback.proc != 0 && thread != 0) {
+        (void) EnumThreadWindows(thread, each_of_task, (LPARAM) &windows);
+        w16_set_ax(regs, windows.ended ? 0U : 1U);
+    } else {
+        w16_set_ax(regs, 0);
+    }
+
+    return CpuGoOn;
 }
 
 /* EnumChildWindows(hWndParent, lpEnumFunc, lParam). */

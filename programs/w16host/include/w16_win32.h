@@ -52,6 +52,10 @@ HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
  */
 HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor);
 
+/* The thread of @p task (message16.c): any number but this task's is a process's; 0 for none that has
+ * a window. */
+DWORD w16_thread_of(const W16Host *host, uint16_t task);
+
 /* What a default procedure does after USER32's for a message that draws the caption: a window with
  * no icon is asked for one (icon16.c). */
 void w16_ask_icon(HWND hwnd, uint32_t message);

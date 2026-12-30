@@ -672,6 +672,8 @@ __declspec(dllimport) BOOL WINAPI DestroyWindow(HWND hWnd);
 __declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElapse,
                                            void *lpTimerFunc);
 __declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI EnumThreadWindows(DWORD dwThreadId, WNDENUMPROC lpfn,
+                                                    LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI EnumChildWindows(HWND hWndParent, WNDENUMPROC lpEnumFunc,
                                                    LPARAM lParam);
 __declspec(dllimport) HWND WINAPI GetWindow(HWND hWnd, UINT uCmd);
@@ -684,6 +686,7 @@ __declspec(dllimport) HWND WINAPI GetForegroundWindow(void);
 __declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND hWnd);
 __declspec(dllimport) DWORD WINAPI GetClassLongA(HWND hWnd, int nIndex);
+__declspec(dllimport) DWORD WINAPI SetClassLongA(HWND hWnd, int nIndex, LONG dwNewLong);
 __declspec(dllimport) BOOL WINAPI DestroyIcon(HICON hIcon);
 __declspec(dllimport) HANDLE WINAPI CopyImage(HANDLE h, UINT type, int cx, int cy, UINT flags);
 __declspec(dllimport) BOOL WINAPI DestroyCursor(HCURSOR hCursor);

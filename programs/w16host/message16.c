@@ -354,8 +354,7 @@ static BOOL WINAPI is_of_task(HWND hwnd, LPARAM data)
     return search->thread == 0;
 }
 
-/* The thread that a message for @p task goes to: any but this one is a process's number. */
-static DWORD thread_of(const W16Host *host, uint16_t task)
+DWORD w16_thread_of(const W16Host *host, uint16_t task)
 {
     TaskSearch search = {task, 0};
 
@@ -379,7 +378,7 @@ cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs)
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }
-    w16_set_ax(regs, PostThreadMessageA(thread_of(host, task), converted.message.message,
+    w16_set_ax(regs, PostThreadMessageA(w16_thread_of(host, task), converted.message.message,
                                         converted.message.wparam, (LPARAM) converted.message.lparam)
                          ? 1U
                          : 0U);
