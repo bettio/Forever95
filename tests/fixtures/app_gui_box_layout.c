@@ -12,7 +12,7 @@
  * their first button is and how large their text's control. Texts of widths
  * that round each way, with one to three buttons and with an icon; and texts
  * a pixel short of being broken and a pixel past it, of several lines, and
- * empty. How far down a box stands follows the work area and is not looked
+ * empty; and captions wider than what is under them. How far down a box stands follows the work area and is not looked
  * at. It reports through its exit status (ADR-029).
  */
 
@@ -62,7 +62,17 @@ typedef struct
     long button_left;
     long text_width;
     long text_height;
+    /* CAPTION when there is none here. */
+    const char *caption;
 } Box;
+
+/* A caption as long as needed: the first letters of these words. */
+#define UP_TO_11 "Startup Log"
+#define UP_TO_12 UP_TO_11 "o"
+#define UP_TO_17 UP_TO_12 " Chan"
+#define UP_TO_20 UP_TO_17 "ger"
+#define UP_TO_52 UP_TO_20 " of the best kind for every PC t"
+#define UP_TO_90 UP_TO_52 "hat starts with a picture of its own, "
 
 /* clang-format off: one box a line. */
 static const Box boxes[] = {
@@ -96,6 +106,17 @@ static const Box boxes[] = {
     {APP_GUI_BOX_LAYOUT_BROKEN, "File saved.\n", MB_OK, 104, 100, 272, 11, 77, 15},
     {APP_GUI_BOX_LAYOUT_BROKEN, "File saved.\n\n", MB_OK, 104, 113, 272, 11, 77, 28},
     {APP_GUI_BOX_LAYOUT_BROKEN, "", MB_OK, 104, 88, 272, 11, 77, 3},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_OK, 110, 100, 269, 14, 83, 15, UP_TO_11},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_OK, 116, 100, 266, 17, 90, 15, UP_TO_12},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No startup logos found.", MB_OK, 138, 100, 254, 29, 111, 15, UP_TO_12},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No startup logos found.", MB_OK, 149, 100, 248, 35, 123, 15, UP_TO_17},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No startup logos found.", MB_OK, 167, 100, 239, 44, 141, 15, UP_TO_20},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_ICONASTERISK, 149, 119, 248, 35, 75, 15, UP_TO_17},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_ICONASTERISK, 167, 119, 239, 44, 93, 15, UP_TO_20},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No startup logos found, not one.", MB_OKCANCEL, 185, 100, 231, 11, 158, 15, UP_TO_20},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No startup logos found, not one.", MB_OKCANCEL, 342, 100, 152, 90, 315, 15, UP_TO_52},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_OK, 401, 100, 123, 159, 374, 15, UP_TO_90},
+    {APP_GUI_BOX_LAYOUT_CAPTION, "No.", MB_ICONASTERISK, 401, 119, 123, 159, 327, 15, UP_TO_90},
 };
 /* clang-format on */
 
@@ -103,6 +124,11 @@ static const Box boxes[] = {
 
 static const Box *asked;
 static int right;
+
+static const char *caption_of(const Box *box)
+{
+    return box->caption != 0 ? box->caption : CAPTION;
+}
 
 /* The box's last static is its text, after its icon's. */
 static void *text_of(void *window)
@@ -116,7 +142,7 @@ static void *text_of(void *window)
 static void __stdcall measured(void *hwnd, unsigned int message, unsigned int id,
                                unsigned long time)
 {
-    void *window = FindWindowA("#32770", CAPTION);
+    void *window = FindWindowA("#32770", caption_of(asked));
     RECT box = {0, 0, 0, 0};
     RECT button = {0, 0, 0, 0};
     RECT text = {0, 0, 0, 0};
@@ -141,14 +167,15 @@ static void __stdcall measured(void *hwnd, unsigned int message, unsigned int id
 void mainCRTStartup(void)
 {
     unsigned long checks = APP_GUI_BOX_LAYOUT_PLAIN | APP_GUI_BOX_LAYOUT_BUTTONS |
-                           APP_GUI_BOX_LAYOUT_ICON | APP_GUI_BOX_LAYOUT_BROKEN;
+                           APP_GUI_BOX_LAYOUT_ICON | APP_GUI_BOX_LAYOUT_BROKEN |
+                           APP_GUI_BOX_LAYOUT_CAPTION;
     unsigned int timer = SetTimer(0, 0, 10, (void *) measured);
     unsigned int index;
 
     for (index = 0; index < BOXES; index++) {
         asked = &boxes[index];
         right = 0;
-        (void) MessageBoxA(0, asked->text, CAPTION, asked->type);
+        (void) MessageBoxA(0, asked->text, caption_of(asked), asked->type);
         if (!right) {
             checks &= ~asked->check;
         }

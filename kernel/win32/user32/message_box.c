@@ -129,6 +129,8 @@
 #define BOX_BUTTON_WIDTH 50
 #define BOX_BUTTON_HEIGHT 14
 #define BOX_BUTTON_GAP 4
+/* What the caption has beside its words, in pixels: twice as much as one of its buttons takes. */
+#define BOX_BESIDE_CAPTION 36
 /*
  * How far below the middle of the work area the box goes, in dialog units:
  * the same 5 under Program Manager's whole screen and under Explorer's
@@ -142,7 +144,7 @@
 #define DT_NOPREFIX 0x00000800U
 
 #define MESSAGE_BOX_TEXT_SIZE 1024U
-#define MESSAGE_BOX_CAPTION_SIZE 64U
+#define MESSAGE_BOX_CAPTION_SIZE 256U
 #define MESSAGE_BOX_BUTTONS 6U
 /* A button's kind, its style's low four bits. */
 #define BUTTON_KIND 0x0000000FU
@@ -472,13 +474,14 @@ static int32_t dialog_units(int32_t pixels, int32_t base)
  * The box, laid out as Windows 95 builds it. Across, it is reckoned in pixels,
  * and each place and width is then made the nearest dialog unit of its font,
  * MS Sans Serif 8 (6 by 13), for the dialog that is made of them, which maps
- * them back as MapDialogRect does (asked of Windows 95 on 2026-12-30: 452
+ * them back as MapDialogRect does (asked of Windows 95 on 2026-12-30: 540
  * boxes, one to three buttons, with and without an icon):
  * - the text is as wide as DrawTextA measures it, broken at words where a line
  *   would make the box wider than 5/8 of the screen: at 372 pixels, or 325
  *   beside an icon, on a screen of 640 (PROVISIONAL on any other);
  * - 7 units of margin on both sides, an icon of 32 pixels and 10 units after
- *   it; or, where that is more, as wide as the buttons and the margins;
+ *   it; or, where that is more, as wide as the buttons and the margins, or as
+ *   the caption and what is beside it, but no wider than a text could make it;
  * - the buttons 50 units wide and 4 apart in the middle, and the box in the
  *   middle of the screen, halves rounded left; its frame, which this leaves
  *   out, puts it three pixels right of there;
@@ -530,6 +533,14 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
 
     if (text_width < buttons + 2 * margin - beside) {
         text_width = buttons + 2 * margin - beside;
+    }
+
+    GfxFace caption_face = gui_font_interface_face(GuiFontCaption);
+    int32_t captioned = gfx_text_width(&caption_face, caption, (uint32_t) strlen(caption), NULL) +
+                        gfx_face_overhang(&caption_face) + BOX_BESIDE_CAPTION - beside;
+
+    if (text_width < captioned) {
+        text_width = captioned < most ? captioned : most;
     }
 
     int32_t box_width = text_width + beside;

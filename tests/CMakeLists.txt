@@ -22637,8 +22637,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # Message boxes with the words, the buttons and the icon of boxes that
-    # Windows 95 was asked for: as wide, as high, and everything in its place.
+    # Message boxes with the words, the caption, the buttons and the icon of
+    # boxes that Windows 95 was asked for: as wide, as high, and everything in
+    # its place.
     forever95_build_pe_fixture(
         NAME app_gui_box_layout
         SOURCE app_gui_box_layout.c
@@ -22657,6 +22658,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_box_layout_buttons PASS"
             "CHECK: gui_box_layout_icon PASS"
             "CHECK: gui_box_layout_broken PASS"
+            "CHECK: gui_box_layout_caption PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

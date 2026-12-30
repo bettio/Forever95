@@ -13713,6 +13713,7 @@ static const StatusCheck gui_box_layout_checks[] = {
     {"gui_box_layout_buttons", APP_GUI_BOX_LAYOUT_BUTTONS},
     {"gui_box_layout_icon", APP_GUI_BOX_LAYOUT_ICON},
     {"gui_box_layout_broken", APP_GUI_BOX_LAYOUT_BROKEN},
+    {"gui_box_layout_caption", APP_GUI_BOX_LAYOUT_CAPTION},
 };
 
 #define GUI_BOX_LAYOUT_CHECKS_LEN (sizeof(gui_box_layout_checks) / sizeof(gui_box_layout_checks[0]))

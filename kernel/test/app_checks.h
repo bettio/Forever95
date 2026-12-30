@@ -4561,6 +4561,7 @@
 #define APP_GUI_BOX_LAYOUT_BUTTONS 0x0002
 #define APP_GUI_BOX_LAYOUT_ICON 0x0004
 #define APP_GUI_BOX_LAYOUT_BROKEN 0x0008
+#define APP_GUI_BOX_LAYOUT_CAPTION 0x0010
 
 /* gui.box_answers: what answers a box with OK alone (Q119BOX plain). */
 #define APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS 0x0001
