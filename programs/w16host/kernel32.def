@@ -76,3 +76,8 @@ HeapReAlloc@16
 HeapFree@12
 GetOEMCP@0
 GetCurrentThreadId@0
+GlobalSize@4
+GlobalLock@4
+GlobalUnlock@4
+GlobalAlloc@8
+GlobalFree@4

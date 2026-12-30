@@ -1732,5 +1732,9 @@ __declspec(dllimport) DWORD WINAPI GetTabbedTextExtentA(HDC hdc, const char *lpS
 __declspec(dllimport) BOOL WINAPI GrayStringA(HDC hDC, HBRUSH hBrush, GRAYSTRINGPROC lpOutputFunc,
                                               LPARAM lpData, int nCount, int X, int Y, int nWidth,
                                               int nHeight);
+__declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpszFormatName,
+                                                         int cchMaxCount);
+__declspec(dllimport) HWND WINAPI SetClipboardViewer(HWND hWndNewViewer);
+__declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWndNewNext);
 
 #endif /* _WIN32_H_ */

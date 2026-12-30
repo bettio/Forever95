@@ -187,3 +187,13 @@ GetCaretBlinkTime@0
 SetCaretBlinkTime@4
 ClipCursor@4
 GetDoubleClickTime@0
+OpenClipboard@4
+CloseClipboard@0
+EmptyClipboard@0
+SetClipboardData@8
+GetClipboardData@4
+RegisterClipboardFormatA@4
+IsClipboardFormatAvailable@4
+GetClipboardFormatNameA@12
+SetClipboardViewer@4
+ChangeClipboardChain@8

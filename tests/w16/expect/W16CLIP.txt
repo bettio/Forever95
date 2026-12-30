@@ -1,0 +1,8 @@
+=W16CLIP:opened|open=1|empty=1|before=0|same=1|after=1|bitmap=0|still=1|close=1|again=0
+=W16CLIP:text|shut=0|got=1|text=Sixteen bits|twice=1|oem=1|oemtext=Sixteen bits|none=0
+=W16CLIP:format|high=1|same=1|length=15|name=W16 Clip Format|short=4|part=W16 |text=0|set=1|data=own|text_kept=1
+=W16CLIP:bitmap|same=1|got=1|width=20|height=10|pixel=0000FF|other=FFFFFF|dib=1|text=0
+=W16CLIP:viewer|next=0|told=1|first=1|told2=2|told3=3
+=W16CLIP:chain|removed=1|next=0|high=0
+=W16CLIP:left|destroys=2
+=W16CLIP:end|done=1

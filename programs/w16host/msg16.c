@@ -86,6 +86,7 @@
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_NCCALCSIZE 0x0083U
+#define WM_CHANGECBCHAIN 0x030DU
 
 /* WM_PARENTNOTIFY's events that name a child, as against a press's point. */
 #define WM_USER 0x0400U
@@ -888,6 +889,10 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
         done = windowpos_below(host, stack, lparam, &message->lparam);
         out->copy = in->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
         break;
+    case WM_CHANGECBCHAIN:
+        message->wparam = w16_window16(host, wparam);
+        message->lparam = w16_window16(host, lparam);
+        break;
     case WM_SETTEXT:
     case WM_WININICHANGE:
     case WM_DEVMODECHANGE:
@@ -1033,6 +1038,10 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
             cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts, WINDOWPOS16);
         windowpos_to32(host, shorts, out->buffer);
         out->copy = message->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
+        break;
+    case WM_CHANGECBCHAIN:
+        message->wparam = w16_window32(host, (uint16_t) wparam);
+        message->lparam = w16_window32(host, (uint16_t) lparam);
         break;
     case WM_SETTEXT:
     case WM_WININICHANGE:

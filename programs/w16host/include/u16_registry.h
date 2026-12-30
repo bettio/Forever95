@@ -121,6 +121,15 @@
     X(134, SETWINDOWWORD, W16Pascal, 6, u16_SetWindowWord)                                         \
     X(135, GETWINDOWLONG, W16Pascal, 4, u16_GetWindowLong)                                         \
     X(136, SETWINDOWLONG, W16Pascal, 8, u16_SetWindowLong)                                         \
+    X(137, OPENCLIPBOARD, W16Pascal, 2, u16_OpenClipboard)                                         \
+    X(138, CLOSECLIPBOARD, W16Pascal, 0, u16_CloseClipboard)                                       \
+    X(139, EMPTYCLIPBOARD, W16Pascal, 0, u16_EmptyClipboard)                                       \
+    X(141, SETCLIPBOARDDATA, W16Pascal, 4, u16_SetClipboardData)                                   \
+    X(142, GETCLIPBOARDDATA, W16Pascal, 2, u16_GetClipboardData)                                   \
+    X(145, REGISTERCLIPBOARDFORMAT, W16Pascal, 4, u16_RegisterClipboardFormat)                     \
+    X(146, GETCLIPBOARDFORMATNAME, W16Pascal, 8, u16_GetClipboardFormatName)                       \
+    X(147, SETCLIPBOARDVIEWER, W16Pascal, 2, u16_SetClipboardViewer)                               \
+    X(149, CHANGECLIPBOARDCHAIN, W16Pascal, 4, u16_ChangeClipboardChain)                           \
     X(150, LOADMENU, W16Pascal, 6, u16_LoadMenu)                                                   \
     X(151, CREATEMENU, W16Pascal, 0, u16_CreateMenu)                                               \
     X(152, DESTROYMENU, W16Pascal, 2, u16_DestroyMenu)                                             \
@@ -155,6 +164,7 @@
     X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
     X(191, CHILDWINDOWFROMPOINT, W16Pascal, 6, u16_ChildWindowFromPoint)                           \
     X(192, INSENDMESSAGE, W16Pascal, 0, u16_InSendMessage)                                         \
+    X(193, ISCLIPBOARDFORMATAVAILABLE, W16Pascal, 2, u16_IsClipboardFormatAvailable)               \
     X(196, TABBEDTEXTOUT, W16Pascal, 20, u16_TabbedTextOut)                                        \
     X(197, GETTABBEDTEXTEXTENT, W16Pascal, 14, u16_GetTabbedTextExtent)                            \
     X(222, GETKEYBOARDSTATE, W16Pascal, 4, u16_GetKeyboardState)                                   \
