@@ -1,0 +1,10 @@
+=W16CAPS:screen|technology=1|planes=1|curves=0000|lines=0023|polygons=0008|text=2004
+=W16CAPS:screen|clip=1|aspect_x=36|aspect_y=36|aspect_xy=51|inch_x=96|inch_y=96|palette=0
+=W16CAPS:screen|brushes=2048|pens=2048|colors=2048|raster=EEB9|past=0
+=W16CAPS:memory|technology=1|planes=1|curves=0000|lines=0023|polygons=0008|text=2004
+=W16CAPS:memory|clip=1|aspect_x=36|aspect_y=36|aspect_xy=51|inch_x=96|inch_y=96|palette=0
+=W16CAPS:memory|brushes=2048|pens=2048|colors=2048|raster=EEB9|past=0
+=W16CAPS:none|technology=0|planes=0|curves=0000|lines=0000|polygons=0000|text=0000
+=W16CAPS:none|clip=0|aspect_x=0|aspect_y=0|aspect_xy=0|inch_x=0|inch_y=0|palette=0
+=W16CAPS:none|brushes=0|pens=0|colors=0|raster=0000|past=0
+=W16CAPS:end|done=1

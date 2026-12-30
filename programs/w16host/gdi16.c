@@ -30,6 +30,8 @@
 #define NUMBRUSHES16 16U
 #define NUMPENS16 18U
 #define NUMCOLORS16 24U
+#define TECHNOLOGY16 2
+#define DT_RASDISPLAY16 1
 #define RASTERCAPS16 38U
 #define CAPS_LAST16 108U
 #define RC_GDI20_STATE16 0x0020U
@@ -470,9 +472,27 @@ static bool counts_by_color(uint16_t index)
 }
 
 /*
+ * STAND-IN: GDI32 answers nothing yet for what a display can draw (28 to 36)
+ * nor for how its pixels lie (40 to 44), by which Visual Basic divides.
+ */
+static uint16_t display_answer(HDC dc, uint16_t index)
+{
+    static const uint16_t answers[][2] = {{30, 0x0023}, {32, 0x0008}, {34, 0x2004}, {36, 1},
+                                          {40, 36},     {42, 36},     {44, 51}};
+
+    for (uint32_t at = 0; at < sizeof(answers) / sizeof(answers[0]); at++) {
+        if (answers[at][0] == index && GetDeviceCaps(dc, TECHNOLOGY16) == DT_RASDISPLAY16) {
+            return answers[at][1];
+        }
+    }
+
+    return (uint16_t) GetDeviceCaps(dc, index);
+}
+
+/*
  * GetDeviceCaps(hdc, nIndex): a word, GDI32's answer but in three places
- * (PROVISIONAL until a probe asks): an index past 108 answers 0; RASTERCAPS
- * has RC_GDI20_STATE; and on a device of more than 8 bits a pixel, NUMBRUSHES,
+ * (run.w16_devcaps): an index past 108 answers 0; RASTERCAPS has
+ * RC_GDI20_STATE; and on a device of more than 8 bits a pixel, NUMBRUSHES,
  * NUMPENS and NUMCOLORS answer 2048 where GDI32 answers -1 or nothing. A
  * Windows 3.x program takes a NUMCOLORS of 2 or less for a monochrome screen:
  * on -1, WinMine starts black and white.
@@ -484,8 +504,8 @@ cpu_next_t g16_GetDeviceCaps(W16Host *host, GuestRegs *regs)
     uint16_t answer = 0;
 
     if (index <= CAPS_LAST16) {
-        answer = (uint16_t) GetDeviceCaps(dc, index);
-        if (index == RASTERCAPS16) {
+        answer = display_answer(dc, index);
+        if (index == RASTERCAPS16 && answer != 0) {
             answer |= RC_GDI20_STATE16;
         } else if (counts_by_color(index) && GetDeviceCaps(dc, BITSPIXEL16) > 8) {
             answer = MANY_COLORS16;
