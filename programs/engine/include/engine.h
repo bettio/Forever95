@@ -100,6 +100,10 @@ typedef struct
      * a round, and a debug exception follows it. The guest's interrupt flag is
      * its host's to keep: the one in @p regs comes back on, whatever it was.
      *
+     * An instruction that changes memory is one step for the guest's other
+     * threads, as on a PC, where all of them run on one processor of the
+     * host's, each with a processor of the engine's.
+     *
      * @param table The guest's descriptor table, CPU_SELECTORS entries that are
      *              read where they are. One that is loaded has its accessed bit
      *              set, as by any processor. NULL for real-mode code, or, once

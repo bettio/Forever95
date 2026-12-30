@@ -1,0 +1,237 @@
+An instruction that loads, changes and stores is one step for a program's
+other threads: they have one processor, which is interrupted between two
+instructions and not within one. Here a switch to another thread could come
+between the load and the store, and what that one had stored was undone. A
+LOCK INC lost a count, and an XCHG could give a lock to two of them. The
+store is a compare and exchange now, which nothing divides, and where memory
+is not as it was loaded the instruction begins again. BTS and its kin load
+once for that. An access over the end of a page is one step too, where the
+host has the two pages one behind the other.
+
+--- a/i386.c
++++ b/i386.c
+@@ -555,9 +555,11 @@ typedef struct {
+ 		ADDR_OK1,
+ 		ADDR_OK2,
+ 		ADDR_MEM, /* as ADDR_OK1, and memory for sure */
++		ADDR_RMW, /* as ADDR_MEM, for what is loaded, changed and stored */
+ 	} res;
+ 	uword addr1;
+ 	uword addr2;
++	u32 old; /* what an ADDR_RMW had when it was loaded */
+ } OptAddr;
+ 
+ static unsigned tlb_gen; /* counts TLB clears (fast/fast.h keeps a TLB of its own) */
+@@ -667,6 +669,11 @@ static void tlb_open(CPUI386 *cpu, struct tlb_entry *ent, int store)
+ 		ent->open[store] = ent->lpgno << 12;
+ }
+ 
++static inline bool tlb_is_open(CPUI386 *cpu, uword laddr, int rwm)
++{
++	return cpu->tlb.tab[(laddr >> 12) % tlb_size].open[rwm > 1] == (laddr & ~0xfff);
++}
++
+ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword laddr, int cpl, uword *paddr)
+ {
+ 	struct tlb_entry *ent = &(cpu->tlb.tab[lpgno % tlb_size]);
+@@ -751,8 +758,14 @@ static never_inline bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm
+ 	uword laddr = cpu->seg[seg].base + addr;
+ 
+ 	TRYL(segcheck(cpu, rwm, seg, addr, size));
++	TRY(translate_laddr(cpu, res, rwm, laddr, size, cpl));
+ 
+-	return translate_laddr(cpu, res, rwm, laddr, size, cpl);
++	/* the short way from here on, over the end of a page too where the host
++	   has the next one behind it */
++	if (tlb_is_open(cpu, laddr, rwm) && (res->res == ADDR_OK1 ||
++	    (res->addr2 == (res->addr1 | 0xfff) + 1 && tlb_is_open(cpu, laddr + (size - 1), rwm))))
++		res->res = rwm == 3 ? ADDR_RMW : ADDR_MEM;
++	return true;
+ }
+ 
+ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword addr)
+@@ -805,7 +818,7 @@ static always_inline bool translate_near(CPUI386 *cpu, OptAddr *res, int rwm, in
+ 		uword span = cpu->seg[seg].span;
+ 		if (likely(!(rwm & cpu->seg[seg].ask) ||
+ 			   (off <= span && (uword) (size - 1) <= span - off && !(rwm & cpu->seg[seg].deny)))) {
+-			res->res = ADDR_MEM;
++			res->res = rwm == 3 ? ADDR_RMW : ADDR_MEM;
+ 			res->addr1 = ent->xaddr ^ laddr;
+ 			return true;
+ 		}
+@@ -937,21 +950,66 @@ static never_inline void IRAM_ATTR store32_far(CPUI386 *cpu, OptAddr *res, u32 v
+ 	}
+ }
+ 
++/* To store what an instruction has made of what it loaded, if that is still
++   there. The guest's threads are on one processor of the host's, where a switch
++   from one to the other divides no instruction of the host's own. */
++#if defined(__i386__) || defined(__x86_64__)
++#define SWAP(BIT, SUFFIX, REG) \
++static inline bool pswap ## BIT(CPUI386 *cpu, uword addr, u ## BIT old, u ## BIT val) \
++{ \
++	bool there; \
++	__asm__ __volatile__("cmpxchg" SUFFIX " %3, %1" \
++		: "=@ccz"(there), "+m"(*(u ## BIT *) &(cpu->phys_mem[addr])), "+a"(old) \
++		: REG(val)); \
++	return there; \
++}
++SWAP(8, "b", "q")
++SWAP(16, "w", "r")
++SWAP(32, "l", "r")
++#else
++#define SWAP(BIT) \
++static inline bool pswap ## BIT(CPUI386 *cpu, uword addr, u ## BIT old, u ## BIT val) \
++{ \
++	if (addr % (BIT / 8)) { \
++		/* no such instruction there; a switch can come between */ \
++		pstore ## BIT(cpu, addr, val); \
++		return true; \
++	} \
++	return __atomic_compare_exchange_n((u ## BIT *) &(cpu->phys_mem[addr]), &old, val, \
++					   false, __ATOMIC_RELAXED, __ATOMIC_RELAXED); \
++}
++SWAP(8)
++SWAP(16)
++SWAP(32)
++#endif
++
+ #define SHORT_WAY(BIT) \
+ static always_inline u ## BIT load ## BIT(CPUI386 *cpu, OptAddr *res) \
+ { \
+ 	if (likely(res->res == ADDR_MEM)) \
+ 		return pload ## BIT(cpu, res->addr1); \
++	if (likely(res->res == ADDR_RMW)) \
++		return res->old = pload ## BIT(cpu, res->addr1); \
+ 	return load ## BIT ## _far(cpu, res); \
+ } \
+ \
+ static always_inline void store ## BIT(CPUI386 *cpu, OptAddr *res, u ## BIT val) \
+ { \
+-	if (likely(res->res == ADDR_MEM)) \
++	if (likely(res->res >= ADDR_MEM)) \
+ 		pstore ## BIT(cpu, res->addr1, val); \
+ 	else \
+ 		store ## BIT ## _far(cpu, res, val); \
+ } \
++\
++/* for an instruction's own operand: false where another thread has changed it \
++   since it was loaded */ \
++static always_inline bool update ## BIT(CPUI386 *cpu, OptAddr *res, u ## BIT val) \
++{ \
++	if (res->res == ADDR_RMW) \
++		return pswap ## BIT(cpu, res->addr1, res->old, val); \
++	store ## BIT(cpu, res, val); \
++	return true; \
++} \
+ 
+ SHORT_WAY(8)
+ SHORT_WAY(16)
+@@ -1396,7 +1454,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, laddr ## BIT, saddr ## BIT) \
++		INST ## SUFFIX(&meml, laddr ## BIT, uaddr ## BIT) \
+ 	}
+ 
+ #define Eb(...) E_helper(8, , __VA_ARGS__)
+@@ -1418,7 +1476,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 			if (adsz16) addr &= 0xffff; \
+ 		} \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
++		INST ## SUFFIX(&meml, reg, laddr ## BIT, uaddr ## BIT, lreg ## BIT, sreg ## BIT) \
+ 	}
+ 
+ #define EbGb(...) EG_helper(false, false, 8, , __VA_ARGS__)
+@@ -1440,7 +1498,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(fetch8(cpu, &imm8)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, reg, imm8, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT, limm, 0) \
++		INST ## SUFFIX(&meml, reg, imm8, laddr ## BIT, uaddr ## BIT, lreg ## BIT, sreg ## BIT, limm, 0) \
+ 	}
+ 
+ #define EvGvIb(...) if (opsz16) { EGIb_helper(16, w, __VA_ARGS__) } else { EGIb_helper(32, d, __VA_ARGS__) }
+@@ -1455,7 +1513,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, reg, 1, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT, lreg8, sreg8) \
++		INST ## SUFFIX(&meml, reg, 1, laddr ## BIT, uaddr ## BIT, lreg ## BIT, sreg ## BIT, lreg8, sreg8) \
+ 	}
+ 
+ #define EvGvCL(...) if (opsz16) { EGCL_helper(16, w, __VA_ARGS__) } else { EGCL_helper(32, d, __VA_ARGS__) }
+@@ -1472,7 +1530,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(fetch ## BIT(cpu, &imm ## BIT)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
++		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, uaddr ## BIT, limm, 0) \
+ 	}
+ 
+ /* of a group of eight the first alone means something */
+@@ -1500,7 +1558,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		TRY(fetch8(cpu, &imm8)); \
+ 		imm ## BIT = (s ## BIT) ((s8) imm8); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
++		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, uaddr ## BIT, limm, 0) \
+ 	}
+ 
+ #define EvIb(...) if (opsz16) { EIb_helper(false, 16, w, __VA_ARGS__) } else { EIb_helper(false, 32, d, __VA_ARGS__) }
+@@ -1515,7 +1573,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, 1, laddr ## BIT, saddr ## BIT, limm, 0) \
++		INST ## SUFFIX(&meml, 1, laddr ## BIT, uaddr ## BIT, limm, 0) \
+ 	}
+ 
+ #define Eb1(...) E1_helper(8, , __VA_ARGS__)
+@@ -1530,7 +1588,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+-		INST ## SUFFIX(&meml, 1, laddr ## BIT, saddr ## BIT, lreg8, sreg8) \
++		INST ## SUFFIX(&meml, 1, laddr ## BIT, uaddr ## BIT, lreg8, sreg8) \
+ 	}
+ 
+ #define EbCL(...) ECL_helper(8, , __VA_ARGS__)
+@@ -1893,6 +1951,9 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define saddr16(addr, v) store16(cpu, addr, v)
+ #define laddr32(addr) load32(cpu, addr)
+ #define saddr32(addr, v) store32(cpu, addr, v)
++#define uaddr8(addr, v) ({ if (unlikely(!update8(cpu, addr, v))) goto again; })
++#define uaddr16(addr, v) ({ if (unlikely(!update16(cpu, addr, v))) goto again; })
++#define uaddr32(addr, v) ({ if (unlikely(!update32(cpu, addr, v))) goto again; })
+ #define lseg(i) ((u16) SEGi((i)))
+ #define set_sp(v, mask) (sreg32(4, ((v) & mask) | (lreg32(4) & ~mask)))
+ 
+@@ -2402,8 +2463,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 
+ #define BTX_helper(BIT, OP, a, b, la, sa, lb, sb) \
+ 	int bb = lb(b) % BIT; \
+-	bool bit = (la(a) >> bb) & 1; \
+-	sa(a, la(a) OP (1 << bb)); \
++	uword x = la(a); \
++	bool bit = (x >> bb) & 1; \
++	sa(a, x OP (1 << bb)); \
+ 	cpu->cc.mask &= ~CF; \
+ 	SET_BIT(cpu->flags, bit, CF);
+ 
+@@ -4560,6 +4622,13 @@ GRPEND
+ 
+ 	edefault: default_ud;
+ 	}
++	continue;
++
++again:
++	/* another thread came between this instruction's load and its store, and
++	   it is as good as never begun */
++	cpu->next_ip = cpu->ip;
++	stepcount++;
+ 	}
+ 	return true;
+ }

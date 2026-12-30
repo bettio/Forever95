@@ -20,6 +20,7 @@ void test_engine_protected(void);
 void test_engine_libc(void);
 void test_engine_plain(void);
 void test_engine_flat(void);
+void test_engine_updates(void);
 void test_engine_x87(void);
 void test_engine_w32host(void);
 /* @p path is guest/sums.c's program, its bytes alone. */
