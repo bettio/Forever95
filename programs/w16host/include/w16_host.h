@@ -280,6 +280,12 @@ struct W16Host
     uint16_t float_block;
     uint16_t float_control;
     uint32_t float_handler;
+    /*
+     * What a registered message's lParam is to 16-bit code: the program's own
+     * structure where a common dialog shows its owner COMDLG32's (comm16.c),
+     * anything else as it is; NULL until a box is opened.
+     */
+    uint32_t (*shown_structure)(W16Host *host, uint32_t flat);
 };
 
 /* The registries W16HOST.EXE answers with. */

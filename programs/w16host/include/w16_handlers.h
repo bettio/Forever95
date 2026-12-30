@@ -575,6 +575,17 @@ cpu_next_t mm16_timeGetDevCaps(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
 
+/* COMMDLG's built entries (comm16.c, ADR-891). */
+cpu_next_t cd16_GetOpenFileName(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_GetSaveFileName(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_ChooseColor(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_ChooseFont(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_FindText(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_ReplaceText(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_PrintDlg(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_CommDlgExtendedError(W16Host *host, GuestRegs *regs);
+cpu_next_t cd16_GetFileTitle(W16Host *host, GuestRegs *regs);
+
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);

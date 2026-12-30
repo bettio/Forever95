@@ -86,6 +86,8 @@
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_NCCALCSIZE 0x0083U
+/* The numbers RegisterWindowMessage gives begin here. */
+#define REGISTERED_FIRST 0xC000U
 #define WM_MDICREATE 0x0220U
 #define WM_MDIDESTROY 0x0221U
 #define WM_MDIACTIVATE 0x0222U
@@ -896,6 +898,10 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
         message->message = WM_CTLCOLOR;
         message->wparam = w16_object16(host, W16HandleDc, wparam);
         message->lparam = pack(w16_window16(host, lparam), in->message - WM_CTLCOLORMSGBOX);
+        return W16MessageConverted;
+    }
+    if (in->message >= REGISTERED_FIRST && host->shown_structure != NULL) {
+        message->lparam = host->shown_structure(host, lparam);
         return W16MessageConverted;
     }
     if (win16_lacks(in->message)) {

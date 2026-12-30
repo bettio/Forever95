@@ -59,6 +59,17 @@ W16_WEAK_HANDLER(sh16_RegQueryValue)
 W16_WEAK_HANDLER(sh16_RegEnumKey)
 W16_WEAK_HANDLER(sh16_ExtractIcon)
 
+/* COMMDLG's (comm16.c, over COMDLG32.DLL). */
+W16_WEAK_HANDLER(cd16_GetOpenFileName)
+W16_WEAK_HANDLER(cd16_GetSaveFileName)
+W16_WEAK_HANDLER(cd16_ChooseColor)
+W16_WEAK_HANDLER(cd16_ChooseFont)
+W16_WEAK_HANDLER(cd16_FindText)
+W16_WEAK_HANDLER(cd16_ReplaceText)
+W16_WEAK_HANDLER(cd16_PrintDlg)
+W16_WEAK_HANDLER(cd16_CommDlgExtendedError)
+W16_WEAK_HANDLER(cd16_GetFileTitle)
+
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)

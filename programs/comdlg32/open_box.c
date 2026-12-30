@@ -22,6 +22,8 @@
 #include "comdlg32.h"
 
 #define BOX_PATH 260
+/* As much of lpstrDefExt as is put after a name. */
+#define DEFAULT_EXTENSION 3
 #define BOX_BOXES 8
 #define BOX_PICTURE 16
 #define BOX_PICTURES 3
@@ -169,6 +171,14 @@ static void list_in_order(HWND list, const char *name)
         }
     }
     SendMessageA(list, LB_INSERTSTRING, (WPARAM) at, (LPARAM) name);
+}
+
+/* A file's or a folder's name as the box lists it: with OFN_NOLONGNAMES the short one it has. */
+static const char *listed_name(const OpenBox *box, const WIN32_FIND_DATAA *found)
+{
+    return (box->copy.Flags & OFN_NOLONGNAMES) != 0 && found->cAlternateFileName[0] != '\0'
+               ? found->cAlternateFileName
+               : found->cFileName;
 }
 
 static void shown_name(const char *name, char *shown, int size)
@@ -408,11 +418,12 @@ static void box_files(OpenBox *box)
         search = *at != '\0' ? FindFirstFileA(at, &found) : INVALID_HANDLE_VALUE;
         if (search != INVALID_HANDLE_VALUE) {
             do {
+                const char *name = listed_name(box, &found);
+
                 if ((found.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN)) ==
                         0 &&
-                    SendMessageA(list, LB_FINDSTRINGEXACT, (WPARAM) -1, (LPARAM) found.cFileName) ==
-                        LB_ERR) {
-                    list_in_order(list, found.cFileName);
+                    SendMessageA(list, LB_FINDSTRINGEXACT, (WPARAM) -1, (LPARAM) name) == LB_ERR) {
+                    list_in_order(list, name);
                 }
             } while (FindNextFileA(search, &found));
             FindClose(search);
@@ -432,10 +443,13 @@ static void box_files(OpenBox *box)
  * as the installer named it (Q94XTRC), C:\W95T\TMP\Q93 as c:\w95t\tmp\q93
  * (Q93OPEN).
  */
-static void shown_folder(char *path, int size)
+static void shown_folder(const OpenBox *box, char *path, int size)
 {
     path[0] = '\0';
     GetCurrentDirectoryA((DWORD) size, path);
+    if ((box->copy.Flags & OFN_NOLONGNAMES) != 0) {
+        GetShortPathNameA(path, path, (DWORD) size);
+    }
     lower_if_capitals(path);
 }
 
@@ -507,7 +521,7 @@ static void box_folders(OpenBox *box)
     int length;
     int at;
 
-    shown_folder(path, sizeof(path));
+    shown_folder(box, path, sizeof(path));
     show_folder_line(box, path);
     box->depth = 0;
     if (list != NULL) {
@@ -519,7 +533,7 @@ static void box_folders(OpenBox *box)
                 if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
                     (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) == 0 &&
                     !is_dot_name(found.cFileName)) {
-                    list_in_order(list, found.cFileName);
+                    list_in_order(list, listed_name(box, &found));
                 }
             } while (FindNextFileA(search, &found));
             FindClose(search);
@@ -844,6 +858,44 @@ static void box_filter_told(const OpenBox *box)
 }
 
 /*
+ * What the program is given beside the name typed: the short names of what is
+ * there with OFN_NOLONGNAMES, and lpstrDefExt's first three characters after a
+ * name with no extension that no file has (PROVISIONAL here: only Windows
+ * 95's box for 16-bit programs was asked, gui.w16_cdlg).
+ */
+static void complete_name(const OpenBox *box, char *path, int size)
+{
+    const char *extension = box->copy.lpstrDefExt;
+    char folder[BOX_PATH];
+    char name[BOX_PATH];
+    int offset = name_offset(path);
+    int length = lstrlenA(path);
+
+    if (extension != NULL && extension[0] != '\0' && extension_offset(path, offset) == length &&
+        length + 1 + DEFAULT_EXTENSION < size && length > offset && path[length - 1] != '.' &&
+        GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
+        path[length] = '.';
+        lstrcpynA(path + length + 1, extension, DEFAULT_EXTENSION + 1);
+    }
+    if ((box->copy.Flags & OFN_NOLONGNAMES) == 0 ||
+        GetShortPathNameA(path, path, (DWORD) size) != 0) {
+        return;
+    }
+    /* A new file has no short name yet, but its folder may. */
+    lstrcpynA(name, path + offset, sizeof(name));
+    lstrcpynA(folder, path, offset + 1);
+    if (GetShortPathNameA(folder, folder, sizeof(folder)) != 0 &&
+        lstrlenA(folder) + lstrlenA(name) + 2 < size) {
+        lstrcpyA(path, folder);
+        offset = lstrlenA(path);
+        if (offset > 0 && path[offset - 1] != '\\') {
+            lstrcatA(path, "\\");
+        }
+        lstrcatA(path, name);
+    }
+}
+
+/*
  * OK: a pattern becomes lst1's, a folder's name opens it; anything else is
  * the file chosen, qualified with the current folder unless OFN_NOVALIDATE
  * asks for the name as typed (Q93OPEN tmpl: `_`, offsets 0 and 1; std: the
@@ -890,6 +942,7 @@ static void box_ok(OpenBox *box)
             lstrlenA(chosen) >= BOX_PATH) {
             return;
         }
+        complete_name(box, chosen, sizeof(chosen));
         /* A new name is Save As's to take, as the Explorer-style box takes it (PROVISIONAL). */
         if (!box->save && (box->copy.Flags & OFN_FILEMUSTEXIST) != 0 &&
             GetFileAttributesA(chosen) == INVALID_FILE_ATTRIBUTES) {
@@ -908,10 +961,13 @@ static void box_ok(OpenBox *box)
     length = lstrlenA(chosen);
     offset = name_offset(chosen);
     extension = extension_offset(chosen, offset);
-    /* PROVISIONAL: the buffer too small, as Windows 95's documentation says; not measured. */
+    /*
+     * A buffer too small gets the name's length without its NUL (PROVISIONAL
+     * here: what Windows 95's box for 16-bit programs gives, gui.w16_cdlg).
+     */
     if (box->copy.lpstrFile == NULL || (DWORD) length + 1 > box->copy.nMaxFile) {
         if (box->copy.lpstrFile != NULL && box->copy.nMaxFile >= 2) {
-            *(WORD *) box->copy.lpstrFile = (WORD) (length + 1);
+            *(WORD *) box->copy.lpstrFile = (WORD) length;
         }
         box->error = FNERR_BUFFERTOOSMALL;
         EndDialog(hwnd, FALSE);

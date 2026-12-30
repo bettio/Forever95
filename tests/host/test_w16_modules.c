@@ -20,8 +20,8 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 
 /*
  * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
- * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL, WINSOCK.DLL and WIN87EM.DLL export this
- * many names.
+ * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL, WINSOCK.DLL, WIN87EM.DLL and COMMDLG.DLL
+ * export this many names.
  */
 static void test_counts(void)
 {
@@ -35,6 +35,7 @@ static void test_counts(void)
     host_expect_u32("VER", w16_modules[W16ModuleVer].count, 12);
     host_expect_u32("WINSOCK", w16_modules[W16ModuleWinsock].count, 54);
     host_expect_u32("WIN87EM", w16_modules[W16ModuleWin87em].count, 5);
+    host_expect_u32("COMMDLG", w16_modules[W16ModuleCommdlg].count, 13);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -58,6 +59,7 @@ static void test_ordinals(void)
                     6);
     host_expect_u32("VerQueryValue", ordinal_of(W16ModuleVer, "VERQUERYVALUE"), 11);
     host_expect_u32("__fpMath", ordinal_of(W16ModuleWin87em, "__FPMATH"), 1);
+    host_expect_u32("ChooseFont", ordinal_of(W16ModuleCommdlg, "CHOOSEFONT"), 15);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 
@@ -112,7 +114,7 @@ static void test_names(void)
     host_expect("user", w16_module_named("user", 4, &module) && module == W16ModuleUser);
     host_expect("KEYBOARD",
                 w16_module_named("KEYBOARD", 8, &module) && module == W16ModuleKeyboard);
-    host_expect("COMMDLG is none of them", !w16_module_named("COMMDLG", 7, &module));
+    host_expect("DDEML is none of them", !w16_module_named("DDEML", 5, &module));
     host_expect("GDI", w16_module_named("GDI", 3, &module) && module == W16ModuleGdi);
     host_expect("shell", w16_module_named("shell", 5, &module) && module == W16ModuleShell);
     /* WinMine imports SOUND, the module MMSOUND.DRV is, never a file of that name. */
