@@ -423,9 +423,10 @@ BOOL WINAPI k32_QueryPerformanceCounter(uint32_t *lpPerformanceCount)
 _Static_assert(THREAD_TLS_SLOTS == TLS_MINIMUM_AVAILABLE, "a thread holds a value for every slot");
 
 /*
- * A slot is zeroed in every thread when it is given out, not when it is taken
- * back, so a program never reads what an earlier owner of the slot left there
- * (spec section 12.2, ADR-062).
+ * A slot is zeroed in every thread when it is taken back, so a program never
+ * reads what an earlier owner of the slot left there (spec section 12.2). What
+ * a thread has put into one that nobody had stays there: Windows 95 gives it
+ * out as it is (Q135 alloc_behind_a_set).
  */
 DWORD WINAPI k32_TlsAlloc(void)
 {
@@ -435,8 +436,6 @@ DWORD WINAPI k32_TlsAlloc(void)
         thread_set_last_error(ERROR_NO_MORE_ITEMS);
         return TLS_OUT_OF_INDEXES;
     }
-
-    thread_clear_tls_slot(process_current(), slot);
 
     return slot;
 }
@@ -448,33 +447,33 @@ BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex)
         return FALSE;
     }
 
+    thread_clear_tls_slot(process_current(), dwTlsIndex);
+
     return TRUE;
 }
 
 /*
- * A stored zero and a failure both return zero, so a successful read clears
- * the last error: that is the only way a caller can tell them apart.
+ * KERNEL32's own code does these two without the kernel (user_startup.S), so
+ * only a program that makes the call by its number comes here.
  */
 DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex)
 {
-    if (!tls_allocated(process_tls(), dwTlsIndex)) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return 0;
-    }
+    DWORD value = 0;
+    bool found = dwTlsIndex < THREAD_TLS_SLOTS &&
+                 process_copy_in(&value, thread_tls_value(dwTlsIndex), sizeof(value));
 
-    thread_set_last_error(ERROR_SUCCESS);
+    thread_set_last_error(found ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER);
 
-    return thread_current()->tls[dwTlsIndex];
+    return value;
 }
 
 BOOL WINAPI k32_TlsSetValue(DWORD dwTlsIndex, DWORD lpTlsValue)
 {
-    if (!tls_allocated(process_tls(), dwTlsIndex)) {
+    if (dwTlsIndex >= THREAD_TLS_SLOTS ||
+        !process_copy_out(thread_tls_value(dwTlsIndex), &lpTlsValue, sizeof(lpTlsValue))) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
-
-    thread_current()->tls[dwTlsIndex] = lpTlsValue;
 
     return TRUE;
 }

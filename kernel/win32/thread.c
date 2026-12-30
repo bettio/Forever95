@@ -51,6 +51,11 @@ static FpuThreadState *fpu_states;
 
 _Static_assert(offsetof(Win32ThreadBlock, last_error) == THREAD_BLOCK_LAST_ERROR,
                "KERNEL32's own code finds the last error");
+_Static_assert(THREAD_BLOCK_TLS_SLOTS == THREAD_TLS_SLOTS &&
+                   THREAD_BLOCK_TLS >= sizeof(Win32ThreadBlock) &&
+                   THREAD_BLOCK_TLS + THREAD_TLS_SLOTS * sizeof(uint32_t) <=
+                       THREAD_FLAT_STACK_OFFSET,
+               "a thread's values lie between what else its block's page has");
 
 /* The page at USER_RUNNING, where the kernel writes it. */
 static volatile uint32_t *running_page;
@@ -1087,13 +1092,27 @@ void thread_drop_handle(Thread *thread)
     }
 }
 
-void thread_clear_tls_slot(const Win32Process *process, uint32_t slot)
+static uint32_t tls_address(const Thread *thread, uint32_t slot)
 {
+    return thread->tib + THREAD_BLOCK_TLS + slot * (uint32_t) sizeof(uint32_t);
+}
+
+void *thread_tls_value(uint32_t slot)
+{
+    return (void *) (uintptr_t) tls_address(current_thread, slot);
+}
+
+/* A thread of a process that runs keeps its block until its slot is free, ended or not. */
+void thread_clear_tls_slot(Win32Process *process, uint32_t slot)
+{
+    const VmSpace *space = &process_address_space_of(process)->vm;
+    const uint32_t none = 0;
+
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
-        Thread *thread = &thread_pool.threads[i];
+        const Thread *thread = &thread_pool.threads[i];
 
         if (thread->state != ThreadFree && thread->process == process) {
-            thread->tls[slot] = 0;
+            (void) user_copy_to(space, tls_address(thread, slot), &none, sizeof(none));
         }
     }
 }

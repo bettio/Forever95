@@ -7,4 +7,6 @@ GetStdHandle@4
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
 SetLastError@4
+TlsGetValue@4
+TlsSetValue@8
 WriteFile@20

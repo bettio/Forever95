@@ -44,6 +44,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 /* Any value but zero, so a failed read cannot pass for a clean last error. */
 #define STALE_ERROR 1234UL
+/* What is put into a slot that nobody was given. */
+#define UNALLOCATED 0x3CA5UL
 
 #define PRIMARY_FIRST 0x11111111UL
 #define PRIMARY_SECOND 0x22222222UL
@@ -141,15 +143,22 @@ static unsigned long __stdcall worker(void *argument)
     return APP_CHECKS_STATUS(bits);
 }
 
+/* Windows 95 takes any slot that there is, given out or not (Q135). */
 static unsigned long check_refusals(void)
 {
     unsigned long bits = 0;
     unsigned long unused = APP_TLS_SLOTS - 1;
 
     if (TlsGetValue(APP_TLS_SLOTS) == 0 && GetLastError() == ERROR_INVALID_PARAMETER &&
-        !TlsSetValue(unused, (void *) 1) && GetLastError() == ERROR_INVALID_PARAMETER &&
+        !TlsSetValue(APP_TLS_SLOTS, (void *) 1) && GetLastError() == ERROR_INVALID_PARAMETER &&
         !TlsFree(unused) && GetLastError() == ERROR_INVALID_PARAMETER) {
         bits |= APP_TLS_BAD_INDEX;
+    }
+
+    SetLastError(STALE_ERROR);
+    if (TlsSetValue(unused, (void *) UNALLOCATED) && GetLastError() == STALE_ERROR &&
+        (unsigned long) TlsGetValue(unused) == UNALLOCATED && GetLastError() == 0) {
+        bits |= APP_TLS_ANY_SLOT;
     }
 
     TlsSetValue(first_slot, 0);
@@ -161,7 +170,10 @@ static unsigned long check_refusals(void)
     return bits;
 }
 
-/* Every slot but the two already held, and then not one more. */
+/*
+ * Every slot but the two already held, and then not one more. The last still
+ * has what was put into it when nobody had it.
+ */
 static unsigned long check_exhaustion(void)
 {
     unsigned long taken = 0;
@@ -173,7 +185,10 @@ static unsigned long check_exhaustion(void)
         }
     }
 
-    return taken == APP_TLS_SLOTS - 2 ? APP_TLS_EXHAUSTED : 0;
+    return taken == APP_TLS_SLOTS - 2 &&
+                   (unsigned long) TlsGetValue(APP_TLS_SLOTS - 1) == UNALLOCATED
+               ? APP_TLS_EXHAUSTED
+               : 0;
 }
 
 void mainCRTStartup(void)

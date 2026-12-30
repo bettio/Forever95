@@ -920,6 +920,38 @@ seh_unwind_guard:
     movl USER_RUNNING + USER_RUNNING_TID, %eax
     ret
 
+/*
+ * Any slot below 64 will do for both, whether TlsAlloc has given it out or not,
+ * as on Windows 95 (Q135 slot). A stored zero and a failure both answer 0, so
+ * TlsGetValue clears the last error where it has a value to tell, and nothing
+ * else says which it was; TlsSetValue leaves it alone.
+ */
+.org USER_STARTUP_TLS_GET_VALUE, 0xCC
+    movl USER_RUNNING + USER_RUNNING_BLOCK, %ecx
+    movl 4(%esp), %eax
+    cmpl $THREAD_BLOCK_TLS_SLOTS, %eax
+    jae 1f
+    movl THREAD_BLOCK_TLS(%ecx, %eax, 4), %eax
+    movl $0, THREAD_BLOCK_LAST_ERROR(%ecx)
+    ret $4
+1:  movl $TLS_ERROR_NO_SLOT, THREAD_BLOCK_LAST_ERROR(%ecx)
+    xorl %eax, %eax
+    ret $4
+
+.org USER_STARTUP_TLS_SET_VALUE, 0xCC
+    movl USER_RUNNING + USER_RUNNING_BLOCK, %ecx
+    movl 4(%esp), %eax
+    cmpl $THREAD_BLOCK_TLS_SLOTS, %eax
+    jae 1f
+    leal THREAD_BLOCK_TLS(%ecx, %eax, 4), %ecx
+    movl 8(%esp), %eax
+    movl %eax, (%ecx)
+    movl $1, %eax
+    ret $8
+1:  movl $TLS_ERROR_NO_SLOT, THREAD_BLOCK_LAST_ERROR(%ecx)
+    xorl %eax, %eax
+    ret $8
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

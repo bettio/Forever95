@@ -288,9 +288,6 @@ typedef struct Thread
 
     /* The threads waiting for it to end, woken by its return. */
     WaitQueue ended;
-
-    /* Its value in each of its process's TLS slots, zero until it sets one. */
-    uint32_t tls[THREAD_TLS_SLOTS];
 } Thread;
 
 typedef struct

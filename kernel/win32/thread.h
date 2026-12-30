@@ -563,12 +563,19 @@ void thread_end_with(Thread *thread, uint32_t exit_code);
 bool thread_any_of(const Win32Process *process);
 
 /**
+ * @brief Where the running thread has its value in a TLS slot, in the program's memory
+ *
+ * @param slot The slot, below THREAD_TLS_SLOTS
+ */
+void *thread_tls_value(uint32_t slot);
+
+/**
  * @brief Zero one TLS slot in every thread of a process
  *
  * @param process The process
  * @param slot The slot, below THREAD_TLS_SLOTS
  */
-void thread_clear_tls_slot(const Win32Process *process, uint32_t slot);
+void thread_clear_tls_slot(Win32Process *process, uint32_t slot);
 
 /**
  * @brief Destroy the threads of a process that CreateThread made, that have

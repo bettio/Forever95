@@ -1286,6 +1286,7 @@
 #define APP_TLS_BAD_INDEX 0x0010
 #define APP_TLS_LAST_ERROR 0x0020
 #define APP_TLS_EXHAUSTED 0x0040
+#define APP_TLS_ANY_SLOT 0x0080
 
 /*
  * The thread.critsec test (TG18): two threads each add APP_CRITSEC_ROUNDS to

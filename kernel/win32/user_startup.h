@@ -187,7 +187,14 @@ extern "C" {
 #define USER_STARTUP_GET_LAST_ERROR 0x880
 #define USER_STARTUP_SET_LAST_ERROR 0x890
 #define USER_STARTUP_GET_THREAD_ID 0x8A0
-#define USER_STARTUP_CODE_SIZE 0x8B0
+
+/*
+ * TlsGetValue and TlsSetValue: a thread's values are in the page of its block,
+ * behind what FS reaches (ADR-1001).
+ */
+#define USER_STARTUP_TLS_GET_VALUE 0x8B0
+#define USER_STARTUP_TLS_SET_VALUE 0x8E0
+#define USER_STARTUP_CODE_SIZE 0x910
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
@@ -195,6 +202,11 @@ extern "C" {
 #define SEH_TIB_STACK_LIMIT 0x08
 /* And the thread's last error. */
 #define THREAD_BLOCK_LAST_ERROR 0x0C
+/* Past the block, in its page, the thread's value in each of the process's TLS slots. */
+#define THREAD_BLOCK_TLS 0x100
+#define THREAD_BLOCK_TLS_SLOTS 64
+/* What both set where there is no such slot: ERROR_INVALID_PARAMETER. */
+#define TLS_ERROR_NO_SLOT 87
 
 /* Win32's i386 EXCEPTION_RECORD, as abi.h declares it. */
 #define SEH_RECORD_CODE 0x00

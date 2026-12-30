@@ -26,6 +26,8 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(LARGE_INTEGER *count);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(LARGE_INTEGER *frequency);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) void *__stdcall TlsGetValue(unsigned long dwTlsIndex);
+__declspec(dllimport) int __stdcall TlsSetValue(unsigned long dwTlsIndex, void *lpTlsValue);
 
 #define CALLS 200000UL
 
@@ -52,6 +54,20 @@ static void get_thread_id(void)
     }
 }
 
+static void tls_get_value(void)
+{
+    for (unsigned long call = 0; call < CALLS; call++) {
+        kept = (unsigned long) TlsGetValue(1);
+    }
+}
+
+static void tls_set_value(void)
+{
+    for (unsigned long call = 0; call < CALLS; call++) {
+        TlsSetValue(1, (void *) call);
+    }
+}
+
 static const struct
 {
     const char *name;
@@ -61,6 +77,8 @@ static const struct
     {"GetLastError: ", get_last_error, 8},
     {"SetLastError: ", set_last_error, 11},
     {"GetCurrentThreadId: ", get_thread_id, 7},
+    {"TlsGetValue: ", tls_get_value, 15},
+    {"TlsSetValue: ", tls_set_value, 19},
 };
 
 #define PRICES (sizeof(prices) / sizeof(prices[0]))

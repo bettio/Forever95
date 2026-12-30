@@ -31,6 +31,9 @@
 /* Free in a process of a few threads, whose blocks lie just below. */
 #define NOWHERE ((CRITICAL_SECTION *) 0x7FFF0000UL)
 
+#define TLS_SLOTS 64UL
+#define OLD_ERROR 0x55UL
+
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define UNWINDING 6UL
@@ -73,6 +76,9 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) unsigned long __stdcall TlsAlloc(void);
+__declspec(dllimport) void *__stdcall TlsGetValue(unsigned long dwTlsIndex);
+__declspec(dllimport) int __stdcall TlsSetValue(unsigned long dwTlsIndex, void *lpTlsValue);
 
 /* What a call is given, and what Windows 95 leaves alone beside EBX, ESI, EDI and ESP. */
 typedef struct
@@ -299,11 +305,36 @@ static void ask_words(void)
     ask("thread_id");
 }
 
+/* A call of its own, and what it did to a last error that was there before. */
+static void ask_slot(const char *name, void *function, unsigned long count, unsigned long slot,
+                     unsigned long value)
+{
+    called = (Call) {function, count, {slot, value}, ANSWERS};
+    SetLastError(OLD_ERROR);
+    ask(name);
+    put_field("  error=", GetLastError());
+    put("\n");
+}
+
+static void ask_slots(void)
+{
+    unsigned long slot = TlsAlloc();
+
+    ask_slot("tls_set", TlsSetValue, 2, slot, 0x7777UL);
+    ask_slot("tls_get", TlsGetValue, 1, slot, 0);
+    ask_slot("tls_get_free", TlsGetValue, 1, slot + 5, 0);
+    ask_slot("tls_set_free", TlsSetValue, 2, TLS_SLOTS - 1, 0x1234UL);
+    ask_slot("tls_get_last", TlsGetValue, 1, TLS_SLOTS - 1, 0);
+    ask_slot("tls_get_none", TlsGetValue, 1, TLS_SLOTS, 0);
+    ask_slot("tls_set_none", TlsSetValue, 2, TLS_SLOTS, 1);
+}
+
 void mainCRTStartup(void)
 {
     output = GetStdHandle(STD_OUTPUT_HANDLE);
     ask_locks();
     ask_words();
+    ask_slots();
 
     ExitProcess(0);
 }

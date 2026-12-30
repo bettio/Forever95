@@ -28,8 +28,8 @@ typedef struct TlsSlots
 /**
  * @brief Give out the lowest free slot
  *
- * Only marks it. Zeroing the slot in every thread of the process is the
- * caller's, which knows the threads (ADR-062).
+ * Only marks it. What a thread has put there while nobody had the slot stays
+ * (ADR-1001).
  *
  * @param[out] slot_out Receives the slot
  * @return false when every slot is taken
@@ -45,6 +45,9 @@ bool tls_allocated(const TlsSlots *slots, uint32_t slot);
 
 /**
  * @brief Take a slot back
+ *
+ * Zeroing it in every thread of the process is the caller's, which knows the
+ * threads.
  *
  * @param slot Value as received, trusted for nothing
  * @return false when the slot was not given out

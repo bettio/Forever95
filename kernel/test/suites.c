@@ -12476,7 +12476,7 @@ static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
     {"tls_per_thread", APP_TLS_PER_THREAD}, {"tls_realloc_zero", APP_TLS_REALLOC_ZERO},
     {"tls_bad_index", APP_TLS_BAD_INDEX},   {"tls_last_error", APP_TLS_LAST_ERROR},
-    {"tls_exhausted", APP_TLS_EXHAUSTED},
+    {"tls_exhausted", APP_TLS_EXHAUSTED},   {"tls_any_slot", APP_TLS_ANY_SLOT},
 };
 
 #define TLS_CHECKS_LEN (sizeof(tls_checks) / sizeof(tls_checks[0]))

@@ -146,6 +146,10 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_SET_LAST_ERROR;
     case K32IndexGetCurrentThreadId:
         return USER_STARTUP_GET_THREAD_ID;
+    case K32IndexTlsGetValue:
+        return USER_STARTUP_TLS_GET_VALUE;
+    case K32IndexTlsSetValue:
+        return USER_STARTUP_TLS_SET_VALUE;
     case K32IndexK32Thk1632Prolog:
     case K32IndexK32Thk1632Epilog:
         return USER_STARTUP_THK1632;
