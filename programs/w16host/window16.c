@@ -107,8 +107,12 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
     uint16_t menu = w16_arg16(host, regs, 6);
     uint16_t parent = w16_arg16(host, regs, 8);
     uint32_t style = w16_arg32(host, regs, 18);
-    const char *window_name = w16_name_at(host, w16_arg32(host, regs, 22));
-    const char *class_name = w16_name_at(host, w16_arg32(host, regs, 26));
+    uint32_t window_far = w16_arg32(host, regs, 22);
+    uint32_t class_far = w16_arg32(host, regs, 26);
+    const char *window_name = w16_name_at(host, window_far);
+    const char *class_name = w16_name_at(host, class_far);
+    W16Given window_given;
+    W16Given class_given;
     uint16_t outer = host->creating_instance;
     HMENU hmenu = (style & WS_CHILD) != 0
                       ? (HMENU) (uintptr_t) menu
@@ -122,9 +126,7 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
     if (!w16_module32(host, instance, &module)) {
         return CpuGoOn;
     }
-    kept = (style & WS_CHILD) == 0 && menu == 0
-               ? w16_class_named(host, w16_arg32(host, regs, 26), module)
-               : NULL;
+    kept = (style & WS_CHILD) == 0 && menu == 0 ? w16_class_named(host, class_far, module) : NULL;
     if (kept != NULL && kept->menu != 0) {
         hmenu = w16_load_menu(host, kept->instance, kept->menu);
     }
@@ -135,11 +137,15 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
         param = (uint32_t) (uintptr_t) client;
     }
     host->creating_instance = instance;
+    w16_give(host, &window_given, (uint32_t) (uintptr_t) window_name, window_far);
+    w16_give(host, &class_given, (uint32_t) (uintptr_t) class_name, class_far);
     hwnd = CreateWindowExA(
         ex_style, class_name, window_name, style, coordinate(w16_arg16(host, regs, 16)),
         coordinate(w16_arg16(host, regs, 14)), coordinate(w16_arg16(host, regs, 12)),
         coordinate(w16_arg16(host, regs, 10)), window_of(host, parent), hmenu,
         (HINSTANCE) (uintptr_t) module, (void *) (uintptr_t) param);
+    w16_take_back(host, &class_given);
+    w16_take_back(host, &window_given);
     host->creating_instance = outer;
     w16_window_made(host, hwnd, instance);
     w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) hwnd));
@@ -517,9 +523,13 @@ cpu_next_t u16_GetWindowText(W16Host *host, GuestRegs *regs)
                                        (uint32_t) size, true)
                          : NULL;
 
+    W16Given given;
+
+    w16_give(host, &given, (uint32_t) (uintptr_t) out, far);
     w16_set_ax(regs, out != NULL ? (uint16_t) GetWindowTextA(
                                        window_of(host, w16_arg16(host, regs, 6)), out, size)
                                  : 0U);
+    w16_take_back(host, &given);
 
     return CpuGoOn;
 }
@@ -527,8 +537,13 @@ cpu_next_t u16_GetWindowText(W16Host *host, GuestRegs *regs)
 /* SetWindowText(hWnd, lpString). */
 cpu_next_t u16_SetWindowText(W16Host *host, GuestRegs *regs)
 {
-    (void) SetWindowTextA(window_of(host, w16_arg16(host, regs, 4)),
-                          w16_name_at(host, w16_arg32(host, regs, 0)));
+    uint32_t far = w16_arg32(host, regs, 0);
+    const char *text = w16_name_at(host, far);
+    W16Given given;
+
+    w16_give(host, &given, (uint32_t) (uintptr_t) text, far);
+    (void) SetWindowTextA(window_of(host, w16_arg16(host, regs, 4)), text);
+    w16_take_back(host, &given);
 
     return CpuGoOn;
 }

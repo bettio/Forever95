@@ -707,6 +707,10 @@ uint32_t w16_proc16(W16Host *host, uint32_t proc32);
 w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
                                GuestRegs *stack);
 
+/** @brief @p given, a text or a buffer of 16-bit code's, holds until w16_take_back. */
+void w16_give(W16Host *host, W16Given *given, uint32_t flat, uint32_t far);
+void w16_take_back(W16Host *host, const W16Given *given);
+
 /**
  * @brief A 16-bit message for 32-bit code: converted, its structures copied
  * into @p out's buffer; or one whose conversion is not built.

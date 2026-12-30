@@ -254,7 +254,11 @@ cpu_next_t u16_SetDlgItemText(W16Host *host, GuestRegs *regs)
         far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length)
                  : NULL;
 
+    W16Given given;
+
+    w16_give(host, &given, (uint32_t) (uintptr_t) text, far);
     (void) SetDlgItemTextA(w16_hwnd_arg(host, regs, 6), w16_arg16(host, regs, 4), text);
+    w16_take_back(host, &given);
 
     return CpuGoOn;
 }
@@ -268,9 +272,13 @@ cpu_next_t u16_GetDlgItemText(W16Host *host, GuestRegs *regs)
                                        (uint32_t) size, true)
                          : NULL;
 
+    W16Given given;
+
+    w16_give(host, &given, (uint32_t) (uintptr_t) out, far);
     w16_set_ax(regs, out != NULL ? (uint16_t) GetDlgItemTextA(w16_hwnd_arg(host, regs, 8),
                                                               w16_arg16(host, regs, 6), out, size)
                                  : 0U);
+    w16_take_back(host, &given);
 
     return CpuGoOn;
 }

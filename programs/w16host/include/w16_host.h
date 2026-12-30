@@ -123,6 +123,17 @@ typedef struct W16Sending
     bool taken;
 } W16Sending;
 
+/*
+ * A text or a buffer that 16-bit code gave for a 32-bit call under way: a
+ * 16-bit procedure that is shown it gets the far pointer that was given.
+ */
+typedef struct W16Given
+{
+    const struct W16Given *outer;
+    uint32_t flat;
+    uint32_t far;
+} W16Given;
+
 /* A class that 16-bit code registered, and what USER32 does not keep of it (class16.c). */
 typedef struct W16Class
 {
@@ -316,6 +327,8 @@ struct W16Host
     W16Throw thrown;
     /* The messages that 16-bit code is sending, the newest first. */
     W16Sending *sending;
+    /* What it gave for the calls under way, the newest first. */
+    const W16Given *given;
     /* The 32-bit procedure a message is being converted for; 0 for one that is sent. */
     uint32_t called_proc;
     /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */

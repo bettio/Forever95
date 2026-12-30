@@ -310,7 +310,34 @@ static bool below_stack(W16Host *host, GuestRegs *stack, const void *bytes, uint
     return true;
 }
 
-/* A 32-bit text, at most TEXT_ROOM bytes with its NUL, copied below the stack; NULL stays 0. */
+void w16_give(W16Host *host, W16Given *given, uint32_t flat, uint32_t far)
+{
+    given->outer = host->given;
+    given->flat = flat;
+    given->far = far;
+    host->given = given;
+}
+
+void w16_take_back(W16Host *host, const W16Given *given)
+{
+    host->given = given->outer;
+}
+
+/* The far pointer that 16-bit code gave for @p flat, in a call of its own under way. */
+static bool given_as(const W16Host *host, uint32_t flat, uint32_t *far_out)
+{
+    for (const W16Given *at = host->given; at != NULL; at = at->outer) {
+        if (at->flat == flat) {
+            *far_out = at->far;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* A 32-bit text for 16-bit code: as that gave it itself, else at most TEXT_ROOM bytes with its
+ * NUL, copied below the stack; NULL stays 0. */
 static bool text_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t *far_out)
 {
     char text[TEXT_ROOM];
@@ -318,6 +345,9 @@ static bool text_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t 
 
     if (flat == 0) {
         *far_out = 0;
+        return true;
+    }
+    if (given_as(host, flat, far_out)) {
         return true;
     }
     while (length + 1U < TEXT_ROOM && flat_get(host, flat + length, &text[length], 1) &&
@@ -1161,6 +1191,9 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
     case WM_GETTEXT: {
         static const uint8_t empty[TEXT_ROOM] = {0};
 
+        if (given_as(host, lparam, &message->lparam)) {
+            break;
+        }
         out->size = wparam < TEXT_ROOM ? wparam : TEXT_ROOM;
         message->wparam = out->size;
         done = below_stack(host, stack, empty, out->size, &message->lparam);
