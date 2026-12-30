@@ -1,0 +1,4 @@
+=W16NODGR:library|loaded=1|module=1
+=W16NODGR:export|name=W16DATA|found=1|b=1E|b=58|b=90|ours=1
+=W16NODGR:export|name=W16DATA2|found=1|b=8C|b=D8|b=90|ours=1
+=W16NODGR:end|done=1

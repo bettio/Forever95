@@ -34291,6 +34291,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16EDITH SOURCES edithand.c OUT_VARIABLE w16_edith_program)
             forever95_build_ne_fixture(
                 NAME W16MULDV SOURCES muldiv.c OUT_VARIABLE w16_muldv_program)
+            forever95_build_ne_fixture(
+                NAME W16NODGR SOURCES nodata.c OUT_VARIABLE w16_nodgr_program)
+            forever95_build_ne_fixture(
+                NAME W16NODAT LIBRARY NO_DATA SOURCES nodata.asm EXPORTS W16DATA W16DATA2
+                OUT_VARIABLE w16_nodat_library)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36730,6 +36735,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MULDV.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A library with no data segment of its own, which runs on its caller's.
+            forever95_add_runtime_test(
+                NAME run.w16_nodata
+                APP "${w16_nodgr_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_nodat_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NODGR.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

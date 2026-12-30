@@ -7,6 +7,7 @@
 
   make_ne_fixture.py build [@ARGS] --watcom DIR --name NAME --out FILE --objdir DIR
                            [--module MODULE] [--stack N] [--heap N] [--cut N]
+                           [--no-data] [--export NAME]...
                            [--include DIR]... SOURCE...
   make_ne_fixture.py verify FILE --name NAME [--module MODULE] [--import MODULE]...
 
@@ -281,6 +282,9 @@ def build(arguments):
     ]
     if not arguments.library:
         directives.append("option stack=%d" % arguments.stack)
+    if arguments.no_data:
+        directives.append("option noautodata")
+    directives += ["export " + name for name in arguments.exports]
     directives += [
         "option heapsize=%d" % arguments.heap,
         "option start=" + (LIBRARY_ENTRY if arguments.library else STARTUP),
@@ -312,6 +316,9 @@ def main(argv):
     builder.add_argument("--heap", type=int, default=4096)
     builder.add_argument("--include", action="append", default=[])
     builder.add_argument("--library", action="store_true")
+    builder.add_argument("--no-data", action="store_true", help="a library without a DGROUP")
+    builder.add_argument("--export", dest="exports", action="append", default=[],
+                         help="an assembler routine to export")
     builder.add_argument("--module", help="the module's name, where it is not NAME")
     builder.add_argument("--cut", type=int, default=0, help="bytes the file lacks at its end")
     builder.add_argument("--import", dest="imports", nargs=2, action="append", default=[],

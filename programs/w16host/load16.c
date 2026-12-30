@@ -223,13 +223,17 @@ static bool lay_module(W16Global *global, const W16Ne *ne, W16Loaded *out)
  * Exported functions find their DGROUP in AX: in a library the loader makes
  * the prolog load it, in a program it makes it NOPs, and the caller's AX
  * (a MakeProcInstance thunk's) stands. Watcom's smart callbacks (MOV AX,SS)
- * and any other prolog are left as they are.
+ * and any other prolog are left as they are, and so is every one of a library
+ * with no DGROUP, which runs on its caller's (run.w16_nodata).
  */
 static void patch_prologs(W16Global *global, const W16Ne *ne, const W16Loaded *loaded)
 {
     bool library = (ne->flags & W16_NE_LIBRARY) != 0;
-
     uint16_t count = w16_ne_entry_count(ne);
+
+    if (library && loaded->dgroup == 0) {
+        return;
+    }
 
     for (uint32_t ordinal = 1; ordinal <= count; ordinal++) {
         W16NeEntry entry;
@@ -252,7 +256,7 @@ static void patch_prologs(W16Global *global, const W16Ne *ne, const W16Loaded *l
               (bytes[0] == 0x8CU && bytes[1] == 0xD8U))) {
             continue;
         }
-        if (library && loaded->dgroup != 0) {
+        if (library) {
             bytes[0] = MOV_AX_IMMEDIATE;
             bytes[1] = (uint8_t) (loaded->dgroup & 0xFFU);
             bytes[2] = (uint8_t) (loaded->dgroup >> 8);

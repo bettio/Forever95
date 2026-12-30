@@ -29,11 +29,13 @@ endif()
 # The program is NAME.EXE in the tree's w16 directory, its module name and
 # description NAME. STACK and HEAP are DGROUP's, in bytes. A LIBRARY is
 # NAME.DLL, entered at the kit's LibEntry; IMPORTS are pairs of an entry and
-# the test library it comes from. DEPENDS are the files a resource script
-# reads (icons, bitmaps), so a changed one builds the module again.
+# the test library it comes from. A NO_DATA library has no DGROUP and brings its
+# own entry, and EXPORTS are its routines. MODULE gives a library's module a name
+# of its own, and CUT takes bytes off a file's end. DEPENDS are the files a
+# resource script reads (icons, bitmaps), so a changed one builds the module again.
 function(forever95_build_ne_fixture)
-    cmake_parse_arguments(NE "LIBRARY" "NAME;MODULE;OUT_VARIABLE;STACK;HEAP;CUT"
-                          "SOURCES;IMPORTS;DEPENDS" ${ARGN})
+    cmake_parse_arguments(NE "LIBRARY;NO_DATA" "NAME;MODULE;OUT_VARIABLE;STACK;HEAP;CUT"
+                          "SOURCES;IMPORTS;EXPORTS;DEPENDS" ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
     set(directory "${CMAKE_BINARY_DIR}/w16")
@@ -44,7 +46,9 @@ function(forever95_build_ne_fixture)
     endif()
     set(arguments_file "${directory}/${NE_NAME}.args")
 
-    if(NE_LIBRARY)
+    if(NE_NO_DATA)
+        set(sources "")
+    elseif(NE_LIBRARY)
         set(sources "${kit}/libentry.asm")
     else()
         set(sources "${kit}/start.asm" "${kit}/dos.asm" "${kit}/out.c")
@@ -69,6 +73,12 @@ function(forever95_build_ne_fixture)
     if(NE_LIBRARY)
         list(APPEND arguments --library)
     endif()
+    if(NE_NO_DATA)
+        list(APPEND arguments --no-data)
+    endif()
+    foreach(entry IN LISTS NE_EXPORTS)
+        list(APPEND arguments --export "${entry}")
+    endforeach()
     # IMPORTS are pairs: an entry, and the test library it is imported from.
     while(NE_IMPORTS)
         list(POP_FRONT NE_IMPORTS entry module)

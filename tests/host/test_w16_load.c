@@ -219,6 +219,19 @@ static void test_library(void)
     host_expect("the other kind too", bytes_at(loaded.selectors[0], 0x74, expected, 3));
 }
 
+/* A library with no DGROUP to name: its prologs stay as they were written. */
+static void test_library_without_data(void)
+{
+    W16Loaded loaded;
+
+    host_expect("a library", module(true, false) != 0);
+    ne.autodata = 0;
+    host_expect("loaded", w16_load(&global, &ne, &imports, &loaded) == W16LoadOk);
+    host_expect_u32("no DGROUP", loaded.dgroup, 0);
+    host_expect("its prolog as it was", bytes_at(loaded.selectors[0], 0x70, "\x1E\x58\x90", 3));
+    host_expect("the other kind too", bytes_at(loaded.selectors[0], 0x74, "\x8C\xD8\x90", 3));
+}
+
 static void test_missing(void)
 {
     W16Loaded loaded;
@@ -232,5 +245,6 @@ void test_w16_load(void)
 {
     test_program();
     test_library();
+    test_library_without_data();
     test_missing();
 }
