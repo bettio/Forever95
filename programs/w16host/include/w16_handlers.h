@@ -680,6 +680,10 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
  */
 w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted *out);
 
+/** @brief As w16_message_to32, for a message that 16-bit code gives 32-bit procedure @p proc32. */
+w16_message_t w16_message_for(W16Host *host, uint32_t proc32, const W16Message *in,
+                              W16Converted *out);
+
 /** @brief 16-bit code's answer (DX:AX) to a message, as its 32-bit sender takes it. */
 uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t answer16,
                          const W16Converted *converted);

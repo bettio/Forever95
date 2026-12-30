@@ -357,7 +357,7 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
         const W16Message message16 = {words[0], words[1], words[2], lparam};
         W16Converted converted;
 
-        if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+        if (w16_message_for(host, proc32, &message16, &converted) != W16MessageConverted) {
             return w16_unconvertible(host, message16.message);
         }
 

@@ -662,6 +662,19 @@ static w16_control_t control_of(W16Host *host, uint32_t hwnd)
                                         : W16ControlNone;
 }
 
+/* The control that a message from 16-bit code is for: the one whose procedure it calls, else the
+ * window it sends to. */
+static w16_control_t control_called(W16Host *host, uint32_t hwnd)
+{
+    w16_control_t control = W16ControlNone;
+
+    if (host->called_proc != 0 && host->os->control_with != NULL) {
+        control = host->os->control_with(host->os_context, host->called_proc, hwnd);
+    }
+
+    return control != W16ControlNone ? control : control_of(host, hwnd);
+}
+
 /* A message whose lParam is a text: for a list of data, its item's data instead. */
 static bool takes_text(uint32_t message32, w16_control_t control)
 {
@@ -1082,6 +1095,92 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
     return done ? W16MessageConverted : W16MessageUnbuilt;
 }
 
+/* A word of an item's number: FFFFh, no item, is -1. */
+static uint32_t item_to32(uint32_t number)
+{
+    return (uint32_t) (int32_t) (int16_t) number;
+}
+
+/*
+ * The owner-draw structures that 16-bit code hands on, to the procedure under
+ * its own or to the default one, as Win32's in @p out's buffer.
+ */
+static bool owner_to32(W16Host *host, uint32_t message, uint32_t far, W16Converted *out)
+{
+    static const uint32_t sizes[] = {DRAWITEM16, MEASURE16, DELETE16};
+    uint32_t size = message == WM_COMPAREITEM ? COMPARE16 : sizes[message - WM_DRAWITEM];
+    uint8_t in[DRAWITEM16];
+    uint8_t *to = out->buffer;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, in, size)) {
+        return false;
+    }
+    put32(to + 0, get16(in + 0));
+    put32(to + 4, get16(in + 2));
+    switch (message) {
+    case WM_DRAWITEM:
+        put32(to + 8, item_to32(get16(in + 4)));
+        put32(to + 12, get16(in + 6));
+        put32(to + 16, get16(in + 8));
+        put32(to + 20, w16_window32(host, (uint16_t) get16(in + 10)));
+        put32(to + 24, w16_object32(host, W16HandleDc, (uint16_t) get16(in + 12)));
+        shorts_to32(in + 14, to + 28, 4);
+        put32(to + 44, get32(in + 22));
+        break;
+    case WM_MEASUREITEM:
+        put32(to + 8, item_to32(get16(in + 4)));
+        put32(to + 12, get16(in + 6));
+        put32(to + 16, get16(in + 8));
+        put32(to + 20, get32(in + 10));
+        out->copy = W16CopyMeasure;
+        break;
+    case WM_DELETEITEM:
+        put32(to + 8, item_to32(get16(in + 4)));
+        put32(to + 12, w16_window32(host, (uint16_t) get16(in + 6)));
+        put32(to + 16, get32(in + 8));
+        break;
+    default:
+        put32(to + 8, w16_window32(host, (uint16_t) get16(in + 4)));
+        put32(to + 12, item_to32(get16(in + 6)));
+        put32(to + 16, get32(in + 8));
+        put32(to + 20, item_to32(get16(in + 12)));
+        put32(to + 24, get32(in + 14));
+        break;
+    }
+
+    return true;
+}
+
+/* WM_GETDLGCODE's MSG, handed on by 16-bit code. */
+static bool dialog_message_to32(W16Host *host, uint32_t far, W16Converted *out)
+{
+    uint8_t in[MSG16];
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, in, sizeof(in))) {
+        return false;
+    }
+    put32(out->buffer + 0, w16_window32(host, (uint16_t) get16(in + 0)));
+    put32(out->buffer + 4, get16(in + 2));
+    put32(out->buffer + 8, get16(in + 4));
+    put32(out->buffer + 12, get32(in + 6));
+    put32(out->buffer + 16, get32(in + 10));
+    shorts_to32(in + 14, out->buffer + 20, 2);
+
+    return true;
+}
+
+w16_message_t w16_message_for(W16Host *host, uint32_t proc32, const W16Message *in,
+                              W16Converted *out)
+{
+    w16_message_t how;
+
+    host->called_proc = proc32;
+    how = w16_message_to32(host, in, out);
+    host->called_proc = 0;
+
+    return how;
+}
+
 w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted *out)
 {
     W16Message *message = &out->message;
@@ -1089,6 +1188,7 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     uint32_t lparam = in->lparam;
     uint8_t shorts[CALCSIZE16];
     bool done = true;
+    bool buffered = false;
 
     out->copy = W16CopyNone;
     out->far16 = lparam;
@@ -1098,7 +1198,7 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     message->lparam = lparam;
     out->size = 0;
     if (message->message >= WM_USER && message->message <= WM_USER + CONTROL_LAST16) {
-        w16_control_t control = control_of(host, message->hwnd);
+        w16_control_t control = control_called(host, message->hwnd);
 
         if (control != W16ControlNone) {
             return control_to32(host, in, control, out);
@@ -1244,18 +1344,20 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     case WM_MEASUREITEM:
     case WM_DELETEITEM:
     case WM_COMPAREITEM:
+        done = owner_to32(host, message->message, lparam, out);
+        buffered = true;
+        break;
     case WM_GETDLGCODE:
-        if (message->message != WM_GETDLGCODE || lparam != 0) {
-            return W16MessageUnbuilt;
-        }
-        return W16MessageConverted;
+        buffered = lparam != 0;
+        done = !buffered || dialog_message_to32(host, lparam, out);
+        break;
     default:
         return W16MessageConverted;
     }
     if (!done) {
         return W16MessageUnbuilt;
     }
-    if (out->copy != W16CopyNone || message->message == WM_WINDOWPOSCHANGED ||
+    if (buffered || out->copy != W16CopyNone || message->message == WM_WINDOWPOSCHANGED ||
         message->message == WM_NCCREATE || message->message == WM_CREATE) {
         message->lparam = host->os->flat_address(host->os_context, out->buffer);
     }
@@ -1411,6 +1513,11 @@ static void copy_to16(W16Host *host, const W16Converted *converted)
     case W16CopyShorts:
         count = converted->size;
         break;
+    case W16CopyMeasure:
+        /* The width and the height alone, after the item's kind, id and number. */
+        longs_to16(converted->buffer + 12, shorts, 2);
+        (void) cpu_write(host->vm, (uint16_t) (far >> 16), (far & WORD_MASK) + 6U, shorts, 4);
+        return;
     default:
         return;
     }

@@ -159,7 +159,7 @@ cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs)
     uint32_t result = 0;
 
     /* A message 16-bit code sends that cannot be converted ends its task, naming it. */
-    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+    if (w16_message_for(host, proc32, &message16, &converted) != W16MessageConverted) {
         char name[W16_MESSAGE_NAME_SIZE];
 
         w16_message_name(message16.message, name, sizeof(name));

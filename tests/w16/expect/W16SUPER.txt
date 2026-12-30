@@ -1,0 +1,8 @@
+=W16SUPER:select|number=1|calls=1|from=4|to=7
+=W16SUPER:replace|number=18|calls=1|text=one 2 three
+=W16SUPER:limit|number=21|calls=1|modified=0
+=W16SUPER:add|number=1|calls=1|at=0|before=0|count=2
+=W16SUPER:text|number=10|calls=1|length=4|is=pear
+=W16SUPER:data|number=27|calls=1|is=12345678|none=-1
+=W16SUPER:choose|number=13|calls=1|at=1|is=1
+=W16SUPER:end|done=1

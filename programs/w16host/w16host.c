@@ -931,41 +931,71 @@ static bool os_is_window(void *context, uint32_t hwnd)
     return IsWindow((HWND) (uintptr_t) hwnd) != FALSE;
 }
 
-/*
- * The control a window is, by its class's name; a list or combo box of data
- * by its style: owner-drawn, with no HASSTRINGS.
- */
+typedef struct
+{
+    const char *name;
+    w16_control_t control;
+} ControlClass;
+
+static const ControlClass control_classes[] = {
+    {"Button", W16ControlButton},     {"Edit", W16ControlEdit},
+    {"ListBox", W16ControlListBox},   {"ComboLBox", W16ControlListBox},
+    {"ComboBox", W16ControlComboBox}, {"Static", W16ControlStatic},
+};
+#define CONTROL_CLASSES (sizeof(control_classes) / sizeof(control_classes[0]))
+
+/* A list or combo box of data by its window's style: owner-drawn, with no HASSTRINGS. */
+static w16_control_t with_data(w16_control_t control, HWND hwnd)
+{
+    LONG style = GetWindowLongA(hwnd, GWL_STYLE);
+    bool owner_drawn = (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) != 0;
+
+    if (control == W16ControlListBox && owner_drawn && (style & LBS_HASSTRINGS) == 0) {
+        return W16ControlListBoxData;
+    }
+    if (control == W16ControlComboBox && owner_drawn && (style & CBS_HASSTRINGS) == 0) {
+        return W16ControlComboBoxData;
+    }
+
+    return control;
+}
+
+/* The control a window is, by its class's name. */
 static w16_control_t os_control_of(void *context, uint32_t hwnd)
 {
-    static const struct
-    {
-        const char *name;
-        w16_control_t control;
-    } classes[] = {
-        {"Button", W16ControlButton},     {"Edit", W16ControlEdit},
-        {"ListBox", W16ControlListBox},   {"ComboLBox", W16ControlListBox},
-        {"ComboBox", W16ControlComboBox}, {"Static", W16ControlStatic},
-    };
     char name[16];
 
     (void) context;
     if (GetClassNameA((HWND) (uintptr_t) hwnd, name, sizeof(name)) == 0) {
         return W16ControlNone;
     }
-    for (uint32_t index = 0; index < sizeof(classes) / sizeof(classes[0]); index++) {
-        if (lstrcmpiA(name, classes[index].name) == 0) {
-            LONG style = GetWindowLongA((HWND) (uintptr_t) hwnd, GWL_STYLE);
-            bool owner_drawn = (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) != 0;
+    for (uint32_t index = 0; index < CONTROL_CLASSES; index++) {
+        if (lstrcmpiA(name, control_classes[index].name) == 0) {
+            return with_data(control_classes[index].control, (HWND) (uintptr_t) hwnd);
+        }
+    }
 
-            if (classes[index].control == W16ControlListBox && owner_drawn &&
-                (style & LBS_HASSTRINGS) == 0) {
-                return W16ControlListBoxData;
-            }
-            if (classes[index].control == W16ControlComboBox && owner_drawn &&
-                (style & CBS_HASSTRINGS) == 0) {
-                return W16ControlComboBoxData;
-            }
-            return classes[index].control;
+    return W16ControlNone;
+}
+
+/*
+ * The control whose procedure @p proc is. A program's class over a control's
+ * has a name of its own, as each of Visual Basic's: what it passes on is that
+ * control's all the same.
+ */
+static w16_control_t os_control_with(void *context, uint32_t proc, uint32_t hwnd)
+{
+    static uint32_t procs[CONTROL_CLASSES];
+
+    (void) context;
+    for (uint32_t index = 0; index < CONTROL_CLASSES; index++) {
+        WNDCLASSA wc;
+
+        if (procs[index] == 0 && GetClassInfoA(NULL, control_classes[index].name, &wc)) {
+            procs[index] = (uint32_t) (uintptr_t) wc.lpfnWndProc;
+        }
+        if (procs[index] == proc) {
+            return with_data(control_classes[index].control, (HWND) (uintptr_t) hwnd);
         }
     }
 
@@ -1069,6 +1099,7 @@ static const W16Os w16_os = {
     .is_window = os_is_window,
     .find_window = os_find_window,
     .control_of = os_control_of,
+    .control_with = os_control_with,
     .combo_hands_on = os_combo_hands_on,
     .proc32 = os_proc32,
     .proc32_slot = os_proc32_slot,

@@ -109,6 +109,16 @@ static w16_control_t control_of(void *context, uint32_t hwnd)
     }
 }
 
+/* The procedure of EDIT's class, whatever the window's class is called. */
+#define EDIT_PROC 0x00ED1700U
+
+static w16_control_t control_with(void *context, uint32_t proc32, uint32_t hwnd)
+{
+    (void) context;
+    (void) hwnd;
+    return proc32 == EDIT_PROC ? W16ControlEdit : W16ControlNone;
+}
+
 /* 0x0403 is an edit box inside a combo box of the window 0x0286. */
 static bool combo_hands_on(void *context, uint32_t hwnd, uint32_t asker)
 {
@@ -119,6 +129,7 @@ static bool combo_hands_on(void *context, uint32_t hwnd, uint32_t asker)
 static const W16Os os = {.is_window = is_window,
                          .find_window = find_window,
                          .control_of = control_of,
+                         .control_with = control_with,
                          .combo_hands_on = combo_hands_on,
                          .flat_read = flat_read,
                          .flat_write = flat_write,
@@ -609,6 +620,82 @@ static void test_controls(void)
     host_expect_u32("and is packed as Win16's", message.lparam, 0x00010406);
 }
 
+/* A window of a class of the program's own over EDIT: what it gives EDIT's procedure is EDIT's. */
+static void test_over_a_control(void)
+{
+    const W16Message in = {0x0286, 0x0401, 0, 0x00070004};
+    W16Converted converted;
+
+    start();
+    memset(&converted, 0, sizeof(converted));
+    host_expect("sent to the window it stays",
+                w16_message_to32(&host, &in, &converted) == W16MessageConverted &&
+                    converted.message.message == 0x0401);
+    host_expect("given to EDIT's procedure",
+                w16_message_for(&host, EDIT_PROC, &in, &converted) == W16MessageConverted);
+    host_expect_u32("it is EM_SETSEL", converted.message.message, 0x00B1);
+    host_expect_u32("from", converted.message.wparam, 4);
+    host_expect_u32("to", converted.message.lparam, 7);
+    host_expect("given to another it stays",
+                w16_message_for(&host, EDIT_PROC + 1U, &in, &converted) == W16MessageConverted &&
+                    converted.message.message == 0x0401);
+}
+
+/* The structures of items and of a dialog's key, handed on by 16-bit code. */
+static void test_handed_on(void)
+{
+    static const uint8_t measure[14] = {3, 0,  7, 0,    0xFF, 0xFF, 40,
+                                        0, 13, 0, 0x78, 0x56, 0x34, 0x12};
+    static const uint8_t deleted[12] = {2, 0, 6, 0, 1, 0, 0x03, 0x04, 0x78, 0x56, 0x34, 0x12};
+    static const uint8_t key[18] = {0x86, 0x02, 0x00, 0x01, 0x0D, 0,    1,    0, 0x1C,
+                                    0,    0x44, 0x33, 0x22, 0x11, 0xFE, 0xFF, 9, 0};
+    uint32_t far;
+    W16Converted converted;
+
+    start();
+    far = (uint32_t) stack << 16 | 0x0200U;
+    {
+        const W16Message in = {0x0286, 0x002C, 7, far};
+
+        (void) cpu_write(&vm, stack, 0x0200, measure, sizeof(measure));
+        memset(&converted, 0, sizeof(converted));
+        host_expect("WM_MEASUREITEM converted",
+                    w16_message_to32(&host, &in, &converted) == W16MessageConverted &&
+                        converted.message.lparam == flat_address(NULL, converted.buffer));
+        host_expect_u32("its kind", long_at(converted.buffer, 0), 3);
+        host_expect_u32("no item is -1", long_at(converted.buffer, 8), 0xFFFFFFFFU);
+        host_expect_u32("its height", long_at(converted.buffer, 16), 13);
+        host_expect_u32("its data", long_at(converted.buffer, 20), 0x12345678);
+        put_long(converted.buffer, 12, 50);
+        put_long(converted.buffer, 16, 21);
+        (void) w16_answer_to16(&host, &in, 1, &converted);
+        host_expect("what was measured goes back",
+                    word_at(far, 6) == 50 && word_at(far, 8) == 21 && word_at(far, 2) == 7);
+    }
+    {
+        const W16Message in = {0x0286, 0x002D, 6, far};
+
+        (void) w16_window16(&host, 0x00020403);
+        (void) cpu_write(&vm, stack, 0x0200, deleted, sizeof(deleted));
+        memset(&converted, 0, sizeof(converted));
+        host_expect("WM_DELETEITEM converted",
+                    w16_message_to32(&host, &in, &converted) == W16MessageConverted);
+        host_expect_u32("its window widened", long_at(converted.buffer, 12), 0x00020403);
+        host_expect_u32("its data", long_at(converted.buffer, 16), 0x12345678);
+    }
+    {
+        const W16Message in = {0x0286, 0x0087, 0x0D, far};
+
+        (void) cpu_write(&vm, stack, 0x0200, key, sizeof(key));
+        memset(&converted, 0, sizeof(converted));
+        host_expect("WM_GETDLGCODE's message converted",
+                    w16_message_to32(&host, &in, &converted) == W16MessageConverted);
+        host_expect_u32("its number", long_at(converted.buffer, 4), 0x0100);
+        host_expect_u32("its lParam", long_at(converted.buffer, 12), 0x001C0001);
+        host_expect_u32("its point", long_at(converted.buffer, 20), 0xFFFFFFFEU);
+    }
+}
+
 void test_w16_msg(void)
 {
     test_packed();
@@ -619,4 +706,6 @@ void test_w16_msg(void)
     test_placement();
     test_texts();
     test_controls();
+    test_over_a_control();
+    test_handed_on();
 }
