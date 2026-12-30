@@ -139,6 +139,15 @@ print("TEST_RESULT: PASS")
 """
 
 
+# A guest that has nothing to say after the line that an input script waits for.
+LAST_WORD = """
+import time
+print("ready", flush=True)
+time.sleep(0.3)
+print("APP_STDOUT: P|last|", flush=True)
+time.sleep(60)
+"""
+
 # A guest that says when the harness's byte came: before its first prompt, between its
 # two, or after both, as an input script that waits for each lets it.
 PROMPTED = """
@@ -394,6 +403,13 @@ def main():
                                      input_batches=[{"until": b"never"}], input_ready="ready")
     expect("a guest that ends before the text is a failure",
            errors == ["input injection failed: the guest ended before it printed never"])
+    started = time.monotonic()
+    output, timed_out, errors = harness.run_guest(
+        [sys.executable, "-c", LAST_WORD], 30, input_batches=[{"until": b"P|last|"}],
+        input_ready="ready", until="P|last|")
+    expect("a run ends at its last line, though the script has read that",
+           not timed_out and time.monotonic() - started < 10 and errors == [] and
+           "P|last|" in output)
 
     taken = []
 

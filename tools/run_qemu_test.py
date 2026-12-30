@@ -628,6 +628,13 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
                 *lines, partial = (partial + chunk).split(b"\n")
                 dump_shots(lines)
 
+        # Whether the text that ends the run has come.
+        def is_over():
+            read = b"".join(chunks)
+            return (end_at is not None and end_at.encode() in read) or (
+                until is not None and
+                until_line(read.decode("utf-8", errors="replace"), until))
+
         # What an input script waiting for a line reads, on this thread.
         def read_more():
             chunk = process.stdout.read1(4096)
@@ -637,11 +644,7 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
 
         for chunk in iter(lambda: process.stdout.read1(4096), b""):
             take(chunk)
-            if until is not None and b"\n" in chunk and until_line(
-                    b"".join(chunks).decode("utf-8", errors="replace"), until):
-                process.kill()
-                break
-            if end_at is not None and end_at.encode() in b"".join(chunks):
+            if (end_at is not None or b"\n" in chunk) and is_over():
                 process.kill()
                 break
             if screendump and not captured and capture_at in b"".join(chunks):
@@ -661,6 +664,10 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
                                  lambda: b"".join(chunks), read_more)
                 except (OSError, RuntimeError, ValueError) as error:
                     screendump_errors.append(f"input injection failed: {error}")
+                # The script may have read that text itself, and nothing need come after it.
+                if is_over():
+                    process.kill()
+                    break
 
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
