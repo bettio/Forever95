@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/mman.h>
+#include <ucontext.h>
 
 #include "cpu.h"
 #include "engine.h"
@@ -50,6 +51,8 @@
 #define USER_CODE 0x1BU
 #define USER_DATA 0x23U
 #define THREAD_DATA 0x33U
+/* The first of a table of a program's own. */
+#define OWN_DATA 0x0FU
 #define SYSTEM_ENTRIES 9U
 #define DESCRIPTOR_ACCESSED 0x100U
 
@@ -60,6 +63,7 @@
 static uint8_t *memory;
 /* One more than the engine is told of. */
 static CpuDescriptor system_entries[SYSTEM_ENTRIES + 1U];
+static CpuDescriptor own_table[CPU_SELECTORS];
 static const Engine *engine;
 static EngineProcessor *processor;
 static GuestRegs regs;
@@ -220,6 +224,17 @@ static void test_segments_after_a_stop(void)
     run_to_fault("with all of them as they were", GENERAL_PROTECTION, GATE_30, 23);
     host_expect("FS and GS", regs.ecx == block[0] && regs.edx == block[1]);
 
+    /* A table of the program's own is gone, and with it a segment that was from there. */
+    own_table[1] = FLAT_DATA;
+    stop_before_each();
+    regs.ds = OWN_DATA;
+    regs.eip = CODE_AT;
+    host_expect("with a table of its own",
+                engine->run(processor, own_table, &regs, MANY, &event) == EngineFaulted);
+    host_expect_u32("DS is from there", regs.ds, OWN_DATA);
+    regs.eip += 2U;
+    run_to_fault("without the table", GENERAL_PROTECTION, 0, 2);
+
     stop_before_each();
     system_entries[6].low += 8U << 16;
     engine->system(processor, system_entries, SYSTEM_ENTRIES);
@@ -231,9 +246,22 @@ static void test_segments_after_a_stop(void)
 
 static sigjmp_buf outside;
 
-static void leave_run(int number)
+void keep_what_was_raised(const void *context)
+{
+#ifdef __SSE2__
+    __asm__ volatile("ldmxcsr %0"
+                     :
+                     : "m"(((const ucontext_t *) context)->uc_mcontext.fpregs->mxcsr));
+#else
+    (void) context;
+#endif
+}
+
+static void leave_run(int number, siginfo_t *information, void *context)
 {
     (void) number;
+    (void) information;
+    keep_what_was_raised(context);
     siglongjmp(outside, 1);
 }
 
@@ -306,6 +334,7 @@ static const struct
     {"an x87 addition", false, {0xD8, 0x05, 0x10, 0x30, 0x00, 0x00}},
     {"an x87 store and pop", true, {0xDD, 0x1D, 0x10, 0x30, 0x00, 0x00}},
     {"one of 80 bits", true, {0xDB, 0x3D, 0x10, 0x30, 0x00, 0x00}},
+    {"one of a float, which is rounded", true, {0xD9, 0x15, 0x10, 0x30, 0x00, 0x00}},
     {"one of an integer", true, {0xDB, 0x1D, 0x10, 0x30, 0x00, 0x00}},
     {"one of a decimal", true, {0xDF, 0x35, 0x10, 0x30, 0x00, 0x00}},
     {"an x87 environment's store", true, {0xD9, 0x35, 0x10, 0x30, 0x00, 0x00}},
@@ -321,14 +350,14 @@ typedef struct
     uint8_t page[ENGINE_PAGE_SIZE];
 } State;
 
-/* Two numbers, and rounding up. */
+/* Two numbers, and rounding up. The one on top is rounded wherever it is stored but as a double. */
 static EngineX87 x87_before;
 
 static void make_x87(void)
 {
     static const uint8_t code[] = {
         0x9B, 0xDB, 0xE3,             /* finit */
-        0xD9, 0xEB, 0xD9, 0xE8,       /* fldpi; fld1 */
+        0xD9, 0xE8, 0xD9, 0xEB,       /* fld1; fldpi */
         0x68, 0x7F, 0x0B, 0x00, 0x00, /* push 0B7Fh */
         0xD9, 0x2C, 0x24,             /* fldcw [esp] */
         0xCD, 0x30,                   /* int 30h */
@@ -539,7 +568,7 @@ static void test_crossing(size_t number, int left_of_it, engine_page_t told)
 
 static void test_left(void)
 {
-    struct sigaction action = {.sa_handler = leave_run};
+    struct sigaction action = {.sa_sigaction = leave_run, .sa_flags = SA_SIGINFO};
     struct sigaction before;
 
     make_x87();

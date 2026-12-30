@@ -364,6 +364,31 @@ static void serve_not_to_write(W32HostBlock *block)
     open_page();
 }
 
+/* A string's copy to a page that is only to be read: that page is asked about, and not the other.
+ */
+static void serve_copy_not_to_write(W32HostBlock *block)
+{
+    expect_refused(block, READ_ONLY_AT, 7U, 1);
+    host_expect_u32("about that page", asked_at, READ_ONLY_AT);
+}
+
+static void test_one_question(void)
+{
+    static const uint8_t code[] = {0xA5}; /* movsd */
+    static const Serve serve[] = {serve_copy_not_to_write, NULL};
+    W32HostBlock *block;
+
+    new_thread(0);
+    put_code(code, sizeof(code));
+    close_page();
+    block = new_block(CODE_AT, STACK_TOP);
+    block->esi = DATA_AT;
+    block->edi = READ_ONLY_AT;
+    asked = 0;
+    host_expect("all of it", run_program(serve));
+    open_page();
+}
+
 static void serve_emulators(W32HostBlock *block)
 {
     host_expect_u32("the store, begun again, is done",
@@ -913,6 +938,7 @@ void test_engine_w32host(void)
     test_bios();
     test_pages();
     test_refusals();
+    test_one_question();
     test_rests();
     test_nested();
     test_left();

@@ -475,6 +475,8 @@ static void test_given_and_taken(EngineProcessor *processor)
         0xDD, 0x35, 0x00, 0x30, 0x01, 0x00, /* fnsave [13000h] */
         0xF4,
     };
+    static const uint8_t divided[] = {0xDB, 0xE3, 0xD9, 0xE8, 0xD9,
+                                      0xEE, 0xDE, 0xF9, 0xF4}; /* fninit; fld1; fldz; fdivp; hlt */
     GuestRegs regs = {.esp = STACK_TOP, .cs = CODE, .ss = DATA, .ds = DATA, .es = DATA};
     const uint8_t *stored = &engine_memory[STATES_AT];
     volatile double own_number = 3.0;
@@ -508,6 +510,16 @@ static void test_given_and_taken(EngineProcessor *processor)
                 memcmp(stored, state.bytes, sizeof(state)) == 0);
     tiny386_engine.x87_give(processor, &again);
     host_expect_u32("and has none left", environment_at(again.bytes, StateSaved, 2), 0xFFFFFFFFU);
+
+    /* What went wrong and was not asked for by the end of a run is in the state that a host gets.
+     */
+    memcpy(engine_memory, divided, sizeof(divided));
+    regs.eip = 0;
+    (void) tiny386_engine.run(processor, table, &regs, 100, &event);
+    tiny386_engine.x87_give(processor, &again);
+    host_expect_u32("a division by zero, seen from outside",
+                    environment_at(again.bytes, StateSaved, 1) & EXCEPTIONS, 4);
+    memcpy(engine_memory, code, sizeof(code));
 
     tiny386_engine.x87_take(processor, &state);
     memset(&engine_memory[STATES_AT], 0, sizeof(state));
@@ -569,6 +581,12 @@ static const struct
     {"the angle of 1 and 1",
      STATUS_MASK,
      {{{0xD9, 0xE8}, 0}, {{0xD9, 0xE8}, 0}, {{0xD9, 0xF3}, 0}, {{0xDD, 0xD8}, 0}}},
+    {"an angle that no double can hold",
+     STATUS_MASK,
+     {{{0xDD, 0x05}, FROM(SmallDouble)},
+      {{0xDD, 0x05}, FROM(LargeDouble)},
+      {{0xD9, 0xF3}, 0},
+      {{0xDD, 0xD8}, 0}}},
     {"the logarithm of 0", STATUS_MASK, {{{0xD9, 0xE8}, 0}, {{0xD9, 0xEE}, 0}, {{0xD9, 0xF1}, 0}}},
     {"of 1", STATUS_MASK, {{{0xD9, 0xE8}, 0}, {{0xD9, 0xE8}, 0}, {{0xD9, 0xF1}, 0}}},
     {"of what is below 0",

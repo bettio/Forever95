@@ -30,7 +30,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/mman.h>
-#include <ucontext.h>
 
 #include "cpu.h"
 #include "engine.h"
@@ -144,18 +143,7 @@ static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
 static void leave(int number, siginfo_t *information, void *context)
 {
     (void) number;
-#ifdef __SSE2__
-    /*
-     * What the engine's calculations have raised so far the processor keeps for the
-     * x87's status word. A signal puts that aside, and a refusal of our kernel's
-     * does not.
-     */
-    __asm__ volatile("ldmxcsr %0"
-                     :
-                     : "m"(((const ucontext_t *) context)->uc_mcontext.fpregs->mxcsr));
-#else
-    (void) context;
-#endif
+    keep_what_was_raised(context);
     outside_at = (uint32_t) ((uint8_t *) information->si_addr - quick.memory);
     siglongjmp(outside, 1);
 }
@@ -673,6 +661,160 @@ static void test_asks_nothing(void)
     host_expect_u32("pages asked about", quick.asked, 1);
 }
 
+/*
+ * One program in both ways: what it leaves otherwise, or NULL. Nothing is to be
+ * said of one without an end, and of what cannot be begun again.
+ */
+static const char *run_both(Seen *seen, bool *is_left_out)
+{
+    const char *differs = NULL;
+    bool is_other_code;
+
+    *is_left_out = tiny386_engine.run(whole.processor, NULL, &seen->whole_regs, STEPS_MOST,
+                                      &seen->whole_event) == EngineRan;
+    if (*is_left_out) {
+        return NULL;
+    }
+    is_other_code = is_overwritten(seen);
+    (void) run_quick(&seen->quick_regs, &seen->quick_event);
+    drop_pushed(seen);
+    if (memcmp(&seen->whole_event, &seen->quick_event, sizeof(seen->whole_event)) != 0) {
+        differs = "the fault";
+    } else if (memcmp(&seen->whole_regs, &seen->quick_regs, sizeof(seen->whole_regs)) != 0) {
+        differs = "the registers";
+    } else if (!is_memory_same()) {
+        differs = "memory";
+    } else if (!is_x87_same()) {
+        differs = "the x87";
+    }
+    *is_left_out = differs != NULL && (is_other_code || is_other_page(seen));
+
+    return *is_left_out ? NULL : differs;
+}
+
+/* What the random programs come to too seldom, each in both ways. */
+#define SOME_STACK (STACK_AT + 0x100U)
+
+static const struct
+{
+    const char *what;
+    uint8_t code[9];
+    uint32_t ecx;
+    uint32_t esi;
+    uint32_t edi;
+} programs[] = {
+    /* pop dword fs:[esp + disp32], with the block's 10h for ESP as it is before; hlt */
+    {"a POP into the thread's block by ESP",
+     {0x64, 0x8F, 0x84, 0x24, (uint8_t) (0x10U - SOME_STACK), (uint8_t) ((0x10U - SOME_STACK) >> 8),
+      (uint8_t) ((0x10U - SOME_STACK) >> 16), (uint8_t) ((0x10U - SOME_STACK) >> 24), HALT},
+     0,
+     0,
+     0},
+    /* rep movsd; hlt. What is copied twice, once it is begun again, is moved twice. */
+    {"a copy over itself up to a page that is not there",
+     {0xF3, 0xA5, HALT},
+     0x20,
+     EDGE_AT - 0x40U,
+     EDGE_AT - 0x44U},
+    {"one of bytes", {0xF3, 0xA4, HALT}, 0x80, EDGE_AT - 0x31U, EDGE_AT - 0x33U},
+    {"one of words", {0x66, 0xF3, 0xA5, HALT}, 0x80, EDGE_AT - 0x32U, EDGE_AT - 0x34U},
+};
+
+static void test_programs(void)
+{
+    for (size_t number = 0; number < sizeof(programs) / sizeof(programs[0]); number++) {
+        static Seen seen;
+        const char *differs;
+        bool is_left_out;
+
+        memcpy(&whole.memory[CODE_AT], programs[number].code, sizeof(programs[number].code));
+        fill(EDGE_AT - ENGINE_PAGE_SIZE, ENGINE_PAGE_SIZE);
+        make_same();
+        seen.before = (GuestRegs) {.ecx = programs[number].ecx,
+                                   .esi = programs[number].esi,
+                                   .edi = programs[number].edi,
+                                   .esp = SOME_STACK,
+                                   .eip = CODE_AT,
+                                   .eflags = FLAG_FIXED | CPU_FLAG_INTERRUPT,
+                                   .cs = USER_CODE,
+                                   .ss = USER_DATA,
+                                   .ds = USER_DATA,
+                                   .es = USER_DATA,
+                                   .fs = THREAD_DATA};
+        seen.whole_regs = seen.quick_regs = seen.before;
+        differs = run_both(&seen, &is_left_out);
+        host_expect(programs[number].what, differs == NULL && !is_left_out);
+    }
+}
+
+#define READ_ONLY_AT (AREA_AT + PAGE_READ_ONLY * ENGINE_PAGE_SIZE)
+
+/*
+ * What a processor stores though nothing changes, and what changes something
+ * besides, at [EBX] in a page that is only to be read: by no places, for CL is 0,
+ * by an exchange that does not come to be, and by a frame whose end alone is
+ * there. A fault, with nothing done.
+ */
+static const struct
+{
+    const char *what;
+    uint8_t code[4];
+} stores[] = {
+    {"ROL by nothing", {0xD3, 0x03}},
+    {"ROR by nothing", {0xD3, 0x0B}},
+    {"RCL by nothing", {0xD3, 0x13}},
+    {"RCR by nothing", {0xD3, 0x1B}},
+    {"SHL by nothing", {0xD3, 0x23}},
+    {"SHR by nothing", {0xD3, 0x2B}},
+    {"SAR by nothing", {0xD3, 0x3B}},
+    {"SHLD by nothing", {0x0F, 0xA5, 0x13}},
+    {"SHRD by nothing", {0x0F, 0xAD, 0x13}},
+    {"a CMPXCHG that fails", {0x0F, 0xB1, 0x13}},
+    {"an ARPL that would set a flag", {0x63, 0x13}},
+    {"a POP", {0x8F, 0x03}},
+    {"an ENTER of 100h bytes", {0xC8, 0x00, 0x01, 0x00}},
+};
+
+static void test_stores(void)
+{
+    for (size_t number = 0; number < sizeof(stores) / sizeof(stores[0]); number++) {
+        const char *what = stores[number].what;
+        bool is_frame = stores[number].code[0] == 0xC8U;
+        const GuestRegs before = {.eax = 1,
+                                  .edx = 3,
+                                  .ebx = READ_ONLY_AT + 0x10U,
+                                  /* The next page's start, or a stack as any other. */
+                                  .esp = is_frame ? READ_ONLY_AT + ENGINE_PAGE_SIZE + 0x10U
+                                                  : STACK_AT + 0x100U,
+                                  .eip = CODE_AT,
+                                  .eflags = FLAG_FIXED | CPU_FLAG_INTERRUPT,
+                                  .cs = USER_CODE,
+                                  .ss = USER_DATA,
+                                  .ds = USER_DATA,
+                                  .es = USER_DATA,
+                                  .fs = THREAD_DATA};
+        uint32_t address = is_frame ? before.esp - 0x104U : before.ebx;
+
+        for (uint32_t which = 0; which < 2; which++) {
+            Way *way = which == 0 ? &whole : &quick;
+            GuestRegs regs = before;
+            CpuEvent event;
+
+            memset(&way->memory[CODE_AT], HALT, INSTRUCTION_MOST);
+            memcpy(&way->memory[CODE_AT], stores[number].code, sizeof(stores[number].code));
+            if (which == 0) {
+                (void) tiny386_engine.run(way->processor, NULL, &regs, STEPS_MOST, &event);
+            } else {
+                (void) run_quick(&regs, &event);
+            }
+            host_expect_u32(what, event.vector, PAGE_FAULT);
+            host_expect_u32(what, event.address, address);
+            host_expect_u32(what, event.error, 7);
+            host_expect(what, memcmp(&regs, &before, sizeof(regs)) == 0);
+        }
+    }
+}
+
 void test_engine_trust(uint32_t examples)
 {
     struct sigaction action = {.sa_sigaction = leave, .sa_flags = SA_SIGINFO | SA_NODEFER};
@@ -688,50 +830,32 @@ void test_engine_trust(uint32_t examples)
     open_pages(&whole, true);
     open_pages(&quick, true);
     fill(AREA_AT, AREA_SIZE);
+    memset(&whole.memory[READ_ONLY_AT + 0x10U], 0, sizeof(uint32_t));
     memcpy(&quick.memory[AREA_AT], &whole.memory[AREA_AT], AREA_SIZE);
     open_pages(&whole, false);
     open_pages(&quick, false);
     (void) sigaction(SIGSEGV, &action, &before);
     (void) sigaction(SIGALRM, &endless, &endless_before);
     test_asks_nothing();
+    test_stores();
+    test_programs();
     make_same();
 
     for (uint32_t number = 0; number < PROGRAMS; number++) {
         static Seen seen;
-        const char *differs = NULL;
-        bool is_other_code;
+        const char *differs;
+        bool is_left_out;
 
         draw_program(&seen);
-        if (tiny386_engine.run(whole.processor, NULL, &seen.whole_regs, STEPS_MOST,
-                               &seen.whole_event) == EngineRan) {
-            left_out++;
-            fill(BLOCK_AT, 64);
-            make_same();
-            continue;
-        }
-        is_other_code = is_overwritten(&seen);
-        (void) run_quick(&seen.quick_regs, &seen.quick_event);
-        drop_pushed(&seen);
-        if (memcmp(&seen.whole_event, &seen.quick_event, sizeof(seen.whole_event)) != 0) {
-            differs = "the fault";
-        } else if (memcmp(&seen.whole_regs, &seen.quick_regs, sizeof(seen.whole_regs)) != 0) {
-            differs = "the registers";
-        } else if (!is_memory_same()) {
-            differs = "memory";
-        } else if (!is_x87_same()) {
-            differs = "the x87";
-        }
-        if (differs != NULL && (is_other_code || is_other_page(&seen))) {
-            left_out++;
-            make_same();
-        } else if (differs != NULL) {
+        differs = run_both(&seen, &is_left_out);
+        left_out += is_left_out;
+        if (differs != NULL) {
             if (wrong < examples) {
                 report(number, &seen, differs);
             }
             wrong++;
-            make_same();
         }
-        if (number % 64U == 0) {
+        if (differs != NULL || is_left_out || number % 64U == 0) {
             fill(AREA_AT + (2U + below(6)) * ENGINE_PAGE_SIZE, ENGINE_PAGE_SIZE);
             fill(STACK_AT, STACK_SIZE);
             make_same();

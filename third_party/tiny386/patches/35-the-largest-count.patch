@@ -6,7 +6,7 @@ when it has no number in mind, and most of them ask again.
 
 --- a/i386.c
 +++ b/i386.c
-@@ -6160,6 +6160,10 @@ static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
+@@ -6158,6 +6158,10 @@ static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
  static bool exec_traced(CPUI386 *cpu, int stepcount)
  {
  	bool trap = (cpu->flags & TF) && stepcount > 0;

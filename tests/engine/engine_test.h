@@ -13,6 +13,14 @@
 extern "C" {
 #endif
 
+/*
+ * In the handler of a signal that leaves an engine, with the handler's context:
+ * what the engine's calculations have raised so far the processor keeps for the
+ * x87's status word. A signal puts that aside, and a refusal of our kernel's does
+ * not.
+ */
+void keep_what_was_raised(const void *context);
+
 void test_engine_tiny386(void);
 void test_engine_interface(void);
 void test_engine_real(void);

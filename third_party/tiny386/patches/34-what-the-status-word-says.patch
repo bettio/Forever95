@@ -1470,7 +1470,7 @@ and FRNDINT make no call for most numbers.
  			} \
  		} \
  	}
-@@ -6417,6 +6416,10 @@ void cpui386_delete(CPUI386 *cpu)
+@@ -6415,6 +6414,10 @@ void cpui386_delete(CPUI386 *cpu)
  void cpui386_get_state(CPUI386 *cpu, CPUI386_State *state)
  {
  	refresh_flags(cpu);
@@ -1481,7 +1481,7 @@ and FRNDINT make no call for most numbers.
  	for (int i = 0; i < 8; i++)
  		state->gpr[i] = REGi(i);
  	for (int i = 0; i < 8; i++)
-@@ -6466,6 +6469,10 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
+@@ -6464,6 +6467,10 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
  
  void cpui386_set_registers(CPUI386 *cpu, const CPUI386_State *state)
  {

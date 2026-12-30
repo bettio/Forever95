@@ -152,7 +152,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  #define peek8a(cpu, val) ({ \
  	bool there = true; \
  	if (likely(paddr)) { \
-@@ -4404,6 +4416,107 @@ static bool verbose;
+@@ -4404,6 +4416,105 @@ static bool verbose;
  	} \
  	there; })
  
@@ -192,20 +192,18 @@ whole loop. INC and DEC keep the carry without a call in both.
 +#define peek8a(cpu, val) ({ *(val) = pload8(cpu, next_ip); true; })
 +#define modsib(cpu, adsz16, mod, rm, addr, seg) ({ \
 +	uword at; \
-+	int by = rm; \
-+	if (likely(by != 4)) { \
-+		if (unlikely((mod) == 0 && by == 5)) \
++	if (likely((rm) != 4)) { \
++		if (unlikely((mod) == 0 && (rm) == 5)) \
 +			(void) fetch32(cpu, &at); \
 +		else \
-+			at = REGi(by); \
++			at = REGi(rm); \
 +	} else { \
 +		u8 sib; \
 +		(void) fetch8(cpu, &sib); \
-+		by = sib & 7; \
-+		if (unlikely((mod) == 0 && by == 5)) \
++		if (unlikely((mod) == 0 && (sib & 7) == 5)) \
 +			(void) fetch32(cpu, &at); \
 +		else \
-+			at = REGi(by); \
++			at = REGi(sib & 7); \
 +		if ((sib & 0x38) != 0x20) \
 +			at += REGi((sib >> 3) & 7) << (sib >> 6); \
 +	} \
@@ -217,8 +215,8 @@ whole loop. INC and DEC keep the carry without a call in both.
 +		next_ip += 4; \
 +	} \
 +	*(addr) = at; \
-+	/* which only the x87 asks for */ \
-+	*(seg) = by == 4 || (by == 5 && (mod) != 0) ? SEG_SS : SEG_DS; \
++	/* the stack's is the same */ \
++	*(seg) = SEG_DS; \
 +	true; })
 +
 +#define FLAT(res_, rwm, addr) ({ \
@@ -240,7 +238,7 @@ whole loop. INC and DEC keep the carry without a call in both.
 +   get there, for the pages beside it are not the program's */
 +#undef NEAR
 +#define NEAR(to, target) \
-+	uword to = (target) & (opsz16 ? 0xffff : 0xffffffff); \
++	uword to = (target); \
 +	if (unlikely(to - cpu->cb.own_from < cpu->cb.own_size)) \
 +		goto leave;
 +
@@ -260,7 +258,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
  {
  #ifndef I386_OPT2
-@@ -4417,18 +4530,345 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+@@ -4417,18 +4528,345 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
  #else
  #define eswitch(b)
  #define ecase(a)   f ## a
@@ -606,7 +604,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  	uword paddr = 0;
  	/* what the calls that are hardly ever made bring back, one place for all */
  	union { u8 v8; u16 v16; u32 v32; } far;
-@@ -4540,6 +4980,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+@@ -4540,6 +4978,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
  		HANDLE_PREFIX(f2, rep = 2) // REPNE
  		HANDLE_PREFIX(f0, if (!CALLED(lock_allowed(cpu))) THROW0(EX_UD))
  #undef HANDLE_PREFIX
@@ -614,7 +612,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  #endif
  	eswitch(b1) {
  #define I(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
-@@ -4548,9 +4989,6 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+@@ -4548,9 +4987,6 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
  
  #undef CX
  #define CX(_1) case _1:
@@ -624,7 +622,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  /* those of a group that are the system's, refused before their operand is looked at */
  #define GRPSYSTEM(members) \
  	TRY(peek8a(cpu, &modrm)); \
-@@ -4738,11 +5176,30 @@ again:
+@@ -4738,11 +5174,30 @@ again:
  	/* another thread came between this instruction's load and its store, and
  	   it is as good as never begun */
  	next_ip = cpu->ip;
@@ -655,7 +653,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  // XXX: incomplete
  enum { TS_JMP, TS_CALL, TS_IRET };
  static bool task_switch(CPUI386 *cpu, int tss, int sw_type)
-@@ -6050,7 +6507,21 @@ static bool exec_on_trust(CPUI386 *cpu, int stepcount)
+@@ -6050,7 +6505,21 @@ static bool exec_on_trust(CPUI386 *cpu, int stepcount)
  	for (;;) {
  		bool asks = cpu->careful;
  		int steps = asks ? 1 : stepcount;
@@ -678,7 +676,7 @@ whole loop. INC and DEC keep the carry without a call in both.
  		/* whether the fault would be the same if the host was asked everything:
  		   INT's is about no memory */
  		bool is_sure = asks && (cpu->asks_size == 0xffffffff ||
-@@ -6091,3 +6562,4 @@ u32 cpui386_get_excerr(CPUI386 *cpu)
+@@ -6091,3 +6560,4 @@ u32 cpui386_get_excerr(CPUI386 *cpu)
  {
  	return cpu->excerr;
  }
