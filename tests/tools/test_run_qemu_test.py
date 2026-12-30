@@ -58,7 +58,8 @@ The time a guest only waits through is skipped when a test allows it
 (--may-skip-idle) and the environment asks for it (FOREVER95_SKIP_IDLE), never
 for one of the two alone, and the PC's clock then goes with the guest's time,
 whatever date it starts from. A test that measures time has it always
-(--guest-time).
+(--guest-time). A kernel is told how many times slower its clocks are to go
+(--slow-clock), on either.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -550,16 +551,19 @@ def main():
                "sb16,audiodev=sound", "adlib,audiodev=sound"])
 
     # The time a guest only waits through (ADR-633).
-    def clocked(may_skip_idle, asked, rtc=None, guest_time=False):
+    def clocked(may_skip_idle, asked, rtc=None, guest_time=False, slow_clock=None, command=False):
         args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=rtc, qmp_socket=None,
                                   drive_copy=None, slave_copy=None, iso=None, kernel="k",
                                   append=None, initrd=None, vga=None,
-                                  may_skip_idle=may_skip_idle, guest_time=guest_time)
+                                  may_skip_idle=may_skip_idle, guest_time=guest_time,
+                                  slow_clock=slow_clock)
         os.environ.pop("FOREVER95_SKIP_IDLE", None)
         if asked:
             os.environ["FOREVER95_SKIP_IDLE"] = "1"
         built = harness.build_command(args)
         os.environ.pop("FOREVER95_SKIP_IDLE", None)
+        if command:
+            return " ".join(built)
         return (built[built.index("-icount") + 1] if "-icount" in built else None,
                 [built[at + 1] for at, word in enumerate(built) if word == "-rtc"])
 
@@ -574,6 +578,11 @@ def main():
     expect("a test that measures time has the guest's, asked for or not",
            clocked(True, False, None, True) == ("shift=0,sleep=off", ["clock=vm"]) and
            clocked(True, True, None, True) == ("shift=0,sleep=off", ["clock=vm"]))
+    slower = "-fw_cfg name=opt/forever95/slow_clock,string=4"
+    expect("a slower clock is asked for on the guest's time and on the host's",
+           slower in clocked(True, False, None, True, 4, command=True) and
+           slower in clocked(False, False, None, False, 4, command=True))
+    expect("and not by itself", "slow_clock" not in clocked(True, True, None, True, command=True))
 
     # A run's disk copy: 4 MiB with two blocks of data and free space at its
     # end, copied over a longer file an earlier run left there.

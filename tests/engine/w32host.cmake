@@ -67,17 +67,19 @@ add_custom_command(
 add_custom_target(w32host DEPENDS "${w32host_dir}/w32host.elf")
 
 # engine_kernel(<kernel>) makes engine_<kernel>, which starts as the tree's own
-# <kernel> does. The functions that engine.c takes the place of are all that
-# --wrap names, and each is called from another file than its own: a call within
-# a file would go past this.
+# <kernel> does. The functions that engine.c takes the place of, and slow_clock.c,
+# are all that --wrap names, and each is called from another file than its own: a
+# call within a file would go past this.
 set(engine_wrapped trap_return syscall_dispatch process_fault thread_create kernel_stack_unmap
-    address_space_destroy)
+    address_space_destroy
+    pit_init pit_set_rate pit_elapsed pit_divisor pit_reads rtc_read)
 set_source_files_properties("${CMAKE_SOURCE_DIR}/kernel/win32/engine_image.S" PROPERTIES
     COMPILE_DEFINITIONS "W32HOST_IMAGE=\"${w32host_image}\""
     OBJECT_DEPENDS "${w32host_image}")
 function(engine_kernel first)
     set(name "engine_${first}")
     forever95_add_kernel(${name} $<TARGET_OBJECTS:${first}>
+        "${CMAKE_CURRENT_SOURCE_DIR}/slow_clock.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/engine.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/engine_entry.S"
         "${CMAKE_SOURCE_DIR}/kernel/win32/engine_image.S")
@@ -94,7 +96,8 @@ endfunction()
 engine_kernel(forever95.elf)
 
 foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_calls
-        app_nested_fault:kernel32_nested_calls app_page_taken:kernel32_page_taken)
+        app_nested_fault:kernel32_nested_calls app_page_taken:kernel32_page_taken
+        app_clocks:kernel32_clocks)
     string(REPLACE ":" ";" program "${program}")
     list(GET program 0 name)
     list(GET program 1 imports)
@@ -153,6 +156,13 @@ engine_w32_pair(nested_calls app_nested_calls 15 REJECT "USER_EXCEPTION:")
 engine_w32_pair(nested_fault app_nested_fault 15 ALLOW_FAULTS "vector=0E")
 string(REPEAT "vector=0E;" 12 one_a_closing)
 engine_w32_pair(page_taken app_page_taken 31 ALLOW_FAULTS ${one_a_closing})
+
+# Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
+# interrupt: all of them have to agree.
+foreach(slower IN ITEMS 2 12)
+    engine_w32_test(clock_${slower} app_clocks 3 SLOW_CLOCK ${slower}
+        EXPECT "CLOCK: times slower=${slower}" REJECT "USER_EXCEPTION:")
+endforeach()
 
 # Programs that the test kernel has too (tests/CMakeLists.txt), where each bit
 # is a check of its own; here the whole code is what the PC's processor gives.

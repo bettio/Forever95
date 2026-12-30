@@ -41,7 +41,11 @@
 # kernel's command line, and DONE_MARKER the line that says the guest
 # finished well, for a kernel that has no suites and prints no verdict.
 # ENGINE boots the same kernel's second one, in which the code of every Win32
-# program runs on an engine (ADR-961, tests/engine/w32host.cmake).
+# program runs on an engine (ADR-961, tests/engine/w32host.cmake). SLOW_CLOCK has
+# such a kernel's clocks go so many times slower, for a program that has so many
+# seconds for what it does and needs more on an engine (ADR-962). A test that
+# waits for nothing outside its guest goes by its guest's own time then. No other
+# kernel has a slower clock.
 # A test boots through QEMU's own Multiboot loader (-kernel), its program and
 # libraries passed as modules, unless it takes SHOTS dumps (SHOT_DUMPS) or says
 # ISO, for a test of GRUB's own path (its command line, its framebuffer;
@@ -274,7 +278,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;BOOT_WINDOW;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN;ENGINE" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;BOOT_WINDOW;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN;ENGINE" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET;SLOW_CLOCK"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -529,6 +533,10 @@ function(forever95_add_qemu_test)
     # end of a network and a screendump do, and would find the guest far ahead
     # of them. REAL_TIME keeps another test out, and is the reason.
     set(idle_label "")
+    set(slow_clock "")
+    if(TEST_ENGINE)
+        set(slow_clock "${TEST_SLOW_CLOCK}")
+    endif()
     if(TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
        TEST_SOUND OR TEST_FM OR TEST_NET OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
         if(TEST_GUEST_TIME)
@@ -537,9 +545,16 @@ function(forever95_add_qemu_test)
     else()
         list(APPEND harness_args --may-skip-idle)
         set(idle_label "skips_idle;")
+        # What a guest only waits through costs nothing on its own time.
+        if(slow_clock)
+            set(TEST_GUEST_TIME TRUE)
+        endif()
     endif()
     if(TEST_GUEST_TIME)
         list(APPEND harness_args --guest-time)
+    endif()
+    if(slow_clock)
+        list(APPEND harness_args --slow-clock "${slow_clock}")
     endif()
 
     set(library_names "")

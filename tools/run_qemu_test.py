@@ -125,6 +125,12 @@ def build_command(args):
     if clock:
         command += ["-rtc", ",".join(clock)]
 
+    # An engine takes many instructions for one of a program's, so a kernel that has one can have
+    # its clocks slower (ADR-962).
+    slower = getattr(args, "slow_clock", None)
+    if slower:
+        command += ["-fw_cfg", f"name=opt/forever95/slow_clock,string={slower}"]
+
     # A stress run: the kernel cuts every quantum to a fraction of a tick
     # (ADR-354), asked through QEMU since the command line has no room left.
     stress = os.environ.get("FOREVER95_PREEMPT_STRESS")
@@ -1016,6 +1022,9 @@ def main():
     parser.add_argument("--guest-time", action="store_true",
                         help="skip it always: the guest's time goes by the instructions it runs, "
                              "whatever else the host is doing")
+    parser.add_argument("--slow-clock", type=int, metavar="TIMES",
+                        help="have a kernel whose programs an engine runs count time that many "
+                             "times slower (tests/engine/slow_clock.c)")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
