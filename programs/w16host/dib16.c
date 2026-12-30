@@ -184,6 +184,137 @@ cpu_next_t g16_SetDIBitsToDevice(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* A DIB's header and its colours at @p far, whole; NULL for a bad one. */
+static const uint8_t *info_at(W16Host *host, uint32_t far, UINT usage)
+{
+    const uint8_t *header = header_at(host, far);
+
+    return header != NULL ? flat_at(host, far, info_size(header, usage), false) : NULL;
+}
+
+/*
+ * StretchDIBits(hdc, XDest, YDest, cxDest, cyDest, XSrc, YSrc, cxSrc, cySrc,
+ * lpvBits, lpbmi, fuColorUse, fdwRop): the rows copied, 0 for a bad header
+ * or bits.
+ */
+cpu_next_t g16_StretchDIBits(W16Host *host, GuestRegs *regs)
+{
+    UINT usage = w16_arg16(host, regs, 4);
+    const uint8_t *info = info_at(host, w16_arg32(host, regs, 6), usage);
+    const uint8_t *bits =
+        info != NULL ? flat_at(host, w16_arg32(host, regs, 10), bits_size(info), false) : NULL;
+    int rows = 0;
+
+    if (bits != NULL) {
+        rows =
+            StretchDIBits(w16_hdc_arg(host, regs, 30), (int16_t) w16_arg16(host, regs, 28),
+                          (int16_t) w16_arg16(host, regs, 26), (int16_t) w16_arg16(host, regs, 24),
+                          (int16_t) w16_arg16(host, regs, 22), (int16_t) w16_arg16(host, regs, 20),
+                          (int16_t) w16_arg16(host, regs, 18), (int16_t) w16_arg16(host, regs, 16),
+                          (int16_t) w16_arg16(host, regs, 14), bits, (const BITMAPINFO *) info,
+                          usage, w16_arg32(host, regs, 0));
+    }
+    w16_set_ax(regs, (uint16_t) rows);
+
+    return CpuGoOn;
+}
+
+/* SetDIBits(hdc, hbmp, uStartScan, cScanLines, lpvBits, lpbmi, fuColorUse): the rows set. */
+cpu_next_t g16_SetDIBits(W16Host *host, GuestRegs *regs)
+{
+    UINT usage = w16_arg16(host, regs, 0);
+    UINT scans = w16_arg16(host, regs, 10);
+    const uint8_t *info = info_at(host, w16_arg32(host, regs, 2), usage);
+    const uint8_t *bits =
+        info != NULL ? flat_at(host, w16_arg32(host, regs, 6), scans_size(info, scans), false)
+                     : NULL;
+
+    w16_set_ax(regs, bits != NULL
+                         ? (uint16_t) SetDIBits(w16_hdc_arg(host, regs, 16),
+                                                (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 14),
+                                                w16_arg16(host, regs, 12), scans, bits,
+                                                (const BITMAPINFO *) info, usage)
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * GetDIBits(hdc, hbmp, uStartScan, cScanLines, lpvBits, lpbi, fuColorUse):
+ * the rows read, into a buffer that holds as many as the header is high. With
+ * no buffer only the header is written, and one that names no depth has no
+ * colours to be written.
+ */
+cpu_next_t g16_GetDIBits(W16Host *host, GuestRegs *regs)
+{
+    UINT usage = w16_arg16(host, regs, 0);
+    uint32_t info_far = w16_arg32(host, regs, 2);
+    uint32_t bits_far = w16_arg32(host, regs, 6);
+    UINT scans = w16_arg16(host, regs, 10);
+    const uint8_t *header = header_at(host, info_far);
+    bool core = header != NULL && get32(header) == CORE_HEADER_BYTES;
+    uint32_t depth = header != NULL ? get16(header + (core ? 10U : 14U)) : 0U;
+    void *info = header != NULL
+                     ? (void *) flat_at(host, info_far,
+                                        depth != 0 ? info_size(header, usage) : get32(header), true)
+                     : NULL;
+    void *bits = NULL;
+    int rows = 0;
+
+    if (info != NULL && bits_far != 0) {
+        int32_t height = core ? (int32_t) get16(header + 6) : (int32_t) get32(header + 8);
+        uint32_t high = (uint32_t) (height < 0 ? -height : height);
+
+        bits =
+            (void *) flat_at(host, bits_far, scans_size(header, scans < high ? scans : high), true);
+    }
+    if (info != NULL && (bits_far == 0 || bits != NULL)) {
+        rows =
+            GetDIBits(w16_hdc_arg(host, regs, 16), (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 14),
+                      w16_arg16(host, regs, 12), scans, bits, info, usage);
+    }
+    w16_set_ax(regs, (uint16_t) rows);
+
+    return CpuGoOn;
+}
+
+/* GetBitmapBits(hbmp, cbBuffer, lpvBits) and SetBitmapBits(hbmp, cBytes, lpBits): the bytes. */
+cpu_next_t g16_GetBitmapBits(W16Host *host, GuestRegs *regs)
+{
+    uint32_t size = w16_arg32(host, regs, 4);
+    void *bits = (void *) flat_at(host, w16_arg32(host, regs, 0), size, true);
+
+    w16_set_dx_ax(regs, bits != NULL
+                            ? (uint32_t) GetBitmapBits(
+                                  (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 8), (LONG) size, bits)
+                            : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetBitmapBits(W16Host *host, GuestRegs *regs)
+{
+    uint32_t size = w16_arg32(host, regs, 4);
+    const void *bits = flat_at(host, w16_arg32(host, regs, 0), size, false);
+
+    w16_set_dx_ax(regs, bits != NULL
+                            ? (uint32_t) SetBitmapBits(
+                                  (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 8), size, bits)
+                            : 0U);
+
+    return CpuGoOn;
+}
+
+/* CreateDiscardableBitmap(hdc, nWidth, nHeight). */
+cpu_next_t g16_CreateDiscardableBitmap(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) (uintptr_t) CreateDiscardableBitmap(
+                         w16_hdc_arg(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                         (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
 /*
  * LoadBitmap(hInstance, lpBitmapName): a module's bitmap resource, a DIB
  * with no file header, made as the screen's; with no instance an OBM_

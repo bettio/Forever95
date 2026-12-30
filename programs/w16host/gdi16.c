@@ -116,6 +116,42 @@ cpu_next_t g16_CreateRectRgn(W16Host *host, GuestRegs *regs)
                                              (int16_t) w16_arg16(host, regs, 0)));
 }
 
+/* CreateRectRgnIndirect(lprc) and CreateEllipticRgnIndirect(lprc). */
+cpu_next_t g16_CreateRectRgnIndirect(W16Host *host, GuestRegs *regs)
+{
+    RECT box;
+
+    return answer_object(regs, w16_read_rect(host, w16_arg32(host, regs, 0), &box)
+                                   ? CreateRectRgnIndirect(&box)
+                                   : NULL);
+}
+
+cpu_next_t g16_CreateEllipticRgnIndirect(W16Host *host, GuestRegs *regs)
+{
+    RECT box;
+
+    return answer_object(regs, w16_read_rect(host, w16_arg32(host, regs, 0), &box)
+                                   ? CreateEllipticRgnIndirect(&box)
+                                   : NULL);
+}
+
+/* OffsetRgn(hrgn, nXOffset, nYOffset): the region's kind. */
+cpu_next_t g16_OffsetRgn(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               (uint16_t) OffsetRgn(object_at(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                                    (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* FillRgn(hdc, hrgn, hbr). */
+cpu_next_t g16_FillRgn(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, FillRgn(w16_hdc_arg(host, regs, 4), object_at(host, regs, 2),
+                                     (HBRUSH) object_at(host, regs, 0)));
+}
+
 /* CombineRgn(hrgnDest, hrgnSrc1, hrgnSrc2, fnCombineMode): the result's kind. */
 cpu_next_t g16_CombineRgn(W16Host *host, GuestRegs *regs)
 {

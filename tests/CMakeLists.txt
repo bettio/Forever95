@@ -34229,6 +34229,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16LGROW SOURCES lgrow.c lgrowh.asm OUT_VARIABLE w16_lgrow_program)
             forever95_build_ne_fixture(NAME W16SMALL SOURCES small.c OUT_VARIABLE w16_small_program)
             forever95_build_ne_fixture(NAME W16CLIP SOURCES clip.c OUT_VARIABLE w16_clip_program)
+            forever95_build_ne_fixture(
+                NAME W16COORD SOURCES coords.c OUT_VARIABLE w16_coord_program)
+            forever95_build_ne_fixture(NAME W16DIBS SOURCES dibs.c OUT_VARIABLE w16_dibs_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36151,6 +36154,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLIP.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # GDI's origins and extents in both their forms, points taken to the
+            # device's, regions moved and filled, arcs and pies.
+            forever95_add_runtime_test(
+                NAME run.w16_coords
+                APP "${w16_coord_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16COORD.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Bitmaps as data: stretched, set and read in 4, 8 and 24 bits, and a
+            # one-bit bitmap's own bits.
+            forever95_add_runtime_test(
+                NAME run.w16_dibs
+                APP "${w16_dibs_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DIBS.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

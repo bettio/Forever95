@@ -1,0 +1,16 @@
+=W16DIBS:stretch|rows=4
+=W16DIBS:same_size|a=0000FF|b=00FF00|c=FF0000|d=000000|second=FF0000|third=00FF00|last=0000FF|out=FFFFFF
+=W16DIBS:stretch|rows=4
+=W16DIBS:three_times|a=0000FF|b=00FF00|c=FF0000|d=000000|second=FF0000|third=00FF00|last=0000FF|out=FFFFFF
+=W16DIBS:stretch|inverted=4
+=W16DIBS:not|a=FFFF00|b=FF00FF|c=00FFFF|d=FFFFFF|second=00FFFF|third=FF00FF|last=FFFF00|out=FFFFFF
+=W16DIBS:set|rows=4
+=W16DIBS:set|a=0000FF|b=00FF00|c=FF0000|d=000000|second=FF0000|third=00FF00|last=0000FF|out=FFFFFF
+=W16DIBS:get4|rows=4|same=1|size=0
+=W16DIBS:get24|rows=2|b=00|g=FF|r=00|next=FF|next_g=00
+=W16DIBS:info8|rows=4|size=32
+=W16DIBS:info|rows=4|width=6|height=4|planes=1
+=W16DIBS:bad|stretch=0
+=W16DIBS:bits|got=4|a=F0|c=0F|set=4|part=3|a2=81|c2=7E|kept=EE|more=4|none=0
+=W16DIBS:discardable|made=1|size=14|width=9|height=5|deleted=1
+=W16DIBS:end|done=1

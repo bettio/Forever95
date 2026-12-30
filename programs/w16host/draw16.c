@@ -363,6 +363,32 @@ cpu_next_t g16_Ellipse(W16Host *host, GuestRegs *regs)
     return shape(host, regs, true);
 }
 
+/* Arc and Pie(hdc, nLeft, nTop, nRight, nBottom, nXStart, nYStart, nXEnd, nYEnd). */
+typedef BOOL(WINAPI *RadialShape)(HDC hdc, int left, int top, int right, int bottom, int x_start,
+                                  int y_start, int x_end, int y_end);
+
+static cpu_next_t radial(W16Host *host, GuestRegs *regs, RadialShape draw)
+{
+    w16_set_ax(regs,
+               draw(w16_hdc_arg(host, regs, 16), int_at(host, regs, 14), int_at(host, regs, 12),
+                    int_at(host, regs, 10), int_at(host, regs, 8), int_at(host, regs, 6),
+                    int_at(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0))
+                   ? 1U
+                   : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_Arc(W16Host *host, GuestRegs *regs)
+{
+    return radial(host, regs, Arc);
+}
+
+cpu_next_t g16_Pie(W16Host *host, GuestRegs *regs)
+{
+    return radial(host, regs, Pie);
+}
+
 /* RoundRect(hdc, nLeftRect, nTopRect, nRightRect, nBottomRect, nWidth, nHeight). */
 cpu_next_t g16_RoundRect(W16Host *host, GuestRegs *regs)
 {
@@ -418,6 +444,13 @@ cpu_next_t g16_Polyline(W16Host *host, GuestRegs *regs)
 cpu_next_t g16_SetROP2(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs, (uint16_t) SetROP2(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetROP2(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetROP2(w16_hdc_arg(host, regs, 0)));
 
     return CpuGoOn;
 }

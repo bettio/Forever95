@@ -1737,4 +1737,37 @@ __declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpsz
 __declspec(dllimport) HWND WINAPI SetClipboardViewer(HWND hWndNewViewer);
 __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWndNewNext);
 
+__declspec(dllimport) BOOL WINAPI SetWindowOrgEx(HDC hdc, int x, int y, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI SetViewportOrgEx(HDC hdc, int x, int y, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI OffsetWindowOrgEx(HDC hdc, int x, int y, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI GetWindowOrgEx(HDC hdc, POINT *lppoint);
+__declspec(dllimport) BOOL WINAPI SetWindowExtEx(HDC hdc, int x, int y, SIZE *lpsz);
+__declspec(dllimport) BOOL WINAPI SetViewportExtEx(HDC hdc, int x, int y, SIZE *lpsz);
+__declspec(dllimport) BOOL WINAPI GetWindowExtEx(HDC hdc, SIZE *lpsize);
+__declspec(dllimport) BOOL WINAPI GetViewportExtEx(HDC hdc, SIZE *lpsize);
+__declspec(dllimport) BOOL WINAPI ScaleViewportExtEx(HDC hdc, int xn, int dx, int yn, int yd,
+                                                     SIZE *lpsz);
+__declspec(dllimport) BOOL WINAPI LPtoDP(HDC hdc, POINT *lppt, int c);
+__declspec(dllimport) BOOL WINAPI Arc(HDC hdc, int x1, int y1, int x2, int y2, int x3, int y3,
+                                      int x4, int y4);
+__declspec(dllimport) BOOL WINAPI Pie(HDC hdc, int left, int top, int right, int bottom, int xr1,
+                                      int yr1, int xr2, int yr2);
+__declspec(dllimport) int WINAPI GetROP2(HDC hdc);
+__declspec(dllimport) HGDIOBJ WINAPI CreateRectRgnIndirect(const RECT *lprect);
+__declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgnIndirect(const RECT *lprect);
+__declspec(dllimport) BOOL WINAPI FillRgn(HDC hdc, HGDIOBJ hrgn, HBRUSH hbr);
+__declspec(dllimport) int WINAPI OffsetRgn(HGDIOBJ hrgn, int x, int y);
+__declspec(dllimport) LONG WINAPI GetBitmapBits(HGDIOBJ hbit, LONG cb, void *lpvBits);
+__declspec(dllimport) LONG WINAPI SetBitmapBits(HGDIOBJ hbm, DWORD cb, const void *pvBits);
+__declspec(dllimport) int WINAPI StretchDIBits(HDC hdc, int xDest, int yDest, int DestWidth,
+                                               int DestHeight, int xSrc, int ySrc, int SrcWidth,
+                                               int SrcHeight, const void *lpBits,
+                                               const BITMAPINFO *lpbmi, UINT iUsage, DWORD rop);
+__declspec(dllimport) int WINAPI SetDIBits(HDC hdc, HGDIOBJ hbm, UINT start, UINT cLines,
+                                           const void *lpBits, const BITMAPINFO *lpbmi,
+                                           UINT ColorUse);
+__declspec(dllimport) int WINAPI GetDIBits(HDC hdc, HGDIOBJ hbm, UINT start, UINT cLines,
+                                           void *lpvBits, BITMAPINFO *lpbmi, UINT usage);
+__declspec(dllimport) HGDIOBJ WINAPI CreateDiscardableBitmap(HDC hdc, int cx, int cy);
+
 #endif /* _WIN32_H_ */
