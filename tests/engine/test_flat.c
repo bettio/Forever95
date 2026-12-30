@@ -7,9 +7,11 @@
 /*
  * An engine for a flat program (engine.h, system()): its segments are its
  * system's, with the numbers that our kernel gives them, and its thread's block
- * is what FS reaches. Then a page that goes after the engine was told that it is
- * there: the access is a fault of the host's own, and each instruction that was
- * left so has to be as good as never begun.
+ * is what FS reaches. Then a page that is not there, though the engine was told
+ * that it is: the access is a fault of the host's own, and each instruction that
+ * was left so has to be as good as never begun. W32HOST counts on that at every
+ * page (ADR-963), so nothing may show that the engine was not told, not even
+ * where an instruction has reached one page already and is refused the next.
  */
 
 /* The signals and the memory calls are not in standard C. */
@@ -345,6 +347,118 @@ static void test_access_left(size_t number, int left_of_it, engine_page_t told)
     engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
 }
 
+/*
+ * Each reaches more than one place, and comes to the page that is not there
+ * behind another that is: upwards from the page below it, or downwards from the
+ * one above.
+ */
+#define BELOW(bytes) (GOING_AT - (bytes))
+#define ABOVE(bytes) (GOING_AT + ENGINE_PAGE_SIZE + (bytes))
+#define ADDRESS(at) (uint8_t) (at), (uint8_t) ((at) >> 8), 0, 0
+
+static const struct
+{
+    const char *what;
+    uint32_t esp;
+    uint32_t esi;
+    uint32_t edi;
+    uint8_t code[8];
+} crossings[] = {
+    {"a load over the end", 0, 0, 0, {0xA1, ADDRESS(BELOW(2U))}},
+    {"a store over the end", 0, 0, 0, {0xA3, ADDRESS(BELOW(3U))}},
+    {"an addition with carry over the end", 0, 0, 0, {0x11, 0x05, ADDRESS(BELOW(1U))}},
+    {"an exchange over the end", 0, 0, 0, {0x87, 0x05, ADDRESS(BELOW(2U))}},
+    {"a pop of all, one register there", BELOW(4U), 0, 0, {0x61}},
+    {"a pop of all, but for one register", BELOW(28U), 0, 0, {0x61}},
+    {"a pop of all of 16 bits", BELOW(8U), 0, 0, {0x66, 0x61}},
+    {"a push of all", ABOVE(12U), 0, 0, {0x60}},
+    {"a push of all of 16 bits", ABOVE(6U), 0, 0, {0x66, 0x60}},
+    {"a push from memory", ABOVE(0), 0, 0, {0xFF, 0x35, ADDRESS(DATA_AT)}},
+    {"a pop into memory", BELOW(4U), 0, 0, {0x8F, 0x05, ADDRESS(GOING_AT + 8U)}},
+    {"a pop into memory over the stack", BELOW(4U), 0, 0, {0x8F, 0x04, 0x24}},
+    {"a call through memory", ABOVE(0), 0, 0, {0xFF, 0x15, ADDRESS(DATA_AT)}},
+    {"a far call", ABOVE(4U), 0, 0, {0x9A, 0x00, 0x10, 0x00, 0x00, USER_CODE, 0x00}},
+    {"a far return", BELOW(4U), 0, 0, {0xCB}},
+    {"a return from an interrupt, no flags", BELOW(8U), 0, 0, {0xCF}},
+    {"a far pointer", 0, 0, 0, {0xC4, 0x05, ADDRESS(BELOW(4U))}},
+    {"a pair of bounds", 0, 0, 0, {0x62, 0x05, ADDRESS(BELOW(4U))}},
+    {"an ENTER of three levels", ABOVE(8U), 0, 0, {0xC8, 0x08, 0x00, 0x03}},
+    {"a string copy", 0, DATA_AT, GOING_AT, {0xA5}},
+    {"a string comparison", 0, DATA_AT, GOING_AT, {0xA7}},
+    {"a row of string copies", 0, DATA_AT + 4U, BELOW(8U), {0xF3, 0xA5}},
+    {"a row of string copies of bytes", 0, BELOW(5U), DATA_AT + 1U, {0xF3, 0xA4}},
+    {"a row of string stores", 0, 0, BELOW(12U), {0xF3, 0xAB}},
+    {"a row of string comparisons", 0, DATA_AT + 4U, BELOW(8U), {0xF3, 0xA7}},
+    {"a row of string searches", 0, 0, BELOW(6U), {0xF2, 0xAE}},
+    {"an x87 load of 64 bits", 0, 0, 0, {0xDD, 0x05, ADDRESS(BELOW(4U))}},
+    {"an x87 store of 64 bits", 0, 0, 0, {0xDD, 0x1D, ADDRESS(BELOW(4U))}},
+    {"an x87 store of an integer of 64", 0, 0, 0, {0xDF, 0x3D, ADDRESS(BELOW(4U))}},
+    {"an x87 load of 80 bits", 0, 0, 0, {0xDB, 0x2D, ADDRESS(BELOW(8U))}},
+    {"an x87 store of 80 bits", 0, 0, 0, {0xDB, 0x3D, ADDRESS(BELOW(8U))}},
+    {"an x87 store of a decimal", 0, 0, 0, {0xDF, 0x35, ADDRESS(BELOW(5U))}},
+    {"an x87 environment's store", 0, 0, 0, {0xD9, 0x35, ADDRESS(BELOW(12U))}},
+    {"an x87 environment's load", 0, 0, 0, {0xD9, 0x25, ADDRESS(BELOW(12U))}},
+    {"an x87 state's store", 0, 0, 0, {0xDD, 0x35, ADDRESS(BELOW(60U))}},
+    {"an x87 state's load", 0, 0, 0, {0xDD, 0x25, ADDRESS(BELOW(60U))}},
+};
+
+/* What all of them find is the same each time, on the three pages and in the registers. */
+static void begin_crossing(size_t number)
+{
+    const uint32_t code_at = CODE_AT;
+
+    begin(crossings[number].code, sizeof(crossings[number].code));
+    for (uint32_t at = DATA_AT; at < ABOVE(0) + 0x100U; at++) {
+        memory[at] = (uint8_t) (at * 7U + 1U);
+    }
+    /*
+     * Rows that are the same in two places, and are no upper bound for what EAX
+     * is; and somewhere to go: the code's first page.
+     */
+    memset(&memory[DATA_AT], 0x01, 0x40U);
+    memset(&memory[BELOW(16U)], 0x01, 0x40U);
+    memcpy(&memory[DATA_AT], &code_at, sizeof(code_at));
+    regs.eax = 0x01020304U;
+    regs.ecx = 12U;
+    regs.edx = 0x21222324U;
+    regs.ebx = 0x31323334U;
+    regs.esp = crossings[number].esp != 0 ? crossings[number].esp : STACK_AT;
+    regs.ebp = ABOVE(0x40U);
+    regs.esi = crossings[number].esi;
+    regs.edi = crossings[number].edi;
+    engine->x87_take(processor, &x87_before);
+}
+
+/*
+ * The engine is told that a page is not there, or that it can only be read, and
+ * then it is told that all of it is there. What an exception of the guest's shows
+ * has to be the same: the registers, the x87, and the page as it was.
+ */
+static void test_crossing(size_t number, int left_of_it, engine_page_t told)
+{
+    static State expected;
+    const char *what = crossings[number].what;
+
+    begin_crossing(number);
+    going = told;
+    engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
+    if (engine->run(processor, NULL, &regs, 1, &event) == EngineRan || event.vector != PAGE_FAULT) {
+        /* It only loads, and what it loads may be no segment or no pair of bounds. */
+        host_expect(what, told == EnginePageRead);
+        going = EnginePageWrite;
+        return;
+    }
+    keep(&expected);
+    going = EnginePageWrite;
+    engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
+
+    begin_crossing(number);
+    host_expect("the host refuses the page", run_without_page(left_of_it));
+    memset(&regs, 0xA5, sizeof(regs));
+    engine->left(processor, &regs);
+    expect_state(what, &expected);
+}
+
 static void test_left(void)
 {
     struct sigaction action = {.sa_handler = leave_run};
@@ -357,6 +471,10 @@ static void test_left(void)
         if (accesses[number].stores) {
             test_access_left(number, PROT_READ, EnginePageRead);
         }
+    }
+    for (size_t number = 0; number < sizeof(crossings) / sizeof(crossings[0]); number++) {
+        test_crossing(number, PROT_NONE, EnginePageNone);
+        test_crossing(number, PROT_READ, EnginePageRead);
     }
     sigaction(SIGSEGV, &before, NULL);
 }

@@ -1,0 +1,40 @@
+POPA wrote each register as it loaded it. Where the second of its two pages
+is refused by the host's own processor, the registers were those of half an
+instruction. All eight are loaded first. Of all the instructions that reach
+more than one place it was the only one left.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2906,24 +2906,15 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define POPA_helper(BIT, BYTE) \
+ 	uword sp = lreg32(4); \
+-	OptAddr meml1, meml2, meml3, meml4; \
+-	OptAddr meml5, meml6, meml7; \
+-	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, (sp + BYTE * 0) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml2, 1, SEG_SS, (sp + BYTE * 1) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml3, 1, SEG_SS, (sp + BYTE * 2) & sp_mask)); \
++	OptAddr memls[8]; \
++	u ## BIT vals[8]; \
+ 	/* ESP's, which is passed over, has to be there too */ \
+-	TRY(translate ## BIT(cpu, &meml4, 1, SEG_SS, (sp + BYTE * 3) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml4, 1, SEG_SS, (sp + BYTE * 4) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml5, 1, SEG_SS, (sp + BYTE * 5) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml6, 1, SEG_SS, (sp + BYTE * 6) & sp_mask)); \
+-	TRY(translate ## BIT(cpu, &meml7, 1, SEG_SS, (sp + BYTE * 7) & sp_mask)); \
+-	sreg ## BIT(7, laddr ## BIT(&meml1)); \
+-	sreg ## BIT(6, laddr ## BIT(&meml2)); \
+-	sreg ## BIT(5, laddr ## BIT(&meml3)); \
+-	sreg ## BIT(3, laddr ## BIT(&meml4)); \
+-	sreg ## BIT(2, laddr ## BIT(&meml5)); \
+-	sreg ## BIT(1, laddr ## BIT(&meml6)); \
+-	sreg ## BIT(0, laddr ## BIT(&meml7)); \
++	for (int i = 0; i < 8; i++) \
++		TRY(translate ## BIT(cpu, &memls[i], 1, SEG_SS, (sp + BYTE * i) & sp_mask)); \
++	for (int i = 0; i < 8; i++) \
++		vals[i] = laddr ## BIT(&memls[i]); \
++	for (int i = 0; i < 8; i++) \
++		if (i != 3) sreg ## BIT(7 - i, vals[i]); \
+ 	set_sp(sp + BYTE * 8, sp_mask);
+ #define POPA() if (opsz16) { POPA_helper(16, 2) } else { POPA_helper(32, 4) }
+ 
