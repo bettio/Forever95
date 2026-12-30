@@ -522,60 +522,6 @@ bool thread_wait_for_network(WaitQueue *queue, uint32_t target, uint32_t ticks);
 bool thread_fpu_boot(PhysAllocator *allocator);
 
 /**
- * @brief Take the pool of critical-section objects from frames at boot
- *
- * @return false when the frames could not be had
- */
-bool thread_sections_boot(PhysAllocator *allocator);
-
-/**
- * @brief Make a critical-section object for the running thread's process
- *
- * Windows 95 keeps a section's state in an object of its own and only names
- * it from the program's structure (ADR-160): the name this gives is what
- * the structure holds.
- *
- * @param address Where the program's structure is, to know it again by
- * @return The name, never 0 and never a TID, or 0 when the pool is full
- */
-uint32_t thread_section_create(uint32_t address);
-
-/**
- * @brief Whether a name is a live section of the running thread's process,
- *        made for a structure at an address
- */
-bool thread_section_is(uint32_t name, uint32_t address);
-
-/**
- * @brief Delete a section of the running thread's process
- *
- * One that threads still wait on is left for them, and for the reap.
- *
- * @return false when the name finds no section of the process
- */
-bool thread_section_delete(uint32_t name);
-
-/**
- * @brief Enter a section, waiting for it if another thread owns it
- *
- * @return false when the name finds no section of the process
- */
-bool thread_section_enter(uint32_t name);
-
-/**
- * @brief Leave a section the running thread owns, handing it to the thread
- *        that has waited longest when the last entry is left
- *
- * A thread that does not own it changes nothing.
- */
-void thread_section_leave(uint32_t name);
-
-/**
- * @brief How many critical-section objects exist, over every process
- */
-uint32_t thread_sections_live(void);
-
-/**
  * @brief Whether any blocked thread waits with a deadline
  */
 bool thread_any_deadline(void);

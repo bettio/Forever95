@@ -54,6 +54,7 @@
 #include "regions.h"
 #include "rtc.h"
 #include "scheduler.h"
+#include "sections.h"
 #include "serial.h"
 #include "shared_objects.h"
 #include "shared_views.h"
@@ -16017,7 +16018,7 @@ static void run_thread_critsec_checks(const SuiteContext *context)
      * The program deleted the one section it made, so none is left once it
      * ends, before the reap could give it back.
      */
-    qemu_test_check("sections_released", thread_sections_live() == 0);
+    qemu_test_check("sections_released", sections_live() == 0);
 
     check_reaped(context, &process, 1, baseline);
 }
@@ -16554,7 +16555,7 @@ static void run_finish_line_checks(const SuiteContext *context)
     qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && programs_count() == 0 &&
                                          no_program_current());
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
-    qemu_test_check("sections_released", thread_sections_live() == 0);
+    qemu_test_check("sections_released", sections_live() == 0);
 }
 
 /*

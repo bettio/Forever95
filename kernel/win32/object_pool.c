@@ -111,6 +111,21 @@ void object_pool_init(ObjectPool *pool, ObjectPoolSlot *slots, void *storage, si
     }
 }
 
+bool object_pool_boot(ObjectPool *pool, size_t object_size, uint32_t capacity,
+                      object_pool_room_fn room, void *room_context)
+{
+    size_t size;
+    ObjectPoolSlot *slots = room(NULL, 0, capacity * sizeof(ObjectPoolSlot), &size, room_context);
+    void *storage = room(NULL, 0, capacity * object_size, &size, room_context);
+
+    if (slots == NULL || storage == NULL) {
+        return false;
+    }
+    object_pool_init(pool, slots, storage, object_size, capacity);
+
+    return true;
+}
+
 void object_pool_grow_by(ObjectPool *pool, ObjectPoolPart *parts, uint32_t part_objects,
                          uint32_t capacity, object_pool_room_fn room, void *room_context)
 {

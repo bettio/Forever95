@@ -352,6 +352,28 @@ static void test_grows(void)
                 object_pool_find(&pool, outside, OBJECT_POOL_ANY, OBJECT_POOL_ANY) == NULL);
 }
 
+/* A pool that gets its first arrays itself keeps them, whatever comes and goes in them. */
+static void test_boots(void)
+{
+    ObjectPoolRef refs[CAPACITY];
+    Object *found[CAPACITY];
+
+    room = (Room) {0, 0, false};
+    host_expect("a pool's own arrays",
+                object_pool_boot(&pool, sizeof(Object), CAPACITY, room_for, &room));
+    host_expect_u32("  one for the slots, one for the objects", room.held, 2);
+    host_expect_u32("  hold as many as were asked for", taken(found, refs, CAPACITY), CAPACITY);
+    host_expect("  and no more", object_pool_alloc(&pool, TYPE_A, OWNER_1, &refs[0]) == NULL);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+    host_expect_u32("  and stay once all have gone", room.held, 2);
+    free(pool.slots);
+    free(pool.storage);
+
+    room.refuses = true;
+    host_expect("none without memory",
+                !object_pool_boot(&pool, sizeof(Object), CAPACITY, room_for, &room));
+}
+
 /*
  * A part goes back when its last object goes, but for the part that emptied
  * last, which stays while anything is live; and a name given before then
@@ -592,6 +614,7 @@ void test_object_pool(void)
     test_fifo_reuse();
     test_retirement();
     test_release_owner();
+    test_boots();
     test_grows();
     test_parts_given_back();
     test_last_object();

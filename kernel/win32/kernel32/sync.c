@@ -12,6 +12,7 @@
 #include "overlapped.h"
 #include "process.h"
 #include "scheduler.h"
+#include "sections.h"
 #include "shared_objects.h"
 #include "thread.h"
 #include "user_access.h"
@@ -64,12 +65,11 @@ static void initialize(CRITICAL_SECTION *lpCriticalSection, const char *call)
 
     load(&section, lpCriticalSection, call);
 
-    if (section.DebugInfo == SECTION_DEBUG_INFO &&
-        thread_section_is(section.OwningThread, address)) {
-        (void) thread_section_delete(section.OwningThread);
+    if (section.DebugInfo == SECTION_DEBUG_INFO && section_is(section.OwningThread, address)) {
+        (void) section_delete(section.OwningThread);
     }
 
-    uint32_t name = thread_section_create(address);
+    uint32_t name = section_create(address);
 
     if (name == 0) {
         process_raise(EXCEPTION_ACCESS_VIOLATION);
@@ -96,7 +96,7 @@ void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 
     load(&section, lpCriticalSection, "EnterCriticalSection");
 
-    if (section.DebugInfo != SECTION_DEBUG_INFO || !thread_section_enter(section.OwningThread)) {
+    if (section.DebugInfo != SECTION_DEBUG_INFO || !section_enter(section.OwningThread)) {
         process_raise(EXCEPTION_ACCESS_VIOLATION);
     }
 }
@@ -109,7 +109,7 @@ void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection)
     load(&section, lpCriticalSection, "LeaveCriticalSection");
 
     if (section.DebugInfo == SECTION_DEBUG_INFO) {
-        thread_section_leave(section.OwningThread);
+        section_leave(section.OwningThread);
     }
 }
 
@@ -120,7 +120,7 @@ void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 
     load(&section, lpCriticalSection, "DeleteCriticalSection");
 
-    if (section.DebugInfo != SECTION_DEBUG_INFO || !thread_section_delete(section.OwningThread)) {
+    if (section.DebugInfo != SECTION_DEBUG_INFO || !section_delete(section.OwningThread)) {
         process_raise(EXCEPTION_ACCESS_VIOLATION);
     }
 

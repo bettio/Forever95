@@ -114,6 +114,15 @@ void object_pool_init(ObjectPool *pool, ObjectPoolSlot *slots, void *storage, si
                       uint32_t capacity);
 
 /**
+ * @brief Start with arrays that the pool gets itself, and never gives back
+ *
+ * @param room Gives them their memory, as it does a part's
+ * @return false when there was none
+ */
+bool object_pool_boot(ObjectPool *pool, size_t object_size, uint32_t capacity,
+                      object_pool_room_fn room, void *room_context);
+
+/**
  * @brief Let a pool go past the arrays it was given
  *
  * @param parts One per @p part_objects objects from the arrays' end up to
