@@ -34,15 +34,18 @@ def rebuild(tool, arguments_file, program, directory):
         return name, stream.read(), None
 
 
-def imported_modules(arguments_file):
-    """The verifier's --import for each test library the build's --import named."""
+def verifier_options(arguments_file):
+    """The verifier's --import for each test library the build's --import named, and its
+    --module where the build gave the module a name of its own."""
     with open(arguments_file) as stream:
         lines = stream.read().split("\n")
-    allowed = []
+    options = []
     for at, line in enumerate(lines):
         if line == "--import" and at + 2 < len(lines):
-            allowed += ["--import", lines[at + 2]]
-    return allowed
+            options += ["--import", lines[at + 2]]
+        if line == "--module" and at + 1 < len(lines):
+            options += ["--module", lines[at + 1]]
+    return options
 
 
 def main():
@@ -69,7 +72,7 @@ def main():
                     faults.append("%s built again is not the same bytes" % name)
         result = subprocess.run([sys.executable, "-I", tool, "verify", program, "--name",
                                  os.path.basename(program)[:-len(".EXE")]] +
-                                imported_modules(arguments_file),
+                                verifier_options(arguments_file),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(result.stdout.strip())
         if result.returncode != 0:

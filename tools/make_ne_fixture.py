@@ -6,8 +6,8 @@
 """Build and verify a 16-bit Windows test program with Open Watcom.
 
   make_ne_fixture.py build [@ARGS] --watcom DIR --name NAME --out FILE --objdir DIR
-                           [--stack N] [--heap N] [--include DIR]... SOURCE...
-  make_ne_fixture.py verify FILE --name NAME [--import MODULE]...
+                           [--module MODULE] [--stack N] [--heap N] [--include DIR]... SOURCE...
+  make_ne_fixture.py verify FILE --name NAME [--module MODULE] [--import MODULE]...
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
 with wlink, binds the resources of a .rc (at most one, compiled by wrc), marks
@@ -28,8 +28,9 @@ output's path there and two trees would build two different files.
 
 "verify" holds a built file to the shape the tests rely on: an NE module for
 Windows marked 3.10 (as Acrobat's SETUP.EXE is, which Windows 95 treats as a
-3.x program), its module name and description both NAME, and imports from no
-module but KERNEL, USER, GDI, KEYBOARD and those --import adds.
+3.x program), its module name and description both NAME, unless --module gives
+the module another, and imports from no module but KERNEL, USER, GDI, KEYBOARD
+and those --import adds.
 """
 
 import argparse
@@ -71,6 +72,11 @@ LIBRARY_SYSTEM = [
 DOS_SIGNATURE = b"MZ"
 NE_SIGNATURE = b"NE"
 LFANEW_OFFSET = 0x3C
+NE_ENTRY_TABLE = 0x04
+NE_SEGMENT_COUNT = 0x1C
+NE_NONRESIDENT_SIZE = 0x20
+NE_SEGMENT_TABLE = 0x22
+NE_ALIGNMENT = 0x32
 NE_RESIDENT_NAMES = 0x26
 NE_MODULE_REFERENCES = 0x28
 NE_IMPORTED_NAMES = 0x2A
@@ -147,17 +153,47 @@ def unstamp_versions(data, ne):
         at += 8 + 12 * count
 
 
-def mark(path):
+def rename_module(data, ne, module):
+    """Gives the module its name in the resident names, as other linkers do: wlink cuts one at
+    eight characters. The tables after it move, and the segments when the room before them ends."""
+    at = ne + struct.unpack_from("<H", data, ne + NE_RESIDENT_NAMES)[0]
+    if at != ne + struct.unpack_from("<H", data, ne + NE_RESOURCE_TABLE)[0]:
+        fail("a module with resources keeps the name wlink gave it")
+    grown = len(module) - data[at]
+    nonresident = struct.unpack_from("<I", data, ne + NE_NONRESIDENT_NAMES)[0]
+    end = nonresident + struct.unpack_from("<H", data, ne + NE_NONRESIDENT_SIZE)[0]
+    shift = struct.unpack_from("<H", data, ne + NE_ALIGNMENT)[0]
+    segments = [ne + struct.unpack_from("<H", data, ne + NE_SEGMENT_TABLE)[0] + 8 * index
+                for index in range(struct.unpack_from("<H", data, ne + NE_SEGMENT_COUNT)[0])]
+    first = min(struct.unpack_from("<H", data, segment)[0] for segment in segments
+                if struct.unpack_from("<H", data, segment)[0] != 0) << shift
+    units = max(0, -(-(end + grown - first) >> shift))
+    tables = bytes([len(module)]) + module.encode("ascii") + data[at + 1 + data[at]:end]
+    body = data[first:]
+    for offset in (NE_MODULE_REFERENCES, NE_IMPORTED_NAMES, NE_ENTRY_TABLE):
+        struct.pack_into("<H", data, ne + offset,
+                         struct.unpack_from("<H", data, ne + offset)[0] + grown)
+    struct.pack_into("<I", data, ne + NE_NONRESIDENT_NAMES, nonresident + grown)
+    for segment in segments:
+        sector = struct.unpack_from("<H", data, segment)[0]
+        if sector != 0:
+            struct.pack_into("<H", data, segment, sector + units)
+    data[at:] = tables.ljust(first + (units << shift) - at, b"\0") + body
+
+
+def mark(path, module):
     with open(path, "rb") as stream:
         data = bytearray(stream.read())
     ne = read_header(data)
+    if module is not None:
+        rename_module(data, ne, module)
     struct.pack_into("<H", data, ne + NE_EXPECTED_VERSION, WINDOWS_310)
     unstamp_versions(data, ne)
     with open(path, "wb") as stream:
         stream.write(data)
 
 
-def verify(path, name, imports):
+def verify(path, name, described, imports):
     with open(path, "rb") as stream:
         data = stream.read()
     ne = read_header(data)
@@ -170,8 +206,8 @@ def verify(path, name, imports):
         fail("%s: module name %r, not %r" % (path, module, name))
     nonresident = struct.unpack_from("<I", data, ne + NE_NONRESIDENT_NAMES)[0]
     description = counted_string(data, nonresident)[0]
-    if description != name:
-        fail("%s: description %r, not %r" % (path, description, name))
+    if description != described:
+        fail("%s: description %r, not %r" % (path, description, described))
     allowed = set(SYSTEM_MODULES) | set(imports)
     modules = imported_modules(data, ne)
     strays = [module for module in modules if module not in allowed]
@@ -257,8 +293,9 @@ def build(arguments):
     if resources is not None:
         run(["wrc"] + BIND_FLAGS + [resources, os.path.abspath(arguments.out)], env)
 
-    mark(arguments.out)
-    verify(arguments.out, arguments.name, [module for _, module in arguments.imports])
+    mark(arguments.out, arguments.module)
+    verify(arguments.out, arguments.module or arguments.name, arguments.name,
+           [module for _, module in arguments.imports])
 
 
 def main(argv):
@@ -274,6 +311,7 @@ def main(argv):
     builder.add_argument("--heap", type=int, default=4096)
     builder.add_argument("--include", action="append", default=[])
     builder.add_argument("--library", action="store_true")
+    builder.add_argument("--module", help="the module's name, where it is not NAME")
     builder.add_argument("--import", dest="imports", nargs=2, action="append", default=[],
                          metavar=("ENTRY", "MODULE"))
     builder.add_argument("sources", nargs="+")
@@ -281,13 +319,15 @@ def main(argv):
     verifier = commands.add_parser("verify")
     verifier.add_argument("file")
     verifier.add_argument("--name", required=True)
+    verifier.add_argument("--module")
     verifier.add_argument("--import", dest="imports", action="append", default=[])
 
     arguments = parser.parse_args(argv)
     if arguments.command == "build":
         build(arguments)
     else:
-        verify(arguments.file, arguments.name, arguments.imports)
+        verify(arguments.file, arguments.module or arguments.name, arguments.name,
+               arguments.imports)
     return 0
 
 

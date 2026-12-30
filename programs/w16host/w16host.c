@@ -126,8 +126,7 @@ static bool resolve_library(const char *module, uint32_t module_length, uint16_t
     uint32_t index = (uint32_t) found;
     uint16_t error = 0;
 
-    if (found < 0 &&
-        !w16_library_load(&host, module, module_length, host.imports, &index, &error)) {
+    if (found < 0 && !w16_library_load(&host, module, module_length, true, &index, &error)) {
         return false;
     }
 
@@ -280,7 +279,7 @@ static uint16_t fault_place(const GuestRegs *regs, char *module, const char **pa
         if (library->used) {
             segment = segment_number(&library->loaded, library->ne.segment_count, regs->cs);
             if (segment != 0) {
-                copy_name(module, library->name, sizeof(library->name));
+                copy_name(module, library->name, library->name_length);
                 *path_out = library->path;
             }
         }

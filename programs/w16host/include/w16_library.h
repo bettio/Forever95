@@ -29,8 +29,9 @@ extern "C" {
 typedef struct
 {
     bool used;
-    /* Its module name, from its file, and the file's full path. */
-    char name[9];
+    /* Its module's name, in its file, of any length; and the file's full path. */
+    const char *name;
+    uint32_t name_length;
     char path[W16_LIBRARY_PATH_SIZE];
     const uint8_t *file;
     uint32_t file_size;

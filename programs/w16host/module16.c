@@ -25,7 +25,6 @@
 #define LOADING_DEPTH 8U
 #define WEP_FREE_DLL 0U
 #define WEP_SYSTEM_EXIT 1U
-#define NAME_SIZE 9U
 
 static bool same_name(const char *a, uint32_t a_length, const char *b, uint32_t b_length)
 {
@@ -60,12 +59,49 @@ int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length
     for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
         const W16Library *library = &host->libraries[at];
 
-        if (library->used && same_name(library->name, length_of(library->name), name, length)) {
+        if (library->used && same_name(library->name, library->name_length, name, length)) {
             return (int32_t) at;
         }
     }
 
     return -1;
+}
+
+/* Where a path's last part starts, its file's name. */
+static uint32_t file_part(const char *path, uint32_t length)
+{
+    uint32_t base = 0;
+
+    for (uint32_t at = 0; at < length; at++) {
+        if (path[at] == '\\' || path[at] == ':') {
+            base = at + 1U;
+        }
+    }
+
+    return base;
+}
+
+/* The library whose file has the name @p name, its extension too. */
+static int32_t library_filed(const W16Host *host, const char *name, uint32_t length)
+{
+    for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
+        const W16Library *library = &host->libraries[at];
+        uint32_t whole = library->used ? length_of(library->path) : 0;
+        uint32_t base = file_part(library->path, whole);
+
+        if (library->used && same_name(&library->path[base], whole - base, name, length)) {
+            return (int32_t) at;
+        }
+    }
+
+    return -1;
+}
+
+int32_t w16_library_called(const W16Host *host, const char *name, uint32_t length)
+{
+    int32_t found = w16_library_named(host, name, length);
+
+    return found >= 0 ? found : library_filed(host, name, length);
 }
 
 int32_t w16_library_of(const W16Host *host, uint16_t handle)
@@ -89,18 +125,19 @@ uint16_t w16_library_instance(const W16Library *library)
                                        : library->loaded.module;
 }
 
-/* The file's name for a module: as given, or the module's name with .DLL. */
-static void file_name(const char *name, uint32_t length, char *out, uint32_t size)
+/*
+ * The file's name for a module: its own name with .DLL. A file's name is as
+ * the program gives it: Windows 95 looks for one without an extension as it
+ * is, and finds no .DLL (run.w16_libnames).
+ */
+static void file_name(const char *name, uint32_t length, bool imported, char *out, uint32_t size)
 {
-    bool dotted = false;
+    bool dotted = !imported;
     uint32_t at = 0;
 
     for (; at < length && at + 5U < size; at++) {
         out[at] = name[at];
         dotted = dotted || name[at] == '.';
-        if (name[at] == '\\' || name[at] == ':') {
-            dotted = false;
-        }
     }
     if (!dotted) {
         out[at++] = '.';
@@ -123,26 +160,34 @@ static void release(W16Host *host, W16Library *library)
     library->file = NULL;
 }
 
-bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W16Imports *imports,
+/*
+ * A library that is loaded already, by what a program loads: its file's name,
+ * wherever that is, or its module's before an extension. Two files of one
+ * module's name are two libraries (run.w16_libnames).
+ */
+static int32_t library_again(const W16Host *host, const char *given)
+{
+    uint32_t length = length_of(given);
+    uint32_t base = file_part(given, length);
+    int32_t found = library_filed(host, &given[base], length - base);
+    uint32_t stem = 0;
+
+    while (given[base + stem] != '\0' && given[base + stem] != '.') {
+        stem++;
+    }
+
+    return found >= 0 ? found : w16_library_named(host, &given[base], stem);
+}
+
+bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imported,
                       uint32_t *index_out, uint16_t *error_out)
 {
     char given[W16_LIBRARY_PATH_SIZE];
     W16Library *library = NULL;
-    const char *module;
-    uint32_t module_length = 0;
     int32_t found;
-    uint32_t base = 0;
 
-    file_name(name, length, given, sizeof(given));
-    for (uint32_t at = 0; given[at] != '\0'; at++) {
-        if (given[at] == '\\' || given[at] == ':') {
-            base = at + 1U;
-        }
-    }
-    for (uint32_t at = base; given[at] != '\0' && given[at] != '.'; at++) {
-        module_length = at + 1U - base;
-    }
-    found = w16_library_named(host, &given[base], module_length);
+    file_name(name, length, imported, given, sizeof(given));
+    found = library_again(host, given);
     if (found >= 0) {
         host->libraries[found].usage++;
         *index_out = (uint32_t) found;
@@ -173,18 +218,15 @@ bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W1
     *error_out = ERROR_BAD_FORMAT;
     if (w16_ne_read(library->file, library->file_size, &library->ne) != W16NeOk ||
         (library->ne.flags & W16_NE_LIBRARY) == 0 ||
-        !w16_ne_module_name(&library->ne, &module, &module_length) || module_length >= NAME_SIZE) {
+        !w16_ne_module_name(&library->ne, &library->name, &library->name_length)) {
         release(host, library);
         return false;
-    }
-    for (uint32_t at = 0; at < module_length; at++) {
-        library->name[at] = module[at];
     }
     library->usage = 1;
     library->order = host->library_order++;
     host->loading_depth++;
 
-    w16_load_error_t loaded = w16_load(host->global, &library->ne, imports, &library->loaded);
+    w16_load_error_t loaded = w16_load(host->global, &library->ne, host->imports, &library->loaded);
 
     host->loading_depth--;
     if (loaded != W16LoadOk) {
@@ -282,7 +324,7 @@ cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
         w16_set_ax(regs, w16_system_handle(host, system, system != W16ModuleWin87em));
         return CpuGoOn;
     }
-    if (name == NULL || !w16_library_load(host, name, length, host->imports, &index, &error)) {
+    if (name == NULL || !w16_library_load(host, name, length, false, &index, &error)) {
         w16_set_ax(regs, error);
         return CpuGoOn;
     }

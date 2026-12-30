@@ -148,7 +148,7 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
     bool found = (far >> 16) == 0 ? own_module(host, (uint16_t) (far & 0xFFFFU))
                                   : name != NULL && module_named(host, name, length);
     int32_t library = (far >> 16) == 0 ? w16_library_of(host, (uint16_t) (far & 0xFFFFU))
-                      : name != NULL   ? w16_library_named(host, name, length)
+                      : name != NULL   ? w16_library_called(host, name, length)
                                        : -1;
     w16_module_t system;
     bool is_system =

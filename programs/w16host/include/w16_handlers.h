@@ -643,8 +643,10 @@ cpu_next_t wsk16_WSACleanup(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16___WSAFDIsSet(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_VerQueryValue(W16Host *host, GuestRegs *regs);
 
-/* The task's libraries (module16.c): -1 when none is the one asked for. */
+/* The task's libraries (module16.c): -1 when none is the one asked for. By its module's name; by
+ * that or its file's, as GetModuleHandle finds one; and by a handle. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
+int32_t w16_library_called(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
 
 /**
@@ -785,7 +787,11 @@ uint16_t w16_object16(W16Host *host, w16_handle_t kind, uint32_t full);
 /** @brief The DC, menu or icon @p low names: the value last seen for it, else @p low. */
 uint32_t w16_object32(W16Host *host, w16_handle_t kind, uint16_t low);
 uint16_t w16_library_instance(const W16Library *library);
-bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W16Imports *imports,
+/**
+ * @brief A library loaded, or used once more: by its file's name, or as a
+ * module @p imported from, whose file is its name with .DLL.
+ */
+bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imported,
                       uint32_t *index_out, uint16_t *error_out);
 /** @brief LibEntry, once, on the stack @p stack names; false when it refused. */
 bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack);

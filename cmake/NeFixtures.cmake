@@ -32,8 +32,8 @@ endif()
 # the test library it comes from. DEPENDS are the files a resource script
 # reads (icons, bitmaps), so a changed one builds the module again.
 function(forever95_build_ne_fixture)
-    cmake_parse_arguments(NE "LIBRARY" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES;IMPORTS;DEPENDS"
-                          ${ARGN})
+    cmake_parse_arguments(NE "LIBRARY" "NAME;MODULE;OUT_VARIABLE;STACK;HEAP"
+                          "SOURCES;IMPORTS;DEPENDS" ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
     set(directory "${CMAKE_BINARY_DIR}/w16")
@@ -54,6 +54,9 @@ function(forever95_build_ne_fixture)
     endforeach()
 
     set(arguments build --watcom "${FOREVER95_WATCOM_DIR}" --name "${NE_NAME}" --include "${kit}")
+    if(NE_MODULE)
+        list(APPEND arguments --module "${NE_MODULE}")
+    endif()
     if(NE_STACK)
         list(APPEND arguments --stack "${NE_STACK}")
     endif()

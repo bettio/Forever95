@@ -34262,6 +34262,18 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16DRAGI SOURCES dragicon.c OUT_VARIABLE w16_dragi_program)
             forever95_build_ne_fixture(
                 NAME W16BREAK SOURCES breaks.c OUT_VARIABLE w16_break_program)
+            forever95_build_ne_fixture(
+                NAME W16NAMES SOURCES libnames.c OUT_VARIABLE w16_names_program)
+            # Three libraries whose modules are not named after their files.
+            forever95_build_ne_fixture(
+                NAME W16LONGN LIBRARY MODULE W16LIBRARY.VBX SOURCES library.c HEAP 1024
+                OUT_VARIABLE w16_longn_library)
+            forever95_build_ne_fixture(
+                NAME W16OTHER LIBRARY MODULE W16REAL SOURCES library.c HEAP 1024
+                OUT_VARIABLE w16_other_library)
+            forever95_build_ne_fixture(
+                NAME W16COPY LIBRARY MODULE W16REAL SOURCES library.c HEAP 1024
+                OUT_VARIABLE w16_copy_library)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36481,6 +36493,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16BREAK.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A loaded library found again by its file's name or its module's, which
+            # may be any length and another than the file's.
+            forever95_add_runtime_test(
+                NAME run.w16_libnames
+                APP "${w16_names_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_longn_library}"
+                          "${w16_other_library}" "${w16_copy_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NAMES.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
