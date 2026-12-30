@@ -14076,25 +14076,39 @@ static bool capture_dos_view(void)
 }
 
 /*
+ * Whether the frame round a DOS program's picture of the whole screen is there,
+ * in every row: the last thing that is drawn. The program that shows the picture
+ * takes it a row after another, and may be interrupted in the middle, so that
+ * the last row is there while those above it are from before.
+ */
+static bool has_dos_view_frame(const GfxSurface *desktop)
+{
+    if (desktop == NULL || desktop->width != DOS_VIEW_LARGE_WIDTH) {
+        return false;
+    }
+    for (uint32_t y = 0; y < DOS_VIEW_LARGE_HEIGHT; y++) {
+        const uint32_t *row = gfx_surface_row(desktop, y);
+
+        if (row[0] != DOS_VIEW_LARGE_FRAME ||
+            row[DOS_VIEW_LARGE_WIDTH - 1U] != DOS_VIEW_LARGE_FRAME) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
  * ADR-360: a DOS program's picture with the whole screen, driven by the
  * program that started it, and pinned with the mark the mouse made in it.
  */
-/* DRAWBOTH's frame, whose first pixel is the last it draws, or PLANES', whose last one is. */
 static bool capture_dos_view_large(void)
 {
-    const GfxSurface *desktop = display_desktop();
-
     if (frame_captured) {
         return true;
     }
-    if (desktop == NULL || desktop->width != DOS_VIEW_LARGE_WIDTH ||
-        gfx_surface_row(desktop, 0)[0] != DOS_VIEW_LARGE_FRAME ||
-        gfx_surface_row(desktop, DOS_VIEW_LARGE_HEIGHT - 1U)[DOS_VIEW_LARGE_WIDTH - 1U] !=
-            DOS_VIEW_LARGE_FRAME) {
-        return false;
-    }
 
-    return capture_frame();
+    return has_dos_view_frame(display_desktop()) && capture_frame();
 }
 
 static void run_dos_view_large_suite(const SuiteContext *context)
@@ -14139,23 +14153,6 @@ static void run_dos_view_planes_suite(const SuiteContext *context)
     check_view_ended();
 }
 
-/* The frame's last side is drawn from its top down: the pixel above its corner is the last. */
-static bool capture_dos_letters(void)
-{
-    const GfxSurface *desktop = display_desktop();
-
-    if (frame_captured) {
-        return true;
-    }
-    if (desktop == NULL || desktop->width != DOS_VIEW_LARGE_WIDTH ||
-        gfx_surface_row(desktop, DOS_VIEW_LARGE_HEIGHT - 2U)[DOS_VIEW_LARGE_WIDTH - 1U] !=
-            DOS_VIEW_LARGE_FRAME) {
-        return false;
-    }
-
-    return capture_frame();
-}
-
 static void run_dos_letters_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
@@ -14167,7 +14164,7 @@ static void run_dos_letters_suite(const SuiteContext *context)
     frame_scene = "dos_letters";
     frame_captured = false;
     frame_held = true;
-    user32_on_settled(capture_dos_letters);
+    user32_on_settled(capture_dos_view_large);
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
     user32_on_settled(NULL);
     qemu_test_check("frame_captured", frame_captured);
