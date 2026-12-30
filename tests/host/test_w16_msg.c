@@ -705,6 +705,53 @@ static void test_handed_on(void)
     }
 }
 
+/* What 16-bit code sends reaches a 16-bit procedure as it was sent, whatever it became between. */
+static void test_sent_by_16(void)
+{
+    const W16Message sent16 = {0x0286, 0x0408, 1, 0x012F0040};
+    const W16Message sent32 = {0x00030286, 0x0148, 1, 0x00123456};
+    const W16Message another = {0x00030286, 0x0148, 1, 0x00123457};
+    W16Sending outer = {NULL, sent16, sent32, false};
+    W16Sending inner = {&outer, sent16, another, false};
+    W16Converted converted;
+
+    start();
+    host.sending = &inner;
+    memset(&converted, 0, sizeof(converted));
+    host_expect("the outer one found",
+                w16_message_to16(&host, &sent32, &converted, NULL) == W16MessageConverted);
+    host_expect_u32("its number", converted.message.message, 0x0408);
+    host_expect_u32("its very pointer", converted.message.lparam, 0x012F0040);
+    host_expect("nothing to copy", converted.copy == W16CopyNone);
+    host_expect("told to its sender alone", outer.taken && !inner.taken);
+    host.sending = NULL;
+}
+
+/* A list's chosen items come back as many as it has, past them the program's numbers stay. */
+static void test_chosen_items(void)
+{
+    static const uint8_t before[6] = {0x11, 0x11, 0x22, 0x22, 0x33, 0x33};
+    const W16Message in = {0x0286, 0x0412, 3, (uint32_t) stack << 16 | 0x0200U};
+    const uint32_t far = in.lparam;
+    W16Converted converted;
+
+    start();
+    memset(&converted, 0, sizeof(converted));
+    converted.copy = W16CopyShorts;
+    converted.size = 3;
+    converted.far16 = far;
+    put_long(converted.buffer, 0, 4);
+    put_long(converted.buffer, 4, 6);
+    put_long(converted.buffer, 8, 99);
+    (void) cpu_write(&vm, stack, 0x0200, before, sizeof(before));
+    (void) w16_answer_to16(&host, &in, 2, &converted);
+    host_expect("two of three",
+                word_at(far, 0) == 4 && word_at(far, 2) == 6 && word_at(far, 4) == 0x3333);
+    (void) cpu_write(&vm, stack, 0x0200, before, sizeof(before));
+    (void) w16_answer_to16(&host, &in, 0xFFFFFFFFU, &converted);
+    host_expect("none for an error", word_at(far, 0) == 0x1111);
+}
+
 void test_w16_msg(void)
 {
     test_packed();
@@ -717,4 +764,6 @@ void test_w16_msg(void)
     test_controls();
     test_over_a_control();
     test_handed_on();
+    test_sent_by_16();
+    test_chosen_items();
 }

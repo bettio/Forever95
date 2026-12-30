@@ -241,17 +241,23 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
         uint16_t outer = host->creating_instance;
         uint32_t answer = 0;
         uint32_t color_outer = host->color_passed;
+        W16Sending sending = {host->sending, message16, *m, false};
 
         if (message16.message == WM_MDICREATE) {
             host->creating_instance = child_owner(host, message16.lparam);
         }
         host->color_passed = message16.message == WM_CTLCOLOR ? m->lparam : 0;
+        host->sending = &sending;
         if (host->os->control_with(host->os_context, own, m->hwnd) != W16ControlEdit ||
             !w16_edit_handle(host, hwnd, m->message, m->wparam, &answer)) {
             answer = (uint32_t) SendMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam);
         }
         if (message16.message == WM_MDICREATE) {
             w16_window_made(host, (HWND) (uintptr_t) answer, host->creating_instance);
+        }
+        host->sending = sending.outer;
+        if (sending.taken) {
+            converted.copy = W16CopyNone;
         }
         w16_set_dx_ax(regs, w16_answer_to16(host, &message16, answer, &converted));
         host->creating_instance = outer;

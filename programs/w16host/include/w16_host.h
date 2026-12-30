@@ -110,6 +110,19 @@ typedef enum
  * another). */
 #define W16_ICONS 32U
 
+/*
+ * A message on its way from 16-bit code, as it was sent and as USER32 has it.
+ * A 16-bit procedure that gets it gets it as it was sent, the pointers too.
+ */
+typedef struct W16Sending
+{
+    struct W16Sending *outer;
+    W16Message message16;
+    W16Message message32;
+    /* One did, and filled what the message points to itself. */
+    bool taken;
+} W16Sending;
+
 /* A class that 16-bit code registered, and what USER32 does not keep of it (class16.c). */
 typedef struct W16Class
 {
@@ -301,6 +314,8 @@ struct W16Host
     /* The newest call into 16-bit code, and a Throw on its way out of some (catch16.c). */
     const W16Level *level;
     W16Throw thrown;
+    /* The messages that 16-bit code is sending, the newest first. */
+    W16Sending *sending;
     /* The 32-bit procedure a message is being converted for; 0 for one that is sent. */
     uint32_t called_proc;
     /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */

@@ -1,0 +1,17 @@
+=W16SUBCL:list_add|answer=0|same=1
+=W16SUBCL:list_text|answer=4|same=1|text=pear
+=W16SUBCL:list_find|answer=2|same=1
+=W16SUBCL:list_rect|answer=1|same=1|high=1
+=W16SUBCL:list_chosen|answer=2|same=1|a=0|b=2|c=-7
+=W16SUBCL:list_tabs|answer=1|same=1
+=W16SUBCL:combo_add|answer=0|same=1
+=W16SUBCL:combo_text|answer=4|same=1|text=pear
+=W16SUBCL:combo_choose|answer=1|same=1
+=W16SUBCL:combo_window|answer=4|same=1|text=pear
+=W16SUBCL:combo_rect|answer=1|same=1|rect=drop|w=120|h=1|x=10
+=W16SUBCL:edit_set|answer=1|same=1
+=W16SUBCL:edit_line|same=1
+=W16SUBCL:edit_setrect|same=1
+=W16SUBCL:edit_getrect|same=1
+=W16SUBCL:edit_replace|answer=1|same=1|text=1
+=W16SUBCL:end|done=1

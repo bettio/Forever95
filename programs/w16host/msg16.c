@@ -932,6 +932,23 @@ static bool asked_inside_combo(W16Host *host, const W16Message *in)
            host->os->combo_hands_on(host->os_context, in->hwnd, in->lparam);
 }
 
+/* Whether 16-bit code is sending @p in, which is then what it sent (run.w16_subclass). */
+static bool sent_by_16(W16Host *host, const W16Message *in, W16Message *out)
+{
+    for (W16Sending *at = host->sending; at != NULL; at = at->outer) {
+        const W16Message *sent = &at->message32;
+
+        if (sent->message == in->message && sent->hwnd == in->hwnd && sent->wparam == in->wparam &&
+            sent->lparam == in->lparam) {
+            *out = at->message16;
+            at->taken = true;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
                                GuestRegs *stack)
 {
@@ -942,6 +959,9 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
 
     out->copy = W16CopyNone;
     out->flat32 = lparam;
+    if (sent_by_16(host, in, message)) {
+        return W16MessageConverted;
+    }
     message->hwnd = w16_window16(host, in->hwnd);
     message->message = in->message;
     message->wparam = low_word(wparam);
@@ -1496,7 +1516,7 @@ static void copy_to32(W16Host *host, const W16Converted *converted, uint32_t ans
 }
 
 /* What 32-bit code wrote into a 16-bit structure's copy, back into the structure. */
-static void copy_to16(W16Host *host, const W16Converted *converted)
+static void copy_to16(W16Host *host, const W16Converted *converted, uint32_t answer32)
 {
     uint32_t far = converted->far16;
     uint8_t shorts[W16_CONVERTED_BYTES / 2U];
@@ -1517,7 +1537,8 @@ static void copy_to16(W16Host *host, const W16Converted *converted)
         (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, shorts, WINDOWPOS16);
         return;
     case W16CopyShorts:
-        count = converted->size;
+        /* As many as were answered: none for LB_ERR. */
+        count = answer32 <= converted->size ? answer32 : 0;
         break;
     case W16CopyMeasure:
         /* The width and the height alone, after the item's kind, id and number. */
@@ -1566,7 +1587,7 @@ uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t an
                          const W16Converted *converted)
 {
     if (converted != NULL) {
-        copy_to16(host, converted);
+        copy_to16(host, converted, answer32);
     }
     switch (answer_of(converted != NULL ? converted->message.message : message16->message)) {
     case AnswerIcon:

@@ -34330,6 +34330,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16CAPS SOURCES devcaps.c OUT_VARIABLE w16_caps_program)
             forever95_build_ne_fixture(
                 NAME W16HIGHI SOURCES highid.c OUT_VARIABLE w16_highi_program)
+            forever95_build_ne_fixture(
+                NAME W16SUBCL SOURCES subclass.c OUT_VARIABLE w16_subcl_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -37063,6 +37065,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16HIGHI.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Controls with a procedure of the program's before their own: what it hears
+            # of messages with buffers, and what comes back.
+            forever95_add_runtime_test(
+                NAME run.w16_subclass
+                APP "${w16_subcl_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SUBCL.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
