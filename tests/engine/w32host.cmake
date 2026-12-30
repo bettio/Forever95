@@ -101,7 +101,7 @@ endif()
 
 foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_calls
         app_nested_fault:kernel32_nested_fault app_page_taken:kernel32_page_taken
-        app_clocks:kernel32_clocks)
+        app_clocks:kernel32_clocks app_call_price:kernel32_call_price)
     string(REPLACE ":" ";" program "${program}")
     list(GET program 0 name)
     list(GET program 1 imports)
@@ -162,6 +162,15 @@ string(REPEAT "vector=0E;" 13 each_fault)
 engine_w32_pair(page_taken app_page_taken 255
     ALLOW_FAULTS "error=00000005 cr2=C0000000" "error=00000004 cr2=50000000"
         "error=00000004 cr2=A0000000" "error=00000004 cr2=A0405000" ${each_fault})
+
+# What a program pays on it, in instructions of the PC's: for one of its own, for a
+# small call of the kernel, and for a page that the engine does not remember. The
+# most that each may be is a tenth and more over what it is. Whoever goes past
+# that has made every program slower.
+engine_w32_test(price app_call_price 7
+    GUEST_TIME
+    ARGS "125 4700 280"
+    EXPECT "APP_STDOUT: PRICE: instruction=" REJECT "USER_EXCEPTION:")
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
 # interrupt: all of them have to agree. That they are slower, the tests show that

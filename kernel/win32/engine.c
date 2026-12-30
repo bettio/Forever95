@@ -394,7 +394,7 @@ static bool is_open_now(uint32_t address, uint32_t error)
 
 /*
  * The program's fault, delivered as the processor's. A right that another
- * thread gave to a page since the engine asked is no fault at all: the
+ * thread gave to a page since W32HOST asked is no fault at all: the
  * instruction begins again. A page of the kernel's is none to the engine, but
  * it is there, which the processor would say. It marks what a fault leaves with
  * the resume flag, and the x87 it finds is the program's, for an exception's
@@ -498,11 +498,11 @@ void __wrap_syscall_dispatch(TrapFrame *frame)
 }
 
 /*
- * The processor's own fault in the emulator. One at the program's memory is a
- * page that has gone since the engine asked for it, or lost a right: the
- * emulator's accesses are the program's, with its rights. The emulator begins
- * again, has the engine say where the program is, and asks. Any other is a
- * mistake of ours, which no handler of the program's is to see.
+ * The processor's own fault in the emulator. One at the program's memory is the
+ * processor's word on what the program may do there: the emulator's accesses
+ * are the program's, with its rights, and it asks nobody before. It begins
+ * again, has the engine say where the program is, and asks about that page. Any
+ * other is a mistake of ours, which no handler of the program's is to see.
  */
 void __wrap_process_fault(TrapFrame *frame, uint32_t cr2)
 {

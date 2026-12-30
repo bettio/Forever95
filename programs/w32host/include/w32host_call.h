@@ -46,8 +46,8 @@
  * return. When the program can go on, or is called in the middle of a call of
  * its own, W32HOST begins anew from what is in the block then: nothing that it
  * has on its stack outlives a stop.
- * PAGE: what the program may do with the page at the address in ECX; EAX comes
- * back as one of W32HOST_PAGE_*.
+ * PAGE: what the program may do with the page at the address in ECX, asked where
+ * the processor has refused it something; EAX comes back as one of W32HOST_PAGE_*.
  */
 #define W32HOST_CALL_STOPPED 0xF950
 #define W32HOST_CALL_PAGE 0xF951
@@ -62,8 +62,8 @@
 /* What the kernel says beside the registers. The x87's state in the block is to be taken. */
 #define W32HOST_TOLD_X87 0x1
 /*
- * The registers in the block are old. The page at the block's address was gone
- * when the engine reached for it, or let it do less than it had before, and that
+ * The registers in the block are old. The processor refused the engine what it
+ * did at the block's address, where it is with the program's rights, and that
  * instruction of the program's is to begin again.
  */
 #define W32HOST_TOLD_LEFT 0x2

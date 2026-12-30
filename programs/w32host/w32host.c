@@ -18,11 +18,11 @@
  * image's code and constants in common, and nothing else: what a thread has is
  * in its area.
  *
- * It asks the kernel what the program may do with a page when the program first
- * gets there, so that a refusal is a fault of the program's own. Nobody tells it
- * when that changes. Its accesses are at the program's addresses and with a
- * program's rights, so where a page has gone since, the processor refuses, and
- * the kernel has the instruction begun again.
+ * Its accesses are at the program's addresses and with a program's rights, so it
+ * lets the program at every page, and the processor refuses what the program may
+ * not do. The kernel then has the instruction begun again, with that page named.
+ * Only now is it asked what the program may do there, so that a refusal is a
+ * fault of the program's own, and what is allowed by then goes on.
  */
 #include "w32host.h"
 
@@ -70,23 +70,36 @@ typedef struct
 {
     W32HostThread given;
     EngineProcessor *processor;
+    /* The page that the processor refused last; at first that at 0, where null pointers go. */
+    uint32_t refused;
     CpuDescriptor system[ENTRIES];
 } Thread;
 
 _Static_assert(sizeof(Thread) <= W32HOST_THREAD_SIZE, "memory begins behind it");
 
-/* The program's addresses are this process's, so a page that it may use is where it says. */
+/*
+ * The program's addresses are this process's, so a page that it may use is where
+ * it says. What is W32HOST's own the processor would let it have, and there is
+ * nothing for a program.
+ */
 static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
 {
-    (void) context;
+    const Thread *own = context;
+
     *place_out = (uint8_t *) (uintptr_t) linear;
+    if (linear - W32HOST_BASE < W32HOST_END - W32HOST_BASE) {
+        return EnginePageNone;
+    }
+    if (linear != own->refused) {
+        return EnginePageWrite;
+    }
 
     return (engine_page_t) w32host_call(W32HOST_CALL_PAGE, linear);
 }
 
 static void make_processor(Thread *own)
 {
-    const EngineHost host = {NULL, page, NULL};
+    const EngineHost host = {NULL, page, own};
     uint32_t block = own->given.thread_block;
 
     own->system[ENTRY_CODE] = FLAT_CODE;
@@ -102,12 +115,13 @@ static void make_processor(Thread *own)
 }
 
 /* What the kernel said beside the registers, before the program goes on. */
-static void heed(const Thread *own, W32HostBlock *block, GuestRegs *regs)
+static void heed(Thread *own, W32HostBlock *block, GuestRegs *regs)
 {
     if ((block->told & W32HOST_TOLD_X87) != 0) {
         tiny386_engine.x87_take(own->processor, (const EngineX87 *) block->x87);
     }
     if ((block->told & W32HOST_TOLD_LEFT) != 0) {
+        own->refused = block->address & ~(ENGINE_PAGE_SIZE - 1U);
         tiny386_engine.changed(own->processor, block->address, 1);
         tiny386_engine.left(own->processor, regs);
     }

@@ -8,9 +8,9 @@
  * W32HOST (programs/w32host/) with this test for its kernel, which begins it anew
  * after each stop, as the real one does: where the program begins, what the
  * kernel is told, what W32HOST does with each thing that the kernel can say, a
- * call into the program in the middle of one of its own, a page that goes under
- * an instruction, and two threads. What a real kernel makes of it all is
- * run.engine_w32_*'s to show.
+ * call into the program in the middle of one of its own, what the processor
+ * refuses, a page that goes under an instruction, and two threads. What a real
+ * kernel makes of it all is run.engine_w32_*'s to show.
  */
 
 /* The signals and the memory calls are not in standard C. */
@@ -46,11 +46,14 @@ static const Engine *const whole_engine = &tiny386_engine;
 #define CODE_AT (MEMORY + 0x1000U)
 #define DATA_AT (MEMORY + 0x2000U)
 #define GOING_AT (MEMORY + 0x3000U)
+#define READ_ONLY_AT (MEMORY + 0x4000U)
 #define STACK_TOP (MEMORY + 0x6000U)
 #define BLOCK_AT (MEMORY + 0x7000U)
 /* The block of the thread that runs. */
 #define HANDED_AT (MEMORY + 0x8000U)
 #define NOWHERE (MEMORY + MEMORY_SIZE)
+/* A page more, which an engine cannot remember beside the one at GOING_AT. */
+#define FAR_AT (GOING_AT + 0x00200000U)
 
 #define AREA_SIZE (W32HOST_OWN_END - W32HOST_OWN_AT)
 #define FLAGS_START 0x202U
@@ -65,9 +68,12 @@ static const Engine *const whole_engine = &tiny386_engine;
 static _Alignas(16) uint8_t areas[2][AREA_SIZE];
 static uint32_t thread_number;
 static uint8_t *memory;
-/* How often the page that goes was asked for, and whether it is there. */
+/* How often the kernel was asked about a page, and which one was the last. */
 static uint32_t asked;
+static uint32_t asked_at;
+/* Whether the page that goes is there, and whether the one to read can be written to. */
 static bool is_gone;
+static bool is_open;
 
 /* What the kernel does at each stop of the program's, one after the other, up to NULL. */
 typedef void (*Serve)(W32HostBlock *block);
@@ -92,9 +98,13 @@ uint32_t w32host_call(uint32_t number, uint32_t argument)
 {
     if (number == W32HOST_CALL_PAGE) {
         host_expect("a page's first byte", argument % ENGINE_PAGE_SIZE == 0);
+        asked++;
+        asked_at = argument;
         if (argument == GOING_AT) {
-            asked++;
             return is_gone ? W32HOST_PAGE_NONE : W32HOST_PAGE_WRITE;
+        }
+        if (argument == READ_ONLY_AT) {
+            return is_open ? W32HOST_PAGE_WRITE : W32HOST_PAGE_READ;
         }
         return argument - MEMORY < MEMORY_SIZE ? W32HOST_PAGE_WRITE : W32HOST_PAGE_NONE;
     }
@@ -268,31 +278,87 @@ static void test_bios(void)
     host_expect("all of it", run_program(serve));
 }
 
-static uint32_t asked_before;
-
-static void serve_and_remember(W32HostBlock *block)
+static void serve_none_asked(W32HostBlock *block)
 {
-    (void) block;
-    asked_before = asked;
+    expect_call(block, CODE_AT + 13U);
+    host_expect_u32("no page is asked about that the processor lets the program have", asked, 0);
 }
 
-static void serve_same_page(W32HostBlock *block)
-{
-    (void) block;
-    host_expect_u32("a page is asked for once, whatever stops there are", asked, asked_before);
-}
-
+/* Two pages in turn, which take each other's place in the engine's memory. */
 static void test_pages(void)
 {
     static const uint8_t code[] = {
-        0xA1, 0x00, 0x30, 0x00, 0x20, /* mov eax, [GOING_AT] */
-        CALL, 0xEB, 0xF7,             /* jmp to the start */
+        0xA1, 0x00, 0x30, 0x00, 0x20,       /* 0: mov eax, [GOING_AT] */
+        0x89, 0x05, 0x00, 0x30, 0x20, 0x20, /* 5: mov [FAR_AT], eax */
+        CALL, 0xEB, 0xF1,                   /* 11: and back to the start */
     };
-    static const Serve serve[] = {serve_and_remember, serve_same_page, serve_same_page, NULL};
+    static const Serve serve[] = {serve_none_asked, serve_none_asked, serve_none_asked, NULL};
 
     new_thread(0);
     put_code(code, sizeof(code));
     (void) new_block(CODE_AT, STACK_TOP);
+    asked = 0;
+    host_expect("all of it", run_program(serve));
+}
+
+/* The program does not get what it wanted at @p address, for @p error, and the kernel was asked. */
+static void expect_refused(const W32HostBlock *block, uint32_t address, uint32_t error,
+                           uint32_t askings)
+{
+    host_expect_u32("a page fault", block->vector, 14);
+    host_expect_u32("where", block->address, address);
+    host_expect_u32("what it did there", block->error, error);
+    host_expect_u32("the kernel was asked", asked, askings);
+}
+
+static void serve_not_there(W32HostBlock *block)
+{
+    expect_refused(block, NOWHERE + 4U, 4U, 1);
+    host_expect_u32("about that page", asked_at, NOWHERE);
+    block->eip += 5U;
+}
+
+static void serve_not_to_write(W32HostBlock *block)
+{
+    expect_refused(block, READ_ONLY_AT + 8U, 7U, 2);
+    host_expect_u32("about that page", asked_at, READ_ONLY_AT);
+    host_expect_u32("behind a load from it, which was let through", block->ecx, 0x5A5A5A5AU);
+    /* What an exception handler does that mends it and goes on. */
+    is_open = true;
+    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ | PROT_WRITE);
+}
+
+static void serve_emulators(W32HostBlock *block)
+{
+    host_expect_u32("the store, begun again, is done",
+                    memory[READ_ONLY_AT - MEMORY + 8U] | memory[READ_ONLY_AT - MEMORY + 9U] << 8,
+                    0x4321U);
+    /* The third asking was about the page that could be written to by then. */
+    expect_refused(block, W32HOST_BASE + 0x10U, 4U, 3);
+    is_open = false;
+}
+
+/*
+ * What the processor refuses is asked about, once, and is the program's fault:
+ * a page that is not there, and one that is only to be read. The emulator's own
+ * memory the processor would let it have: it is no memory of the program's.
+ */
+static void test_refusals(void)
+{
+    static const uint8_t code[] = {
+        0xA1, 0x04, 0x00, 0x01, 0x20,       /* 0: mov eax, [NOWHERE + 4] */
+        0x8B, 0x0D, 0x00, 0x40, 0x00, 0x20, /* 5: mov ecx, [READ_ONLY_AT] */
+        0x89, 0x15, 0x08, 0x40, 0x00, 0x20, /* 11: mov [READ_ONLY_AT + 8], edx */
+        0xA1, 0x10, 0x00, 0x00, 0xA0,       /* 17: mov eax, [W32HOST_BASE + 10h] */
+    };
+    static const Serve serve[] = {serve_not_there, serve_not_to_write, serve_emulators, NULL};
+
+    new_thread(0);
+    put_code(code, sizeof(code));
+    memset(&memory[READ_ONLY_AT - MEMORY], 0x5A, 4);
+    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ);
+    new_block(CODE_AT, STACK_TOP)->edx = 0x87654321U;
+    asked = 0;
     host_expect("all of it", run_program(serve));
 }
 
@@ -383,7 +449,7 @@ static void serve_taken(W32HostBlock *block)
 
 static void serve_gone(W32HostBlock *block)
 {
-    host_expect_u32("the engine asks again, and the fault is the program's", block->vector, 14);
+    host_expect_u32("the engine asks, and the fault is the program's", block->vector, 14);
     host_expect_u32("for a write", block->error, 6);
     host_expect_u32("where it was", block->address, GOING_AT);
     host_expect_u32("at the instruction", block->eip, CODE_AT + 8U);
@@ -409,16 +475,12 @@ static void test_left(void)
         0xEB, 0xF0,                         /* 20: jmp 6 */
     };
     static const Serve serve[] = {serve_taken, serve_gone, serve_counted, NULL};
-    struct sigaction action = {.sa_sigaction = leave_emulator, .sa_flags = SA_SIGINFO};
-    struct sigaction before;
 
     new_thread(0);
     put_code(code, sizeof(code));
     memset(&memory[GOING_AT - MEMORY], 0, 4);
     new_block(CODE_AT, STACK_TOP)->edx = 0x12345678U;
-    sigaction(SIGSEGV, &action, &before);
     host_expect("all of it", run_program(serve));
-    sigaction(SIGSEGV, &before, NULL);
 }
 
 /* The x87's status word that each thread starts with: another top. */
@@ -494,22 +556,41 @@ static void test_no_memory(void)
     used_engine = *whole_engine;
 }
 
+/* Memory at an address that a program or the emulator has in Forever95. */
+static bool map_at(uint32_t address, uint32_t size)
+{
+    void *wanted = (void *) (uintptr_t) address;
+
+    return mmap(wanted, size, PROT_READ | PROT_WRITE,
+                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == wanted;
+}
+
 void test_engine_w32host(void)
 {
-    memory = mmap((void *) (uintptr_t) MEMORY, MEMORY_SIZE, PROT_READ | PROT_WRITE,
-                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    host_expect("the program's memory", memory == (void *) (uintptr_t) MEMORY);
-    if (memory != (void *) (uintptr_t) MEMORY) {
+    struct sigaction action = {.sa_sigaction = leave_emulator, .sa_flags = SA_SIGINFO};
+    struct sigaction before;
+    bool is_there = map_at(MEMORY, MEMORY_SIZE) && map_at(FAR_AT, ENGINE_PAGE_SIZE) &&
+                    map_at(W32HOST_BASE, ENGINE_PAGE_SIZE);
+
+    host_expect("the program's memory, and some of the emulator's", is_there);
+    if (!is_there) {
         return;
     }
+    memory = (uint8_t *) (uintptr_t) MEMORY;
     used_engine = *whole_engine;
+    /* The processor's refusals, which the kernel hears of first. */
+    sigaction(SIGSEGV, &action, &before);
     test_stops();
     test_bios();
     test_pages();
+    test_refusals();
     test_rests();
     test_nested();
     test_left();
     test_two_threads();
     test_no_memory();
+    sigaction(SIGSEGV, &before, NULL);
     munmap(memory, MEMORY_SIZE);
+    munmap((void *) (uintptr_t) FAR_AT, ENGINE_PAGE_SIZE);
+    munmap((void *) (uintptr_t) W32HOST_BASE, ENGINE_PAGE_SIZE);
 }
