@@ -113,6 +113,7 @@
     X(225, REGQUERYVALUEEX, W16Pascal, 24, k16_RegQueryValueEx)                                    \
     X(226, REGSETVALUEEX, W16Pascal, 24, k16_RegSetValueEx)                                        \
     X(227, REGFLUSHKEY, W16Pascal, 4, k16_RegFlushKey)                                             \
+    X(320, ISTASK, W16Pascal, 2, k16_IsTask)                                                       \
     X(334, ISBADREADPTR, W16Pascal, 6, k16_IsBadReadPtr)                                           \
     X(335, ISBADWRITEPTR, W16Pascal, 6, k16_IsBadWritePtr)                                         \
     X(336, ISBADCODEPTR, W16Pascal, 4, k16_IsBadCodePtr)                                           \

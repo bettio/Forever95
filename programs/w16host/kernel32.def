@@ -86,4 +86,5 @@ CreateToolhelp32Snapshot@8
 Process32First@8
 Process32Next@8
 GetStringTypeA@20
+OpenProcess@12
 GetLocaleInfoA@16

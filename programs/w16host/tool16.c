@@ -17,6 +17,7 @@
 #include "dos_calls.h"
 
 /* TASKENTRY, by its fields' places. */
+#define PROCESS_QUERY_INFORMATION 0x0400UL
 #define TASK_SIZE 40U
 #define TASK_HANDLE 4U
 #define TASK_PARENT 6U
@@ -186,6 +187,21 @@ cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs)
         }
     }
     w16_set_ax(regs, found ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* IsTask(hTask): this one, by its handle or its selector, or a process's number (GetWindowTask). */
+cpu_next_t k16_IsTask(W16Host *host, GuestRegs *regs)
+{
+    uint16_t task = w16_arg16(host, regs, 0);
+    bool own = task != 0 && (task | 1U) == (host->task.htask | 1U);
+    HANDLE process = own || task == 0 ? NULL : OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, task);
+
+    w16_set_ax(regs, own || process != NULL ? 1U : 0U);
+    if (process != NULL) {
+        (void) CloseHandle(process);
+    }
 
     return CpuGoOn;
 }

@@ -1821,6 +1821,8 @@ __declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgnIndirect(const RECT *lprec
 __declspec(dllimport) BOOL WINAPI FillRgn(HDC hdc, HGDIOBJ hrgn, HBRUSH hbr);
 __declspec(dllimport) int WINAPI OffsetRgn(HGDIOBJ hrgn, int x, int y);
 __declspec(dllimport) LONG WINAPI GetBitmapBits(HGDIOBJ hbit, LONG cb, void *lpvBits);
+__declspec(dllimport) BOOL WINAPI GetBitmapDimensionEx(HGDIOBJ hbit, SIZE *lpsize);
+__declspec(dllimport) BOOL WINAPI SetBitmapDimensionEx(HGDIOBJ hbm, int w, int h, SIZE *lpsz);
 __declspec(dllimport) LONG WINAPI SetBitmapBits(HGDIOBJ hbm, DWORD cb, const void *pvBits);
 __declspec(dllimport) int WINAPI StretchDIBits(HDC hdc, int xDest, int yDest, int DestWidth,
                                                int DestHeight, int xSrc, int ySrc, int SrcWidth,

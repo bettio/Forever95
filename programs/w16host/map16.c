@@ -114,6 +114,38 @@ static cpu_next_t new_form(W16Host *host, GuestRegs *regs, PairCall call)
     return answer_pair(host, regs, pair.x, pair.y);
 }
 
+static HGDIOBJ bitmap_at(W16Host *host, const GuestRegs *regs, uint32_t at)
+{
+    return (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, at);
+}
+
+/* GetBitmapDimensionEx(hbm, lpSize): the size its program gave it; FALSE for no bitmap. */
+cpu_next_t g16_GetBitmapDimensionEx(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = {0, 0};
+
+    if (!GetBitmapDimensionEx(bitmap_at(host, regs, 4), &size)) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+
+    return answer_pair(host, regs, size.cx, size.cy);
+}
+
+/* SetBitmapDimensionEx(hbm, nX, nY, lpSize): the one before where lpSize says. */
+cpu_next_t g16_SetBitmapDimensionEx(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = {0, 0};
+
+    if (!SetBitmapDimensionEx(bitmap_at(host, regs, 8), int_at(host, regs, 6),
+                              int_at(host, regs, 4), &size)) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+
+    return answer_pair(host, regs, size.cx, size.cy);
+}
+
 cpu_next_t g16_SetWindowOrg(W16Host *host, GuestRegs *regs)
 {
     return old_form(host, regs, set_window_org);
@@ -175,6 +207,15 @@ cpu_next_t g16_GetWindowOrg(W16Host *host, GuestRegs *regs)
 }
 
 /* GetViewportExtEx(hdc, lpSize) and GetWindowExtEx(hdc, lpSize). */
+cpu_next_t g16_GetWindowOrgEx(W16Host *host, GuestRegs *regs)
+{
+    POINT point = {0, 0};
+
+    (void) GetWindowOrgEx(w16_hdc_arg(host, regs, 4), &point);
+
+    return answer_pair(host, regs, point.x, point.y);
+}
+
 cpu_next_t g16_GetViewportExtEx(W16Host *host, GuestRegs *regs)
 {
     SIZE size = {0, 0};

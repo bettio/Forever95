@@ -118,10 +118,13 @@
     X(441, GETDIBITS, W16Pascal, 18, g16_GetDIBits)                                                \
     X(442, CREATEDIBITMAP, W16Pascal, 20, g16_CreateDIBitmap)                                      \
     X(443, SETDIBITSTODEVICE, W16Pascal, 28, g16_SetDIBitsToDevice)                                \
+    X(468, GETBITMAPDIMENSIONEX, W16Pascal, 6, g16_GetBitmapDimensionEx)                           \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)                              \
     X(472, GETVIEWPORTEXTEX, W16Pascal, 6, g16_GetViewportExtEx)                                   \
     X(474, GETWINDOWEXTEX, W16Pascal, 6, g16_GetWindowExtEx)                                       \
+    X(475, GETWINDOWORGEX, W16Pascal, 6, g16_GetWindowOrgEx)                                       \
     X(477, OFFSETWINDOWORGEX, W16Pascal, 10, g16_OffsetWindowOrgEx)                                \
+    X(478, SETBITMAPDIMENSIONEX, W16Pascal, 10, g16_SetBitmapDimensionEx)                          \
     X(479, SETVIEWPORTEXTEX, W16Pascal, 10, g16_SetViewportExtEx)                                  \
     X(480, SETVIEWPORTORGEX, W16Pascal, 10, g16_SetViewportOrgEx)                                  \
     X(481, SETWINDOWEXTEX, W16Pascal, 10, g16_SetWindowExtEx)                                      \

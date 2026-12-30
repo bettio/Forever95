@@ -116,3 +116,5 @@ GetStretchBltMode@4
 GetBrushOrgEx@8
 GetClipRgn@8
 GetViewportOrgEx@8
+GetBitmapDimensionEx@8
+SetBitmapDimensionEx@16
