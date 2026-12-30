@@ -9,16 +9,12 @@
 
 .section .text
 
-/*
- * Where the kernel begins, ESP at the block and nothing below it. A compiler
- * has the stack at a multiple of sixteen where a function is called.
- */
+/* Where the kernel begins it, each time, ESP at the block. */
 .globl w32host_entry
 .type w32host_entry, @function
 w32host_entry:
     movl %esp, %eax
     cld
-    subl $12, %esp
     pushl %eax
     call w32host_begin
     ud2

@@ -53,7 +53,8 @@ typedef struct
     /*
      * What there is at the guest's page at @p linear, and in @p place_out
      * where the host has it. It is asked when guest code first gets there, and
-     * the answer holds until the host says that it has changed.
+     * the answer holds until the host says that it has changed. One that refuses
+     * holds for that one access.
      */
     engine_page_t (*page)(void *context, uint32_t linear, uint8_t **place_out);
     void *context;

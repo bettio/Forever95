@@ -12,11 +12,17 @@
  * are the kernel's own, and no Windows call is known here.
  *
  * The kernel begins it, with a block (w32host_call.h), wherever it would have
- * the processor begin the program's code: a new thread, and each call into the
- * program, below the one it interrupts. No such beginning ever returns. The
- * thread's end is the kernel's work, and so is the end of a call: the program
- * says of both by calling the kernel. All threads have this image's code and
- * constants in common, and nothing else: what a thread has is in its area.
+ * the processor go on in the program: a new thread, a call into the program, and
+ * the way back from the kernel. No such beginning ever returns. It runs the
+ * program up to where that needs the kernel, and says so. All threads have this
+ * image's code and constants in common, and nothing else: what a thread has is
+ * in its area.
+ *
+ * It asks the kernel what the program may do with a page when the program first
+ * gets there, so that a refusal is a fault of the program's own. Nobody tells it
+ * when that changes. Its accesses are at the program's addresses and with a
+ * program's rights, so where a page has gone since, the processor refuses, and
+ * the kernel has the instruction begun again.
  */
 #include "w32host.h"
 
@@ -28,13 +34,8 @@
 #include "engine.h"
 #include "w32host_call.h"
 
-/*
- * How many instructions run before the kernel is asked what has changed: another
- * thread can have taken a page away meanwhile. A program that calls it, as they
- * all do, is told then.
- */
-#define STRETCH 100000U
-#define EVERYWHERE 0xFFFFFFFFU
+/* As many instructions as an engine can be asked for: only the scheduler interrupts a program. */
+#define STRETCH 0x7FFFFFFFU
 
 #define GENERAL_PROTECTION 13U
 /* What INT 30h leaves where its gate is not there: the gate's number, in the interrupt table. */
@@ -106,10 +107,8 @@ static void heed(const Thread *own, W32HostBlock *block, GuestRegs *regs)
     if ((block->told & W32HOST_TOLD_X87) != 0) {
         tiny386_engine.x87_take(own->processor, (const EngineX87 *) block->x87);
     }
-    if ((block->told & W32HOST_TOLD_PAGES) != 0) {
-        tiny386_engine.changed(own->processor, 0, EVERYWHERE);
-    }
     if ((block->told & W32HOST_TOLD_LEFT) != 0) {
+        tiny386_engine.changed(own->processor, block->address, 1);
         tiny386_engine.left(own->processor, regs);
     }
 }
@@ -119,15 +118,12 @@ static void run(const Thread *own, W32HostBlock *block, GuestRegs *regs)
 {
     CpuEvent event;
 
-    if (tiny386_engine.run(own->processor, NULL, regs, STRETCH, &event) == EngineRan) {
-        block->vector = W32HOST_VECTOR_NONE;
-        return;
+    while (tiny386_engine.run(own->processor, NULL, regs, STRETCH, &event) == EngineRan) {
     }
     if (event.vector == GENERAL_PROTECTION && event.error == CALL_ERROR) {
         /* The kernel's gate is open, and the instruction done once it is through it. */
         regs->eip += CALL_SIZE;
         block->vector = W32HOST_VECTOR_CALL;
-        block->error = 0;
         return;
     }
     block->vector = event.vector;
@@ -148,9 +144,8 @@ __attribute__((noreturn)) void w32host_begin(W32HostBlock *block)
     if (own->processor == NULL) {
         (void) w32host_call(0, 0);
     }
-    for (;;) {
-        heed(own, block, regs);
-        run(own, block, regs);
-        (void) w32host_call(W32HOST_CALL_STOPPED, (uint32_t) (uintptr_t) block);
-    }
+    heed(own, block, regs);
+    run(own, block, regs);
+    (void) w32host_call(W32HOST_CALL_STOPPED, 0);
+    __builtin_trap();
 }

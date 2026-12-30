@@ -25,21 +25,27 @@
  */
 #define W32HOST_BASE 0xA0000000
 #define W32HOST_AREAS 0xA0400000
-#define W32HOST_AREA_SIZE 0x00020000
-#define W32HOST_END 0xA0C00000
+#define W32HOST_AREA_SIZE 0x00010000
+#define W32HOST_END 0xA0800000
 
-/* Within an area: a page that is not there, the stack, and memory for all that a thread has. */
+/*
+ * Within an area: a page that is not there, the stack with the thread's block at
+ * its top, and memory for all else that a thread has.
+ */
 #define W32HOST_STACK_AT 0x00001000
-#define W32HOST_OWN_AT 0x00011000
-#define W32HOST_OWN_END 0x00015000
+#define W32HOST_BLOCK_AT 0x00004F50
+#define W32HOST_OWN_AT 0x00005000
+#define W32HOST_OWN_END 0x00009000
 
 /*
  * The two calls that it makes, through the program's own gate, the number in
  * EAX and what goes with it in ECX. Any other kernel refuses them, and so does
  * this one from a program.
  *
- * STOPPED: the program has stopped, ECX the block that says where and why. It
- * returns when the program can go on from what is in the block then.
+ * STOPPED: the program has stopped, where and why is in the block. This does not
+ * return. When the program can go on, or is called in the middle of a call of
+ * its own, W32HOST begins anew from what is in the block then: nothing that it
+ * has on its stack outlives a stop.
  * PAGE: what the program may do with the page at the address in ECX; EAX comes
  * back as one of W32HOST_PAGE_*.
  */
@@ -50,19 +56,17 @@
 #define W32HOST_PAGE_READ 1
 #define W32HOST_PAGE_WRITE 2
 
-/* A block's vector: a call of the kernel, the processor's number of a fault, or nothing at all. */
+/* A block's vector: a call of the kernel, or else the processor's number of a fault. */
 #define W32HOST_VECTOR_CALL 0x30
-#define W32HOST_VECTOR_NONE 0xFFFFFFFF
 
 /* What the kernel says beside the registers. The x87's state in the block is to be taken. */
 #define W32HOST_TOLD_X87 0x1
-/* What was said of pages holds no longer. */
-#define W32HOST_TOLD_PAGES 0x2
 /*
- * The registers in the block are old. A page was gone when the engine reached
- * for it, and that instruction of the program's is to begin again.
+ * The registers in the block are old. The page at the block's address was gone
+ * when the engine reached for it, or let it do less than it had before, and that
+ * instruction of the program's is to begin again.
  */
-#define W32HOST_TOLD_LEFT 0x4
+#define W32HOST_TOLD_LEFT 0x2
 
 #ifndef __ASSEMBLER__
 
