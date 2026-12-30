@@ -577,9 +577,43 @@ cpu_next_t u16_BringWindowToTop(W16Host *host, GuestRegs *regs)
     return answer_bool(regs, BringWindowToTop(window_of(host, w16_arg16(host, regs, 0))));
 }
 
+/* The top-level window that @p hwnd is in; NULL when it or one around it takes no focus, being
+ * disabled or an icon. */
+static HWND top_for_focus(HWND hwnd)
+{
+    while (hwnd != NULL && IsWindowEnabled(hwnd) && !IsIconic(hwnd)) {
+        if ((GetWindowLongA(hwnd, GWL_STYLE) & (LONG) WS_CHILD) == 0) {
+            return hwnd;
+        }
+        hwnd = GetParent(hwnd);
+    }
+
+    return NULL;
+}
+
+/*
+ * SetFocus(hWnd). STAND-IN for two rules of Windows 95's that USER32 lacks
+ * (run.w16_refocus): a window that is disabled or an icon, or lies in one,
+ * does not get the focus; and where a window's procedure passes its activation
+ * on to another, the focus stays there. So the window is activated before
+ * USER32 is asked.
+ */
 cpu_next_t u16_SetFocus(W16Host *host, GuestRegs *regs)
 {
-    return answer_window(host, regs, SetFocus(window_of(host, w16_arg16(host, regs, 0))));
+    HWND hwnd = w16_hwnd_arg(host, regs, 0);
+
+    if (hwnd != NULL && w16_is_own_window(hwnd)) {
+        HWND top = top_for_focus(hwnd);
+
+        if (top != NULL && top != GetActiveWindow()) {
+            (void) SetActiveWindow(top);
+        }
+        if (top == NULL || top != GetActiveWindow()) {
+            return answer_window(host, regs, NULL);
+        }
+    }
+
+    return answer_window(host, regs, SetFocus(hwnd));
 }
 
 cpu_next_t u16_GetFocus(W16Host *host, GuestRegs *regs)
