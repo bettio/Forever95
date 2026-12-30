@@ -21,6 +21,20 @@ HWND w16_hwnd_arg(W16Host *host, GuestRegs *regs, uint32_t at);
 /* The DC the 16-bit handle at @p at among the entry's arguments names. */
 HDC w16_hdc_arg(W16Host *host, GuestRegs *regs, uint32_t at);
 
+/* A name or an atom (MAKEINTATOM: no selector); NULL for a far NULL or a bad pointer. */
+const char *w16_name_at(W16Host *host, uint32_t far);
+
+/* Whether a window is one of this program's. */
+bool w16_is_own_window(HWND hwnd);
+
+/* A window made: it answers the instance it was asked for with, whichever of its module's names. */
+void w16_window_made(W16Host *host, HWND hwnd, uint16_t instance);
+
+/* The class a name or an atom means to USER32's module @p module, when 16-bit code registered it:
+ * its own, or one for everybody; and a library's, taken away with it (class16.c). */
+W16Class *w16_class_named(W16Host *host, uint32_t class_far, uint32_t module);
+void w16_classes_forget(W16Host *host, uint32_t module);
+
 /* The DC a window of a CS_OWNDC class keeps, made when it is first asked for; NULL for any other's
  * window (own16.c). */
 HDC w16_own_dc(W16Host *host, HWND hwnd);

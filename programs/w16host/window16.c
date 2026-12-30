@@ -5,15 +5,12 @@
  */
 
 /*
- * USER's classes and windows (ADR-283), in W16HOST's own Win32 calls. A
- * class is registered under W16HOST's instance, its 16-bit procedure given
- * to USER32 as a thunk; a window is made with the instance and procedure's
- * thunks, its handles cut for 16-bit code and widened from it; a class's
- * menu name is kept here, since USER32 finds menus in PE resources only, and
- * its menu is loaded for each top-level window made with none. CW_USEDEFAULT
- * is Win16's 8000h. A window's 16-bit instance is the task's (PROVISIONAL:
- * a library's windows answer it too). Win16's GetWindowWord indexes are
- * Win32's: GWW_HINSTANCE -6, GWW_HWNDPARENT -8, GWW_ID -12.
+ * USER's windows (ADR-283), in W16HOST's own Win32 calls. A window is made
+ * from a class of the module it names (class16.c), its handles cut for 16-bit
+ * code and widened from it; the class's menu is loaded for each top-level
+ * window made with none. CW_USEDEFAULT is Win16's 8000h. Win16's
+ * GetWindowWord indexes are Win32's: GWW_HINSTANCE -6, GWW_HWNDPARENT -8,
+ * GWW_ID -12.
  */
 
 #include "w16_win32.h"
@@ -50,8 +47,7 @@ static HWND window_of(W16Host *host, uint16_t low)
     return (HWND) (uintptr_t) w16_window32(host, low);
 }
 
-/* A name or an atom (MAKEINTATOM: no selector); NULL for a far NULL or a bad pointer. */
-static const char *name_at(W16Host *host, uint32_t far)
+const char *w16_name_at(W16Host *host, uint32_t far)
 {
     uint32_t length = 0;
 
@@ -70,7 +66,7 @@ static int coordinate(uint16_t value)
     return value == CW_USEDEFAULT16 ? CW_USEDEFAULT : (int16_t) value;
 }
 
-static bool own_window(HWND hwnd)
+bool w16_is_own_window(HWND hwnd)
 {
     DWORD process = 0;
 
@@ -79,138 +75,30 @@ static bool own_window(HWND hwnd)
     return process == GetCurrentProcessId();
 }
 
-/* Keeps a class's menu name, and its own name to find it by. */
-static void remember_menu(W16Host *host, uint16_t atom, uint16_t instance, uint32_t menu,
-                          uint32_t class_far, const char *name)
+/* The instance a window was made with: the module's usual one, or the name that was given. */
+static uint16_t instance_of(W16Host *host, HWND hwnd)
 {
-    for (uint32_t index = 0; menu != 0 && index < W16_CLASS_MENUS; index++) {
-        W16ClassMenu *kept = &host->class_menus[index];
+    uint32_t instance = (uint32_t) GetWindowLongA(hwnd, GWL_HINSTANCE);
 
-        if (kept->atom == 0) {
-            uint32_t at = 0;
-
-            kept->atom = atom;
-            kept->instance = instance;
-            kept->menu = menu;
-            for (; (class_far >> 16) != 0 && name[at] != '\0' && at + 1U < W16_CLASS_NAME_SIZE;
-                 at++) {
-                kept->name[at] = name[at];
-            }
-            kept->name[at] = '\0';
-            return;
-        }
+    if (!w16_is_own_window(hwnd)) {
+        return 0;
     }
+
+    return instance == 0 || instance > DOS_OFFSET_MASK ? host->task.hinstance : (uint16_t) instance;
 }
 
-/* The class a class name or atom names, if it has a menu. */
-static W16ClassMenu *class_menu(W16Host *host, uint32_t class_far)
+void w16_window_made(W16Host *host, HWND hwnd, uint16_t instance)
 {
-    const char *name = name_at(host, class_far);
-
-    for (uint32_t index = 0; name != NULL && index < W16_CLASS_MENUS; index++) {
-        W16ClassMenu *kept = &host->class_menus[index];
-
-        if (kept->atom != 0 &&
-            ((class_far >> 16) == 0 ? kept->atom == (class_far & DOS_OFFSET_MASK)
-                                    : kept->name[0] != '\0' && lstrcmpiA(kept->name, name) == 0)) {
-            return kept;
-        }
+    if (hwnd != NULL && instance_of(host, hwnd) != instance) {
+        (void) SetWindowLongA(hwnd, GWL_HINSTANCE, instance);
     }
-
-    return NULL;
-}
-
-/* RegisterClass(lpWndClass): WNDCLASS16, its procedure made a thunk; the class's atom. */
-cpu_next_t u16_RegisterClass(W16Host *host, GuestRegs *regs)
-{
-    uint32_t far = w16_arg32(host, regs, 0);
-    uint8_t wc16[26];
-    WNDCLASSA wc;
-
-    w16_set_ax(regs, 0);
-    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, wc16, sizeof(wc16))) {
-        return CpuGoOn;
-    }
-    wc.style = get16(wc16 + 0);
-    wc.lpfnWndProc = (WNDPROC) (uintptr_t) w16_proc32(host, get32(wc16 + 2), W16ProcWindow);
-    wc.cbClsExtra = (int16_t) get16(wc16 + 6);
-    wc.cbWndExtra = (int16_t) get16(wc16 + 8);
-    wc.hInstance = GetModuleHandleA(NULL);
-    wc.hIcon = (HICON) (uintptr_t) w16_object32(host, W16HandleIcon, (uint16_t) get16(wc16 + 12));
-    wc.hCursor =
-        (HCURSOR) (uintptr_t) w16_object32(host, W16HandleIcon, (uint16_t) get16(wc16 + 14));
-    wc.hbrBackground = (HBRUSH) (uintptr_t) get16(wc16 + 16);
-    wc.lpszMenuName = NULL;
-    wc.lpszClassName = name_at(host, get32(wc16 + 22));
-    if (wc.lpszClassName != NULL && wc.lpfnWndProc != NULL) {
-        uint16_t atom = (uint16_t) RegisterClassA(&wc);
-
-        if (atom != 0) {
-            remember_menu(host, atom, (uint16_t) get16(wc16 + 10), get32(wc16 + 18),
-                          get32(wc16 + 22), wc.lpszClassName);
-        }
-        w16_set_ax(regs, atom);
-    }
-
-    return CpuGoOn;
-}
-
-/*
- * GetClassInfo(hInstance, lpClassName, lpWndClass): the class as WNDCLASS16,
- * a system class's for an instance of 0, its procedure as 16-bit code calls
- * it, its menu name as it was given.
- */
-cpu_next_t u16_GetClassInfo(W16Host *host, GuestRegs *regs)
-{
-    uint32_t far = w16_arg32(host, regs, 0);
-    uint32_t class_far = w16_arg32(host, regs, 4);
-    uint16_t instance = w16_arg16(host, regs, 8);
-    const char *name = name_at(host, class_far);
-    uint8_t wc16[26];
-    WNDCLASSA wc;
-
-    w16_set_ax(regs, 0);
-    if (name == NULL || !GetClassInfoA(instance != 0 ? GetModuleHandleA(NULL) : NULL, name, &wc)) {
-        return CpuGoOn;
-    }
-    put16(wc16 + 0, wc.style);
-    put32(wc16 + 2, w16_proc16(host, (uint32_t) (uintptr_t) wc.lpfnWndProc));
-    put16(wc16 + 6, (uint32_t) wc.cbClsExtra);
-    put16(wc16 + 8, (uint32_t) wc.cbWndExtra);
-    put16(wc16 + 10, instance);
-    put16(wc16 + 12, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hIcon));
-    put16(wc16 + 14, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hCursor));
-    put16(wc16 + 16, (uint32_t) (uintptr_t) wc.hbrBackground);
-    const W16ClassMenu *kept = class_menu(host, class_far);
-
-    put32(wc16 + 18, kept != NULL ? kept->menu : 0U);
-    put32(wc16 + 22, class_far);
-    if (cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, wc16, sizeof(wc16))) {
-        w16_set_ax(regs, 1);
-    }
-
-    return CpuGoOn;
-}
-
-/* GetClassName(hWnd, lpClassName, nMaxCount): the class's name and its length. */
-cpu_next_t u16_GetClassName(W16Host *host, GuestRegs *regs)
-{
-    int16_t size = (int16_t) w16_arg16(host, regs, 0);
-    uint32_t far = w16_arg32(host, regs, 2);
-    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
-                                       (uint32_t) size, true)
-                         : NULL;
-
-    w16_set_ax(regs, out != NULL ? (uint16_t) GetClassNameA(
-                                       window_of(host, w16_arg16(host, regs, 6)), out, size)
-                                 : 0U);
-
-    return CpuGoOn;
 }
 
 /*
  * CreateWindow's arguments, @p at bytes up the stack from lpParam: its
  * window made, 16-bit code's handle for it, or 0. A child's menu is its id.
+ * With an instance that names no module there is no window, whatever the
+ * class (run.w16_classmod).
  */
 static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_style)
 {
@@ -219,18 +107,25 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
     uint16_t menu = w16_arg16(host, regs, 6);
     uint16_t parent = w16_arg16(host, regs, 8);
     uint32_t style = w16_arg32(host, regs, 18);
-    const char *window_name = name_at(host, w16_arg32(host, regs, 22));
-    const char *class_name = name_at(host, w16_arg32(host, regs, 26));
+    const char *window_name = w16_name_at(host, w16_arg32(host, regs, 22));
+    const char *class_name = w16_name_at(host, w16_arg32(host, regs, 26));
     uint16_t outer = host->creating_instance;
     HMENU hmenu = (style & WS_CHILD) != 0
                       ? (HMENU) (uintptr_t) menu
                       : (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, menu);
-    const W16ClassMenu *kept =
-        (style & WS_CHILD) == 0 && menu == 0 ? class_menu(host, w16_arg32(host, regs, 26)) : NULL;
+    const W16Class *kept;
     uint8_t client[W16_CLIENT_CREATE_BYTES];
+    uint32_t module = 0;
     HWND hwnd;
 
-    if (kept != NULL) {
+    w16_set_ax(regs, 0);
+    if (!w16_module32(host, instance, &module)) {
+        return CpuGoOn;
+    }
+    kept = (style & WS_CHILD) == 0 && menu == 0
+               ? w16_class_named(host, w16_arg32(host, regs, 26), module)
+               : NULL;
+    if (kept != NULL && kept->menu != 0) {
         hmenu = w16_load_menu(host, kept->instance, kept->menu);
     }
 
@@ -239,13 +134,14 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
         w16_client_to32(host, param, client)) {
         param = (uint32_t) (uintptr_t) client;
     }
-    host->creating_instance = instance != 0 ? instance : host->task.hinstance;
+    host->creating_instance = instance;
     hwnd = CreateWindowExA(
         ex_style, class_name, window_name, style, coordinate(w16_arg16(host, regs, 16)),
         coordinate(w16_arg16(host, regs, 14)), coordinate(w16_arg16(host, regs, 12)),
         coordinate(w16_arg16(host, regs, 10)), window_of(host, parent), hmenu,
-        GetModuleHandleA(NULL), (void *) (uintptr_t) param);
+        (HINSTANCE) (uintptr_t) module, (void *) (uintptr_t) param);
     host->creating_instance = outer;
+    w16_window_made(host, hwnd, instance);
     w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) hwnd));
 
     return CpuGoOn;
@@ -440,7 +336,7 @@ cpu_next_t u16_GetWindowWord(W16Host *host, GuestRegs *regs)
 
     switch (index) {
     case GWW_HINSTANCE:
-        value = own_window(hwnd) ? host->task.hinstance : 0U;
+        value = instance_of(host, hwnd);
         break;
     case GWL_HWNDPARENT:
         value = w16_window16(host, (uint32_t) GetWindowLongA(hwnd, GWL_HWNDPARENT));
@@ -457,7 +353,8 @@ cpu_next_t u16_GetWindowWord(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* SetWindowWord(hWnd, nIndex, wNewWord): its id, or a word of its extra bytes; the old one. */
+/* SetWindowWord(hWnd, nIndex, wNewWord): its instance or id, or a word of its extra bytes; the old
+ * one. */
 cpu_next_t u16_SetWindowWord(W16Host *host, GuestRegs *regs)
 {
     uint16_t value = w16_arg16(host, regs, 0);
@@ -465,105 +362,15 @@ cpu_next_t u16_SetWindowWord(W16Host *host, GuestRegs *regs)
     HWND hwnd = window_of(host, w16_arg16(host, regs, 4));
     uint32_t old = 0;
 
-    if (index == GWL_ID) {
+    if (index == GWW_HINSTANCE) {
+        old = instance_of(host, hwnd);
+        (void) SetWindowLongA(hwnd, GWL_HINSTANCE, value);
+    } else if (index == GWL_ID) {
         old = (uint32_t) SetWindowLongA(hwnd, GWL_ID, value);
     } else if (index >= 0) {
         old = SetWindowWord(hwnd, index, value);
     }
     w16_set_ax(regs, (uint16_t) old);
-
-    return CpuGoOn;
-}
-
-/* A class's module, menu name and handles as 16-bit code knows them; a word or more of its extra
- * bytes as it is. */
-static uint32_t class_value(W16Host *host, HWND hwnd, int16_t index)
-{
-    uint32_t value = GetClassLongA(hwnd, index);
-
-    switch (index) {
-    case GCL_HMODULE:
-        return own_window(hwnd) ? host->module : 0U;
-    case GCL_HCURSOR:
-    case GCL_HICON:
-        return w16_object16(host, W16HandleIcon, value);
-    case GCL_WNDPROC:
-        return w16_proc16(host, value);
-    case GCL_MENUNAME: {
-        const W16ClassMenu *menu = class_menu(host, (uint16_t) GetClassLongA(hwnd, GCW_ATOM));
-
-        return menu != NULL ? menu->menu : 0U;
-    }
-    default:
-        return value;
-    }
-}
-
-/*
- * GetClassWord(hWnd, nIndex). USER32 reads a class's extra bytes by longs: a
- * word is read as the end of the long that ends with it.
- */
-cpu_next_t u16_GetClassWord(W16Host *host, GuestRegs *regs)
-{
-    int16_t index = (int16_t) w16_arg16(host, regs, 0);
-    HWND hwnd = window_of(host, w16_arg16(host, regs, 2));
-
-    w16_set_ax(regs, (uint16_t) (index >= 2 ? GetClassLongA(hwnd, index - 2) >> 16
-                                            : class_value(host, hwnd, index)));
-
-    return CpuGoOn;
-}
-
-cpu_next_t u16_GetClassLong(W16Host *host, GuestRegs *regs)
-{
-    int16_t index = (int16_t) w16_arg16(host, regs, 0);
-
-    w16_set_dx_ax(regs, class_value(host, window_of(host, w16_arg16(host, regs, 2)), index));
-
-    return CpuGoOn;
-}
-
-/* A class's menu name changed; what it was. */
-static uint32_t change_menu(W16Host *host, HWND hwnd, uint32_t menu)
-{
-    uint16_t atom = (uint16_t) GetClassLongA(hwnd, GCW_ATOM);
-    W16ClassMenu *kept = class_menu(host, atom);
-    uint32_t old = kept != NULL ? kept->menu : 0;
-    char name[W16_CLASS_NAME_SIZE];
-
-    if (kept != NULL) {
-        kept->menu = menu;
-    } else if (GetClassNameA(hwnd, name, sizeof(name)) != 0) {
-        remember_menu(host, atom, host->task.hinstance, menu, atom, name);
-    }
-
-    return old;
-}
-
-/*
- * SetClassLong(hWnd, nIndex, dwNewLong): the class's procedure or menu name,
- * or four of its own bytes; what was there. The class is the window's own
- * program's: USER32 changes none of the system's.
- */
-cpu_next_t u16_SetClassLong(W16Host *host, GuestRegs *regs)
-{
-    uint32_t value = w16_arg32(host, regs, 0);
-    int16_t index = (int16_t) w16_arg16(host, regs, 4);
-    HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
-    uint32_t old = 0;
-
-    if (index == GCL_WNDPROC) {
-        uint32_t proc32 = own_window(hwnd) ? w16_proc32(host, value, W16ProcWindow) : 0;
-
-        if (proc32 != 0) {
-            old = w16_proc16(host, SetClassLongA(hwnd, GCL_WNDPROC, (LONG) proc32));
-        }
-    } else if (index == GCL_MENUNAME && own_window(hwnd)) {
-        old = change_menu(host, hwnd, value);
-    } else if (index >= 0) {
-        old = SetClassLongA(hwnd, index, (LONG) value);
-    }
-    w16_set_dx_ax(regs, old);
 
     return CpuGoOn;
 }
@@ -579,7 +386,7 @@ cpu_next_t u16_GetWindowTask(W16Host *host, GuestRegs *regs)
     DWORD process = 0;
 
     (void) GetWindowThreadProcessId(hwnd, &process);
-    w16_set_ax(regs, own_window(hwnd) ? host->task.htask : (uint16_t) process);
+    w16_set_ax(regs, w16_is_own_window(hwnd) ? host->task.htask : (uint16_t) process);
 
     return CpuGoOn;
 }
@@ -668,8 +475,8 @@ static cpu_next_t answer_bool(GuestRegs *regs, BOOL value)
 cpu_next_t u16_FindWindow(W16Host *host, GuestRegs *regs)
 {
     return answer_window(host, regs,
-                         FindWindowA(name_at(host, w16_arg32(host, regs, 4)),
-                                     name_at(host, w16_arg32(host, regs, 0))));
+                         FindWindowA(w16_name_at(host, w16_arg32(host, regs, 4)),
+                                     w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
 cpu_next_t u16_GetWindow(W16Host *host, GuestRegs *regs)
@@ -710,7 +517,7 @@ cpu_next_t u16_GetWindowText(W16Host *host, GuestRegs *regs)
 cpu_next_t u16_SetWindowText(W16Host *host, GuestRegs *regs)
 {
     (void) SetWindowTextA(window_of(host, w16_arg16(host, regs, 4)),
-                          name_at(host, w16_arg32(host, regs, 0)));
+                          w16_name_at(host, w16_arg32(host, regs, 0)));
 
     return CpuGoOn;
 }

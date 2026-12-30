@@ -659,6 +659,14 @@ int32_t w16_library_called(const W16Host *host, const char *name, uint32_t lengt
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
 
 /**
+ * @brief The number by which USER32 knows the module that @p handle names:
+ * its handle, its instance, or any segment or block that is its own.
+ *
+ * @return False when it names none.
+ */
+bool w16_module32(W16Host *host, uint16_t handle, uint32_t *module_out);
+
+/**
  * @brief The 32-bit procedure USER32 is to call for 16-bit procedure @p far16
  * of @p kind: its thunk, made once; a THUNK entry's own 32-bit procedure.
  */

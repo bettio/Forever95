@@ -176,6 +176,9 @@
 #define MSG16 18U
 #define MDICREATE32 36U
 #define MDICREATE16 26U
+
+/* A number that no module has: a window's class is not found by it. */
+#define NO_MODULE 0xFFFFFFFFU
 #define CBT_CREATE32 8U
 #define CBT_CREATE16 6U
 #define CBT_ACTIVATE32 8U
@@ -357,6 +360,7 @@ static bool mdi_to32(W16Host *host, uint32_t far, W16Converted *out)
 {
     uint8_t mdi16[MDICREATE16];
     uint8_t *mdi32 = out->buffer;
+    uint32_t module = NO_MODULE;
     uint32_t class_name;
 
     if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, mdi16, sizeof(mdi16))) {
@@ -365,8 +369,8 @@ static bool mdi_to32(W16Host *host, uint32_t far, W16Converted *out)
     class_name = get32(mdi16 + 0);
     put32(mdi32 + 0, (class_name >> 16) == 0 ? class_name : flat_text(host, class_name));
     put32(mdi32 + 4, flat_text(host, get32(mdi16 + 4)));
-    /* The host's own module, which every 16-bit class is registered for. */
-    put32(mdi32 + 8, 0);
+    (void) w16_module32(host, (uint16_t) get16(mdi16 + 8), &module);
+    put32(mdi32 + 8, module);
     for (uint32_t at = 0; at < 4U; at++) {
         put32(mdi32 + 12 + 4 * at, coordinate32(get16(mdi16 + 10 + 2 * at)));
     }

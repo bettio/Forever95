@@ -110,19 +110,19 @@ typedef enum
  * another). */
 #define W16_ICONS 32U
 
-/* The classes registered with a menu, found by their atoms or their names (PROVISIONAL: past
- * them, or past a name's room, a class's windows get no menu of their own). */
-#define W16_CLASS_MENUS 16U
-#define W16_CLASS_NAME_SIZE 64U
-
-typedef struct
+/* A class that 16-bit code registered, and what USER32 does not keep of it (class16.c). */
+typedef struct W16Class
 {
+    struct W16Class *next;
+    /* Its module, as USER32 is told it, and whether it serves every other one too. */
+    uint32_t module;
+    bool global;
     uint16_t atom;
-    uint16_t instance;
-    /* lpszMenuName as 16-bit code gave it, kept as Win16 keeps it. */
+    /* lpszMenuName as 16-bit code gave it, kept as Win16 keeps it, and the instance whose it is. */
     uint32_t menu;
-    char name[W16_CLASS_NAME_SIZE];
-} W16ClassMenu;
+    uint16_t instance;
+    char name[];
+} W16Class;
 
 /* An icon or cursor made from a resource: where the resource lies, and the icon's handle. */
 typedef struct
@@ -193,6 +193,8 @@ typedef struct
     bool (*read_file)(void *context, const char *path, const uint8_t **bytes_out,
                       uint32_t *size_out);
     void (*free_file)(void *context, const uint8_t *bytes);
+    /* A library is gone: the classes that USER32 keeps for @p module go too. */
+    void (*library_gone)(void *context, uint32_t module);
     /* A program started with @p command, its process and its kind (w16_child_t), or DOS's error. */
     bool (*start_program)(void *context, const char *path, char *command, uint16_t show,
                           uint32_t *process_out, uint8_t *kind_out, uint16_t *error_out);
@@ -306,7 +308,9 @@ struct W16Host
     /* The icons and cursors loaded from the modules' resources, one a resource, as Win16 shares
      * them. */
     W16LoadedIcon icons[W16_ICONS];
-    W16ClassMenu class_menus[W16_CLASS_MENUS];
+    W16Class *classes;
+    /* The number USER32 knows the program by, its own module's. */
+    uint32_t module32;
     /* A fault's box is up: the task's stack is under the fault, so no 16-bit code runs (ADR-295). */
     bool boxing;
     /* The next paragraph GlobalDOSAlloc hands out, 0 before the first (ADR-297). */

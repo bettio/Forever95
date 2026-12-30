@@ -1026,6 +1026,12 @@ static w16_control_t os_control_with(void *context, uint32_t proc, uint32_t hwnd
     return W16ControlNone;
 }
 
+static void os_library_gone(void *context, uint32_t module)
+{
+    (void) context;
+    w16_classes_forget(&host, module);
+}
+
 /*
  * An edit box inside a combo box is its child. A list that drops down is the
  * desktop's, and nothing says whose it is: any combo box in @p hwnd is taken
@@ -1125,6 +1131,7 @@ static const W16Os w16_os = {
     .control_of = os_control_of,
     .control_with = os_control_with,
     .combo_hands_on = os_combo_hands_on,
+    .library_gone = os_library_gone,
     .proc32 = os_proc32,
     .proc32_slot = os_proc32_slot,
     .call_proc = os_call_proc,
@@ -1271,6 +1278,7 @@ void WinMainCRTStartup(void)
     host.imports = &imports;
     host.icon_block = w16_icon_memory;
     host.loaded = &loaded;
+    host.module32 = (uint32_t) (uintptr_t) GetModuleHandleA(NULL);
     /* The libraries the program imports are searched for through DOS's system, before dos_start. */
     host.dos.os = &w16_dos_os;
     host.dos.os_context = &handles;

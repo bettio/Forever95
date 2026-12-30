@@ -119,6 +119,43 @@ int32_t w16_library_of(const W16Host *host, uint16_t handle)
     return -1;
 }
 
+/* Whether @p handle, a handle or a selector, is one of a library's segments. */
+static bool is_segment_of(const W16Library *library, uint16_t handle)
+{
+    for (uint32_t at = 0; at < library->ne.segment_count; at++) {
+        if (library->loaded.handles[at] != 0 &&
+            (library->loaded.handles[at] | 1U) == (handle | 1U)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool w16_module32(W16Host *host, uint16_t handle, uint32_t *module_out)
+{
+    w16_module_t system;
+
+    for (uint32_t at = 0; handle != 0 && at < W16_LIBRARIES; at++) {
+        const W16Library *library = &host->libraries[at];
+
+        if (library->used && (library->loaded.module == handle || is_segment_of(library, handle))) {
+            *module_out = w16_library_instance(library);
+            return true;
+        }
+    }
+    if (w16_system_of(host, handle, &system)) {
+        *module_out = w16_system_handle(host, system, false);
+        return true;
+    }
+    if (handle == 0 || w16_global_block(host->global, handle) == NULL) {
+        return false;
+    }
+    *module_out = host->module32;
+
+    return true;
+}
+
 uint16_t w16_library_instance(const W16Library *library)
 {
     return library->loaded.dgroup != 0 ? (uint16_t) (library->loaded.dgroup - 1U)
@@ -151,6 +188,7 @@ static void file_name(const char *name, uint32_t length, bool imported, char *ou
 static void release(W16Host *host, W16Library *library)
 {
     if (library->loaded.module != 0 || library->loaded.handles[0] != 0) {
+        host->os->library_gone(host->os_context, w16_library_instance(library));
         w16_unload(host->global, &library->ne, &library->loaded);
     }
     if (library->file != NULL) {

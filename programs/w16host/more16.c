@@ -33,21 +33,6 @@ static void put16(uint8_t *at, uint32_t value)
     at[1] = (uint8_t) (value >> 8);
 }
 
-/* A name or an atom (no selector); NULL for a far NULL or a bad pointer. */
-static const char *name_at(W16Host *host, uint32_t far)
-{
-    uint32_t length = 0;
-
-    if (far == 0) {
-        return NULL;
-    }
-    if ((far >> 16) == 0) {
-        return (const char *) (uintptr_t) (far & DOS_OFFSET_MASK);
-    }
-
-    return cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
-}
-
 static cpu_next_t answer_word(GuestRegs *regs, uint32_t value)
 {
     w16_set_ax(regs, (uint16_t) value);
@@ -74,7 +59,7 @@ static HMENU menu_arg(W16Host *host, GuestRegs *regs, uint32_t at)
 cpu_next_t u16_WinHelp(W16Host *host, GuestRegs *regs)
 {
     return answer_word(regs, WinHelpA(w16_hwnd_arg(host, regs, 10),
-                                      name_at(host, w16_arg32(host, regs, 6)),
+                                      w16_name_at(host, w16_arg32(host, regs, 6)),
                                       w16_arg16(host, regs, 4), w16_arg32(host, regs, 0))
                                  ? 1U
                                  : 0U);
@@ -82,12 +67,12 @@ cpu_next_t u16_WinHelp(W16Host *host, GuestRegs *regs)
 
 cpu_next_t u16_GlobalAddAtom(W16Host *host, GuestRegs *regs)
 {
-    return answer_word(regs, GlobalAddAtomA(name_at(host, w16_arg32(host, regs, 0))));
+    return answer_word(regs, GlobalAddAtomA(w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
 cpu_next_t u16_GlobalFindAtom(W16Host *host, GuestRegs *regs)
 {
-    return answer_word(regs, GlobalFindAtomA(name_at(host, w16_arg32(host, regs, 0))));
+    return answer_word(regs, GlobalFindAtomA(w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
 cpu_next_t u16_GlobalDeleteAtom(W16Host *host, GuestRegs *regs)
@@ -206,28 +191,19 @@ cpu_next_t u16_GetLastActivePopup(W16Host *host, GuestRegs *regs)
     return answer_window(host, regs, GetLastActivePopup(w16_hwnd_arg(host, regs, 0)));
 }
 
-/* UnregisterClass(lpClassName, hInstance): a class registered under the host's instance. */
-cpu_next_t u16_UnregisterClass(W16Host *host, GuestRegs *regs)
-{
-    const char *name = name_at(host, w16_arg32(host, regs, 2));
-
-    return answer_word(regs,
-                       name != NULL && UnregisterClassA(name, GetModuleHandleA(NULL)) ? 1U : 0U);
-}
-
 /* GetProp(hWnd, lpString): the 16-bit handle kept. */
 cpu_next_t u16_GetProp(W16Host *host, GuestRegs *regs)
 {
-    return answer_word(regs,
-                       (uint32_t) (uintptr_t) GetPropA(w16_hwnd_arg(host, regs, 4),
-                                                       name_at(host, w16_arg32(host, regs, 0))));
+    return answer_word(
+        regs, (uint32_t) (uintptr_t) GetPropA(w16_hwnd_arg(host, regs, 4),
+                                              w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
 /* SetProp(hWnd, lpString, hData). */
 cpu_next_t u16_SetProp(W16Host *host, GuestRegs *regs)
 {
     return answer_word(regs, SetPropA(w16_hwnd_arg(host, regs, 6),
-                                      name_at(host, w16_arg32(host, regs, 2)),
+                                      w16_name_at(host, w16_arg32(host, regs, 2)),
                                       (HANDLE) (uintptr_t) w16_arg16(host, regs, 0))
                                  ? 1U
                                  : 0U);
@@ -235,9 +211,9 @@ cpu_next_t u16_SetProp(W16Host *host, GuestRegs *regs)
 
 cpu_next_t u16_RemoveProp(W16Host *host, GuestRegs *regs)
 {
-    return answer_word(regs,
-                       (uint32_t) (uintptr_t) RemovePropA(w16_hwnd_arg(host, regs, 4),
-                                                          name_at(host, w16_arg32(host, regs, 0))));
+    return answer_word(
+        regs, (uint32_t) (uintptr_t) RemovePropA(w16_hwnd_arg(host, regs, 4),
+                                                 w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
 cpu_next_t u16_WaitMessage(W16Host *host, GuestRegs *regs)
@@ -353,7 +329,7 @@ static void item_of(W16Host *host, uint32_t flags, uint32_t id16, uint32_t item1
     } else if ((flags & MF_OWNERDRAW16) != 0) {
         *item_out = (const char *) (uintptr_t) item16;
     } else {
-        *item_out = name_at(host, item16);
+        *item_out = w16_name_at(host, item16);
     }
 }
 

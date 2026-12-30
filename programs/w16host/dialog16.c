@@ -71,9 +71,10 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
     static uint8_t rewritten[DIALOG_TEMPLATE_MAX];
     DialogStart start = {host, instance, {{{0, 0}}, 0}, NULL, starting};
     uint16_t outer_instance = host->creating_instance;
+    uint32_t module = 0;
     int32_t answer;
 
-    if (template16 == NULL ||
+    if (template16 == NULL || !w16_module32(host, instance, &module) ||
         w16_dialog_template(template16, length, rewritten, sizeof(rewritten), &start.found) == 0) {
         return modal ? -1 : 0;
     }
@@ -82,11 +83,11 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
         return modal ? -1 : 0;
     }
     starting = &start;
-    host->creating_instance = instance != 0 ? instance : host->task.hinstance;
-    answer = modal ? DialogBoxIndirectParamA(GetModuleHandleA(NULL), rewritten, parent,
+    host->creating_instance = instance;
+    answer = modal ? DialogBoxIndirectParamA((HINSTANCE) (uintptr_t) module, rewritten, parent,
                                              start_dialog, param)
                    : (int32_t) (uintptr_t) CreateDialogIndirectParamA(
-                         GetModuleHandleA(NULL), rewritten, parent, start_dialog, param);
+                         (HINSTANCE) (uintptr_t) module, rewritten, parent, start_dialog, param);
     host->creating_instance = outer_instance;
     starting = start.outer;
 

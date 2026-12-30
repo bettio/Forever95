@@ -34306,6 +34306,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16ISTSK SOURCES istask.c OUT_VARIABLE w16_istsk_program)
             forever95_build_ne_fixture(
                 NAME W16BMDIM SOURCES bmpdim.c OUT_VARIABLE w16_bmdim_program)
+            # A library with window classes of its own, once imported and once loaded.
+            forever95_build_ne_fixture(
+                NAME W16CLSL LIBRARY SOURCES classlib.c HEAP 1024 OUT_VARIABLE w16_clsl_library)
+            forever95_build_ne_fixture(
+                NAME W16CLSD LIBRARY SOURCES classlib.c HEAP 1024 OUT_VARIABLE w16_clsd_library)
+            forever95_build_ne_fixture(
+                NAME W16CLSM SOURCES classmod.c
+                IMPORTS W16LIBREGISTER W16CLSL W16LIBMAKE W16CLSL W16LIBFORGET W16CLSL
+                        W16LIBMENUED W16CLSL
+                OUT_VARIABLE w16_clsm_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36878,6 +36888,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16BMDIM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Whose a window class is: the program's, a library's or everybody's, by each
+            # name that a module has; and what is left when the library is freed.
+            forever95_add_runtime_test(
+                NAME run.w16_classmod
+                APP "${w16_clsm_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_clsl_library}"
+                          "${w16_clsd_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLSM.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

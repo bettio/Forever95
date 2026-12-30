@@ -1708,6 +1708,8 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
 
 /* What the 16-bit host takes besides: the calls behind a 16-bit program's own (programs/w16host/). */
 #define ERROR_FILE_EXISTS 80UL
+#define CS_GLOBALCLASS 0x4000U
+#define GWL_HINSTANCE (-6)
 #define GCL_MENUNAME (-8)
 #define GCL_STYLE (-26)
 #define WS_EX_DLGMODALFRAME 0x00000001UL

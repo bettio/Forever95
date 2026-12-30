@@ -250,6 +250,9 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
             !w16_edit_handle(host, hwnd, m->message, m->wparam, &answer)) {
             answer = (uint32_t) SendMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam);
         }
+        if (message16.message == WM_MDICREATE) {
+            w16_window_made(host, (HWND) (uintptr_t) answer, host->creating_instance);
+        }
         w16_set_dx_ax(regs, w16_answer_to16(host, &message16, answer, &converted));
         host->creating_instance = outer;
         host->color_passed = color_outer;
