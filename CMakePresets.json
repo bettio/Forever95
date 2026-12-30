@@ -58,7 +58,7 @@
     {
       "name": "test-gui-engine",
       "inherits": "base",
-      "displayName": "Test kernel and suites with the GUI, 16-bit programs on an engine (tests only)",
+      "displayName": "Test kernel and suites with the GUI, programs on an engine (tests only)",
       "cacheVariables": {
         "FOREVER95_GUI": "ON",
         "FOREVER95_ENGINE": "tiny386",

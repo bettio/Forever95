@@ -15905,7 +15905,7 @@ if(FOREVER95_GUI)
         "|st=0x50000003|ex=0x00000004|tx=??" "|st=0x50000003|ex=0x00000004|tx=")
 
     function(shots_hold mode places minute disk)
-        cmake_parse_arguments(HOLD "" "UNTIL_LINE;INPUT_SCRIPT;INPUT_READY"
+        cmake_parse_arguments(HOLD "" "UNTIL_LINE;INPUT_SCRIPT;INPUT_READY;SLOW_CLOCK"
                               "SKIP;REPLACE;MASK;LOCAL_WINDOWS;REGISTRY" ${ARGN})
         set(preset "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_reg.txt")
         if(HOLD_REGISTRY)
@@ -15926,6 +15926,9 @@ if(FOREVER95_GUI)
         if(HOLD_INPUT_SCRIPT)
             set(input INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/${HOLD_INPUT_SCRIPT}"
                       INPUT_READY "${HOLD_INPUT_READY}")
+        endif()
+        if(HOLD_SLOW_CLOCK)
+            list(APPEND input SLOW_CLOCK "${HOLD_SLOW_CLOCK}")
         endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
             SHELL
@@ -16029,8 +16032,10 @@ if(FOREVER95_GUI)
     # The bin's menus and the about box: the words of both are ours (Forever95,
     # what it is, the copyright and the licence), and the Help menu narrower for
     # them; the box's memory and resources are this machine's, and its etched
-    # line has no WS_EX_STATICEDGE here (PROVISIONAL).
+    # line has no WS_EX_STATICEDGE here (PROVISIONAL). On an engine it is not
+    # done within the 42 seconds that SHOTS gives itself.
     shots_hold(W12 2 10:11 shots
+        SLOW_CLOCK 2
         ${shots_about_row}
         REPLACE "|i=5|st=0x40000003|ex=0x00000004|tx=?" "|i=5|st=0x40000003|ex=0x00000004|tx="
                 ${shots_about_words}
@@ -16993,9 +16998,11 @@ if(FOREVER95_GUI)
     # places, from the bold font Windows 95 gives that program's dialogs, and
     # their DS_3DLOOK; the edits' texts, which another process reads as the
     # edits' own here (ADR-097); how many folders the test's C: and C:\W95T hold;
-    # the time Example was made; the pictures.
+    # the time Example was made; the pictures. On an engine it needs nearly all of
+    # the 50 seconds that it gives itself.
     forever95_add_w95t_test(Q94XTRC
         "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
+        SLOW_CLOCK 2
         DISK w95t
         SLAVE_DRIVE flop
         LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
@@ -38136,7 +38143,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
             # ADR-361: VESA's larger pictures, for which the screen changes its
             # size, and the one pinned, 640x480 of all the colours, drawn half by
-            # banks and half as one block by a 32-bit program.
+            # banks and half as one block by a 32-bit program. The first two stay a
+            # second, in which an engine does not get them on the screen.
             forever95_build_pe_fixture(
                 NAME app_dos_view_large
                 SOURCE app_dos_view_large.c
@@ -38151,6 +38159,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${dos_view_disk}"
                 COMMAND_LINE "display gui.dos_view_large"
                 CONSOLE_VIEW
+                SLOW_CLOCK 2
                 SCREENDUMP "be2d5b29930be30ca94d3ef0a80a8a5825c9cd111c8cc82311dcc1a9c2f9acd1"
                 LABELS "component;win32;gui;process"
                 TIMEOUT 120

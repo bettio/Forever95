@@ -92,8 +92,12 @@ function(engine_kernel first)
     add_dependencies(${name} w32host)
 endfunction()
 
-# The tests that every tree has go by the runtime kernel.
+# The tests that every tree has go by the runtime kernel. The test kernel's second
+# one is for a tree with an engine, where every test boots one of the two.
 engine_kernel(forever95.elf)
+if(FOREVER95_ENGINE)
+    engine_kernel(kernel.elf)
+endif()
 
 foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_calls
         app_nested_fault:kernel32_nested_calls app_page_taken:kernel32_page_taken
@@ -158,7 +162,8 @@ string(REPEAT "vector=0E;" 12 one_a_closing)
 engine_w32_pair(page_taken app_page_taken 31 ALLOW_FAULTS ${one_a_closing})
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
-# interrupt: all of them have to agree.
+# interrupt: all of them have to agree. That they are slower, the tests show that
+# need it, in a tree with an engine.
 foreach(slower IN ITEMS 2 12)
     engine_w32_test(clock_${slower} app_clocks 3 SLOW_CLOCK ${slower}
         EXPECT "CLOCK: times slower=${slower}" REJECT "USER_EXCEPTION:")

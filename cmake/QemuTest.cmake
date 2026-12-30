@@ -41,11 +41,13 @@
 # kernel's command line, and DONE_MARKER the line that says the guest
 # finished well, for a kernel that has no suites and prints no verdict.
 # ENGINE boots the same kernel's second one, in which the code of every Win32
-# program runs on an engine (ADR-961, tests/engine/w32host.cmake). SLOW_CLOCK has
-# such a kernel's clocks go so many times slower, for a program that has so many
+# program runs on an engine (ADR-961, tests/engine/w32host.cmake), as every
+# test does in a tree that is set up with FOREVER95_ENGINE. SLOW_CLOCK has such
+# a kernel's clocks go so many times slower, for a program that has so many
 # seconds for what it does and needs more on an engine (ADR-962). A test that
-# waits for nothing outside its guest goes by its guest's own time then. No other
-# kernel has a slower clock.
+# waits for nothing outside its guest goes by its guest's own time then. Each
+# W95T program does in that tree, ten times slower. No other kernel has a slower
+# clock.
 # A test boots through QEMU's own Multiboot loader (-kernel), its program and
 # libraries passed as modules, unless it takes SHOTS dumps (SHOT_DUMPS) or says
 # ISO, for a test of GRUB's own path (its command line, its framebuffer;
@@ -334,7 +336,7 @@ function(forever95_add_qemu_test)
             set(TEST_COMMAND_LINE "display ${TEST_SUITE}")
         endif()
     endif()
-    if(TEST_ENGINE)
+    if(TEST_ENGINE OR FOREVER95_ENGINE)
         set(TEST_KERNEL "engine_${TEST_KERNEL}")
     endif()
 
@@ -534,7 +536,7 @@ function(forever95_add_qemu_test)
     # of them. REAL_TIME keeps another test out, and is the reason.
     set(idle_label "")
     set(slow_clock "")
-    if(TEST_ENGINE)
+    if(TEST_ENGINE OR FOREVER95_ENGINE)
         set(slow_clock "${TEST_SLOW_CLOCK}")
     endif()
     if(TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
@@ -545,7 +547,12 @@ function(forever95_add_qemu_test)
     else()
         list(APPEND harness_args --may-skip-idle)
         set(idle_label "skips_idle;")
+        # Most W95T programs end by themselves after so many seconds, done or not,
+        # and an engine takes more than a hundred instructions for one of theirs.
         # What a guest only waits through costs nothing on its own time.
+        if(FOREVER95_ENGINE AND NOT slow_clock AND TEST_NAME MATCHES "^w95t[.]")
+            set(slow_clock 10)
+        endif()
         if(slow_clock)
             set(TEST_GUEST_TIME TRUE)
         endif()

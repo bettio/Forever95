@@ -463,8 +463,8 @@ about 1,000 tests in the first tree and 2,000 in the second, and all of them are
 quarter of their time. `ctest -N` lists the tests, `-R` takes some by their names, and a test's log
 and its QEMU command are in the tree's `tests/logs/`.
 
-`host.engine_recorded` holds the processor that is to run DOS and 16-bit Windows programs where there
-is no x86 to what an Intel 386 did with 106,776 single instructions. The results are SingleStepTests'
+`host.engine_recorded` holds the processor that is to run DOS and Windows programs where there is no
+x86 to what an Intel 386 did with 106,776 single instructions. The results are SingleStepTests'
 and in the public domain, but too large for this repository. This fetches them once, some 38 MB, and
 the next configuration finds them:
 
@@ -473,13 +473,15 @@ python3 tools/real386_cases.py local/real386/cases.bin
 ```
 
 A third tree runs those programs on that processor, inside Forever95: the DOSHOST.EXE and W16HOST.EXE
-on its disks and CDs are the second ones, which go on an engine instead of the PC's own processor. About
-230 tests start a DOS or a 16-bit Windows program, and there they say whether the two agree. The tree is
-for tests alone and makes no release; in the others only the `run.engine_*` tests have those programs.
+on its disks and CDs are the second ones, which go on an engine instead of the PC's own processor, and its
+tests boot second kernels, which have one for the code of every Win32 program. So the same tests say there
+whether the two processors agree: DOS's, 16-bit Windows', Notepad's and the W95T programs', some 600 in all,
+in about ten minutes. The tree is for tests alone and makes no release; in the others only the
+`run.engine_*` tests have those programs and that kernel.
 
 ```sh
 cmake --preset test-gui-engine && cmake --build --preset test-gui-engine
-ctest --test-dir build-test-gui-engine -j8 --output-on-failure -R '\.(dos|dpmi|w16)_'
+ctest --test-dir build-test-gui-engine -j8 --output-on-failure -R '\.(dos|dpmi|w16|notepad)_|^w95t\.'
 ```
 
 ### 5. Run one

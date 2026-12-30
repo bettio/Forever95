@@ -133,6 +133,9 @@ set(FOREVER95_W95T_REJECT
 #          of tools/net_peer.py at the other end of the card's cable, as the
 #          reference machine had it. With a DISK, which has the DLL then, it is
 #          peer's.
+#   SLOW_CLOCK how many times slower the clocks go where an engine runs the
+#          program (forever95_add_qemu_test): for one that goes by the host's
+#          time, and has no more than the seconds that it gives itself.
 #   ABSENT_WINDOWS window classes the reference machine had on its screen and
 #          this one has no program for, such as Program Manager's (Progman)
 #          and the batch's console (tty): each SHOTS line that lists a
@@ -196,7 +199,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS;PAGE_ZERO" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME;NETWORK"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS;PAGE_ZERO" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME;NETWORK;SLOW_CLOCK"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS;CD"
         ${ARGN})
 
@@ -550,6 +553,9 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(DEFINED W95T_REAL_TIME)
         list(APPEND test_arguments REAL_TIME "${W95T_REAL_TIME}")
+    endif()
+    if(DEFINED W95T_SLOW_CLOCK)
+        list(APPEND test_arguments SLOW_CLOCK "${W95T_SLOW_CLOCK}")
     endif()
     if(DEFINED W95T_RTC)
         list(APPEND test_arguments RTC "${W95T_RTC}")

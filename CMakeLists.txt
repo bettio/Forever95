@@ -45,14 +45,14 @@ option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
 option(FOREVER95_OWN_OLEDLG "Give the MFC programs our own OLEDLG.DLL rather than Windows 95's"
        OFF)
 message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
-# A tree for tests alone, where DOS and 16-bit Windows programs run on an engine
-# and not on the PC's own processor (ADR-955, ADR-958). No release is made in it
-# (cmake/Release.cmake).
-set(FOREVER95_ENGINE "" CACHE STRING "The engine 16-bit programs run on, for tests: tiny386, or none")
+# A tree for tests alone, where DOS, 16-bit Windows and Win32 programs run on an
+# engine and not on the PC's own processor (ADR-955, ADR-958, ADR-961). No release
+# is made in it (cmake/Release.cmake).
+set(FOREVER95_ENGINE "" CACHE STRING "The engine programs run on, for tests: tiny386, or none")
 set_property(CACHE FOREVER95_ENGINE PROPERTY STRINGS "" tiny386)
 if(FOREVER95_ENGINE STREQUAL "tiny386")
-    message(STATUS "DOS and 16-bit Windows programs run on ${FOREVER95_ENGINE}: a tree for tests, "
-                   "without releases")
+    message(STATUS "DOS and Windows programs run on ${FOREVER95_ENGINE}: a tree for tests, without "
+                   "releases")
 elseif(FOREVER95_ENGINE)
     message(FATAL_ERROR "FOREVER95_ENGINE: there is no engine called ${FOREVER95_ENGINE}")
 endif()

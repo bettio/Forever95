@@ -1,5 +1,6 @@
 # ADR-340: the pointer moved over D3DOS.EXE's window, to the right alone, for
-# its handler in protected mode.
+# its handler in protected mode. Until that is over the program never rests, and
+# only then a console that began slowly comes to wait for its user.
 wait 500
 move 16 0
-wait 500
+wait 1500
