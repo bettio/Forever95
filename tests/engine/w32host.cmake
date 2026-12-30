@@ -104,7 +104,8 @@ endif()
 
 foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_calls
         app_nested_fault:kernel32_nested_fault app_page_taken:kernel32_page_taken
-        app_clocks:kernel32_clocks app_call_price:kernel32_call_price)
+        app_clocks:kernel32_clocks app_call_price:kernel32_call_price
+        app_x87_status:kernel32_x87_status)
     string(REPLACE ":" ";" program "${program}")
     list(GET program 0 name)
     list(GET program 1 imports)
@@ -174,6 +175,17 @@ engine_w32_pair(page_taken app_page_taken 511
     ALLOW_FAULTS "error=00000005 cr2=C0000000" "error=00000004 cr2=50000000"
         "error=00000004 cr2=FFFFFFFE"
         "error=00000004 cr2=A0000000" "error=00000004 cr2=A0405000" ${each_fault})
+# QEMU's own processor says nothing of an x87 register that is empty, bit 8.
+engine_w32_test(x87_status app_x87_status 511 ALLOW_FAULTS "vector=0E")
+if(NOT FOREVER95_ENGINE)
+    forever95_add_runtime_test(
+        NAME run.x87_status
+        APP "${CMAKE_BINARY_DIR}/tests/fixtures/app_x87_status.exe"
+        LABELS "runtime;process;win32"
+        ALLOW_FAULTS "vector=0E"
+        EXPECT "APP: entered" "RUN: exited" "APP_EXIT: 255" "RUN: done"
+        REJECT ${engine_w32_wrong} "W32HOST:")
+endif()
 
 # What a program pays on it, in instructions of the PC's: for one of its own, for a
 # small call of the kernel, and for a page that the engine does not remember. The

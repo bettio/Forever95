@@ -1,0 +1,1494 @@
+The x87's status word had its condition bits alone. A division by zero, a result
+too large for a double or a float, a number that is none, all went by unsaid,
+and so did taking from an empty register and filling a full one, which gave an
+old number and not the one that stands for none. Programs look at those bits
+behind a calculation.
+
+What goes wrong in a double's arithmetic the host's own unit collects, in the
+same six bits and until they are cleared, so it is read from there when somebody
+asks, at the end of a run too, and costs a calculation nothing. The rest is said
+here: registers that are empty or full, comparisons, integers that do not fit,
+rounding, and what the functions come to.
+
+Some results were wrong and are right with it. FPREM went by way of the quotient,
+and a large one has more bits than a double: it divides a bit at a time now, as
+the instruction does. A number below the normal ones was stored in 80 bits as
+another one, and an integer of more than 53 bits was cut and not rounded. FISTP
+and FRNDINT make no call for most numbers.
+
+--- a/fpu.c
++++ b/fpu.c
+@@ -1,11 +1,15 @@
+ // incomplete x87 emulation, use at your own risk!
+-// no exception, no tag word, no float80
++// no exception that a program unmasks, no float80
+ #if defined(USE_AMD64)
+ #include "amd64.h"
+ #else
+ #include "i386.h"
+ #endif
+ #include "fpu.h"
++#define likely(x) __builtin_expect(!!(x), 1)
++#define unlikely(x) __builtin_expect(!!(x), 0)
++#define always_inline inline __attribute__((always_inline))
++#define never_inline __attribute__((noinline))
+ #include <string.h>
+ #include <stdlib.h>
+ #include <assert.h>
+@@ -41,7 +45,7 @@ static F80 tof80(double val)
+ 		// zero or subnormal
+ 		if (mant80 != 0) {
+ 			// subnormal
+-			int shift = 64 - __builtin_ffsll(mant80);
++			int shift = __builtin_clzll(mant80);
+ 			mant80 <<= shift;
+ 			exp += BIAS80 - BIAS64 + 1 - shift;
+ 		}
+@@ -68,6 +72,16 @@ static double fromf80(F80 f80)
+ 	int exp = f80.high & 0x7fff;
+ 	uint64_t mant80 = f80.mant1;
+ 	mant80 = (mant80 << 32) | f80.mant0;
++	if (mant80 & 0x7ff && exp && exp != 0x7fff) {
++		/* the bits that a double has no room for: to the nearest, and to the
++		   even one of two */
++		uint64_t up = mant80 + 0x3ff + (mant80 >> 11 & 1);
++		if (up < mant80) {
++			up = (up >> 1) | (uint64_t) 1 << 63;
++			exp++;
++		}
++		mant80 = up & ~(uint64_t) 0x7ff;
++	}
+ 
+ 	uint64_t mant64;
+ 	if (exp == 0) {
+@@ -152,6 +166,9 @@ struct FPU {
+ 	u8 rawtagr;
+ 	u8 rawtagw;
+ 	u8 used; /* the registers that are not empty, a bit each */
++	/* what the host had collected before an instruction that can still be
++	   refused its store, with bit 8, or nothing */
++	u16 before;
+ 
+ #ifdef I386_ENABLE_SSE
+ 	u32 mxcsr;
+@@ -163,13 +180,133 @@ struct FPU {
+ #endif
+ };
+ 
++/* the status word's own bits: what went wrong, which stays until it is cleared */
++enum {
++	X_INVALID = 0x01,
++	X_DENORMAL = 0x02,
++	X_ZERO = 0x04,		/* a division by it */
++	X_OVER = 0x08,
++	X_UNDER = 0x10,
++	X_INEXACT = 0x20,
++	X_ALL = 0x3f,
++	X_STACK = 0x40,		/* an invalid one: a register was empty, or full */
++	X_SUMMARY = 0x8080,	/* one of them is not masked */
++
++	C0 = 0x100,
++	C1 = 0x200,
++	C2 = 0x400,
++	C3 = 0x4000,
++};
++
++/* For what is computed as a double the host's own unit collects the same six, each
++   until it is cleared too, and at no cost. While a guest runs they are there, and
++   behind that in the status word (fpu_settle). */
++#if defined(__SSE2__)
++static inline u32 host_control(void)
++{
++	u32 control;
++	__asm__ volatile("stmxcsr %0" : "=m"(control));
++	return control;
++}
++
++static inline u16 host_raised(void)
++{
++	return host_control() & X_ALL;
++}
++
++static inline void host_put(u16 raised)
++{
++	u32 control = (host_control() & ~X_ALL) | raised;
++	__asm__ volatile("ldmxcsr %0" : : "m"(control));
++}
++#elif defined(__arm__) && defined(__ARM_FP)
++static inline u32 host_control(void)
++{
++	u32 control;
++	__asm__ volatile("vmrs %0, fpscr" : "=r"(control));
++	return control;
++}
++
++static inline u16 host_raised(void)
++{
++	u32 raised = host_control();
++	return (raised & 1) | (raised & 0x80 ? X_DENORMAL : 0) | (raised & 0x1e) << 1;
++}
++
++static inline void host_put(u16 raised)
++{
++	u32 control = (host_control() & ~0x9f) | (raised & 1) | (raised & X_DENORMAL ? 0x80 : 0) |
++		(raised & 0x3c) >> 1;
++	__asm__ volatile("vmsr fpscr, %0" : : "r"(control));
++}
++#elif defined(__riscv_flen)
++/* it has none for a denormal operand */
++static inline u16 host_raised(void)
++{
++	u32 raised;
++	__asm__ volatile("frflags %0" : "=r"(raised));
++	return (raised & 0x10 ? X_INVALID : 0) | (raised & 8 ? X_ZERO : 0) | (raised & 4 ? X_OVER : 0) |
++		(raised & 2 ? X_UNDER : 0) | (raised & 1 ? X_INEXACT : 0);
++}
++
++static inline void host_put(u16 raised)
++{
++	u32 flags = (raised & X_INVALID ? 0x10 : 0) | (raised & X_ZERO ? 8 : 0) |
++		(raised & X_OVER ? 4 : 0) | (raised & X_UNDER ? 2 : 0) | (raised & X_INEXACT ? 1 : 0);
++	__asm__ volatile("fsflags %0" : : "r"(flags));
++}
++#else
++static inline u16 host_raised(void) { return 0; }
++static inline void host_put(u16 raised) { (void) raised; }
++#endif
++
++/* before a guest runs: what its host has computed is nothing of the guest's */
++void fpu_begin(FPU *fpu)
++{
++	(void) fpu;
++	if (unlikely(host_raised()))
++		host_put(0);
++}
++
++void fpu_settle(FPU *fpu)
++{
++	u16 raised = host_raised();
++	if (fpu->before) {
++		/* it was left in the middle of one, which is as if it had not begun */
++		host_put(fpu->before & X_ALL);
++		raised = fpu->before & X_ALL;
++		fpu->before = 0;
++	}
++	if (raised) {
++		fpu->sw |= raised;
++		host_put(0);
++	}
++}
++
++static void fpclear(FPU *fpu)
++{
++	fpu->sw &= ~(X_ALL | X_STACK);
++	host_put(0);
++}
++
+ static u16 getsw(FPU *fpu)
+ {
+-	return (fpu->sw & 0xc7ff) | (fpu->top << 11);
++	u16 sw = (fpu->sw & (X_ALL | X_STACK | C0 | C1 | C2 | C3)) | (fpu->top << 11);
++	if (sw & ~fpu->cw & X_ALL)
++		sw |= X_SUMMARY;
++	return sw;
++}
++
++/* the same for a guest that asks in the middle of a run */
++static u16 fpstatus(FPU *fpu)
++{
++	fpu->sw |= host_raised();
++	return getsw(fpu);
+ }
+ 
+ static void setsw(FPU *fpu, u16 sw)
+ {
++	host_put(0);
+ 	fpu->sw = sw;
+ 	fpu->top = (sw >> 11) & 7;
+ }
+@@ -190,17 +327,82 @@ void fpu_delete(FPU *fpu)
+ 	free(fpu);
+ }
+ 
+-static double fpget(FPU *fpu, int i)
++static never_inline void fpfromraw(FPU *fpu, unsigned int idx)
++{
++	fpu->st[idx] = fromf80(fpu->rawst[idx]);
++	fpu->rawtagr |= 1 << idx;
++}
++
++static always_inline double fpget(FPU *fpu, int i)
+ {
+ 	unsigned int idx = (fpu->top + i) & 7;
+-	unsigned int mask = 1 << idx;
+-	if (!(fpu->rawtagr & mask) && !(fpu->rawtagw & mask)) {
+-		fpu->st[idx] = fromf80(fpu->rawst[idx]);
+-		fpu->rawtagr |= mask;
+-	}
++	if (unlikely(!((fpu->rawtagr | fpu->rawtagw) >> idx & 1)))
++		fpfromraw(fpu, idx);
+ 	return fpu->st[idx];
+ }
+ 
++static bool fphas(FPU *fpu, int i)
++{
++	return fpu->used >> ((fpu->top + i) & 7) & 1;
++}
++
++static uint64_t fpbits(double val)
++{
++	union union64 u = { .f = val };
++	return u.i;
++}
++
++static double fpnumber(uint64_t bits)
++{
++	union union64 u = { .i = bits };
++	return u.f;
++}
++
++/* the one that a processor gives where there is no number, and what makes one quiet */
++#define INDEFINITE fpnumber(0xfff8000000000000ull)
++#define QUIET 0x0008000000000000ull
++#define INFINITE fpnumber(0x7ff0000000000000ull)
++
++/* what there is instead of a number: where a register is empty or, to be filled, full */
++static never_inline double fpnone(FPU *fpu, bool is_full)
++{
++	fpu->sw = (fpu->sw & ~C1) | X_INVALID | X_STACK | (is_full ? C1 : 0);
++	return INDEFINITE;
++}
++
++/* what a calculation gives that has no number for its result: the operand that is
++   none, of two the quiet one, the one with more in it, or the positive one */
++static double fpnan(double a, double b)
++{
++	uint64_t one = fpbits(a), other = fpbits(b), fraction = 0x000fffffffffffffull;
++	if (!isnan(a) && !isnan(b))
++		return INDEFINITE;
++	if (!isnan(b))
++		return fpnumber(one | QUIET);
++	if (isnan(a) && ((one ^ other) & QUIET ? one & QUIET :
++			 (one & fraction) != (other & fraction) ? (one & fraction) > (other & fraction) :
++			 !(one >> 63)))
++		return fpnumber(one | QUIET);
++	return fpnumber(other | QUIET);
++}
++
++static always_inline double fptake(FPU *fpu, int i)
++{
++	return likely(fphas(fpu, i)) ? fpget(fpu, i) : fpnone(fpu, false);
++}
++
++/* the two on top, for what takes both: where one is empty, neither is a number */
++static bool fptake2(FPU *fpu, double *a, double *b)
++{
++	if (likely(fphas(fpu, 0) && fphas(fpu, 1))) {
++		*a = fpget(fpu, 0);
++		*b = fpget(fpu, 1);
++		return true;
++	}
++	*a = *b = fpnone(fpu, false);
++	return false;
++}
++
+ static void fpset(FPU *fpu, int i, double val)
+ {
+ 	unsigned int idx = (fpu->top + i) & 7;
+@@ -213,14 +415,30 @@ static void fpset(FPU *fpu, int i, double val)
+ static void fppush(FPU *fpu, double val)
+ {
+ 	fpu->top = (fpu->top - 1) & 7;
++	if (unlikely(fphas(fpu, 0)))
++		val = fpnone(fpu, true);
+ 	fpset(fpu, 0, val);
+ }
+ 
++/* Two results, of which the second goes above the first. Where there is no room for
++   that one neither is a number. */
++static void fpset2(FPU *fpu, double first, double second)
++{
++	if (unlikely(fphas(fpu, -1)))
++		first = INDEFINITE;
++	fpset(fpu, 0, first);
++	fppush(fpu, second);
++}
++
+ /* FILD m64 keeps the integer's exact 80 bits in rawst (as FRSTOR does), and FISTP m64 stores the integer from
+  * there while no instruction has written the register since: through a double (53 bits) 64-bit integers lost
+  * their low bits, and memory moved 8 bytes at a time with FILD/FISTP came out changed. */
+ static void fppushi64(FPU *fpu, int64_t v)
+ {
++	if (unlikely(fphas(fpu, -1))) {
++		fppush(fpu, 0);
++		return;
++	}
+ 	F80 r = { 0, 0, 0 };
+ 	if (v != 0) {
+ 		uint64_t m = v < 0 ? -(uint64_t) v : (uint64_t) v;
+@@ -270,10 +488,21 @@ static int swapbits(int v, int i, int j)
+ 
+ static void fpxch(FPU *fpu, int i, int j)
+ {
++	if (unlikely(!fphas(fpu, i)))
++		fpset(fpu, i, fpnone(fpu, false));
++	if (unlikely(!fphas(fpu, j)))
++		fpset(fpu, j, fpnone(fpu, false));
+ 	unsigned int ii = (fpu->top + i) & 7;
+ 	unsigned int jj = (fpu->top + j) & 7;
+ 	F80 f80;
+ 	double f64;
++	if (likely((fpu->rawtagw >> ii) & (fpu->rawtagw >> jj) & 1)) {
++		/* both were computed, so the doubles are all that there is */
++		f64 = fpu->st[ii];
++		fpu->st[ii] = fpu->st[jj];
++		fpu->st[jj] = f64;
++		return;
++	}
+ 	f80 = fpu->rawst[ii];
+ 	f64 = fpu->st[ii];
+ 	fpu->rawst[ii] = fpu->rawst[jj];
+@@ -337,8 +566,7 @@ static void settw(FPU *fpu, u16 tw)
+ /* what FNINIT leaves, in the registers nothing */
+ static void fpinit(FPU *fpu)
+ {
+-	fpu->sw = 0;
+-	fpu->top = 0;
++	setsw(fpu, 0);
+ 	fpu->cw = 0x37f;
+ 	fpu->used = 0;
+ }
+@@ -432,6 +660,22 @@ static bool fploadf64(void *cpu, int seg, uword addr, double *res)
+ 	return cpu_load64(cpu, seg, addr, res);
+ }
+ 
++/* one that goes into a register as it is: what is wrong with it is said now, as
++   for one that is computed with */
++static double fpentering(FPU *fpu, double val)
++{
++	uint64_t bits = fpbits(val);
++	int exp = (bits >> 52) & 0x7ff;
++	if (likely(exp && exp != 0x7ff))
++		return val;
++	if (exp ? isnan(val) && !(bits & QUIET) : bits << 1 != 0) {
++		fpu->sw |= exp ? X_INVALID : X_DENORMAL;
++		if (exp)
++			val = fpnumber(bits | QUIET);
++	}
++	return val;
++}
++
+ static bool fploadf80(void *cpu, int seg, uword addr, double *res)
+ {
+ 	F80 f80;
+@@ -505,10 +749,7 @@ static bool fploadbcd(void *cpu, int seg, uword addr, double *res)
+ static bool fpstoref32(void *cpu, int seg, uword addr, double val)
+ {
+ 	union union32 u = { .f = val };
+-	u32 v = u.i;
+-	if (!cpu_store32(cpu, seg, addr, v))
+-		return false;
+-	return true;
++	return cpu_store32(cpu, seg, addr, u.i);
+ }
+ 
+ static bool fpstoref64(void *cpu, int seg, uword addr, double val)
+@@ -528,8 +769,38 @@ static bool fpstoref80(void *cpu, int seg, uword addr, double val)
+ 	return true;
+ }
+ 
++/* to a whole number, the way that the control word says */
+ static double fpround(double x, int rc)
+ {
++	int exp = (fpbits(x) >> 52) & 0x7ff;
++	if (exp == 0x7ff || exp >= 1023 + 52)
++		return x;
++	if (exp < 1023 - 1) {
++		/* below a half */
++		bool is_away = signbit(x) ? rc == 1 : rc == 2 && fpbits(x);
++		return copysign(is_away && fpbits(x) << 1 ? 1.0 : 0.0, x);
++	}
++	if (exp < 1023 + 31) {
++		/* most of them, with no call */
++		s32 near = (s32) x;
++		double r = near;
++		double rest = x - r;
++		switch (rc) {
++		case 0:
++			if (rest > 0.5 || rest < -0.5 || ((rest == 0.5 || rest == -0.5) && (near & 1)))
++				r += rest < 0 ? -1.0 : 1.0;
++			break;
++		case 1:
++			if (rest < 0)
++				r -= 1.0;
++			break;
++		case 2:
++			if (rest > 0)
++				r += 1.0;
++			break;
++		}
++		return copysign(r, x);
++	}
+ 	switch (rc) {
+ 	case 0:
+ 		// XXX: we assume `fegetround() == 1` here.
+@@ -545,20 +816,58 @@ static double fpround(double x, int rc)
+ 	return x;
+ }
+ 
++/* What is wrong with a number that is stored is said once it is, for the store can be
++   refused: these two are around it. */
++static void fpbefore(FPU *fpu)
++{
++	if (fpu->before)
++		host_put(fpu->before & X_ALL);
++	else
++		fpu->before = 0x100 | host_raised();
++}
++
++static void fpstored(FPU *fpu, u16 wrong)
++{
++	fpu->before = 0;
++	if (wrong & X_STACK)
++		fpu->sw &= ~C1;
++	fpu->sw |= wrong;
++}
++
++/* the top for a store */
++static double fpgiven(FPU *fpu, u16 *wrong)
++{
++	*wrong = fphas(fpu, 0) ? 0 : X_INVALID | X_STACK;
++	return *wrong ? INDEFINITE : fpget(fpu, 0);
++}
++
++/* the top as a whole number for an integer with so many values above 0, INDEFINITE
++   where it does not fit */
++static double fpwhole(FPU *fpu, bool is_cut, double end, u16 *wrong)
++{
++	double a = fpgiven(fpu, wrong);
++	fpbefore(fpu);
++	double r = fpround(a, is_cut ? 3 : (fpu->cw >> 10) & 3);
++	if (isnan(r) || !(r < end && r >= -end)) {
++		/* and it is not inexact, whatever the host says of its rounding */
++		host_put(fpu->before & X_ALL);
++		*wrong |= X_INVALID;
++		return INDEFINITE;
++	}
++	if (fpbits(r) != fpbits(a))
++		*wrong |= X_INEXACT;
++	return r;
++}
++
++/* INDEFINITE is stored as the one below all others, which an integer has for it */
+ static bool fpstorei16(void *cpu, int seg, uword addr, double val)
+ {
+-	s16 v = val < 32768.0 && val >= -32768.0 ? (s16) val : 0x8000;
+-	if (!cpu_store16(cpu, seg, addr, v))
+-		return false;
+-	return true;
++	return cpu_store16(cpu, seg, addr, isnan(val) ? 0x8000 : (s16) (s32) val);
+ }
+ 
+ static bool fpstorei32(void *cpu, int seg, uword addr, double val)
+ {
+-	s32 v = val < 2147483648.0 && val >= -2147483648.0 ? (s32) val : 0x80000000;
+-	if (!cpu_store32(cpu, seg, addr, v))
+-		return false;
+-	return true;
++	return cpu_store32(cpu, seg, addr, isnan(val) ? 0x80000000 : (s32) val);
+ }
+ 
+ /* its bits, as those of a double that nobody computes with */
+@@ -570,87 +879,203 @@ static bool fpstorebits(void *cpu, int seg, uword addr, uint64_t bits)
+ 
+ static bool fpstorei64(void *cpu, int seg, uword addr, double val)
+ {
+-	int64_t v = val < 9223372036854775808.0 && val >= -9223372036854775808.0 ?
+-		(int64_t) val : 0x8000000000000000ll;
+-	return fpstorebits(cpu, seg, addr, v);
++	return fpstorebits(cpu, seg, addr, isnan(val) ? 0x8000000000000000ull : (uint64_t) (int64_t) val);
+ }
+ 
+ static bool fpstorebcd(void *cpu, int seg, uword addr, double val)
+ {
+-	int64_t v = val < 9223372036854775808.0 && val >= -9223372036854775808.0 ?
+-		(int64_t) val : 0x8000000000000000ll;
+-	int sign = 0;
+-	if (v < 0) {
+-		sign = 1;
++	static const u8 none[10] = {0, 0, 0, 0, 0, 0, 0, 0xc0, 0xff, 0xff};
++	int64_t v = isnan(val) ? 0 : (int64_t) val;
++	bool minus = signbit(val);
++	if (v < 0)
+ 		v = -v;
+-	}
+-
+-	for (int i = 0; i < 9; i++) {
++	for (int i = 0; i < 10; i++) {
+ 		int res = (v % 10) | ((v / 10) % 10) << 4;
+ 		v /= 100;
+-		if (!cpu_store8(cpu, seg, addr + i, res))
++		if (i == 9 && minus)
++			res |= 0x80;
++		if (!cpu_store8(cpu, seg, addr + i, isnan(val) ? none[i] : res))
+ 			return false;
+ 	}
++	return true;
++}
++
++/* where one of them is no number they are unordered, which FUCOM takes quietly */
++static void fpcompare(FPU *fpu, double a, double b, bool is_quiet)
++{
++	fpu->sw &= ~(C0 | C2 | C3);
++	if (isunordered(a, b))
++		fpu->sw |= C0 | C2 | C3 | (is_quiet ? 0 : X_INVALID);
++	else if (a == b)
++		fpu->sw |= C3;
++	else if (a < b)
++		fpu->sw |= C0;
++}
++
++/* The top and b into the register d; has_b where b is one that is not empty, or
++   from memory. What goes wrong the host collects. */
++static void fparith(FPU *fpu, int group, unsigned int d, double b, bool has_b)
++{
++	bool has_both = has_b && likely(fphas(fpu, 0));
++	double a = has_both ? fpget(fpu, 0) : fpnone(fpu, false);
++	double c = a;
++	if (group == 2 || group == 3) { // FCOM, FCOMP
++		fpcompare(fpu, a, has_both ? b : a, false);
++		if (group == 3)
++			fppop(fpu);
++		return;
++	}
++	if (likely(has_both)) {
++		switch (group) {
++		case 0: // FADD
++			c = a + b;
++			break;
++		case 1: // FMUL
++			c = a * b;
++			break;
++		case 4: // FSUB
++			c = a - b;
++			break;
++		case 5: // FSUBR
++			c = b - a;
++			break;
++		case 6: // FDIV
++			c = a / b;
++			break;
++		case 7: // FDIVR
++			c = b / a;
++			break;
++		}
++		if (unlikely(isnan(c)))
++			c = fpnan(a, b);
++	}
++	fpset(fpu, d, c);
++}
++
++/* The host's functions compute in more than one step, and what went wrong on the
++   way says nothing of the result. That is said behind it. */
++#define FUNCTION(does) ({ \
++	u16 raised = host_raised(); \
++	double value = (does); \
++	host_put(raised); \
++	value; })
+ 
+-	int res = (v % 10) | ((v / 10) % 10) << 4;
+-	if (sign)
+-		res |= 0x80;
+-	if (!cpu_store8(cpu, seg, addr + 9, res))
++static double fpresult(FPU *fpu, double result, double a, double b, bool is_exact)
++{
++	if (isnan(result)) {
++		if (!isnan(a) && !isnan(b))
++			fpu->sw |= X_INVALID;
++		return fpnan(a, b);
++	}
++	if (!is_exact && isfinite(result))
++		fpu->sw |= X_INEXACT;
++	return result;
++}
++
++/* FSIN and its kin do nothing with an angle of 2 to the 63rd or more, and say so;
++   an infinite one is invalid */
++static bool fpangle(FPU *fpu, double a)
++{
++	int exp = (fpbits(a) >> 52) & 0x7ff;
++	fpu->sw &= ~C2;
++	if (exp >= 1023 + 63 && exp != 0x7ff) {
++		fpu->sw |= C2;
+ 		return false;
++	}
+ 	return true;
+ }
+ 
+-enum {
+-	C0 = 0x100,
+-	C1 = 0x200,
+-	C2 = 0x400,
+-	C3 = 0x4000,
+-};
++/* a number's fraction with its first bit at bit 52, and its exponent: the number is
++   the fraction by 2 to that */
++static uint64_t fpparts(double val, int *exponent)
++{
++	uint64_t bits = fpbits(val), fraction = bits & 0x000fffffffffffffull;
++	int exp = (bits >> 52) & 0x7ff;
++	if (exp)
++		fraction |= 0x0010000000000000ull;
++	else
++		exp = 1;
++	while (!(fraction >> 52)) {
++		fraction <<= 1;
++		exp--;
++	}
++	*exponent = exp - 1023 - 52;
++	return fraction;
++}
+ 
+-static void fparith(FPU *fpu, int group, unsigned int d, double a, double b)
++/* by a power of 2, as often as it takes: exact, as long as a double can hold it */
++static double fpscale(double val, int exponent)
+ {
+-	double c;
+-	switch (group) {
+-	case 0: // FADD
+-		c = a + b;
+-		break;
+-	case 1: // FMUL
+-		c = a * b;
+-		break;
+-	case 2: // FCOM
+-	case 3: // FCOMP
+-		if (isunordered(a, b)) {
+-			fpu->sw |= C0 | C2 | C3;
+-		} else if (a == b) {
+-			fpu->sw |= C3;
+-			fpu->sw &= ~(C0 | C2);
+-		} else if (a < b) {
+-			fpu->sw |= C0;
+-			fpu->sw &= ~(C2 | C3);
+-		} else {
+-			fpu->sw &= ~(C0 | C2 | C3);
++	while (exponent > 1023) {
++		val *= 0x1p1023;
++		exponent -= 1023;
++	}
++	while (exponent < -1022) {
++		val *= 0x1p-1022;
++		exponent += 1022;
++	}
++	return val * fpnumber((uint64_t) (exponent + 1023) << 52);
++}
++
++/* FPREM and FPREM1: what is left of the top when the one below it is taken away as
++   often as that goes, or once more where that is nearer. A bit of the quotient at a
++   time, as in a division on paper, so that all of it is exact; past 63 of them it
++   stops on the way, and C2 says that there is more to do. */
++static void fpremainder(FPU *fpu, bool is_nearest)
++{
++	double a, b;
++	int exp_a, exp_b;
++	uint64_t rest, part, quotient = 0;
++	bool has_both = fptake2(fpu, &a, &b);
++	fpu->sw &= ~C2;
++	if (isnan(a) || isnan(b) || !isfinite(a) || !(fpbits(b) << 1)) {
++		if (has_both && !isnan(a) && !isnan(b))
++			fpu->sw |= X_INVALID;
++		fpset(fpu, 0, fpnan(a, b));
++		return;
++	}
++	fpu->sw &= ~(C0 | C1 | C3);
++	if (!isfinite(b) || !(fpbits(a) << 1)) {
++		fpset(fpu, 0, a);
++		return;
++	}
++	rest = fpparts(a, &exp_a);
++	part = fpparts(b, &exp_b);
++	int places = exp_a - exp_b, stop = 0;
++	if (places < (is_nearest ? -1 : 0)) {
++		fpset(fpu, 0, a);
++		return;
++	}
++	if (places < 0) {
++		/* less than one of it, and maybe more than a half */
++		part <<= 1;
++		exp_b--;
++		places = 0;
++	} else if (places > 63) {
++		stop = places - 32 - places % 32;
++		fpu->sw |= C2;
++	}
++	for (int place = places; ; place--) {
++		quotient <<= 1;
++		if (rest >= part) {
++			rest -= part;
++			quotient |= 1;
+ 		}
+-		break;
+-	case 4: // FSUB
+-		c = a - b;
+-		break;
+-	case 5: // FSUBR
+-		c = b - a;
+-		break;
+-	case 6: // FDIV
+-		c = a / b;
+-		break;
+-	case 7: // FDIVR
+-		c = b / a;
+-		break;
+-	default:
+-		assert(false);
++		if (place == stop)
++			break;
++		rest <<= 1;
+ 	}
+-	if (group == 3) {
+-		fppop(fpu);
+-	} else if (group != 2) {
+-		fpset(fpu, d, c);
++	bool turns = false;
++	if (!stop) {
++		if (is_nearest && (2 * rest > part || (2 * rest == part && (quotient & 1)))) {
++			rest = part - rest;
++			quotient++;
++			turns = true;
++		}
++		fpu->sw |= (quotient & 4 ? C0 : 0) | (quotient & 2 ? C3 : 0) | (quotient & 1 ? C1 : 0);
+ 	}
++	double left = FUNCTION(fpscale((double) rest, exp_b + stop));
++	fpset(fpu, 0, signbit(a) != turns ? -left : left);
+ }
+ 
+ #ifdef PD_X87_ENABLED
+@@ -673,14 +1098,14 @@ void fpu_move_real64(FPU *fpu, int group, void *p)
+ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uword addr)
+ {
+ 	double a;
++	u16 wrong;
+ 	switch (op) {
+ 	case 0: {
+-		a = fpget(fpu, 0);
+ 		double b;
+ 		if (!fploadf32(cpu, seg, addr, &b)) {
+ 			return false;
+ 		}
+-		fparith(fpu, group, 0, a, b);
++		fparith(fpu, group, 0, b, true);
+ 		break;
+ 	}
+ 	case 1: {
+@@ -695,21 +1120,17 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		case 1:
+ 			cpu_setexc(cpu, 6, 0);
+ 			return false;
+-		case 2: { // FST float32
+-			a = fpget(fpu, 0);
++		case 2: // FST float32
++		case 3: // FSTP float32
++			a = fpgiven(fpu, &wrong);
++			fpbefore(fpu);
+ 			if (!fpstoref32(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
++			if (group == 3)
++				fppop(fpu);
+ 			break;
+-		}
+-		case 3: { // FSTP float32
+-			a = fpget(fpu, 0);
+-			if (!fpstoref32(cpu, seg, addr, a)) {
+-				return false;
+-			}
+-			fppop(fpu);
+-			break;
+-		}
+ 		case 4: { // FLDENV
+ 			u32 env[ENV_LEN];
+ 			if (!fploadstate(cpu, opsz16, seg, addr, env, ENV_LEN))
+@@ -726,6 +1147,7 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		}
+ 		case 6: { // FNSTENV
+ 			u32 env[ENV_LEN];
++			fpu->sw |= host_raised();
+ 			fpgetenv(fpu, env);
+ 			if (!fpstorestate(cpu, opsz16, seg, addr, env, ENV_LEN))
+ 				return false;
+@@ -740,12 +1162,11 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		break;
+ 	}
+ 	case 2: {
+-		a = fpget(fpu, 0);
+ 		double b;
+ 		bool r = fploadi32(cpu, seg, addr, &b);
+ 		if (!r)
+ 			return false;
+-		fparith(fpu, group, 0, a, b);
++		fparith(fpu, group, 0, b, true);
+ 		break;
+ 	}
+ 	case 3:
+@@ -761,14 +1182,11 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		case 2: // FIST int32
+ 		case 3: // FISTP int32
+ 		{
+-			a = fpget(fpu, 0);
+-			if (group != 1) {
+-				int rc = (fpu->cw >> 10) & 3;
+-				a = fpround(a, rc);
+-			}
++			a = fpwhole(fpu, group == 1, 2147483648.0, &wrong);
+ 			if (!fpstorei32(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			if (group != 2)
+ 				fppop(fpu);
+ 			break;
+@@ -787,22 +1205,22 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			cpu_setexc(cpu, 6, 0);
+ 			return false;
+ 		case 7: { // FSTP float80
+-			a = fpget(fpu, 0);
++			a = fpgiven(fpu, &wrong);
+ 			if (!fpstoref80(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			fppop(fpu);
+ 			break;
+ 		}
+ 		}
+ 		break;
+ 	case 4: {
+-		a = fpget(fpu, 0);
+ 		double b;
+ 		bool r = fploadf64(cpu, seg, addr, &b);
+ 		if (!r)
+ 			return false;
+-		fparith(fpu, group, 0, a, b);
++		fparith(fpu, group, 0, b, true);
+ 		break;
+ 	}
+ 	case 5:
+@@ -811,32 +1229,28 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			if (!fploadf64(cpu, seg, addr, &a)) {
+ 				return false;
+ 			}
+-			fppush(fpu, a);
++			fppush(fpu, fpentering(fpu, a));
+ 			break;
+ 		}
+ 		case 1: { // FISTTP int64
+-			a = fpget(fpu, 0);
++			a = fpwhole(fpu, true, 9223372036854775808.0, &wrong);
+ 			if (!fpstorei64(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			fppop(fpu);
+ 			break;
+ 		}
+-		case 2: { // FST float64
+-			a = fpget(fpu, 0);
+-			if (!fpstoref64(cpu, seg, addr, a)) {
+-				return false;
+-			}
+-			break;
+-		}
+-		case 3: { // FSTP float64
+-			a = fpget(fpu, 0);
++		case 2: // FST float64
++		case 3: // FSTP float64
++			a = fpgiven(fpu, &wrong);
+ 			if (!fpstoref64(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
+-			fppop(fpu);
++			fpstored(fpu, wrong);
++			if (group == 3)
++				fppop(fpu);
+ 			break;
+-		}
+ 		case 4: { // FRSTOR
+ 			u32 state[STATE_LEN];
+ 			if (!fploadstate(cpu, opsz16, seg, addr, state, STATE_LEN))
+@@ -849,6 +1263,7 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			return false;
+ 		case 6: { // FNSAVE
+ 			u32 state[STATE_LEN];
++			fpu->sw |= host_raised();
+ 			fpu_get_state(fpu, state);
+ 			if (!fpstorestate(cpu, opsz16, seg, addr, state, STATE_LEN))
+ 				return false;
+@@ -856,18 +1271,17 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			break;
+ 		}
+ 		case 7: // FNSTSW
+-			if (!cpu_store16(cpu, seg, addr, getsw(fpu)))
++			if (!cpu_store16(cpu, seg, addr, fpstatus(fpu)))
+ 				return false;
+ 			break;
+ 		}
+ 		break;
+ 	case 6: {
+-		a = fpget(fpu, 0);
+ 		double b;
+ 		bool r = fploadi16(cpu, seg, addr, &b);
+ 		if (!r)
+ 			return false;
+-		fparith(fpu, group, 0, a, b);
++		fparith(fpu, group, 0, b, true);
+ 		break;
+ 	}
+ 	case 7:
+@@ -883,14 +1297,11 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		case 2: // FIST int16
+ 		case 3: // FISTP int16
+ 		{
+-			a = fpget(fpu, 0);
+-			if (group != 1) {
+-				int rc = (fpu->cw >> 10) & 3;
+-				a = fpround(a, rc);
+-			}
++			a = fpwhole(fpu, group == 1, 32768.0, &wrong);
+ 			if (!fpstorei16(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			if (group != 2)
+ 				fppop(fpu);
+ 			break;
+@@ -910,29 +1321,32 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			break;
+ 		}
+ 		case 6: { // FBSTP
+-			int rc = (fpu->cw >> 10) & 3;
+-			a = fpget(fpu, 0);
+-			a = fpround(a, rc);
++			/* eighteen digits and a sign */
++			a = fpwhole(fpu, false, 1e18, &wrong);
++			if (a == -1e18) {
++				a = INDEFINITE;
++				wrong = X_INVALID;
++			}
+ 			if (!fpstorebcd(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			fppop(fpu);
+ 			break;
+ 		}
+ 		case 7: { // FISTP int64
+ 			int64_t v;
+-			if (fpgeti64(fpu, &v)) {
++			if (fphas(fpu, 0) && fpgeti64(fpu, &v)) {
+ 				if (!fpstorebits(cpu, seg, addr, v))
+ 					return false;
+ 				fppop(fpu);
+ 				break;
+ 			}
+-			int rc = (fpu->cw >> 10) & 3;
+-			a = fpget(fpu, 0);
+-			a = fpround(a, rc);
++			a = fpwhole(fpu, false, 9223372036854775808.0, &wrong);
+ 			if (!fpstorei64(cpu, seg, addr, a)) {
+ 				return false;
+ 			}
++			fpstored(fpu, wrong);
+ 			fppop(fpu);
+ 			break;
+ 		}
+@@ -969,11 +1383,13 @@ static bool cmov_cond(FPU *fpu, void *cpu, int i)
+ 	}
+ }
+ 
+-static void ucomi(FPU *fpu, void *cpu, int i)
++static void ucomi(FPU *fpu, void *cpu, int i, bool is_quiet)
+ {
+-	double a = fpget(fpu, 0);
+-	double b = fpget(fpu, i);
++	double a = fptake(fpu, 0);
++	double b = fptake(fpu, i);
+ 	if (isunordered(a, b)) {
++		if (!is_quiet)
++			fpu->sw |= X_INVALID;
+ 		cpu_setflags(cpu, ZF | PF | CF, 0);
+ 	} else if (a == b) {
+ 		cpu_setflags(cpu, ZF, PF | CF);
+@@ -984,20 +1400,20 @@ static void ucomi(FPU *fpu, void *cpu, int i)
+ 	}
+ }
+ 
+-bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
++/* code is what the instruction's two bytes say: three times three bits */
++bool FPU_CALL fpu_exec1(FPU *fpu, void *cpu, unsigned int code)
+ {
++	int op = code >> 6, group = (code >> 3) & 7;
++	unsigned int i = code & 7;
+ 	switch (op) {
+-	case 0: {
+-		double a = fpget(fpu, 0);
+-		double b = fpget(fpu, i);
+-		fparith(fpu, group, 0, a, b);
++	case 0:
++		fparith(fpu, group, 0, fpget(fpu, i), fphas(fpu, i));
+ 		break;
+-	}
+ 	case 1: {
+ 		double temp, temp2;
+ 		switch (group) {
+ 		case 0: // FLD
+-			temp = fpget(fpu, i);
++			temp = fptake(fpu, i);
+ 			fppush(fpu, temp);
+ 			break;
+ 		case 1: // FXCH
+@@ -1006,19 +1422,18 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 		case 2: // FNOP
+ 			break;
+ 		case 3: // FSTP
+-			temp = fpget(fpu, 0);
++			temp = fptake(fpu, 0);
+ 			fpset(fpu, i, temp);
+ 			fppop(fpu);
+ 			break;
+ 		case 4:
+-			temp = fpget(fpu, 0);
+ 			switch (i) {
+ 			case 0: // FCHS
+-				fpset(fpu, 0, copysign(temp,
+-						       signbit(temp) ? 1.0 : -1.0));
+-				break;
+ 			case 1: // FABS
+-				fpset(fpu, 0, fabs(temp));
++				temp = fptake(fpu, 0);
++				if (likely(fphas(fpu, 0)))
++					temp = i ? fabs(temp) : fpnumber(fpbits(temp) ^ (uint64_t) 1 << 63);
++				fpset(fpu, 0, temp);
+ 				break;
+ 			case 2:
+ 			case 3:
+@@ -1027,29 +1442,23 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 				cpu_setexc(cpu, 6, 0);
+ 				return false;
+ 			case 4: // FTST
+-				fparith(fpu, 2, 0, temp, 0.0);
++				fpcompare(fpu, fptake(fpu, 0), 0.0, false);
+ 				break;
+-			case 5: // FXAM
+-				if (signbit(temp)) {
++			case 5: { // FXAM, to which an empty one is one more kind
++				uint64_t bits = fpbits(fpget(fpu, 0));
++				int exp = (bits >> 52) & 0x7ff;
++				fpu->sw &= ~(C0 | C1 | C2 | C3);
++				if (bits >> 63)
+ 					fpu->sw |= C1;
+-				} else {
+-					fpu->sw &= ~C1;
+-				}
+-				if(temp == 0.0) {
+-					fpu->sw |= C3;
+-					fpu->sw &= ~(C0 | C2);
+-				} else if (isnan(temp)) {
+-					fpu->sw |= C0;
+-					fpu->sw &= ~(C2 | C3);
+-				} else if (isfinite(temp)) {
+-					fpu->sw |= C2;
+-					fpu->sw &= ~(C0 | C3);
+-				} else {
+-					fpu->sw |= (C0 | C2);
+-					fpu->sw &= ~C3;
+-				}
++				if (!fphas(fpu, 0))
++					fpu->sw |= C3 | C0;
++				else if (exp == 0x7ff)
++					fpu->sw |= bits << 12 ? C0 : C2 | C0;
++				else
++					fpu->sw |= bits << 1 ? C2 : C3;
+ 				break;
+ 			}
++			}
+ 			break;
+ 		case 5:
+ 			switch (i) {
+@@ -1080,45 +1489,52 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			}
+ 			break;
+ 		case 6:
+-			temp = fpget(fpu, 0);
+ 			switch (i) {
+ 			case 0: // F2XM1
+-				fpset(fpu, 0, pow(2.0, temp) - 1);
++				temp = fptake(fpu, 0);
++				fpset(fpu, 0, fpresult(fpu, FUNCTION(pow(2.0, temp) - 1), temp, 0, temp == 0));
+ 				break;
+ 			case 1: // FYL2X
+-				temp2 = fpget(fpu, 1);
+-				fpset(fpu, 1, temp2 * log2(temp));
++				fptake2(fpu, &temp, &temp2);
++				if (temp == 0 && isfinite(temp2) && temp2 != 0)
++					fpu->sw |= X_ZERO;
++				fpset(fpu, 1, fpresult(fpu, FUNCTION(temp2 * log2(temp)), temp, temp2,
++						       temp == 1 || temp2 == 0));
+ 				fppop(fpu);
+ 				break;
+ 			case 2: // FPTAN
+-				fpset(fpu, 0, tan(temp));
+-				fppush(fpu, 1.0);
+-				fpu->sw &= ~C2;
++				temp = fptake(fpu, 0);
++				if (!fpangle(fpu, temp))
++					break;
++				temp2 = fpresult(fpu, FUNCTION(tan(temp)), temp, 0, temp == 0);
++				fpset2(fpu, temp2, isnan(temp2) ? temp2 : 1.0);
+ 				break;
+ 			case 3: // FPATAN
+-				temp2 = fpget(fpu, 1);
+-				fpset(fpu, 1, atan2(temp2, temp));
++				fptake2(fpu, &temp, &temp2);
++				fpset(fpu, 1, fpresult(fpu, FUNCTION(atan2(temp2, temp)), temp, temp2,
++						       temp2 == 0 && !signbit(temp)));
+ 				fppop(fpu);
+ 				break;
+ 			case 4: { // FXTRACT
+-				int exp;
+-				double mant = frexp(temp, &exp);
+-				mant *= 2;
+-				exp--;
+-				fpset(fpu, 0, exp);
+-				fppush(fpu, mant);
++				temp = fptake(fpu, 0);
++				if (!isfinite(temp)) {
++					temp2 = isnan(temp) ? fpnan(temp, temp) : temp;
++					fpset2(fpu, isnan(temp2) ? temp2 : INFINITE, temp2);
++				} else if (!(fpbits(temp) << 1)) {
++					fpu->sw |= fphas(fpu, -1) ? 0 : X_ZERO;
++					fpset2(fpu, -INFINITE, temp);
++				} else {
++					int exp;
++					uint64_t fraction = fpparts(temp, &exp);
++					fpset2(fpu, exp + 52, fpnumber((fpbits(temp) & (uint64_t) 1 << 63) |
++								       (uint64_t) 1023 << 52 |
++								       (fraction & 0x000fffffffffffffull)));
++				}
+ 				break;
+ 			}
+-			case 5: { // FPREM1
+-				temp2 = fpget(fpu, 1);
+-				int64_t q = nearbyint(temp / temp2); // TODO: overflow
+-				fpset(fpu, 0, temp - q * temp2);
+-				fpu->sw &= ~C2;
+-				if (q & 1) fpu->sw |= C1; else fpu->sw &= ~C1;
+-				if (q & 2) fpu->sw |= C3; else fpu->sw &= ~C3;
+-				if (q & 4) fpu->sw |= C0; else fpu->sw &= ~C0;
++			case 5: // FPREM1
++				fpremainder(fpu, true);
+ 				break;
+-			}
+ 			case 6: // FDECSTP
+ 				fpu->top = (fpu->top - 1) & 7;
+ 				break;
+@@ -1128,55 +1544,58 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			}
+ 			break;
+ 		case 7:
+-			temp = fpget(fpu, 0);
+-			switch (i) {
+-			case 0: { // FPREM
+-				temp2 = fpget(fpu, 1);
+-				int64_t q = temp / temp2; // TODO: overflow
+-				fpset(fpu, 0, temp - q * temp2);
+-				fpu->sw &= ~C2;
+-				if (q & 1) fpu->sw |= C1; else fpu->sw &= ~C1;
+-				if (q & 2) fpu->sw |= C3; else fpu->sw &= ~C3;
+-				if (q & 4) fpu->sw |= C0; else fpu->sw &= ~C0;
++			if (i == 0) { // FPREM
++				fpremainder(fpu, false);
+ 				break;
+ 			}
++			temp = fptake(fpu, 0);
++			switch (i) {
+ 			case 1: // FYL2XP1
+-				temp2 = fpget(fpu, 1);
+-				fpset(fpu, 1, temp2 * log2(1.0 + temp));
++				fptake2(fpu, &temp, &temp2);
++				fpset(fpu, 1, fpresult(fpu, FUNCTION(temp2 * log2(1.0 + temp)), temp, temp2,
++						       temp == 0 || temp2 == 0));
+ 				fppop(fpu);
+ 				break;
+ 			case 2: // FSQRT
+-				fpset(fpu, 0, sqrt(temp));
++				temp2 = sqrt(temp);
++				fpset(fpu, 0, isnan(temp2) ? fpnan(temp, temp) : temp2);
+ 				break;
+ 			case 3: { // FSINCOS
+ 				double s, c;
+-#ifdef _GNU_SOURCE
+-				sincos(temp, &s, &c);
+-#else
+-				s = sin(temp);
+-				c = cos(temp);
+-#endif
+-				fpset(fpu, 0, s);
+-				fppush(fpu, c);
+-				fpu->sw &= ~C2;
++				if (!fpangle(fpu, temp))
++					break;
++				s = fpresult(fpu, FUNCTION(sin(temp)), temp, 0, temp == 0);
++				c = fpresult(fpu, FUNCTION(cos(temp)), temp, 0, temp == 0);
++				fpset2(fpu, s, c);
+ 				break;
+ 			}
+-			case 4: { // FRNDINT
+-				int rc = (fpu->cw >> 10) & 3;
+-				fpset(fpu, 0, fpround(temp, rc));
++			case 4: // FRNDINT
++				temp2 = FUNCTION(fpround(temp, (fpu->cw >> 10) & 3));
++				if (fpbits(temp2) != fpbits(temp))
++					fpu->sw |= X_INEXACT;
++				fpset(fpu, 0, temp2);
+ 				break;
+-			}
+ 			case 5: // FSCALE
+-				fpset(fpu, 0,
+-				      temp * pow(2.0, trunc(fpget(fpu, 1))));
++				if (!fptake2(fpu, &temp, &temp2) || isnan(temp) || isnan(temp2)) {
++					fpset(fpu, 0, fpnan(temp, temp2));
++					break;
++				}
++				if (!isfinite(temp2)) {
++					/* by nothing, or by what has no end */
++					double by = temp2 < 0 ? 0.0 : temp2;
++					fpset(fpu, 0, fpresult(fpu, FUNCTION(temp * by), temp, temp2, true));
++					break;
++				}
++				temp2 = fpround(temp2, 3);
++				fpset(fpu, 0, fpscale(temp, temp2 > 4000 ? 4000 : temp2 < -4000 ? -4000 : (int) temp2));
+ 				break;
+ 			case 6: // FSIN
+-				fpset(fpu, 0, sin(temp));
+-				fpu->sw &= ~C2;
++				if (fpangle(fpu, temp))
++					fpset(fpu, 0, fpresult(fpu, FUNCTION(sin(temp)), temp, 0, temp == 0));
+ 				break;
+ 			case 7: // FCOS
+-				fpset(fpu, 0, cos(temp));
+-				fpu->sw &= ~C2;
++				if (fpangle(fpu, temp))
++					fpset(fpu, 0, fpresult(fpu, FUNCTION(cos(temp)), temp, 0, temp == 0));
+ 				break;
+ 			}
+ 			break;
+@@ -1187,19 +1606,8 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 		switch (group) {
+ 		case 5:
+ 			if (i == 1) { // FUCOMPP
+-				double a = fpget(fpu, 0);
+-				double b = fpget(fpu, 1);
+-				if (isunordered(a, b)) {
+-					fpu->sw |= C0 | C2 | C3;
+-				} else if (a == b) {
+-					fpu->sw |= C3;
+-					fpu->sw &= ~(C0 | C2);
+-				} else if (a < b) {
+-					fpu->sw |= C0;
+-					fpu->sw &= ~(C2 | C3);
+-				} else {
+-					fpu->sw &= ~(C0 | C2 | C3);
+-				}
++				double a = fptake(fpu, 0);
++				fpcompare(fpu, a, fptake(fpu, 1), true);
+ 				fppop(fpu);
+ 				fppop(fpu);
+ 				break;
+@@ -1208,7 +1616,7 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			return false;
+ 		case 0: case 1: case 2: case 3: // FCMOV
+ 			if (cmov_cond(fpu, cpu, group))
+-				fpset(fpu, 0, fpget(fpu, i));
++				fpset(fpu, 0, fptake(fpu, i));
+ 			break;
+ 		default:
+ 			cpu_setexc(cpu, 6, 0);
+@@ -1226,7 +1634,7 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 				/* nothing */
+ 				break;
+ 			case 2: // FNCLEX
+-				fpu->sw &= ~0x80ff;
++				fpclear(fpu);
+ 				break;
+ 			case 3: // FNINIT
+ 				fpinit(fpu);
+@@ -1239,23 +1647,20 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			break;
+ 		case 0: case 1: case 2: case 3: // FCMOV
+ 			if (!cmov_cond(fpu, cpu, group))
+-				fpset(fpu, 0, fpget(fpu, i));
++				fpset(fpu, 0, fptake(fpu, i));
+ 			break;
+ 		case 5: // FUCOMI
+-		case 6: // FCOMI TODO: raise IA
+-			ucomi(fpu, cpu, i);
++		case 6: // FCOMI
++			ucomi(fpu, cpu, i, group == 5);
+ 			break;
+ 		default:
+ 			cpu_setexc(cpu, 6, 0);
+ 			return false;
+ 		}
+ 		break;
+-	case 4: {
+-		double a = fpget(fpu, 0);
+-		double b = fpget(fpu, i);
+-		fparith(fpu, group, i, a, b);
++	case 4:
++		fparith(fpu, group, i, fpget(fpu, i), fphas(fpu, i));
+ 		break;
+-	}
+ 	case 5: {
+ 		double temp;
+ 		switch (group) {
+@@ -1266,30 +1671,19 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			fpxch(fpu, i, 0);
+ 			break;
+ 		case 2: // FST
+-			temp = fpget(fpu, 0);
++			temp = fptake(fpu, 0);
+ 			fpset(fpu, i, temp);
+ 			break;
+ 		case 3: // FSTP
+-			temp = fpget(fpu, 0);
++			temp = fptake(fpu, 0);
+ 			fpset(fpu, i, temp);
+ 			fppop(fpu);
+ 			break;
+ 		case 4: // FUCOM
+ 		case 5: // FUCOMP
+ 		{
+-			double a = fpget(fpu, 0);
+-			double b = fpget(fpu, i);
+-			if (isunordered(a, b)) {
+-				fpu->sw |= C0 | C2 | C3;
+-			} else if (a == b) {
+-				fpu->sw |= C3;
+-				fpu->sw &= ~(C0 | C2);
+-			} else if (a < b) {
+-				fpu->sw |= C0;
+-				fpu->sw &= ~(C2 | C3);
+-			} else {
+-				fpu->sw &= ~(C0 | C2 | C3);
+-			}
++			double a = fptake(fpu, 0);
++			fpcompare(fpu, a, fptake(fpu, i), true);
+ 			if (group == 5)
+ 				fppop(fpu);
+ 			break;
+@@ -1301,13 +1695,10 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 		}
+ 		break;
+ 	}
+-	case 6: {
+-		double a = fpget(fpu, 0);
+-		double b = fpget(fpu, i);
+-		fparith(fpu, group, i, a, b);
++	case 6:
++		fparith(fpu, group, i, fpget(fpu, i), fphas(fpu, i));
+ 		fppop(fpu);
+ 		break;
+-	}
+ 	case 7:
+ 		switch (group) {
+ 		case 0: // FFREEP
+@@ -1321,14 +1712,14 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 		case 2: // FSTP
+ 		case 3: { // FSTP
+ 			double temp;
+-			temp = fpget(fpu, 0);
++			temp = fptake(fpu, 0);
+ 			fpset(fpu, i, temp);
+ 			fppop(fpu);
+ 			break;
+ 		}
+ 		case 4:
+ 			if (i == 0) { // FNSTSW
+-				u16 sw = getsw(fpu);
++				u16 sw = fpstatus(fpu);
+ 				cpu_setax(cpu, sw);
+ 			} else {
+ 				cpu_setexc(cpu, 6, 0);
+@@ -1336,8 +1727,8 @@ bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i)
+ 			}
+ 			break;
+ 		case 5: // FUCOMIP
+-		case 6: // FCOMIP TODO: raise IA
+-			ucomi(fpu, cpu, i);
++		case 6: // FCOMIP
++			ucomi(fpu, cpu, i, group == 5);
+ 			fppop(fpu);
+ 			break;
+ 		case 7:
+--- a/fpu.h
++++ b/fpu.h
+@@ -8,9 +8,20 @@ typedef struct FPU FPU;
+ 
+ FPU *fpu_new();
+ void fpu_delete(FPU *fpu);
+-bool fpu_exec1(FPU *fpu, void *cpu, int op, int group, unsigned int i);
++/* what it takes goes in registers, where a host has few of them and a stack for the rest */
++#if defined(__i386__)
++#define FPU_CALL __attribute__((regparm(3)))
++#else
++#define FPU_CALL
++#endif
++bool FPU_CALL fpu_exec1(FPU *fpu, void *cpu, unsigned int code);
+ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uword addr);
+ 
++/* Around each run of a guest: what goes wrong in a calculation is collected by the
++   host's own unit, and is in the status word again behind it. */
++void fpu_begin(FPU *fpu);
++void fpu_settle(FPU *fpu);
++
+ /* its state in the 108 bytes that FNSAVE stores for 32-bit code in protected mode */
+ void fpu_get_state(FPU *fpu, void *to);
+ void fpu_set_state(FPU *fpu, const void *from);
+--- a/i386.c
++++ b/i386.c
+@@ -3825,9 +3825,8 @@ static bool check_ioperm(CPUI386 *cpu, int port, int bit)
+ 				TRY(fpu_exec2(cpu->fpu, cpu, opsz16, op, group, curr_seg, addr)); \
+ 			} \
+ 		} else { \
+-			int reg = modrm & 7; \
+ 			if (cpu->fpu) { \
+-				TRY(fpu_exec1(cpu->fpu, cpu, op, group, reg)); \
++				TRY(fpu_exec1(cpu->fpu, cpu, op << 6 | (modrm & 0x3f))); \
+ 			} \
+ 		} \
+ 	}
+@@ -6417,6 +6416,10 @@ void cpui386_delete(CPUI386 *cpu)
+ void cpui386_get_state(CPUI386 *cpu, CPUI386_State *state)
+ {
+ 	refresh_flags(cpu);
++#ifdef I386_ENABLE_FPU
++	if (cpu->fpu)
++		fpu_settle(cpu->fpu);
++#endif
+ 	for (int i = 0; i < 8; i++)
+ 		state->gpr[i] = REGi(i);
+ 	for (int i = 0; i < 8; i++)
+@@ -6466,6 +6469,10 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
+ 
+ void cpui386_set_registers(CPUI386 *cpu, const CPUI386_State *state)
+ {
++#ifdef I386_ENABLE_FPU
++	if (cpu->fpu)
++		fpu_begin(cpu->fpu);
++#endif
+ 	cpu->cc.mask = 0;
+ 	for (int i = 0; i < 8; i++)
+ 		REGi(i) = state->gpr[i];

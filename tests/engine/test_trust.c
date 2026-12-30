@@ -30,6 +30,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/mman.h>
+#include <ucontext.h>
 
 #include "cpu.h"
 #include "engine.h"
@@ -140,7 +141,18 @@ static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
 static void leave(int number, siginfo_t *information, void *context)
 {
     (void) number;
+#ifdef __SSE2__
+    /*
+     * What the engine's calculations have raised so far the processor keeps for the
+     * x87's status word. A signal puts that aside, and a refusal of our kernel's
+     * does not.
+     */
+    __asm__ volatile("ldmxcsr %0"
+                     :
+                     : "m"(((const ucontext_t *) context)->uc_mcontext.fpregs->mxcsr));
+#else
     (void) context;
+#endif
     outside_at = (uint32_t) ((uint8_t *) information->si_addr - quick.memory);
     siglongjmp(outside, 1);
 }
