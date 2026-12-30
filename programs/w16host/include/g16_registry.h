@@ -36,6 +36,7 @@
     X(35, STRETCHBLT, W16Pascal, 24, g16_StretchBlt)                                               \
     X(36, POLYGON, W16Pascal, 8, g16_Polygon)                                                      \
     X(37, POLYLINE, W16Pascal, 8, g16_Polyline)                                                    \
+    X(38, ESCAPE, W16Pascal, 14, g16_Escape)                                                       \
     X(39, RESTOREDC, W16Pascal, 4, g16_RestoreDC)                                                  \
     X(40, FILLRGN, W16Pascal, 6, g16_FillRgn)                                                      \
     X(44, SELECTCLIPRGN, W16Pascal, 4, g16_SelectClipRgn)                                          \
@@ -45,6 +46,7 @@
     X(50, CREATEBRUSHINDIRECT, W16Pascal, 4, g16_CreateBrushIndirect)                              \
     X(51, CREATECOMPATIBLEBITMAP, W16Pascal, 6, g16_CreateCompatibleBitmap)                        \
     X(52, CREATECOMPATIBLEDC, W16Pascal, 2, g16_CreateCompatibleDC)                                \
+    X(53, CREATEDC, W16Pascal, 16, g16_CreateDC)                                                   \
     X(55, CREATEELLIPTICRGNINDIRECT, W16Pascal, 4, g16_CreateEllipticRgnIndirect)                  \
     X(56, CREATEFONT, W16Pascal, 30, g16_CreateFont)                                               \
     X(57, CREATEFONTINDIRECT, W16Pascal, 4, g16_CreateFontIndirect)                                \
@@ -57,6 +59,7 @@
     X(66, CREATESOLIDBRUSH, W16Pascal, 4, g16_CreateSolidBrush)                                    \
     X(68, DELETEDC, W16Pascal, 2, g16_DeleteDC)                                                    \
     X(69, DELETEOBJECT, W16Pascal, 2, g16_DeleteObject)                                            \
+    X(70, ENUMFONTS, W16Pascal, 14, g16_EnumFonts)                                                 \
     X(74, GETBITMAPBITS, W16Pascal, 10, g16_GetBitmapBits)                                         \
     X(75, GETBKCOLOR, W16Pascal, 2, g16_GetBkColor)                                                \
     X(76, GETBKMODE, W16Pascal, 2, g16_GetBkMode)                                                  \
@@ -89,10 +92,18 @@
     X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
+    X(349, SETMAPPERFLAGS, W16Pascal, 6, g16_SetMapperFlags)                                       \
     X(351, EXTTEXTOUT, W16Pascal, 22, g16_ExtTextOut)                                              \
     X(360, CREATEPALETTE, W16Pascal, 4, g16_CreatePalette)                                         \
     X(363, GETPALETTEENTRIES, W16Pascal, 10, g16_GetPaletteEntries)                                \
     X(375, GETSYSTEMPALETTEENTRIES, W16Pascal, 10, g16_GetSystemPaletteEntries)                    \
+    X(376, RESETDC, W16Pascal, 6, g16_ResetDC)                                                     \
+    X(377, STARTDOC, W16Pascal, 6, g16_StartDoc)                                                   \
+    X(378, ENDDOC, W16Pascal, 2, g16_EndDoc)                                                       \
+    X(379, STARTPAGE, W16Pascal, 2, g16_StartPage)                                                 \
+    X(380, ENDPAGE, W16Pascal, 2, g16_EndPage)                                                     \
+    X(381, SETABORTPROC, W16Pascal, 6, g16_SetAbortProc)                                           \
+    X(382, ABORTDOC, W16Pascal, 2, g16_AbortDoc)                                                   \
     X(439, STRETCHDIBITS, W16Pascal, 32, g16_StretchDIBits)                                        \
     X(440, SETDIBITS, W16Pascal, 18, g16_SetDIBits)                                                \
     X(441, GETDIBITS, W16Pascal, 18, g16_GetDIBits)                                                \

@@ -24,6 +24,13 @@ HDC w16_hdc_arg(W16Host *host, GuestRegs *regs, uint32_t at);
 /* The RECT16 at @p far, widened; false for a bad pointer. */
 bool w16_read_rect(W16Host *host, uint32_t far, RECT *rect);
 
+/* LOGFONT16 and TEXTMETRIC16, in bytes, and each to or from GDI32's (gdi16.c, draw16.c). */
+#define W16_LOGFONT_BYTES 50U
+#define W16_TEXTMETRIC_BYTES 31U
+void w16_logfont_to32(const uint8_t *in, LOGFONTA *font);
+void w16_logfont_to16(const LOGFONTA *font, uint8_t *out);
+void w16_metrics_to16(const TEXTMETRICA *metrics, uint8_t *out);
+
 /* @p rect as a RECT16 at @p far. */
 void w16_write_rect(W16Host *host, uint32_t far, const RECT *rect);
 

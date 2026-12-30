@@ -92,3 +92,12 @@ StretchDIBits@52
 SetDIBits@28
 GetDIBits@28
 CreateDiscardableBitmap@12
+Escape@20
+CreateDCA@16
+EnumFontsA@16
+ResetDCA@8
+EndDoc@4
+StartPage@4
+EndPage@4
+AbortDoc@4
+SetMapperFlags@8

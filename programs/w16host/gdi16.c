@@ -19,7 +19,6 @@
 #define LOGPEN16_BYTES 10U
 #define LOGBRUSH16_BYTES 8U
 #define BITMAP16_BYTES 14U
-#define LOGFONT16_BYTES 50U
 #define PALETTE16_BYTES 2U
 #define LOGFONT16_FACE 18U
 /* GetDeviceCaps' indexes that a 16-bit caller hears another answer to. */
@@ -209,11 +208,52 @@ cpu_next_t g16_CreateBitmap(W16Host *host, GuestRegs *regs)
     return answer_object(regs, CreateBitmap(width, height, planes, bits_per_pel, bits));
 }
 
-/* CreateFontIndirect(lplf): LOGFONT's words widened, its face name ended. */
+void w16_logfont_to32(const uint8_t *in, LOGFONTA *font)
+{
+    font->lfHeight = word_at(in + 0);
+    font->lfWidth = word_at(in + 2);
+    font->lfEscapement = word_at(in + 4);
+    font->lfOrientation = word_at(in + 6);
+    font->lfWeight = word_at(in + 8);
+    font->lfItalic = in[10];
+    font->lfUnderline = in[11];
+    font->lfStrikeOut = in[12];
+    font->lfCharSet = in[13];
+    font->lfOutPrecision = in[14];
+    font->lfClipPrecision = in[15];
+    font->lfQuality = in[16];
+    font->lfPitchAndFamily = in[17];
+    for (uint32_t i = 0; i < LF_FACESIZE; i++) {
+        font->lfFaceName[i] = (char) in[LOGFONT16_FACE + i];
+    }
+    font->lfFaceName[LF_FACESIZE - 1] = '\0';
+}
+
+void w16_logfont_to16(const LOGFONTA *font, uint8_t *out)
+{
+    put16(out + 0, (uint32_t) font->lfHeight);
+    put16(out + 2, (uint32_t) font->lfWidth);
+    put16(out + 4, (uint32_t) font->lfEscapement);
+    put16(out + 6, (uint32_t) font->lfOrientation);
+    put16(out + 8, (uint32_t) font->lfWeight);
+    out[10] = font->lfItalic;
+    out[11] = font->lfUnderline;
+    out[12] = font->lfStrikeOut;
+    out[13] = font->lfCharSet;
+    out[14] = font->lfOutPrecision;
+    out[15] = font->lfClipPrecision;
+    out[16] = font->lfQuality;
+    out[17] = font->lfPitchAndFamily;
+    for (uint32_t i = 0; i < LF_FACESIZE; i++) {
+        out[LOGFONT16_FACE + i] = (uint8_t) font->lfFaceName[i];
+    }
+}
+
+/* CreateFontIndirect(lplf). */
 cpu_next_t g16_CreateFontIndirect(W16Host *host, GuestRegs *regs)
 {
     uint32_t far = w16_arg32(host, regs, 0);
-    uint8_t font16[LOGFONT16_BYTES];
+    uint8_t font16[W16_LOGFONT_BYTES];
     LOGFONTA font;
 
     if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, font16,
@@ -221,23 +261,7 @@ cpu_next_t g16_CreateFontIndirect(W16Host *host, GuestRegs *regs)
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }
-    font.lfHeight = word_at(font16 + 0);
-    font.lfWidth = word_at(font16 + 2);
-    font.lfEscapement = word_at(font16 + 4);
-    font.lfOrientation = word_at(font16 + 6);
-    font.lfWeight = word_at(font16 + 8);
-    font.lfItalic = font16[10];
-    font.lfUnderline = font16[11];
-    font.lfStrikeOut = font16[12];
-    font.lfCharSet = font16[13];
-    font.lfOutPrecision = font16[14];
-    font.lfClipPrecision = font16[15];
-    font.lfQuality = font16[16];
-    font.lfPitchAndFamily = font16[17];
-    for (uint32_t i = 0; i < LF_FACESIZE; i++) {
-        font.lfFaceName[i] = (char) font16[LOGFONT16_FACE + i];
-    }
-    font.lfFaceName[LF_FACESIZE - 1] = '\0';
+    w16_logfont_to32(font16, &font);
 
     return answer_object(regs, CreateFontIndirectA(&font));
 }
@@ -290,23 +314,8 @@ static uint32_t object16(HGDIOBJ object, uint8_t *out)
         if (GetObjectA(object, sizeof(font), &font) != (int) sizeof(font)) {
             return 0;
         }
-        put16(out + 0, (uint32_t) font.lfHeight);
-        put16(out + 2, (uint32_t) font.lfWidth);
-        put16(out + 4, (uint32_t) font.lfEscapement);
-        put16(out + 6, (uint32_t) font.lfOrientation);
-        put16(out + 8, (uint32_t) font.lfWeight);
-        out[10] = font.lfItalic;
-        out[11] = font.lfUnderline;
-        out[12] = font.lfStrikeOut;
-        out[13] = font.lfCharSet;
-        out[14] = font.lfOutPrecision;
-        out[15] = font.lfClipPrecision;
-        out[16] = font.lfQuality;
-        out[17] = font.lfPitchAndFamily;
-        for (uint32_t i = 0; i < LF_FACESIZE; i++) {
-            out[LOGFONT16_FACE + i] = (uint8_t) font.lfFaceName[i];
-        }
-        return LOGFONT16_BYTES;
+        w16_logfont_to16(&font, out);
+        return W16_LOGFONT_BYTES;
     }
     case OBJ_PAL: {
         WORD entries = 0;
@@ -330,7 +339,7 @@ cpu_next_t g16_GetObject(W16Host *host, GuestRegs *regs)
 {
     int size = (int16_t) w16_arg16(host, regs, 4);
     uint32_t far = w16_arg32(host, regs, 0);
-    uint8_t out[LOGFONT16_BYTES];
+    uint8_t out[W16_LOGFONT_BYTES];
     uint32_t length = object16(object_at(host, regs, 6), out);
 
     if (far != 0) {

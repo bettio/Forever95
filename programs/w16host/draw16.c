@@ -17,7 +17,6 @@
 #include "dos_calls.h"
 
 #define SIZE16_BYTES 4U
-#define TEXTMETRIC16_BYTES 31U
 #define TEXT16_MAX 256U
 
 static void put16(uint8_t *at, uint32_t value)
@@ -258,35 +257,41 @@ cpu_next_t g16_GetTextExtentPoint(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* GetTextMetrics(hdc, lptm): TEXTMETRIC16, its words then its bytes then its last words. */
+/* TEXTMETRIC16: words, then bytes, then the last words. */
+void w16_metrics_to16(const TEXTMETRICA *metrics, uint8_t *out)
+{
+    put16(out + 0, (uint32_t) metrics->tmHeight);
+    put16(out + 2, (uint32_t) metrics->tmAscent);
+    put16(out + 4, (uint32_t) metrics->tmDescent);
+    put16(out + 6, (uint32_t) metrics->tmInternalLeading);
+    put16(out + 8, (uint32_t) metrics->tmExternalLeading);
+    put16(out + 10, (uint32_t) metrics->tmAveCharWidth);
+    put16(out + 12, (uint32_t) metrics->tmMaxCharWidth);
+    put16(out + 14, (uint32_t) metrics->tmWeight);
+    out[16] = metrics->tmItalic;
+    out[17] = metrics->tmUnderlined;
+    out[18] = metrics->tmStruckOut;
+    out[19] = metrics->tmFirstChar;
+    out[20] = metrics->tmLastChar;
+    out[21] = metrics->tmDefaultChar;
+    out[22] = metrics->tmBreakChar;
+    out[23] = metrics->tmPitchAndFamily;
+    out[24] = metrics->tmCharSet;
+    put16(out + 25, (uint32_t) metrics->tmOverhang);
+    put16(out + 27, (uint32_t) metrics->tmDigitizedAspectX);
+    put16(out + 29, (uint32_t) metrics->tmDigitizedAspectY);
+}
+
+/* GetTextMetrics(hdc, lptm). */
 cpu_next_t g16_GetTextMetrics(W16Host *host, GuestRegs *regs)
 {
     uint32_t far = w16_arg32(host, regs, 0);
-    uint8_t tm16[TEXTMETRIC16_BYTES];
+    uint8_t tm16[W16_TEXTMETRIC_BYTES];
     TEXTMETRICA tm;
     BOOL done = GetTextMetricsA(w16_hdc_arg(host, regs, 4), &tm);
 
     if (done) {
-        put16(tm16 + 0, (uint32_t) tm.tmHeight);
-        put16(tm16 + 2, (uint32_t) tm.tmAscent);
-        put16(tm16 + 4, (uint32_t) tm.tmDescent);
-        put16(tm16 + 6, (uint32_t) tm.tmInternalLeading);
-        put16(tm16 + 8, (uint32_t) tm.tmExternalLeading);
-        put16(tm16 + 10, (uint32_t) tm.tmAveCharWidth);
-        put16(tm16 + 12, (uint32_t) tm.tmMaxCharWidth);
-        put16(tm16 + 14, (uint32_t) tm.tmWeight);
-        tm16[16] = tm.tmItalic;
-        tm16[17] = tm.tmUnderlined;
-        tm16[18] = tm.tmStruckOut;
-        tm16[19] = tm.tmFirstChar;
-        tm16[20] = tm.tmLastChar;
-        tm16[21] = tm.tmDefaultChar;
-        tm16[22] = tm.tmBreakChar;
-        tm16[23] = tm.tmPitchAndFamily;
-        tm16[24] = tm.tmCharSet;
-        put16(tm16 + 25, (uint32_t) tm.tmOverhang);
-        put16(tm16 + 27, (uint32_t) tm.tmDigitizedAspectX);
-        put16(tm16 + 29, (uint32_t) tm.tmDigitizedAspectY);
+        w16_metrics_to16(&tm, tm16);
         done =
             cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, tm16, sizeof(tm16));
     }

@@ -1770,4 +1770,19 @@ __declspec(dllimport) int WINAPI GetDIBits(HDC hdc, HGDIOBJ hbm, UINT start, UIN
                                            void *lpvBits, BITMAPINFO *lpbmi, UINT usage);
 __declspec(dllimport) HGDIOBJ WINAPI CreateDiscardableBitmap(HDC hdc, int cx, int cy);
 
+typedef int(WINAPI *FONTENUMPROCA)(const LOGFONTA *lpelfe, const TEXTMETRICA *lpntme,
+                                   DWORD FontType, LPARAM lParam);
+__declspec(dllimport) HDC WINAPI CreateDCA(const char *pwszDriver, const char *pwszDevice,
+                                           const char *pszPort, const void *pdm);
+__declspec(dllimport) HDC WINAPI ResetDCA(HDC hdc, const void *lpdm);
+__declspec(dllimport) int WINAPI Escape(HDC hdc, int iEscape, int cjIn, const char *pvIn,
+                                        void *pvOut);
+__declspec(dllimport) int WINAPI EndDoc(HDC hdc);
+__declspec(dllimport) int WINAPI StartPage(HDC hdc);
+__declspec(dllimport) int WINAPI EndPage(HDC hdc);
+__declspec(dllimport) int WINAPI AbortDoc(HDC hdc);
+__declspec(dllimport) DWORD WINAPI SetMapperFlags(HDC hdc, DWORD flags);
+__declspec(dllimport) int WINAPI EnumFontsA(HDC hdc, const char *lpLogfont, FONTENUMPROCA lpProc,
+                                            LPARAM lParam);
+
 #endif /* _WIN32_H_ */

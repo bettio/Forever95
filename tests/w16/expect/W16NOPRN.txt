@@ -1,0 +1,18 @@
+=W16NOPRN:dc|display=1|width=1|printer=0
+=W16NOPRN:escape|frame=0|reset=1
+=W16NOPRN:display|abort=1|start=1|page=-1|page_end=-1|end=-1|given_up=-1
+=W16NOPRN:memory|abort=1|start=1|page=-1|page_end=-1|end=-1|given_up=-1
+=W16NOPRN:none|abort=-1|start=-1|page_end=-1|end=-1|given_up=-1
+=W16NOPRN:mapper|first=00000000|second=00000001
+=W16NOPRN:font|height=13|weight=400|charset=00|pitch=22|face=MS Sans Serif|type=1|data=00010003
+=W16NOPRN:metrics|height=13|ascent=11|width=5|most=11|first=20|last=FF|aspect=96
+=W16NOPRN:font|height=16|weight=400|charset=00|pitch=22|face=MS Sans Serif|type=1|data=00010003
+=W16NOPRN:metrics|height=16|ascent=13|width=7|most=14|first=20|last=FF|aspect=96
+=W16NOPRN:font|height=20|weight=400|charset=00|pitch=22|face=MS Sans Serif|type=1|data=00010003
+=W16NOPRN:metrics|height=20|ascent=16|width=8|most=16|first=20|last=FF|aspect=96
+=W16NOPRN:stopped|answer=0|shown=3
+=W16NOPRN:font|height=16|weight=700|charset=00|pitch=22|face=System|type=1|data=00020009
+=W16NOPRN:metrics|height=16|ascent=13|width=7|most=14|first=20|last=FF|aspect=96
+=W16NOPRN:whole|answer=101|shown=1
+=W16NOPRN:unknown|answer=1|shown=0
+=W16NOPRN:end|deleted=1
