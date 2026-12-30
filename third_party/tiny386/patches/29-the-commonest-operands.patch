@@ -1,0 +1,43 @@
+Two operands of three are a register, alone or with a byte behind it, and each
+took a call that decides among some twenty kinds. Those two are worked out in
+the instruction itself, all others by the call as before.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1249,12 +1249,35 @@ static inline bool modsib16(CPUI386 *cpu, int mod, int rm, uword *addr, int *seg
+ 	return true;
+ }
+ 
+-static bool IRAM_ATTR modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *addr, int *seg)
++static never_inline bool IRAM_ATTR modsib_far(CPUI386 *cpu, int adsz16, int mod, int rm, uword *addr, int *seg)
+ {
+ 	if (adsz16) return modsib16(cpu, mod, rm, addr, seg);
+ 	else return modsib32(cpu, mod, rm, addr, seg);
+ }
+ 
++/* what most operands of 32-bit code are, a register with a byte behind it or
++   with nothing, is worked out in the instruction itself */
++static always_inline bool modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *addr, int *seg)
++{
++	if (likely(!adsz16 && rm != 4 && cpu->ifetch.paddr)) {
++		if (likely(mod == 1)) {
++			*addr = REGi(rm) + (s8) pload8(cpu, cpu->ifetch.paddr);
++			cpu->ifetch.paddr++;
++			cpu->next_ip++;
++			if (*seg == -1)
++				*seg = rm == 5 ? SEG_SS : SEG_DS;
++			return true;
++		}
++		if (mod == 0 && rm != 5) {
++			*addr = REGi(rm);
++			if (*seg == -1)
++				*seg = SEG_DS;
++			return true;
++		}
++	}
++	return modsib_far(cpu, adsz16, mod, rm, addr, seg);
++}
++
+ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
+ {
+ 	OptAddr meml;

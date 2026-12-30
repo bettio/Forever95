@@ -38,6 +38,11 @@ add_custom_command(
 set(tiny386_flags -std=gnu11 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
     -fno-builtin-pow -DI386_ENABLE_FPU)
 
+# A host with addresses of 32 bits has its guest's memory from address 0 on
+# (EngineHost.base), and an engine that knows it has less to do at each access.
+# On this machine, whose addresses have 64, the tests have it elsewhere.
+set(tiny386_32_bits -DI386_MEMORY_FROM_0)
+
 # As one object, for the tests that run on this machine. By the compiler that
 # makes it for our programs, where there is one: GCC takes two minutes for the
 # interpreter's one large function, and clang twenty seconds.
@@ -88,15 +93,17 @@ function(tiny386_program_object source)
 endfunction()
 
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
-    # Debug records would name the folder that they were made in.
-    set(tiny386_program_flags ${tiny386_flags} -O2)
+    # Debug records would name the folder that they were made in. And the
+    # interpreter's one large function has seven registers to itself: a frame
+    # pointer would take one, for a thirtieth of its instructions.
+    set(tiny386_program_flags ${tiny386_flags} ${tiny386_32_bits} -O2 -fomit-frame-pointer)
     list(REMOVE_ITEM tiny386_program_flags -g)
     foreach(file i386.c fpu.c)
         tiny386_program_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
     endforeach()
     foreach(file tiny386.c libc/math.c libc/divide.c libc/heap.c)
         tiny386_program_object("${CMAKE_SOURCE_DIR}/programs/engine/${file}" -std=c11 -O2
-                               -fno-strict-aliasing -Wall -Wextra -Werror)
+                               -fno-strict-aliasing -Wall -Wextra -Werror ${tiny386_32_bits})
     endforeach()
 endif()
 
@@ -135,11 +142,11 @@ endfunction()
 
 if(FOREVER95_FIXTURE_CLANG)
     foreach(file i386.c fpu.c)
-        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags} -O2)
+        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags} ${tiny386_32_bits} -O2)
     endforeach()
     foreach(file engine/tiny386.c vmhost/emulated.c vmhost/real.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
-                              -Werror)
+                              -Werror ${tiny386_32_bits})
     endforeach()
     # What asks something of Windows: how a PC's program imports a call and makes
     # it, which win32.h says, is nothing to these.

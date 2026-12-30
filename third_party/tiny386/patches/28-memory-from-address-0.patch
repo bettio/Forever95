@@ -1,0 +1,157 @@
+A host with 32-bit addresses of its own has its guest's memory from address 0
+on, but the start of memory was loaded and added at every access. Such a host
+can say so when it compiles this (I386_MEMORY_FROM_0).
+
+--- a/i386.c
++++ b/i386.c
+@@ -32,6 +32,14 @@
+ typedef void FPU;
+ #endif
+ 
++/* where memory begins; a host with it at address 0 on may say so here, and an
++   access then has nothing to look up for it */
++#ifdef I386_MEMORY_FROM_0
++#define PHYS_MEM(cpu) ((u8 *) 0)
++#else
++#define PHYS_MEM(cpu) ((cpu)->phys_mem)
++#endif
++
+ struct CPUI386 {
+ #ifdef I386_OPT1
+ 	union {
+@@ -243,12 +251,12 @@ static uword sext32(u32 a)
+ 
+ static inline u8 pload8(CPUI386 *cpu, uword addr)
+ {
+-	return cpu->phys_mem[addr];
++	return PHYS_MEM(cpu)[addr];
+ }
+ 
+ static inline void pstore8(CPUI386 *cpu, uword addr, u8 val)
+ {
+-	cpu->phys_mem[addr] = val;
++	PHYS_MEM(cpu)[addr] = val;
+ }
+ 
+ #ifdef I386_OPT1
+@@ -259,77 +267,77 @@ static inline void pstore8(CPUI386 *cpu, uword addr, u8 val)
+ static inline u16 pload16(CPUI386 *cpu, uword addr)
+ {
+ 	const struct { u16 v; } __attribute__((packed))
+-		*q = (void *) &(cpu->phys_mem[addr]);
++		*q = (void *) &(PHYS_MEM(cpu)[addr]);
+ 	return q->v;
+ }
+ 
+ static inline u32 pload32(CPUI386 *cpu, uword addr)
+ {
+ 	const struct { u32 v; } __attribute__((packed))
+-		*q = (void *) &(cpu->phys_mem[addr]);
++		*q = (void *) &(PHYS_MEM(cpu)[addr]);
+ 	return q->v;
+ }
+ 
+ static inline void pstore16(CPUI386 *cpu, uword addr, u16 val)
+ {
+ 	struct { u16 v; } __attribute__((packed))
+-		*q = (void *) &(cpu->phys_mem[addr]);
++		*q = (void *) &(PHYS_MEM(cpu)[addr]);
+ 	q->v = val;
+ }
+ 
+ static inline void pstore32(CPUI386 *cpu, uword addr, u32 val)
+ {
+ 	struct { u32 v; } __attribute__((packed))
+-		*q = (void *) &(cpu->phys_mem[addr]);
++		*q = (void *) &(PHYS_MEM(cpu)[addr]);
+ 	q->v = val;
+ }
+ #else
+ static inline u16 pload16(CPUI386 *cpu, uword addr)
+ {
+-	return *(u16 *)&(cpu->phys_mem[addr]);
++	return *(u16 *)&(PHYS_MEM(cpu)[addr]);
+ }
+ 
+ static inline u32 pload32(CPUI386 *cpu, uword addr)
+ {
+-	return *(u32 *)&(cpu->phys_mem[addr]);
++	return *(u32 *)&(PHYS_MEM(cpu)[addr]);
+ }
+ 
+ static inline void pstore16(CPUI386 *cpu, uword addr, u16 val)
+ {
+-	*(u16 *)&(cpu->phys_mem[addr]) = val;
++	*(u16 *)&(PHYS_MEM(cpu)[addr]) = val;
+ }
+ 
+ static inline void pstore32(CPUI386 *cpu, uword addr, u32 val)
+ {
+-	*(u32 *)&(cpu->phys_mem[addr]) = val;
++	*(u32 *)&(PHYS_MEM(cpu)[addr]) = val;
+ }
+ #endif
+ #else
+ static inline u16 pload16(CPUI386 *cpu, uword addr)
+ {
+-	u8 *mem = (u8 *) cpu->phys_mem;
++	u8 *mem = PHYS_MEM(cpu);
+ 	return mem[addr] | (mem[addr + 1] << 8);
+ }
+ 
+ static inline u32 pload32(CPUI386 *cpu, uword addr)
+ {
+-	u8 *mem = (u8 *) cpu->phys_mem;
++	u8 *mem = PHYS_MEM(cpu);
+ 	return mem[addr] | (mem[addr + 1] << 8) |
+ 		(mem[addr + 2] << 16) | (mem[addr + 3] << 24);
+ }
+ 
+ static inline void pstore16(CPUI386 *cpu, uword addr, u16 val)
+ {
+-	cpu->phys_mem[addr] = val;
+-	cpu->phys_mem[addr + 1] = val >> 8;
++	PHYS_MEM(cpu)[addr] = val;
++	PHYS_MEM(cpu)[addr + 1] = val >> 8;
+ }
+ 
+ static inline void pstore32(CPUI386 *cpu, uword addr, u32 val)
+ {
+-	cpu->phys_mem[addr] = val;
+-	cpu->phys_mem[addr + 1] = val >> 8;
+-	cpu->phys_mem[addr + 2] = val >> 16;
+-	cpu->phys_mem[addr + 3] = val >> 24;
++	PHYS_MEM(cpu)[addr] = val;
++	PHYS_MEM(cpu)[addr + 1] = val >> 8;
++	PHYS_MEM(cpu)[addr + 2] = val >> 16;
++	PHYS_MEM(cpu)[addr + 3] = val >> 24;
+ }
+ #endif
+ 
+@@ -629,7 +637,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ 	uword i = lpgno >> 10;
+ 	uword j = lpgno & 1023;
+ 
+-	u8 *mem = (u8 *) cpu->phys_mem;
++	u8 *mem = PHYS_MEM(cpu);
+ 	uword pde = pload32(cpu, base_addr + i * 4);
+ 	if (!(pde & 1))
+ 		return false;
+@@ -959,7 +967,7 @@ static inline bool pswap ## BIT(CPUI386 *cpu, uword addr, u ## BIT old, u ## BIT
+ { \
+ 	bool there; \
+ 	__asm__ __volatile__("cmpxchg" SUFFIX " %3, %1" \
+-		: "=@ccz"(there), "+m"(*(u ## BIT *) &(cpu->phys_mem[addr])), "+a"(old) \
++		: "=@ccz"(there), "+m"(*(u ## BIT *) &(PHYS_MEM(cpu)[addr])), "+a"(old) \
+ 		: REG(val)); \
+ 	return there; \
+ }
+@@ -975,7 +983,7 @@ static inline bool pswap ## BIT(CPUI386 *cpu, uword addr, u ## BIT old, u ## BIT
+ 		pstore ## BIT(cpu, addr, val); \
+ 		return true; \
+ 	} \
+-	return __atomic_compare_exchange_n((u ## BIT *) &(cpu->phys_mem[addr]), &old, val, \
++	return __atomic_compare_exchange_n((u ## BIT *) &(PHYS_MEM(cpu)[addr]), &old, val, \
+ 					   false, __ATOMIC_RELAXED, __ATOMIC_RELAXED); \
+ }
+ SWAP(8)

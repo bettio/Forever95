@@ -48,7 +48,7 @@ endforeach()
 foreach(file engine/tiny386.c engine/libc/math.c engine/libc/divide.c wsock32/memory.c
         w32host/memory.c w32host/w32host.c w32host/i386.S)
     w32host_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -fno-strict-aliasing
-                   -Wall -Wextra -Werror)
+                   -Wall -Wextra -Werror ${tiny386_32_bits})
 endforeach()
 
 # Its place is taken only by new bytes, so that a kernel is not linked again for nothing.
@@ -169,7 +169,7 @@ engine_w32_pair(page_taken app_page_taken 255
 # that has made every program slower.
 engine_w32_test(price app_call_price 7
     GUEST_TIME
-    ARGS "125 4700 280"
+    ARGS "100 4400 270"
     EXPECT "APP_STDOUT: PRICE: instruction=" REJECT "USER_EXCEPTION:")
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one

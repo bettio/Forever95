@@ -85,6 +85,13 @@ static EngineProcessor *make(const EngineHost *host)
     EngineProcessor *processor = malloc(sizeof(*processor));
     CPUI386_State state = {.flags = FLAG_FIXED, .cr0 = CR0_RUNNING};
 
+#ifdef I386_MEMORY_FROM_0
+    /* Compiled for a host that has it nowhere else (cmake/Engine.cmake). */
+    if (host->base != NULL) {
+        free(processor);
+        return NULL;
+    }
+#endif
     if (processor == NULL) {
         return NULL;
     }
