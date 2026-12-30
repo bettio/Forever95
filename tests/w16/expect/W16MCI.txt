@@ -1,0 +1,34 @@
+=W16MCI:open|error=0|device=1
+=W16MCI:length|error=0|is=00000008
+=W16MCI:position|error=0|is=00000000
+=W16MCI:mode|error=0|is=0000020D
+=W16MCI:format|error=0|is=00004001
+=W16MCI:tracks|error=0|is=00000001
+=W16MCI:set|error=0
+=W16MCI:length|error=0|is=000003E8
+=W16MCI:position|error=0|is=00000000
+=W16MCI:mode|error=0|is=0000020D
+=W16MCI:format|error=0|is=00000000
+=W16MCI:tracks|error=0|is=00000001
+=W16MCI:seek|error=0
+=W16MCI:position|error=0|is=000001F4
+=W16MCI:caps|error=0|type=523
+=W16MCI:product|error=0|text=MIDI Sequencer
+=W16MCI:file|error=0|text=path
+=W16MCI:again|error=289
+=W16MCI:stop|error=0
+=W16MCI:notify|error=0|window=1|wparam=1|device=1|heard=1
+=W16MCI:close|error=0
+=W16MCI:closed|error=257|is=55555555
+=W16MCI:no_file|error=275
+=W16MCI:no_type|error=263
+=W16MCI:no_block|error=297
+=W16MCI:text|of=00000000|ok=1|is=The specified command was carried out.
+=W16MCI:text|of=00000002|ok=1|is=MMSYSTEM002 A device ID has been used that is out of range for your system.
+=W16MCI:text|of=00000100|ok=0|is=
+=W16MCI:text|of=00000107|ok=1|is=MMSYSTEM263 This is not a registered MCI device.
+=W16MCI:text|of=00000113|ok=1|is=MMSYSTEM275 Cannot find the specified file. Make sure the path and filename are correct.
+=W16MCI:text|of=00000190|ok=0|is=
+=W16MCI:text|of=00000200|ok=1|is=MMSYSTEM278 This is a driver specific error and the driver is closed. Try the command again.
+=W16MCI:text|of=00010101|ok=1|is=MMSYSTEM278 This is a driver specific error and the driver is closed. Try the command again.
+=W16MCI:end|done=1

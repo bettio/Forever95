@@ -44,6 +44,8 @@ W16_WEAK_HANDLER(mm16_timeGetSystemTime)
 W16_WEAK_HANDLER(mm16_timeGetDevCaps)
 W16_WEAK_HANDLER(mm16_timePeriod)
 W16_WEAK_HANDLER(mm16_timeGetTime)
+W16_WEAK_HANDLER(mm16_mciSendCommand)
+W16_WEAK_HANDLER(mm16_mciGetErrorString)
 
 /* KEYBOARD's that ask USER32 and KERNEL32 (input16.c). */
 W16_WEAK_HANDLER(kb16_VkKeyScan)

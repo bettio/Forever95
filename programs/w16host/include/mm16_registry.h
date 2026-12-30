@@ -30,6 +30,8 @@
     X(605, TIMEBEGINPERIOD, W16Pascal, 2, mm16_timePeriod)                                         \
     X(606, TIMEENDPERIOD, W16Pascal, 2, mm16_timePeriod)                                           \
     X(607, TIMEGETTIME, W16Pascal, 0, mm16_timeGetTime)                                            \
+    X(701, MCISENDCOMMAND, W16Pascal, 12, mm16_mciSendCommand)                                     \
+    X(706, MCIGETERRORSTRING, W16Pascal, 10, mm16_mciGetErrorString)                               \
     X(800, MIXERGETNUMDEVS, W16Pascal, 0, mm16_NoDevices)
 
 #endif /* _W16HOST_MM16_REGISTRY_H_ */

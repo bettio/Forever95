@@ -603,6 +603,8 @@ cpu_next_t mm16_waveOutGetErrorText(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetSystemTime(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetDevCaps(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mciSendCommand(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mciGetErrorString(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
 
 /* COMMDLG's built entries (comm16.c, ADR-891). */
