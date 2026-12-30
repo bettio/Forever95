@@ -303,6 +303,13 @@ struct W16Host
     const W16Imports *imports;
     W16Library **libraries;
     uint32_t library_count;
+    /* The libraries the program imports from, in its list's order; and the first that was not
+     * found, by its file's name. */
+    W16Library **needs;
+    uint32_t need_count;
+    char missing_library[W16_LIBRARY_PATH_SIZE];
+    uint32_t library_walk;
+    uint32_t library_ending;
     /* The system modules' own handles and instances, 0 until a program asks (sysmod16.c), and
      * the path w16_system_path wrote last. */
     uint16_t system_handles[W16ModuleCount];

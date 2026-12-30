@@ -85,6 +85,15 @@ uint16_t w16_heap_start(uint32_t minalloc, uint16_t stack);
 w16_load_error_t w16_load(W16Global *global, const W16Ne *ne, const W16Imports *imports,
                           W16Loaded *out);
 
+/**
+ * @brief The two halves of w16_load: the segments with the file's bytes in
+ * them, then what they refer to. Between the two a module's libraries are
+ * loaded, one of which may refer to the module.
+ */
+w16_load_error_t w16_load_segments(W16Global *global, const W16Ne *ne, W16Loaded *out);
+w16_load_error_t w16_load_bind(W16Global *global, const W16Ne *ne, const W16Imports *imports,
+                               W16Loaded *out);
+
 /** @brief Free the segments of a loaded module. */
 void w16_unload(W16Global *global, const W16Ne *ne, const W16Loaded *loaded);
 

@@ -228,9 +228,12 @@ static bool place_for(W16Host *host, uint32_t *index_out)
     }
     *index_out = at;
     if (at < host->library_count) {
+        W16Library **needs = host->libraries[at]->needs;
+
         for (uint32_t byte = 0; byte < sizeof(**host->libraries); byte++) {
             ((uint8_t *) host->libraries[at])[byte] = 0;
         }
+        host->libraries[at]->needs = needs;
         return true;
     }
     grown = host->os->memory(host->os_context, host->libraries, (at + 1U) * sizeof(*grown));
@@ -247,6 +250,86 @@ static bool place_for(W16Host *host, uint32_t *index_out)
     return true;
 }
 
+int32_t w16_library_imported(const W16Host *host, const char *name, uint32_t length)
+{
+    char given[W16_LIBRARY_PATH_SIZE];
+    int32_t found = w16_library_named(host, name, length);
+
+    if (found < 0) {
+        file_name(name, length, true, given, sizeof(given));
+        found = library_filed(host, given, length_of(given));
+    }
+
+    return found;
+}
+
+/* The first library that was not found, for the user to be told of (w16host.c). */
+static void note_missing(W16Host *host, const char *module, uint32_t length)
+{
+    static const char ending[] = ".DLL";
+    char *name = host->missing_library;
+    uint32_t at = 0;
+
+    if (name[0] != '\0' || length + sizeof(ending) > sizeof(host->missing_library)) {
+        return;
+    }
+    for (; at < length; at++) {
+        name[at] = module[at];
+    }
+    for (uint32_t from = 0; from < sizeof(ending); from++) {
+        name[at + from] = ending[from];
+    }
+}
+
+/* The libraries that module @p ne imports from, loaded where they are not yet, into a list of its
+ * own; the system's modules are the host's. */
+static bool load_needed(W16Host *host, const W16Ne *ne, W16Library ***needs, uint32_t *count,
+                        uint16_t *error_out)
+{
+    W16Library **list =
+        host->os->memory(host->os_context, *needs, (ne->module_count + 1U) * sizeof(*list));
+
+    *count = 0;
+    *error_out = ERROR_NOT_ENOUGH_MEMORY;
+    if (list == NULL) {
+        return false;
+    }
+    *needs = list;
+    for (uint16_t number = 1; number <= ne->module_count; number++) {
+        const char *name;
+        uint32_t length;
+        uint32_t index;
+        w16_module_t system;
+        int32_t found;
+
+        *error_out = ERROR_BAD_FORMAT;
+        if (!w16_ne_import_module(ne, number, &name, &length)) {
+            return false;
+        }
+        if (w16_module_named(name, length, &system)) {
+            continue;
+        }
+        found = w16_library_imported(host, name, length);
+        index = (uint32_t) found;
+        if (found < 0 && !w16_library_load(host, name, length, true, &index, error_out)) {
+            if (*error_out == ERROR_FILE_NOT_FOUND) {
+                note_missing(host, name, length);
+            }
+            return false;
+        }
+        list[(*count)++] = host->libraries[index];
+    }
+
+    return true;
+}
+
+bool w16_program_needs(W16Host *host)
+{
+    uint16_t error;
+
+    return load_needed(host, host->ne, &host->needs, &host->need_count, &error);
+}
+
 bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imported,
                       uint32_t *index_out, uint16_t *error_out)
 {
@@ -257,7 +340,6 @@ bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imp
     file_name(name, length, imported, given, sizeof(given));
     found = library_again(host, given);
     if (found >= 0) {
-        host->libraries[found]->usage++;
         *index_out = (uint32_t) found;
         return true;
     }
@@ -282,30 +364,91 @@ bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imp
         release(host, library);
         return false;
     }
-    library->usage = 1;
     library->order = host->library_order++;
     host->loading_depth++;
 
-    w16_load_error_t loaded = w16_load(host->global, &library->ne, host->imports, &library->loaded);
+    bool loaded =
+        w16_load_segments(host->global, &library->ne, &library->loaded) == W16LoadOk &&
+        load_needed(host, &library->ne, &library->needs, &library->need_count, error_out) &&
+        w16_load_bind(host->global, &library->ne, host->imports, &library->loaded) == W16LoadOk;
 
     host->loading_depth--;
-    if (loaded != W16LoadOk) {
+    if (!loaded) {
         release(host, library);
-        return false;
     }
 
-    return true;
+    return loaded;
 }
 
-bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
+/* What a walk along libraries does at each; true to stop there. */
+typedef bool (*Visit)(W16Library *library);
+
+static W16Library *walk(W16Host *host, W16Library *const *needs, uint32_t count, Visit visit)
 {
-    W16Library *library = host->libraries[index];
+    for (uint32_t at = 0; at < count; at++) {
+        W16Library *library = needs[at];
+        W16Library *found;
+
+        if (library->walk == host->library_walk) {
+            continue;
+        }
+        library->walk = host->library_walk;
+        found = walk(host, library->needs, library->need_count, visit);
+        if (found == NULL && visit(library)) {
+            found = library;
+        }
+        if (found != NULL) {
+            return found;
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * Along the libraries that @p library needs, and those that they need, each
+ * once and before the one that needs it, then it itself; for NULL the
+ * program's. The one where @p visit stopped, else NULL.
+ */
+static W16Library *along(W16Host *host, W16Library *library, Visit visit)
+{
+    W16Library *found;
+
+    host->library_walk++;
+    if (library == NULL) {
+        return walk(host, host->needs, host->need_count, visit);
+    }
+    library->walk = host->library_walk;
+    found = walk(host, library->needs, library->need_count, visit);
+
+    return found == NULL && visit(library) ? library : found;
+}
+
+static bool count_in(W16Library *library)
+{
+    library->usage++;
+
+    return false;
+}
+
+static bool count_out(W16Library *library)
+{
+    library->usage--;
+
+    return false;
+}
+
+static bool is_new(W16Library *library)
+{
+    return !library->started;
+}
+
+/* LibEntry on the stack that @p stack names; false when it refused. */
+static bool start_library(W16Host *host, W16Library *library, const GuestRegs *stack)
+{
     GuestRegs call = *stack;
     const W16Ne *ne = &library->ne;
 
-    if (library->started) {
-        return true;
-    }
     library->started = true;
     if (!w16_float_start(host, stack)) {
         return false;
@@ -325,7 +468,21 @@ bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
            (call.eax & DOS_OFFSET_MASK) != 0;
 }
 
-/* WEP(nExitType), when the library has one, then its memory and its file given back. */
+bool w16_library_begin(W16Host *host, W16Library *library, const GuestRegs *stack)
+{
+    W16Library *next;
+
+    (void) along(host, library, count_in);
+    while ((next = along(host, library, is_new)) != NULL) {
+        if (!start_library(host, next, stack)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* WEP(nExitType), when the library has one. */
 static void end_library(W16Host *host, W16Library *library, const GuestRegs *stack,
                         uint16_t exit_type)
 {
@@ -338,38 +495,78 @@ static void end_library(W16Host *host, W16Library *library, const GuestRegs *sta
 
         (void) w16_call_far(host, &call, target.selector, target.offset, &exit_type, 1);
     }
-    release(host, library);
 }
 
-void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack)
+/*
+ * The end of the libraries that nobody uses any longer, or of @p all: each
+ * one's WEP, the newest first but @p root last, then their memory and their
+ * files given back, since a WEP may still call another of them.
+ */
+static void end_libraries(W16Host *host, const W16Library *root, bool all, const GuestRegs *stack)
 {
-    W16Library *library = host->libraries[index];
+    const uint32_t ending = ++host->library_ending;
 
-    if (library->used && --library->usage == 0) {
-        end_library(host, library, stack, WEP_FREE_DLL);
-    }
-}
-
-void w16_libraries_end(W16Host *host, const GuestRegs *stack)
-{
     for (;;) {
         W16Library *last = NULL;
 
         for (uint32_t at = 0; at < host->library_count; at++) {
             W16Library *library = host->libraries[at];
 
-            if (library->used && (last == NULL || library->order > last->order)) {
+            if (library->used && library->ended == 0 && (all || library->usage == 0) &&
+                (last == NULL || last == root ||
+                 (library != root && library->order > last->order))) {
                 last = library;
             }
         }
         if (last == NULL) {
-            return;
+            break;
         }
-        end_library(host, last, stack, WEP_SYSTEM_EXIT);
+        last->ended = ending;
+        end_library(host, last, stack, all ? WEP_SYSTEM_EXIT : WEP_FREE_DLL);
+    }
+    for (uint32_t at = 0; at < host->library_count; at++) {
+        if (host->libraries[at]->used && host->libraries[at]->ended == ending) {
+            release(host, host->libraries[at]);
+        }
     }
 }
 
-/* LoadLibrary(lpLibFileName): the library's instance, from 32 up, or the error below 32. */
+/*
+ * FreeLibrary: the library and all that it needs count as used once less
+ * (run.w16_order).
+ */
+void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack)
+{
+    W16Library *library = host->libraries[index];
+
+    if (library->used && library->usage != 0) {
+        (void) along(host, library, count_out);
+        end_libraries(host, library, false, stack);
+    }
+}
+
+void w16_libraries_end(W16Host *host, const GuestRegs *stack)
+{
+    end_libraries(host, NULL, true, stack);
+}
+
+/* A load that failed: what it had loaded for the library goes again, never started. */
+static void drop_unused(W16Host *host)
+{
+    for (uint32_t at = 0; at < host->library_count; at++) {
+        W16Library *library = host->libraries[at];
+
+        if (library->used && library->usage == 0 && !library->started) {
+            release(host, library);
+        }
+    }
+}
+
+/*
+ * LoadLibrary(lpLibFileName): the library's instance, from 32 up, or the
+ * error below 32. What it needs is loaded with it and starts before it, and
+ * each call counts for all of them (run.w16_order).
+ */
 cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
 {
     uint32_t far = w16_arg32(host, regs, 0);
@@ -385,10 +582,11 @@ cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
         return CpuGoOn;
     }
     if (name == NULL || !w16_library_load(host, name, length, false, &index, &error)) {
+        drop_unused(host);
         w16_set_ax(regs, error);
         return CpuGoOn;
     }
-    if (!w16_library_start(host, index, regs)) {
+    if (!w16_library_begin(host, host->libraries[index], regs)) {
         w16_library_free(host, index, regs);
         w16_set_ax(regs, ERROR_LIBRARY_REFUSED);
         return CpuGoOn;

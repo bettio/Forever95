@@ -34338,6 +34338,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16LONGT SOURCES longtext.c STACK 8192 HEAP 49000
                 OUT_VARIABLE w16_longt_program)
             forever95_build_ne_fixture(NAME W16MANY SOURCES manylib.c OUT_VARIABLE w16_many_program)
+            # Libraries that need libraries: W16ORDR.DLL is told who starts and who ends.
+            forever95_build_ne_fixture(
+                NAME W16ORDR LIBRARY SOURCES orderrec.c orderout.c HEAP 1024
+                OUT_VARIABLE w16_ordr_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDC LIBRARY SOURCES orderc.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR
+                OUT_VARIABLE w16_ordc_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDE LIBRARY SOURCES ordere.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR
+                OUT_VARIABLE w16_orde_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDB LIBRARY SOURCES orderb.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDC W16ORDC
+                OUT_VARIABLE w16_ordb_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDA LIBRARY SOURCES ordera.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDB W16ORDB W16ORDC W16ORDC
+                OUT_VARIABLE w16_orda_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDD LIBRARY SOURCES orderd.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDC W16ORDC W16ORDE W16ORDE
+                OUT_VARIABLE w16_ordd_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDF LIBRARY SOURCES orderf.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDC W16ORDC
+                OUT_VARIABLE w16_ordf_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDER SOURCES order.c IMPORTS W16ORDTOLD W16ORDR
+                OUT_VARIABLE w16_order_program)
+            forever95_build_ne_fixture(
+                NAME W16ORDST SOURCES orderst.c IMPORTS W16ORDTOLD W16ORDR W16ORDA W16ORDA
+                OUT_VARIABLE w16_ordst_program)
             forever95_build_ne_fixture(
                 NAME W16MINUS SOURCES minusone.c OUT_VARIABLE w16_minus_program)
             forever95_build_ne_fixture(
@@ -37152,6 +37186,56 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16LONGT.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Libraries that need libraries, loaded and freed: in which order they start and
+            # end, and how often each counts as used.
+            forever95_add_runtime_test(
+                NAME run.w16_order
+                APP "${w16_order_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                          "${w16_ordr_library}"
+                          "${w16_ordc_library}"
+                          "${w16_orde_library}"
+                          "${w16_ordb_library}"
+                          "${w16_orda_library}"
+                          "${w16_ordd_library}"
+                          "${w16_ordf_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ORDER.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The same where the program imports them: before it starts, and at its end.
+            forever95_add_runtime_test(
+                NAME run.w16_order_import
+                APP "${w16_ordst_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                          "${w16_ordr_library}"
+                          "${w16_ordc_library}"
+                          "${w16_ordb_library}"
+                          "${w16_orda_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ORDST.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

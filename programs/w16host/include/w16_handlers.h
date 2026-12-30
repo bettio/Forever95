@@ -674,6 +674,7 @@ cpu_next_t ver16_VerQueryValue(W16Host *host, GuestRegs *regs);
  * that or its file's, as GetModuleHandle finds one; and by a handle. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_called(const W16Host *host, const char *name, uint32_t length);
+int32_t w16_library_imported(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
 
 /** @brief The bytes of a segment, by its selector; 0 for one that is none. */
@@ -850,13 +851,20 @@ uint16_t w16_block_of(W16Host *host, uint16_t handle);
 void w16_icon_forget(W16Host *host, uint16_t icon);
 uint16_t w16_library_instance(const W16Library *library);
 /**
- * @brief A library loaded, or used once more: by its file's name, or as a
- * module @p imported from, whose file is its name with .DLL.
+ * @brief A library and what it needs, loaded unless they are already: by its
+ * file's name, or as a module @p imported from, whose file is its name with
+ * .DLL. It counts as used, and starts, with w16_library_begin.
  */
 bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imported,
                       uint32_t *index_out, uint16_t *error_out);
-/** @brief LibEntry, once, on the stack @p stack names; false when it refused. */
-bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack);
+/** @brief The libraries that the program imports from, loaded; false when one cannot be. */
+bool w16_program_needs(W16Host *host);
+/**
+ * @brief One use more of @p library, or for NULL of the program's, and of all
+ * that it needs; those not started yet start, each after what it needs, on
+ * the stack @p stack names. False when one refused.
+ */
+bool w16_library_begin(W16Host *host, W16Library *library, const GuestRegs *stack);
 void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack);
 /** @brief The task's end: every library's WEP, the last loaded first. */
 void w16_libraries_end(W16Host *host, const GuestRegs *stack);

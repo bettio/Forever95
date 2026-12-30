@@ -25,7 +25,7 @@ extern "C" {
 
 #define W16_LIBRARY_PATH_SIZE 128U
 
-typedef struct
+typedef struct W16Library
 {
     bool used;
     /* Its module's name, in its file, of any length; and the file's full path. */
@@ -36,10 +36,17 @@ typedef struct
     uint32_t file_size;
     W16Ne ne;
     W16Loaded loaded;
+    /* The libraries it imports from, in its own list's order. */
+    struct W16Library **needs;
+    uint32_t need_count;
     uint16_t usage;
-    /* Whether its LibEntry has run, and in which order it was loaded. */
+    /* Whether its LibEntry has run, in which order it was loaded, and which free has run its WEP,
+     * 0 for none. */
     bool started;
     uint32_t order;
+    uint32_t ended;
+    /* The last walk along what libraries need that came by (module16.c). */
+    uint32_t walk;
 } W16Library;
 
 #ifdef __cplusplus

@@ -304,8 +304,13 @@ bool w16_load_entry(const W16Ne *ne, const W16Loaded *loaded, uint16_t ordinal, 
 w16_load_error_t w16_load(W16Global *global, const W16Ne *ne, const W16Imports *imports,
                           W16Loaded *out)
 {
-    w16_load_error_t error = W16LoadOk;
+    w16_load_error_t error = w16_load_segments(global, ne, out);
 
+    return error == W16LoadOk ? w16_load_bind(global, ne, imports, out) : error;
+}
+
+w16_load_error_t w16_load_segments(W16Global *global, const W16Ne *ne, W16Loaded *out)
+{
     for (uint32_t at = 0; at < W16_NE_SEGMENTS_MAX; at++) {
         out->handles[at] = 0;
         out->selectors[at] = 0;
@@ -343,6 +348,15 @@ w16_load_error_t w16_load(W16Global *global, const W16Ne *ne, const W16Imports *
             out->stack_top = (uint16_t) (segment->minalloc + ne->stack);
         }
     }
+
+    return W16LoadOk;
+}
+
+w16_load_error_t w16_load_bind(W16Global *global, const W16Ne *ne, const W16Imports *imports,
+                               W16Loaded *out)
+{
+    w16_load_error_t error = W16LoadOk;
+
     for (uint16_t number = 1; number <= ne->segment_count && error == W16LoadOk; number++) {
         error = relocate(global, ne, out, imports, number);
     }

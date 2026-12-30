@@ -111,51 +111,19 @@ static void say_constant(w16_module_t module, const W16Export *entry)
     dos_os_stub(&handles, name);
 }
 
-/* The first library that is not there, by its file's name; empty while all are. */
-static char missing_library[W16_LIBRARY_PATH_SIZE];
-
-static void note_missing(const char *module, uint32_t length)
-{
-    static const char ending[] = ".DLL";
-    uint32_t at = 0;
-
-    if (missing_library[0] != '\0' || length + sizeof(ending) > sizeof(missing_library)) {
-        return;
-    }
-    for (; at < length; at++) {
-        missing_library[at] = module[at];
-    }
-    for (uint32_t from = 0; from < sizeof(ending); from++) {
-        missing_library[at + from] = ending[from];
-    }
-}
-
-/*
- * An import from a 16-bit library: the library loaded once for every module
- * that imports it, its usage the one reference (PROVISIONAL: Windows counts
- * each importing module).
- */
+/* An import from a 16-bit library, which is loaded by then. */
 static bool resolve_library(const char *module, uint32_t module_length, uint16_t ordinal,
                             const char *name, uint32_t name_length, W16Target *out)
 {
-    int32_t found = w16_library_named(&host, module, module_length);
-    uint32_t index = (uint32_t) found;
-    uint16_t error = 0;
+    int32_t found = w16_library_imported(&host, module, module_length);
+    const W16Library *library = found >= 0 ? host.libraries[found] : NULL;
 
-    if (found < 0 && !w16_library_load(&host, module, module_length, true, &index, &error)) {
-        if (error == ERROR_FILE_NOT_FOUND) {
-            note_missing(module, module_length);
-        }
-        return false;
-    }
-
-    W16Library *library = host.libraries[index];
-
-    if (ordinal == 0) {
+    if (library != NULL && ordinal == 0) {
         ordinal = w16_ne_ordinal_named(&library->ne, name, name_length);
     }
 
-    return ordinal != 0 && w16_load_entry(&library->ne, &library->loaded, ordinal, out);
+    return library != NULL && ordinal != 0 &&
+           w16_load_entry(&library->ne, &library->loaded, ordinal, out);
 }
 
 /*
@@ -204,7 +172,7 @@ static void say_missing(const char *path)
     char system[W16_LIBRARY_PATH_SIZE];
     const char *name = path;
 
-    if (missing_library[0] == '\0') {
+    if (host.missing_library[0] == '\0') {
         return;
     }
     for (const char *at = path; *at != '\0'; at++) {
@@ -216,7 +184,7 @@ static void say_missing(const char *path)
     (void) wsprintfA(text,
                      "%s needs the library %s, which is not there. It belongs beside the program "
                      "or into %s.",
-                     path, missing_library, system);
+                     path, host.missing_library, system);
     (void) MessageBoxA(NULL, text, name, MB_OK | MB_ICONEXCLAMATION);
 }
 
@@ -1346,7 +1314,8 @@ void WinMainCRTStartup(void)
 
     if (stubs == 0 || !make_entries() ||
         w16_ne_read((const uint8_t *) program.address, program.size, &ne) != W16NeOk ||
-        w16_load(&global, &ne, &imports, &loaded) != W16LoadOk ||
+        w16_load_segments(&global, &ne, &loaded) != W16LoadOk || !w16_program_needs(&host) ||
+        w16_load_bind(&global, &ne, &imports, &loaded) != W16LoadOk ||
         !w16_task_lay(&global, &ne, &loaded, tail, length, strings, strings_size(strings),
                       show_command(), &host.task)) {
         say_missing(host.path);
@@ -1365,14 +1334,9 @@ void WinMainCRTStartup(void)
     if (!w16_float_start(&host, &start)) {
         ExitProcess(W16_EXIT_NOT_LOADED);
     }
-    /* The libraries the program imports start before it, the first loaded first, on its stack. */
-    for (uint32_t order = 0; order < host.library_order; order++) {
-        for (uint32_t at = 0; at < host.library_count; at++) {
-            if (host.libraries[at]->used && host.libraries[at]->order == order &&
-                !w16_library_start(&host, at, &start)) {
-                ExitProcess(W16_EXIT_NOT_LOADED);
-            }
-        }
+    /* The libraries the program needs start before it, on its stack. */
+    if (!w16_library_begin(&host, NULL, &start)) {
+        ExitProcess(W16_EXIT_NOT_LOADED);
     }
     if (!cpu_run(&vm, &regs)) {
         ExitProcess(W16_EXIT_NOT_RUN);
