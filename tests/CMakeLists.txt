@@ -21409,6 +21409,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A simple combo box given other sizes: its list follows at once, in whole
+    # rows but for a box that asks for none, and keeps the box's width.
+    forever95_build_pe_fixture(
+        NAME app_gui_combo_simple
+        SOURCE app_gui_combo_simple.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_combo_simple.def
+        PROFILE minimal
+        OUT_VARIABLE gui_combo_simple_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.combo_simple
+        ALSO_CPU 486
+        APP "${gui_combo_simple_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.combo_simple"
+            "CHECK: gui_combo_simple_made PASS"
+            "CHECK: gui_combo_simple_taller PASS"
+            "CHECK: gui_combo_simple_shorter PASS"
+            "CHECK: gui_combo_simple_wider PASS"
+            "CHECK: gui_combo_simple_not_cut PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Lists longer than the memory a list box is made with: a box where several
     # items are selected, and a sorted combo box of the numbers up to 1024.
     forever95_build_pe_fixture(

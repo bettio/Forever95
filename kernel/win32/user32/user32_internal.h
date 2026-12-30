@@ -1818,6 +1818,13 @@ int32_t user32_listbox_item_height(uint32_t hwnd);
 void user32_listbox_set_row_height(uint32_t hwnd, int32_t height);
 
 /**
+ * @brief How high a list box is that keeps the whole rows of @p height, its frame counted
+ *
+ * @p height itself for a box that does not keep to whole rows.
+ */
+int32_t user32_listbox_cut_height(uint32_t hwnd, int32_t height);
+
+/**
  * @brief An item's value, or CB_ERR's for a bad index
  */
 uint32_t user32_listbox_item_data(uint32_t hwnd, int32_t index);

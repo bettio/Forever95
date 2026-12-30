@@ -321,6 +321,37 @@ static void place_parts(const GuiCall *call, uint32_t hwnd, bool list_too)
     }
 }
 
+/*
+ * A CBS_SIMPLE box given another size gives its list the room under its field
+ * at once, cut to whole rows (Q100LIST, cs2: placed 150 high, its list 121),
+ * and its width. A program that makes the box end where its list does, as
+ * Visual Basic's does, reads the list's place back in its own WM_SIZE.
+ */
+static void fit_simple_list(const GuiCall *call, uint32_t hwnd)
+{
+    Combo *combo = combo_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *list = combo != NULL ? user32_window(combo->list) : NULL;
+
+    if (window == NULL || list == NULL || combo->placing || combo->kind != GUI_CBS_SIMPLE) {
+        return;
+    }
+
+    int32_t room = window->window.bottom - window->window.top - closed_height(combo);
+    int32_t width = window->client.right - window->client.left;
+
+    room = room > 0 ? room : 0;
+    if (room == combo->list_height && width == list->window.right - list->window.left) {
+        return;
+    }
+    combo->list_height = room;
+
+    RECT part = simple_list_rect(combo, window);
+
+    part.bottom = part.top + user32_listbox_cut_height(combo->list, room);
+    user32_place_window(call, combo->list, on_screen(window, part), SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 static uint32_t create_part(const GuiCall *call, uint32_t hwnd, const char *class_name,
                             uint32_t style, uint32_t ex_style, RECT rect, uint32_t parent,
                             uint32_t id)
@@ -2067,6 +2098,7 @@ uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mes
         return user32_window_font(hwnd);
     case WM_SIZE:
         place_parts(call, hwnd, false);
+        fit_simple_list(call, hwnd);
         return 0;
     case WM_PAINT:
         return on_paint(call, hwnd);

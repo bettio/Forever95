@@ -2061,6 +2061,13 @@
 #define APP_GUI_EDIT_SCROLL_WHOLE 0x0400
 #define APP_GUI_EDIT_SCROLL_LONGER 0x0800
 
+/* gui.combo_simple, one bit per check of a simple combo box given other sizes. */
+#define APP_GUI_COMBO_SIMPLE_MADE 0x0001
+#define APP_GUI_COMBO_SIMPLE_TALLER 0x0002
+#define APP_GUI_COMBO_SIMPLE_SHORTER 0x0004
+#define APP_GUI_COMBO_SIMPLE_WIDER 0x0008
+#define APP_GUI_COMBO_SIMPLE_NOT_CUT 0x0010
+
 /* gui.list_many, one bit per check the program with long lists makes. */
 #define APP_GUI_LIST_MANY_ADDED 0x0001
 #define APP_GUI_LIST_MANY_TEXT 0x0002

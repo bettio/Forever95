@@ -930,6 +930,21 @@ static bool whole_rows(const GuiWindow *window)
     return (window->style & (LBS_NOINTEGRALHEIGHT | GUI_LBS_OWNERDRAWVARIABLE)) == 0;
 }
 
+int32_t user32_listbox_cut_height(uint32_t hwnd, int32_t height)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL || !whole_rows(window)) {
+        return height;
+    }
+
+    int32_t frame = window->window.bottom - window->window.top - client_height(window);
+    int32_t inside = height > frame ? height - frame : 0;
+
+    return frame + gui_listbox_integral_height(inside, box->list->item_height);
+}
+
 /*
  * The rows the client shows, its height cut to whole ones where the box
  * keeps to them, unless @p cut is false. A combo box's list is
