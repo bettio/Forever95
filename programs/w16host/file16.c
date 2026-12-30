@@ -317,6 +317,21 @@ static bool dos_call(W16Host *host, GuestRegs *regs, uint16_t ax, uint16_t bx, u
     return true;
 }
 
+uint16_t w16_open_at(W16Host *host, GuestRegs *regs, const char *path, uint32_t offset)
+{
+    uint16_t handle = HFILE_ERROR;
+    uint16_t error = 0;
+    uint16_t low = 0;
+
+    if (!dos_open_path(host->vm, &host->dos, path, DosOpenExisting, 0, 0, &handle, &error)) {
+        return HFILE_ERROR;
+    }
+    (void) dos_call(host, regs, 0x4200U, handle, offset >> 16, offset & DOS_OFFSET_MASK, &low,
+                    NULL);
+
+    return handle;
+}
+
 /* _lopen(lpPathName, iReadWrite) and _lcreat(lpPathName, iAttribute): a handle, or -1. */
 cpu_next_t k16__lopen(W16Host *host, GuestRegs *regs)
 {

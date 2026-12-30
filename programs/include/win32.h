@@ -1699,6 +1699,7 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
                                                 DWORD dwProcessId);
 
 /* What the 16-bit host takes besides: the calls behind a 16-bit program's own (programs/w16host/). */
+#define ERROR_FILE_EXISTS 80UL
 #define GCL_MENUNAME (-8)
 #define GCL_HCURSOR (-12)
 #define GCL_HMODULE (-16)
@@ -1706,6 +1707,7 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
 #define GCW_ATOM (-32)
 typedef BOOL(WINAPI *GRAYSTRINGPROC)(HDC hdc, LPARAM lpData, int cchData);
 __declspec(dllimport) UINT WINAPI GetOEMCP(void);
+__declspec(dllimport) DWORD WINAPI GetTempPathA(DWORD nBufferLength, char *lpBuffer);
 __declspec(dllimport) BOOL WINAPI GetCaretPos(POINT *lpPoint);
 __declspec(dllimport) UINT WINAPI GetCaretBlinkTime(void);
 __declspec(dllimport) BOOL WINAPI SetCaretBlinkTime(UINT uMSeconds);

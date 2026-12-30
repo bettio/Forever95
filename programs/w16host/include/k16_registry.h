@@ -55,6 +55,7 @@
     X(61, LOADRESOURCE, W16Pascal, 4, k16_LoadResource)                                            \
     X(62, LOCKRESOURCE, W16Pascal, 2, k16_LockResource)                                            \
     X(63, FREERESOURCE, W16Pascal, 2, k16_FreeResource)                                            \
+    X(64, ACCESSRESOURCE, W16Pascal, 4, k16_AccessResource)                                        \
     X(65, SIZEOFRESOURCE, W16Pascal, 4, k16_SizeofResource)                                        \
     X(74, OPENFILE, W16Pascal, 10, k16_OpenFile)                                                   \
     X(81, _LCLOSE, W16Pascal, 2, k16__lclose)                                                      \
@@ -67,8 +68,10 @@
     X(89, LSTRCAT, W16Pascal, 8, k16_lstrcat)                                                      \
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
+    X(92, GETTEMPDRIVE, W16Pascal, 2, k16_GetTempDrive)                                            \
     X(95, LOADLIBRARY, W16Pascal, 4, k16_LoadLibrary)                                              \
     X(96, FREELIBRARY, W16Pascal, 2, k16_FreeLibrary)                                              \
+    X(97, GETTEMPFILENAME, W16Pascal, 12, k16_GetTempFileName)                                     \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
     X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
     X(115, OUTPUTDEBUGSTRING, W16Pascal, 4, k16_OutputDebugString)                                 \
@@ -94,6 +97,7 @@
     X(187, SETSELECTORBASE, W16Pascal, 6, k16_SetSelectorBase)                                     \
     X(188, GETSELECTORLIMIT, W16Pascal, 2, k16_GetSelectorLimit)                                   \
     X(189, SETSELECTORLIMIT, W16Pascal, 6, k16_SetSelectorLimit)                                   \
+    X(199, SETHANDLECOUNT, W16Pascal, 2, k16_SetHandleCount)                                       \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
     X(216, REGENUMKEY, W16Pascal, 16, k16_RegEnumKey)                                              \
     X(217, REGOPENKEY, W16Pascal, 12, k16_RegOpenKey)                                              \

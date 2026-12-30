@@ -279,9 +279,13 @@ cpu_next_t k16_RegQueryValue(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegQueryValueEx(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegSetValueEx(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegFlushKey(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetTempDrive(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetTempFileName(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_SetHandleCount(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsBadReadPtr(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsBadWritePtr(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsBadCodePtr(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_AccessResource(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs);
@@ -683,6 +687,12 @@ bool w16_filtered_back(W16Host *host, uint32_t far, uint32_t flat);
  */
 bool w16_training_to16(W16Host *host, uint32_t code, uint32_t wparam, uint32_t lparam,
                        GuestRegs *stack, uint16_t *wparam_out, uint32_t *lparam_out);
+
+/** @brief The file of the task's module or of a library's, by its module or its instance. */
+const char *w16_module_path(W16Host *host, uint16_t handle);
+
+/** @brief A DOS handle of the file at @p path, its next byte read @p offset's; or HFILE_ERROR. */
+uint16_t w16_open_at(W16Host *host, GuestRegs *regs, const char *path, uint32_t offset);
 
 /** @brief "USER!MSG_xxxx", the name an unconvertible 16-bit message ends its task with. */
 void w16_message_name(uint32_t message16, char *out, uint32_t size);

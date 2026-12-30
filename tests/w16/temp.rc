@@ -1,0 +1,18 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* What temp.c reads from its own file, after a resource that moves it from the first place. */
+#include <windows.h>
+
+4 RCDATA
+{
+    "not this one"
+}
+
+5 RCDATA
+{
+    "ten bytes."
+}

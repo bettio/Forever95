@@ -205,6 +205,23 @@ cpu_next_t k16_FreeResource(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* AccessResource(hInstance, hResInfo): the module's file, open at the resource's bytes, or -1. */
+cpu_next_t k16_AccessResource(W16Host *host, GuestRegs *regs)
+{
+    uint16_t instance = w16_arg16(host, regs, 2);
+    const char *path = w16_module_path(host, instance);
+    const W16Ne *ne;
+    W16NeResource where;
+    uint16_t handle = 0xFFFFU;
+
+    if (path != NULL && resource_of(host, instance, w16_arg16(host, regs, 0), &ne, &where)) {
+        handle = w16_open_at(host, regs, path, where.offset);
+    }
+    w16_set_ax(regs, handle);
+
+    return CpuGoOn;
+}
+
 /* SizeofResource(hInstance, hResInfo): its bytes. */
 cpu_next_t k16_SizeofResource(W16Host *host, GuestRegs *regs)
 {

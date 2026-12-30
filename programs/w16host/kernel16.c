@@ -92,6 +92,15 @@ static bool own_module(const W16Host *host, uint16_t handle)
     return handle != 0 && (handle == host->module || handle == host->task.hinstance);
 }
 
+const char *w16_module_path(W16Host *host, uint16_t handle)
+{
+    int32_t library = w16_library_of(host, handle);
+
+    return library >= 0               ? host->libraries[library].path
+           : own_module(host, handle) ? host->path
+                                      : NULL;
+}
+
 /* The module's name, read from its file, against the NUL-ended @p name, case ignored. */
 static bool module_named(const W16Host *host, const char *name, uint32_t length)
 {
@@ -170,15 +179,12 @@ cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs)
     uint32_t far = w16_arg32(host, regs, 2);
     uint16_t length = 0;
 
-    int32_t library = w16_library_of(host, w16_arg16(host, regs, 6));
     W16Child *child = w16_child_of(host, w16_arg16(host, regs, 6));
     char child_path[W16_LIBRARY_PATH_SIZE];
-    const char *path = library >= 0                                 ? host->libraries[library].path
-                       : own_module(host, w16_arg16(host, regs, 6)) ? host->path
-                       : child != NULL                              ? child_path
-                                                                    : NULL;
+    const char *path = w16_module_path(host, w16_arg16(host, regs, 6));
 
-    if (child != NULL) {
+    if (path == NULL && child != NULL) {
+        path = child_path;
         (void) w16_child_path(host, child, child_path, sizeof(child_path));
     }
 
@@ -305,3 +311,49 @@ cpu_next_t k16_IsBadCodePtr(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* A PSP's table of file handles: how many it has room for, and where it is. */
+#define PSP_HANDLE_COUNT 0x32U
+#define PSP_HANDLE_TABLE 0x34U
+#define HANDLES_MOST 255U
+#define HANDLE_FREE 0xFFU
+
+/*
+ * SetHandleCount(cHandles): room for as many files, 255 at most and never
+ * fewer than before; the room there is. To grow, the task's table of handles
+ * moves to a block of its own.
+ */
+cpu_next_t k16_SetHandleCount(W16Host *host, GuestRegs *regs)
+{
+    uint32_t wanted = w16_arg16(host, regs, 0);
+    uint16_t psp = host->task.psp;
+    uint8_t table[HANDLES_MOST];
+    uint16_t count = 0;
+    uint16_t offset = 0;
+    uint16_t segment = 0;
+
+    wanted = wanted < HANDLES_MOST ? wanted : HANDLES_MOST;
+    if (!cpu_low_read16(host->vm, psp, PSP_HANDLE_COUNT, &count) ||
+        !cpu_low_read16(host->vm, psp, PSP_HANDLE_TABLE, &offset) ||
+        !cpu_low_read16(host->vm, psp, PSP_HANDLE_TABLE + 2U, &segment)) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    for (uint32_t at = 0; at < sizeof(table); at++) {
+        table[at] = HANDLE_FREE;
+    }
+    if (wanted > count && cpu_read(host->vm, segment, offset, table, count)) {
+        uint16_t block = w16_global_alloc(host->global, 0, wanted);
+        uint16_t selector = w16_global_selector(block);
+        const uint8_t place[4] = {0, 0, (uint8_t) selector, (uint8_t) (selector >> 8)};
+        const uint8_t room[2] = {(uint8_t) wanted, 0};
+
+        if (block != 0 && cpu_write(host->vm, selector, 0, table, wanted) &&
+            cpu_write(host->vm, psp, PSP_HANDLE_TABLE, place, sizeof(place)) &&
+            cpu_write(host->vm, psp, PSP_HANDLE_COUNT, room, sizeof(room))) {
+            count = (uint16_t) wanted;
+        }
+    }
+    w16_set_ax(regs, count);
+
+    return CpuGoOn;
+}

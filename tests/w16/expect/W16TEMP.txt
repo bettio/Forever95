@@ -1,0 +1,9 @@
+=W16TEMP:handles|h40=40|h10=40|h300=255
+=W16TEMP:drive|zero=3A43|c=3A43|small=3A43|z=3A43
+=W16TEMP:named|answer=012A|path=C:\WINDOWS\TEMP\~abc012A.TMP|there=0
+=W16TEMP:named_drive|answer=BEEF|path=C:~xBEEF.TMP
+=W16TEMP:named_none|answer=0007|path=C:\WINDOWS\TEMP\~0007.TMP
+=W16TEMP:made|answer=1|length=28|there=1|gone=1|path=C:\WINDOWS\TEMP\~abc
+=W16TEMP:metafile|made=1|there=1|bytes=42|block=192|type=2|words=21|play=1|inside=000000|outside=FFFFFF|deleted=1|kept=1
+=W16TEMP:resource|found=1|opened=1|size=1|read=10|text=ten bytes.|closed=1|none=-1
+=W16TEMP:end|done=1
