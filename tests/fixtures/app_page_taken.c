@@ -14,7 +14,8 @@
  * reached. And while one thread counts in a page, another closes and opens it,
  * woken by the clock in the middle of the count: the first addition after each
  * closing is a fault, one and no more, and once the page is open again it is
- * done, once. An addition with a carry whose store is refused has that carry
+ * done, once. Neither goes on before the other has done its part, for a busy
+ * machine may let one of them sleep for longer than it asked. An addition with a carry whose store is refused has that carry
  * again when it is done anew; a right that another thread has given counts at
  * once; and there is nothing for it in a closed page, nor past the program's own
  * memory, neither where an emulator is nor where the kernel has its own, of
@@ -48,6 +49,8 @@
 
 #define TIMES 12
 #define TICK 15UL
+/* Some seconds, for what never comes. */
+#define WAITS_MOST 200
 #define FRAME_SIZE 0x1000
 #define FRAMES 40
 /* Where an emulator is, in a kernel that has one (w32host_call.h), and where a thread's own is. */
@@ -120,6 +123,17 @@ static __attribute__((noinline)) unsigned long reach_down(int frames)
     return frames == 0 ? 0 : reach_down(frames - 1) + room[0];
 }
 
+/* A tick at least, and until @p number is no longer @p value. */
+static void wait_while(const volatile unsigned long *number, unsigned long value)
+{
+    int waits = 0;
+
+    do {
+        Sleep(TICK);
+        waits++;
+    } while (*number == value && waits < WAITS_MOST);
+}
+
 static unsigned long __stdcall take_page(void *parameter)
 {
     unsigned long before;
@@ -128,11 +142,11 @@ static unsigned long __stdcall take_page(void *parameter)
     if (control_word() == CONTROL_OTHER) {
         bits |= THREADS_OTHER_CONTROL;
     }
-    for (int time = 0; time < TIMES; time++) {
-        Sleep(TICK);
+    for (unsigned long time = 0; time < TIMES; time++) {
+        wait_while(page, *page);
         is_closed = 1;
         VirtualProtect((void *) page, PAGE_SIZE, PAGE_NOACCESS, &before);
-        Sleep(TICK);
+        wait_while(&faults, time);
         VirtualProtect((void *) page, PAGE_SIZE, PAGE_READWRITE, &before);
         is_closed = 0;
     }
