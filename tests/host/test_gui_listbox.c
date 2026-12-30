@@ -164,6 +164,19 @@ static void expect_lb(const char *name, int32_t answer)
 /* The probe printed lbtext lines in order, an index twice; each is read once, in turn. */
 static const char *next_lbtext;
 
+/* The memory the box of each test has, one box at a time. */
+#define ITEMS_HELD 256U
+#define TEXT_HELD 4096U
+
+static GuiListBoxItem held_items[ITEMS_HELD];
+static char held_text[TEXT_HELD];
+
+static void begin(GuiListBox *list, int32_t item_height)
+{
+    gui_listbox_init(list, item_height);
+    gui_listbox_give(list, held_items, ITEMS_HELD, held_text, TEXT_HELD);
+}
+
 static void expect_text(const GuiListBox *list, int32_t index)
 {
     char prefix[64];
@@ -337,7 +350,7 @@ static void order(void)
     GuiListBox list;
     uint32_t length = 0;
 
-    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    begin(&list, Q28_ITEM_HEIGHT);
     add(&list, -1, "one");
     add(&list, -1, "three");
     add(&list, 1, "two");
@@ -360,23 +373,72 @@ static void order(void)
     host_expect("the text is kept end to end", list.text_used == 12);
 }
 
-/* A box takes no more items than it holds, nor text past its room. */
+/* A box takes no more items than it has memory for, nor text past it, and keeps all in more. */
 static void full(void)
 {
     static GuiListBox list;
-    static char big[GUI_LISTBOX_TEXT_SIZE];
+    static char big[TEXT_HELD];
+    static GuiListBoxItem more_items[2U * ITEMS_HELD];
+    static char more_text[2U * TEXT_HELD];
 
     gui_listbox_init(&list, Q28_ITEM_HEIGHT);
-    for (uint32_t index = 0; index < GUI_LISTBOX_ITEMS; index++) {
-        add(&list, -1, "x");
+    host_expect("a box begins with no memory", add(&list, -1, "x") == GUI_LB_ERRSPACE);
+    gui_listbox_give(&list, held_items, ITEMS_HELD, held_text, TEXT_HELD);
+    for (uint32_t index = 0; index < ITEMS_HELD; index++) {
+        add(&list, 0, index == 0 ? "last" : "x");
     }
     host_expect("one more item is LB_ERRSPACE", add(&list, -1, "x") == GUI_LB_ERRSPACE);
+    host_expect("and there is no memory for it", !gui_listbox_holds(&list, 0));
+    list.items[7].selected = true;
 
-    gui_listbox_reset(&list);
+    gui_listbox_give(&list, more_items, 2U * ITEMS_HELD, more_text, 2U * TEXT_HELD);
+    memset(held_items, 0xEE, sizeof(held_items));
+    memset(held_text, 0xEE, sizeof(held_text));
+    host_expect("with more memory there is", add(&list, -1, "new") == (int32_t) ITEMS_HELD);
+
+    uint32_t length = 0;
+    const char *last = gui_listbox_text(&list, (int32_t) ITEMS_HELD - 1, &length);
+
+    host_expect("the items went with it", list.items[7].selected && !list.items[8].selected &&
+                                              length == 4 && memcmp(last, "last", 4) == 0);
+
+    begin(&list, Q28_ITEM_HEIGHT);
     memset(big, 'a', sizeof(big));
-    host_expect("text that fills it fits",
-                gui_listbox_insert(&list, -1, big, GUI_LISTBOX_TEXT_SIZE) == 0);
+    host_expect("text that fills it fits", gui_listbox_insert(&list, -1, big, TEXT_HELD) == 0);
     host_expect("one more byte is LB_ERRSPACE", add(&list, -1, "b") == GUI_LB_ERRSPACE);
+}
+
+/* The most items a box takes, whatever memory there is, and text past 64 KB. */
+static void most(void)
+{
+    static GuiListBox list;
+    static GuiListBoxItem items[GUI_LISTBOX_ITEMS_MOST + 1U];
+    static char text[4U * (GUI_LISTBOX_ITEMS_MOST + 1U)];
+    int32_t chosen[3] = {0, 0, 0};
+    uint32_t length = 0;
+
+    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    gui_listbox_set_style(&list, GUI_LBS_EXTENDEDSEL);
+    gui_listbox_give(&list, items, GUI_LISTBOX_ITEMS_MOST + 1U, text, sizeof(text));
+    for (uint32_t index = 0; index < GUI_LISTBOX_ITEMS_MOST; index++) {
+        add(&list, -1, index == 30000U ? "far" : "abcd");
+    }
+    host_expect_u32("32767 items", list.count, 32767);
+    host_expect("and no more", add(&list, -1, "x") == GUI_LB_ERRSPACE);
+    host_expect("nor room for more", gui_listbox_init_storage(&list, 1) == GUI_LB_ERRSPACE);
+    host_expect("one past 64 KB of text is found", find(&list, -1, "far", true) == 30000);
+    gui_listbox_delete(&list, 0, NULL);
+
+    const char *far = gui_listbox_text(&list, 29999, &length);
+
+    host_expect("and moves down whole", length == 3 && memcmp(far, "far", 3) == 0);
+    gui_listbox_select_range(&list, true, 29998, 30001);
+    host_expect("the selected ones from the first",
+                gui_listbox_selected_items(&list, 0, chosen, 3) == 3 && chosen[0] == 29998 &&
+                    chosen[2] == 30000);
+    host_expect("and from where those ended",
+                gui_listbox_selected_items(&list, chosen[2] + 1, chosen, 3) == 1 &&
+                    chosen[0] == 30001);
 }
 
 static void heights(void)
@@ -400,7 +462,7 @@ static void sorted(void)
     static const char *const fruit[] = {"pear", "apple", "Banana", "cherry", "apricot", "berry"};
     static const char *const want[] = {"apple", "apricot", "Banana", "berry", "cherry", "pear"};
 
-    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    begin(&list, Q28_ITEM_HEIGHT);
     for (uint32_t index = 0; index < sizeof(fruit) / sizeof(fruit[0]); index++) {
         uint32_t length = (uint32_t) strlen(fruit[index]);
 
@@ -431,7 +493,7 @@ static void dir_sorted(void)
     static const char *const want[] = {"a.txt",  "b.dat", "longfi~1.txt", "mixed.txt",
                                        "ro.txt", "[..]",  "[longfo~1]",   "[sub]"};
 
-    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    begin(&list, Q28_ITEM_HEIGHT);
     for (uint32_t index = 0; index < sizeof(found) / sizeof(found[0]); index++) {
         uint32_t length = (uint32_t) strlen(found[index]);
 
@@ -486,7 +548,7 @@ static void expect_state(const GuiListBox *list, const char *name, const char *w
     }
     bits[list->count < 24 ? list->count : 24] = '\0';
 
-    int32_t written = gui_listbox_selected_items(list, selected, 8);
+    int32_t written = gui_listbox_selected_items(list, 0, selected, 8);
 
     for (int32_t index = 0; index < written && used < sizeof(items) - 4; index++) {
         used += (size_t) snprintf(&items[used], sizeof(items) - used, "%s%d", index != 0 ? "," : "",
@@ -553,7 +615,7 @@ static void q38_multiple(void)
     static GuiListBox list;
     int32_t few[2];
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_style(&list, GUI_LBS_MULTIPLESEL);
     gui_listbox_set_view(&list, 102, 112);
     fill(&list, 'a', 8);
@@ -578,7 +640,7 @@ static void q38_multiple(void)
     /* LB_SELITEMRANGEEX from 7 down to 5 drops 5 to 7. */
     expect_answer("rangeex", gui_listbox_select_range(&list, false, 5, 7));
     expect_state(&list, "a", "LB_SELITEMRANGEEX");
-    expect_answer("getitems2", gui_listbox_selected_items(&list, few, 2));
+    expect_answer("getitems2", gui_listbox_selected_items(&list, 0, few, 2));
     expect_answer("setcursel", gui_listbox_select(&list, 3));
     expect_answer("setcaret", gui_listbox_set_caret(&list, 6));
     expect_answer("setanchor", gui_listbox_set_anchor(&list, 2));
@@ -591,7 +653,7 @@ static void by_program(void)
 {
     static GuiListBox list;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_style(&list, GUI_LBS_MULTIPLESEL);
     fill(&list, 'a', 4);
 
@@ -610,7 +672,7 @@ static void q38_extended(void)
 {
     static GuiListBox list;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_style(&list, GUI_LBS_EXTENDEDSEL);
     gui_listbox_set_view(&list, 102, 112);
     fill(&list, 'e', 10);
@@ -677,7 +739,7 @@ static void q38_columns(void)
 {
     static GuiListBox list;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_style(&list, GUI_LBS_MULTICOLUMN);
     gui_listbox_set_view(&list, 198, 82);
     gui_listbox_set_column_width(&list, 120);
@@ -724,7 +786,7 @@ static void q38_sorted(void)
     const char *sorted = NULL;
     char message[96];
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_view(&list, 102, 96);
     for (uint32_t index = 0; index < sizeof(in) / sizeof(in[0]); index++) {
         uint32_t length = (uint32_t) strlen(in[index]);
@@ -775,7 +837,7 @@ static void q38_extent(void)
     int32_t page;
     int32_t bar_pos;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_view(&list, 118, 95);
     fill(&list, 'n', 12);
 
@@ -854,7 +916,7 @@ static void q39_compared(void)
     Asked asked = {0, NULL, true};
     const char *answers = NULL;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     gui_listbox_set_style(&list, GUI_LBS_OWNERDRAWVARIABLE);
     for (uint32_t index = 0; index < sizeof(values) / sizeof(values[0]); index++) {
         asked.value = values[index];
@@ -884,7 +946,7 @@ static void q46_letters(void)
     static const char *const typed[] = {"bl", "ap", "co", "ba", "bl"};
     const char *cursor = NULL;
 
-    gui_listbox_init(&list, 16);
+    begin(&list, 16);
     for (uint32_t index = 0; index < sizeof(fruit) / sizeof(fruit[0]); index++) {
         add(&list, -1, fruit[index]);
     }
@@ -911,7 +973,7 @@ void test_gui_listbox(void)
 
     host_expect("the Q28DLG trace can be read", load_trace());
 
-    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    begin(&list, Q28_ITEM_HEIGHT);
     gui_listbox_set_rows(&list, Q28_ROWS);
     list_api(&list);
     list_fill(&list);
@@ -919,6 +981,7 @@ void test_gui_listbox(void)
     hits(&list);
     order();
     full();
+    most();
     heights();
     sorted();
     dir_sorted();

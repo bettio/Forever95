@@ -106,6 +106,26 @@ static void grow_room(GuiListBox *list, uint32_t needed)
     }
 }
 
+void gui_listbox_give(GuiListBox *list, GuiListBoxItem *items, uint32_t items_held, char *text,
+                      uint32_t text_held)
+{
+    if (list->count != 0) {
+        memcpy(items, list->items, list->count * sizeof(items[0]));
+    }
+    if (list->text_used != 0) {
+        memcpy(text, list->text, list->text_used);
+    }
+    list->items = items;
+    list->items_held = items_held;
+    list->text = text;
+    list->text_held = text_held;
+}
+
+bool gui_listbox_holds(const GuiListBox *list, uint32_t length)
+{
+    return list->count < list->items_held && length <= list->text_held - list->text_used;
+}
+
 void gui_listbox_init(GuiListBox *list, int32_t item_height)
 {
     memset(list, 0, sizeof(*list));
@@ -169,7 +189,8 @@ static int32_t make_room(GuiListBox *list, int32_t index, uint32_t length)
     if (index < 0 || (uint32_t) index > list->count) {
         return GUI_LB_ERR;
     }
-    if (list->count == GUI_LISTBOX_ITEMS || length > GUI_LISTBOX_TEXT_SIZE - list->text_used) {
+    if (list->count >= GUI_LISTBOX_ITEMS_MOST || length > GUI_LISTBOX_ITEM_TEXT_MOST ||
+        !gui_listbox_holds(list, length)) {
         return GUI_LB_ERRSPACE;
     }
 
@@ -180,12 +201,12 @@ static int32_t make_room(GuiListBox *list, int32_t index, uint32_t length)
     list->text_used += length;
 
     for (uint32_t at = (uint32_t) index; at < list->count; at++) {
-        list->items[at].offset = (uint16_t) (list->items[at].offset + length);
+        list->items[at].offset += length;
     }
     memmove(&list->items[index + 1], &list->items[index],
             (list->count - (uint32_t) index) * sizeof(list->items[0]));
     memset(&list->items[index], 0, sizeof(list->items[index]));
-    list->items[index].offset = (uint16_t) offset;
+    list->items[index].offset = offset;
     list->items[index].length = (uint16_t) length;
     list->items[index].height = (uint8_t) list->item_height;
     list->count++;
@@ -351,7 +372,7 @@ int32_t gui_listbox_delete(GuiListBox *list, int32_t index, uint32_t *data_out)
             (list->count - (uint32_t) index - 1U) * sizeof(list->items[0]));
     list->count--;
     for (uint32_t at = (uint32_t) index; at < list->count; at++) {
-        list->items[at].offset = (uint16_t) (list->items[at].offset - gone.length);
+        list->items[at].offset -= gone.length;
     }
 
     if (list->selection == index) {
@@ -389,7 +410,7 @@ int32_t gui_listbox_init_storage(GuiListBox *list, uint32_t items)
 {
     uint32_t needed = list->count + items;
 
-    if (items > GUI_LISTBOX_ITEMS || needed > GUI_LISTBOX_ITEMS) {
+    if (items > GUI_LISTBOX_ITEMS_MOST || needed > GUI_LISTBOX_ITEMS_MOST) {
         return GUI_LB_ERRSPACE;
     }
     grow_room(list, needed);
@@ -510,7 +531,7 @@ int32_t gui_listbox_selected_count(const GuiListBox *list)
     return selected;
 }
 
-int32_t gui_listbox_selected_items(const GuiListBox *list, int32_t *out, int32_t most)
+int32_t gui_listbox_selected_items(const GuiListBox *list, int32_t from, int32_t *out, int32_t most)
 {
     if (!several(list)) {
         return GUI_LB_ERR;
@@ -518,7 +539,7 @@ int32_t gui_listbox_selected_items(const GuiListBox *list, int32_t *out, int32_t
 
     int32_t written = 0;
 
-    for (uint32_t index = 0; index < list->count && written < most; index++) {
+    for (uint32_t index = (uint32_t) from; index < list->count && written < most; index++) {
         if (list->items[index].selected) {
             out[written++] = (int32_t) index;
         }

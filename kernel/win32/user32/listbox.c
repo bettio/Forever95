@@ -196,9 +196,11 @@ typedef struct ListBox
     uint32_t typed_tick;
     /* The background the parent last named, for the focus rectangle, which asks for none. */
     GfxColor fill;
+    /* The items and the memory they lie in, which grows with them. */
     PhysAllocator *allocator;
     PhysRange range;
     GuiListBox *list;
+    GuiListBox model;
     /* A combo box's list: the combo box it tells, and which tells its own parent; else 0. */
     uint32_t combo;
     /* LB_SETTABSTOPS' stops, in quarters of the face's average width. */
@@ -217,6 +219,55 @@ static ListBox *box_of(uint32_t hwnd)
     }
 
     return NULL;
+}
+
+/* What a box is made with: two frames for both. */
+#define LISTBOX_ITEMS_FIRST 128U
+#define LISTBOX_TEXT_FIRST 6144U
+
+/* Memory for so many items and so much text, in the place of what the box has. */
+static bool take_room(ListBox *box, uint32_t items, uint32_t text)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(box->allocator, items * sizeof(GuiListBoxItem) + text,
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+
+    GuiListBoxItem *taken = phys_to_virt(range.base);
+
+    gui_listbox_give(box->list, taken, items, (char *) &taken[items], text);
+    if (box->range.size != 0) {
+        phys_release_range(box->allocator, box->range);
+    }
+    box->range = range;
+
+    return true;
+}
+
+/*
+ * Memory for one more item, twice as much of what runs out. With none left
+ * the item is LB_ERRSPACE, as one past the most a box takes is.
+ */
+static void make_room_for(ListBox *box, uint32_t length)
+{
+    const GuiListBox *list = box->list;
+
+    if (gui_listbox_holds(list, length) || list->count >= GUI_LISTBOX_ITEMS_MOST) {
+        return;
+    }
+
+    uint32_t items = list->items_held;
+    uint32_t text = list->text_held;
+
+    if (list->count == items) {
+        items *= 2U;
+    }
+    while (length > text - list->text_used) {
+        text *= 2U;
+    }
+    (void) take_room(box, items, text);
 }
 
 static void release(ListBox *box)
@@ -1008,18 +1059,17 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
         }
 
         memset(box, 0, sizeof(*box));
-        if (phys_allocate_aligned_range(space->allocator, sizeof(GuiListBox), PHYS_FRAME_SIZE,
-                                        &box->range) != PhysOk) {
+        GfxFace face = user32_window_face(window);
+
+        box->allocator = space->allocator;
+        box->list = &box->model;
+        gui_listbox_init(box->list, gfx_face_height(&face));
+        if (!take_room(box, LISTBOX_ITEMS_FIRST, LISTBOX_TEXT_FIRST)) {
             return 0xFFFFFFFFU;
         }
-        box->allocator = space->allocator;
-        box->list = phys_to_virt(box->range.base);
         box->hwnd = hwnd;
         box->owner_pid = window->owner_pid;
 
-        GfxFace face = user32_window_face(window);
-
-        gui_listbox_init(box->list, gfx_face_height(&face));
         gui_listbox_set_style(box->list,
                               window->style & (GUI_LBS_MULTIPLESEL | GUI_LBS_EXTENDEDSEL |
                                                GUI_LBS_MULTICOLUMN | GUI_LBS_OWNERDRAWFIXED |
@@ -1197,15 +1247,15 @@ static bool key_down(uint32_t vk)
 /* What a box of several selected items was before a press, a drag or a key changed it. */
 typedef struct ListSnapshot
 {
-    bool selected[GUI_LISTBOX_ITEMS];
     int32_t caret;
     int32_t top;
 } ListSnapshot;
 
-static void snapshot(const ListBox *box, ListSnapshot *before)
+/* Each item keeps whether it was selected itself. */
+static void snapshot(ListBox *box, ListSnapshot *before)
 {
     for (uint32_t index = 0; index < box->list->count; index++) {
-        before->selected[index] = box->list->items[index].selected;
+        box->list->items[index].was_selected = box->list->items[index].selected;
     }
     before->caret = box->list->caret;
     before->top = box->list->top;
@@ -1261,7 +1311,7 @@ static void show_owner_changes(const GuiCall *call, uint32_t hwnd, const ListSna
     }
     box->list->caret = caret;
     for (int32_t index = 0; index < (int32_t) box->list->count; index++) {
-        if (box->list->items[index].selected != before->selected[index]) {
+        if (box->list->items[index].selected != box->list->items[index].was_selected) {
             owner_row(call, hwnd, index, ODA_SELECT,
                       box->list->items[index].selected ? ODS_SELECTED : 0U);
         }
@@ -1310,7 +1360,7 @@ static void show_changes(const GuiCall *call, uint32_t hwnd, const ListSnapshot 
         return;
     }
     for (int32_t index = 0; index < (int32_t) box->list->count; index++) {
-        if (box->list->items[index].selected == before->selected[index]) {
+        if (box->list->items[index].selected == box->list->items[index].was_selected) {
             continue;
         }
         draw_now(call, hwnd, ListDrawRow, index);
@@ -1468,6 +1518,8 @@ static uint32_t on_insert(const GuiCall *call, uint32_t hwnd, int32_t index, uin
         }
     }
 
+    make_room_for(box, length);
+
     int32_t at = box->list->strings ? gui_listbox_insert(box->list, index, text, length)
                                     : gui_listbox_insert_data(box->list, index, address);
 
@@ -1498,6 +1550,8 @@ int32_t user32_listbox_add_listed(const GuiCall *call, uint32_t hwnd, const char
             index = -1;
         }
     }
+
+    make_room_for(box, length);
 
     int32_t at = gui_listbox_insert(box->list, index, text, length);
 
@@ -1676,25 +1730,38 @@ void user32_listbox_unselect(uint32_t hwnd)
     }
 }
 
+#define SELECTED_AT_A_TIME 64
+
 /* LB_GETSELITEMS: the selected items' indexes, as many as fit. */
 static uint32_t on_get_selected(uint32_t hwnd, int32_t most, uint32_t address)
 {
     const ListBox *box = box_of(hwnd);
-    int32_t items[GUI_LISTBOX_ITEMS];
+    int32_t items[SELECTED_AT_A_TIME];
+    int32_t written = 0;
+    int32_t from = 0;
+    int32_t found;
 
     if (box == NULL) {
         return to_result(GUI_LB_ERR);
     }
-    if (most > (int32_t) GUI_LISTBOX_ITEMS) {
-        most = (int32_t) GUI_LISTBOX_ITEMS;
-    }
+    do {
+        int32_t left = most - written;
 
-    int32_t written = gui_listbox_selected_items(box->list, items, most);
-
-    if (written > 0 && !process_copy_out((void *) (uintptr_t) address, items,
-                                         (uint32_t) written * sizeof(items[0]))) {
-        return to_result(GUI_LB_ERR);
-    }
+        found = gui_listbox_selected_items(box->list, from, items,
+                                           left < SELECTED_AT_A_TIME ? left : SELECTED_AT_A_TIME);
+        if (found < 0) {
+            return to_result(GUI_LB_ERR);
+        }
+        if (found > 0) {
+            if (!process_copy_out(
+                    (void *) (uintptr_t) (address + (uint32_t) written * sizeof(items[0])), items,
+                    (uint32_t) found * sizeof(items[0]))) {
+                return to_result(GUI_LB_ERR);
+            }
+            from = items[found - 1] + 1;
+            written += found;
+        }
+    } while (found == SELECTED_AT_A_TIME);
 
     return to_result(written);
 }

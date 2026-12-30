@@ -21409,6 +21409,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Lists longer than the memory a list box is made with: a box where several
+    # items are selected, and a sorted combo box of the numbers up to 1024.
+    forever95_build_pe_fixture(
+        NAME app_gui_list_many
+        SOURCE app_gui_list_many.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_list_many.def
+        PROFILE minimal
+        OUT_VARIABLE gui_list_many_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.list_many
+        ALSO_CPU 486
+        APP "${gui_list_many_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.list_many"
+            "CHECK: gui_list_many_added PASS"
+            "CHECK: gui_list_many_text PASS"
+            "CHECK: gui_list_many_selected PASS"
+            "CHECK: gui_list_many_combo PASS"
+            "CHECK: gui_list_many_emptied PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # How high a list box ends up: cut to whole rows, but for one whose rows
     # have heights of their own, which keeps what it is given, as a list that
     # sizes itself relies on.

@@ -35,8 +35,10 @@ extern "C" {
 #define GUI_LB_ERR (-1)
 #define GUI_LB_ERRSPACE (-2)
 
-#define GUI_LISTBOX_ITEMS 128U
-#define GUI_LISTBOX_TEXT_SIZE 4096U
+/* The most items a box takes, and the longest text of one: Windows 95's items are counted in 16
+ * bits, with a sign. */
+#define GUI_LISTBOX_ITEMS_MOST 32767U
+#define GUI_LISTBOX_ITEM_TEXT_MOST 0xFFFFU
 
 /* The LBS_ styles the model reads. */
 #define GUI_LBS_MULTIPLESEL 0x0008U
@@ -58,21 +60,26 @@ typedef enum
 
 typedef struct GuiListBoxItem
 {
-    uint16_t offset;
-    uint16_t length;
+    uint32_t offset;
     uint32_t data;
+    uint16_t length;
     /* Its row's height, which an LBS_OWNERDRAWVARIABLE box keeps per item. */
     uint8_t height;
     /* Selected, in a box where several may be. */
     bool selected;
+    /* The same before the press, the drag or the key whose changes are being shown. */
+    bool was_selected;
 } GuiListBoxItem;
 
 typedef struct GuiListBox
 {
-    GuiListBoxItem items[GUI_LISTBOX_ITEMS];
+    /* The items and how many there is memory for, which the box's owner gives. */
+    GuiListBoxItem *items;
+    uint32_t items_held;
     uint32_t count;
-    /* Every item's text, end to end without terminators, in item order. */
-    char text[GUI_LISTBOX_TEXT_SIZE];
+    /* Every item's text, end to end without terminators, in item order; and its memory. */
+    char *text;
+    uint32_t text_held;
     uint32_t text_used;
     /* A single-selection box's selected item, or -1. */
     int32_t selection;
@@ -104,6 +111,19 @@ typedef struct GuiListBox
     /* The items it has room for, which LB_INITSTORAGE reports: grown sixteen at a time. */
     uint32_t room;
 } GuiListBox;
+
+/**
+ * @brief Memory for the box's items and their text, which take what it holds with them
+ *
+ * A box begins with none, and an item it has no memory for is LB_ERRSPACE.
+ */
+void gui_listbox_give(GuiListBox *list, GuiListBoxItem *items, uint32_t items_held, char *text,
+                      uint32_t text_held);
+
+/**
+ * @brief Whether there is memory for one more item of @p length bytes of text
+ */
+bool gui_listbox_holds(const GuiListBox *list, uint32_t length);
 
 /**
  * @brief An empty single-selection box of text items, rows @p item_height high
@@ -269,11 +289,12 @@ int32_t gui_listbox_select_range(GuiListBox *list, bool select, int32_t first, i
 int32_t gui_listbox_selected_count(const GuiListBox *list);
 
 /**
- * @brief LB_GETSELITEMS: the selected items in order, at most @p most of them
+ * @brief LB_GETSELITEMS: the selected items in order from item @p from on, at most @p most
  *
  * @return How many were written, or GUI_LB_ERR for a single-selection box
  */
-int32_t gui_listbox_selected_items(const GuiListBox *list, int32_t *out, int32_t most);
+int32_t gui_listbox_selected_items(const GuiListBox *list, int32_t from, int32_t *out,
+                                   int32_t most);
 
 /**
  * @brief LB_SETCARETINDEX in a box of several selected items: scrolled into view
