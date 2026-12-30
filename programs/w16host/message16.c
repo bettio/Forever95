@@ -329,10 +329,40 @@ cpu_next_t u16_GetMessageTime(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/*
- * PostAppMessage(hTask, uMsg, wParam, lParam): to the task's queue, for no
- * window. Any task but this one is a thread's number, as GetWindowTask gives it.
- */
+/* A task of another process's, and the thread of its that has a window. */
+typedef struct
+{
+    uint16_t task;
+    DWORD thread;
+} TaskSearch;
+
+static BOOL WINAPI is_of_task(HWND hwnd, LPARAM data)
+{
+    TaskSearch *search = (TaskSearch *) data;
+    DWORD process = 0;
+    DWORD thread = GetWindowThreadProcessId(hwnd, &process);
+
+    if ((uint16_t) process == search->task) {
+        search->thread = thread;
+    }
+
+    return search->thread == 0;
+}
+
+/* The thread that a message for @p task goes to: any but this one is a process's number. */
+static DWORD thread_of(const W16Host *host, uint16_t task)
+{
+    TaskSearch search = {task, 0};
+
+    if (task == host->task.htask) {
+        return GetCurrentThreadId();
+    }
+    (void) EnumWindows(is_of_task, (LPARAM) &search);
+
+    return search.thread;
+}
+
+/* PostAppMessage(hTask, uMsg, wParam, lParam): to the task's queue, for no window. */
 cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs)
 {
     uint16_t task = w16_arg16(host, regs, 8);
@@ -344,9 +374,8 @@ cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs)
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }
-    w16_set_ax(regs, PostThreadMessageA(task == host->task.htask ? GetCurrentThreadId() : task,
-                                        converted.message.message, converted.message.wparam,
-                                        (LPARAM) converted.message.lparam)
+    w16_set_ax(regs, PostThreadMessageA(thread_of(host, task), converted.message.message,
+                                        converted.message.wparam, (LPARAM) converted.message.lparam)
                          ? 1U
                          : 0U);
 

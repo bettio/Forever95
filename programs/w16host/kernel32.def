@@ -82,3 +82,6 @@ GlobalLock@4
 GlobalUnlock@4
 GlobalAlloc@8
 GlobalFree@4
+CreateToolhelp32Snapshot@8
+Process32First@8
+Process32Next@8

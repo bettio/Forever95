@@ -502,14 +502,16 @@ cpu_next_t u16_GetClassLong(W16Host *host, GuestRegs *regs)
 
 /*
  * GetWindowTask(hWnd): the task whose window it is. Another process's has no
- * task database here: its thread's number stands for it (PROVISIONAL).
+ * task database here: its process's number stands for it, as TOOLHELP lists
+ * it (PROVISIONAL).
  */
 cpu_next_t u16_GetWindowTask(W16Host *host, GuestRegs *regs)
 {
     HWND hwnd = window_of(host, w16_arg16(host, regs, 0));
+    DWORD process = 0;
 
-    w16_set_ax(regs, own_window(hwnd) ? host->task.htask
-                                      : (uint16_t) GetWindowThreadProcessId(hwnd, NULL));
+    (void) GetWindowThreadProcessId(hwnd, &process);
+    w16_set_ax(regs, own_window(hwnd) ? host->task.htask : (uint16_t) process);
 
     return CpuGoOn;
 }

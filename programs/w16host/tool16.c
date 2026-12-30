@@ -1,0 +1,191 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * TOOLHELP's walk over the tasks. A task is a process here (ADR-276), so the
+ * others are the programs KERNEL32's snapshot has, each named by its process's
+ * number, as GetWindowTask names it, with no module, stack or queue to tell of;
+ * the program's own task comes last, whole. Windows 95 lists its 32-bit
+ * programs so too, their stacks as 0 (run.w16_tasks).
+ */
+
+#include "w16_win32.h"
+
+#include "dos_calls.h"
+
+/* TASKENTRY, by its fields' places. */
+#define TASK_SIZE 40U
+#define TASK_HANDLE 4U
+#define TASK_PARENT 6U
+#define TASK_INSTANCE 8U
+#define TASK_MODULE 10U
+#define TASK_SS 12U
+#define TASK_SP 14U
+#define TASK_STACK_TOP 16U
+#define TASK_STACK_LEAST 18U
+#define TASK_STACK_BOTTOM 20U
+#define TASK_NAME 26U
+#define TASK_NAME_SIZE 10U
+#define TASK_PSP 36U
+#define TASK_NEXT 38U
+
+/* DGROUP's words that hold the stack's bounds: its end, the least SP so far, its start. */
+#define STACK_WORDS 0x0AU
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+static uint16_t word_in(const uint8_t *at)
+{
+    return (uint16_t) (at[0] | (uint32_t) at[1] << 8);
+}
+
+/* The program's TASKENTRY at @p far, when it says that it is one. */
+static uint8_t *entry_at(W16Host *host, uint32_t far)
+{
+    uint8_t *entry =
+        cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, TASK_SIZE, true);
+
+    return entry != NULL && word_in(entry) == TASK_SIZE && word_in(entry + 2) == 0 ? entry : NULL;
+}
+
+static void put_name(uint8_t *entry, const char *name, uint32_t length)
+{
+    uint32_t most = TASK_NAME_SIZE - 1U;
+
+    for (uint32_t at = 0; at < TASK_NAME_SIZE; at++) {
+        entry[TASK_NAME + at] = at < length && at < most ? (uint8_t) name[at] : 0U;
+    }
+}
+
+/* This program's own task, the last of all. */
+static void own_task(W16Host *host, const GuestRegs *regs, uint8_t *entry)
+{
+    uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+    const char *name = "";
+    uint32_t length = 0;
+
+    for (uint32_t at = TASK_HANDLE; at < TASK_SIZE; at++) {
+        entry[at] = 0;
+    }
+    put16(entry + TASK_HANDLE, host->task.htask);
+    put16(entry + TASK_INSTANCE, host->task.hinstance);
+    put16(entry + TASK_MODULE, host->module);
+    put16(entry + TASK_SS, regs->ss);
+    put16(entry + TASK_SP, regs->esp);
+    (void) cpu_read(host->vm, dgroup, STACK_WORDS, entry + TASK_STACK_TOP, 6U);
+    (void) w16_ne_module_name(host->ne, &name, &length);
+    put_name(entry, name, length);
+    put16(entry + TASK_PSP, host->task.psp);
+}
+
+/*
+ * The program's entry becomes the first task after the process @p after, all
+ * of them for 0, or the program's own once there is no other.
+ */
+static void task_after(W16Host *host, const GuestRegs *regs, uint8_t *entry, uint32_t after)
+{
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32 process = {sizeof(process)};
+    DWORD own = GetCurrentProcessId();
+    bool passed = after == 0;
+    bool found = false;
+    BOOL more = snapshot != INVALID_HANDLE_VALUE && Process32First(snapshot, &process);
+
+    while (more && !found) {
+        if (process.th32ProcessID != own && passed) {
+            const char *name = process.szExeFile;
+            uint32_t length = 0;
+
+            for (const char *at = name; *at != '\0'; at++) {
+                if (*at == '\\') {
+                    name = at + 1;
+                }
+            }
+            while (name[length] != '\0' && name[length] != '.') {
+                length++;
+            }
+            for (uint32_t at = TASK_HANDLE; at < TASK_SIZE; at++) {
+                entry[at] = 0;
+            }
+            put16(entry + TASK_HANDLE, process.th32ProcessID);
+            put16(entry + TASK_PARENT, process.th32ParentProcessID);
+            put_name(entry, name, length);
+            put16(entry + TASK_NEXT, process.th32ProcessID);
+            found = true;
+        }
+        passed = passed || (uint16_t) process.th32ProcessID == (uint16_t) after;
+        process.dwSize = sizeof(process);
+        more = !found && Process32Next(snapshot, &process);
+    }
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        (void) CloseHandle(snapshot);
+    }
+    if (!found) {
+        own_task(host, regs, entry);
+    }
+}
+
+/* TaskFirst(lpte). */
+cpu_next_t th16_TaskFirst(W16Host *host, GuestRegs *regs)
+{
+    uint8_t *entry = entry_at(host, w16_arg32(host, regs, 0));
+
+    if (entry != NULL) {
+        task_after(host, regs, entry, 0);
+    }
+    w16_set_ax(regs, entry != NULL ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* TaskNext(lpte): the task after the one there, none after the program's own. */
+cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs)
+{
+    uint8_t *entry = entry_at(host, w16_arg32(host, regs, 0));
+    bool more = entry != NULL && word_in(entry + TASK_NEXT) != 0;
+
+    if (more) {
+        task_after(host, regs, entry, word_in(entry + TASK_NEXT));
+    }
+    w16_set_ax(regs, more ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* TaskFindHandle(lpte, hTask). */
+cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs)
+{
+    uint16_t wanted = w16_arg16(host, regs, 0);
+    uint8_t *entry = entry_at(host, w16_arg32(host, regs, 2));
+    bool found = entry != NULL && wanted == host->task.htask;
+
+    if (found) {
+        own_task(host, regs, entry);
+    } else if (entry != NULL && wanted != 0) {
+        uint8_t kept[TASK_SIZE];
+        uint8_t walked[TASK_SIZE];
+
+        for (uint32_t at = 0; at < TASK_SIZE; at++) {
+            kept[at] = entry[at];
+            walked[at] = entry[at];
+        }
+        put16(walked + TASK_NEXT, 0);
+        do {
+            task_after(host, regs, walked, word_in(walked + TASK_NEXT));
+            found = word_in(walked + TASK_HANDLE) == wanted;
+        } while (!found && word_in(walked + TASK_NEXT) != 0);
+        for (uint32_t at = 0; at < TASK_SIZE; at++) {
+            entry[at] = found ? walked[at] : kept[at];
+        }
+    }
+    w16_set_ax(regs, found ? 1U : 0U);
+
+    return CpuGoOn;
+}

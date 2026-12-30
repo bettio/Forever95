@@ -586,6 +586,11 @@ cpu_next_t cd16_PrintDlg(W16Host *host, GuestRegs *regs);
 cpu_next_t cd16_CommDlgExtendedError(W16Host *host, GuestRegs *regs);
 cpu_next_t cd16_GetFileTitle(W16Host *host, GuestRegs *regs);
 
+/* TOOLHELP's built entries (tool16.c). */
+cpu_next_t th16_TaskFirst(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs);
+
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);

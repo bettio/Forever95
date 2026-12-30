@@ -70,6 +70,11 @@ W16_WEAK_HANDLER(cd16_PrintDlg)
 W16_WEAK_HANDLER(cd16_CommDlgExtendedError)
 W16_WEAK_HANDLER(cd16_GetFileTitle)
 
+/* TOOLHELP's (tool16.c, over KERNEL32's snapshot). */
+W16_WEAK_HANDLER(th16_TaskFirst)
+W16_WEAK_HANDLER(th16_TaskNext)
+W16_WEAK_HANDLER(th16_TaskFindHandle)
+
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)

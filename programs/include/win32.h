@@ -1828,6 +1828,24 @@ __declspec(dllimport) DWORD WINAPI SetMapperFlags(HDC hdc, DWORD flags);
 __declspec(dllimport) int WINAPI EnumFontsA(HDC hdc, const char *lpLogfont, FONTENUMPROCA lpProc,
                                             LPARAM lParam);
 
+#define TH32CS_SNAPPROCESS 0x00000002UL
+typedef struct tagPROCESSENTRY32
+{
+    DWORD dwSize;
+    DWORD cntUsage;
+    DWORD th32ProcessID;
+    DWORD th32DefaultHeapID;
+    DWORD th32ModuleID;
+    DWORD cntThreads;
+    DWORD th32ParentProcessID;
+    LONG pcPriClassBase;
+    DWORD dwFlags;
+    char szExeFile[260];
+} PROCESSENTRY32;
+__declspec(dllimport) HANDLE WINAPI CreateToolhelp32Snapshot(DWORD dwFlags, DWORD th32ProcessID);
+__declspec(dllimport) BOOL WINAPI Process32First(HANDLE hSnapshot, PROCESSENTRY32 *lppe);
+__declspec(dllimport) BOOL WINAPI Process32Next(HANDLE hSnapshot, PROCESSENTRY32 *lppe);
+
 __declspec(dllimport) HICON WINAPI ExtractIconA(HINSTANCE hInst, const char *pszExeFileName,
                                                 UINT nIconIndex);
 

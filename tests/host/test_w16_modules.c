@@ -20,8 +20,8 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 
 /*
  * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
- * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL, WINSOCK.DLL, WIN87EM.DLL and COMMDLG.DLL
- * export this many names.
+ * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL, WINSOCK.DLL, WIN87EM.DLL, COMMDLG.DLL
+ * and TOOLHELP.DLL export this many names.
  */
 static void test_counts(void)
 {
@@ -36,6 +36,7 @@ static void test_counts(void)
     host_expect_u32("WINSOCK", w16_modules[W16ModuleWinsock].count, 54);
     host_expect_u32("WIN87EM", w16_modules[W16ModuleWin87em].count, 5);
     host_expect_u32("COMMDLG", w16_modules[W16ModuleCommdlg].count, 13);
+    host_expect_u32("TOOLHELP", w16_modules[W16ModuleToolhelp].count, 40);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -60,6 +61,7 @@ static void test_ordinals(void)
     host_expect_u32("VerQueryValue", ordinal_of(W16ModuleVer, "VERQUERYVALUE"), 11);
     host_expect_u32("__fpMath", ordinal_of(W16ModuleWin87em, "__FPMATH"), 1);
     host_expect_u32("ChooseFont", ordinal_of(W16ModuleCommdlg, "CHOOSEFONT"), 15);
+    host_expect_u32("TaskFindHandle", ordinal_of(W16ModuleToolhelp, "TASKFINDHANDLE"), 65);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 

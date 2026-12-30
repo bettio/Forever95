@@ -1,0 +1,6 @@
+=W16TASKS:find|answer=1
+=W16TASKS:found|task=1|instance=1|module=1|name=W16TASKS|ss=1|sp=1|top=1|bottom=1|psp=1|last=1
+=W16TASKS:none|answer=0|small=0|first=0
+=W16TASKS:walk|ended=1|mine=1
+=W16TASKS:last|task=1|instance=1|module=1|name=W16TASKS|ss=1|sp=1|top=1|bottom=1|psp=1|last=1
+=W16TASKS:end|done=1
