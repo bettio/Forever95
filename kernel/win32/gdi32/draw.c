@@ -67,6 +67,15 @@ static uint32_t pen_pixels(const GuiDc *dc, const GuiGdiObject *pen)
     return width > 1 ? (uint32_t) width : 1U;
 }
 
+uint32_t gdi32_pen_width(const GuiDc *dc)
+{
+    GuiGdiObject pen;
+
+    return gui_gdi_find(&user32_desktop()->gdi, dc->pen, &pen) && pen.visible && pen.width != 0
+               ? pen_pixels(dc, &pen)
+               : 0;
+}
+
 /*
  * The DC's pen, brush and mix as the rasterizer wants them; a hatched or
  * patterned brush fills with its cells, laid as a blit lays them (Q52BMP2,

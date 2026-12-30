@@ -150,6 +150,52 @@ BOOL WINAPI g32_EndPath(DWORD hdc)
 }
 
 /*
+ * The ended path replaced by the outline of what the DC's pen would draw along
+ * it. A pen of width 0 has none: FALSE, and the path stays as it was. An
+ * empty path stays empty, whatever the pen, and that is TRUE (Q119PTH wide0).
+ * A pen that draws nothing is taken for one of width 0 (PROVISIONAL).
+ */
+BOOL WINAPI g32_WidenPath(DWORD hdc)
+{
+    GuiCall call;
+    BOOL widened = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GuiPath *path = path_of(dc);
+
+    if (path != NULL && !path->open) {
+        uint32_t width = gdi32_pen_width(dc);
+        uint32_t bytes = path->bytes;
+
+        widened = path->count == 0 ? TRUE : FALSE;
+        while (!widened && width != 0) {
+            uint32_t base;
+            GuiPath *wide = take_block(bytes, &base);
+
+            if (wide == NULL) {
+                break;
+            }
+            gui_path_init(wide, bytes);
+            if (gui_path_widen(path, width, wide)) {
+                wide->open = false;
+                forget(dc);
+                dc->path = base;
+                widened = TRUE;
+            } else {
+                gdi32_path_release(base);
+                bytes *= 2U;
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return widened;
+}
+
+/*
  * What the DC's ended path fills, by its polygon fill mode, every figure
  * closed, in device coordinates: a figure of one line fills nothing, and that
  * is an empty region. The path is gone then. An open one stays, and it, none

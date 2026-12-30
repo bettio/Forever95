@@ -358,13 +358,15 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(ExtCreateRegion)                                                                             \
     X(BeginPath)                                                                                   \
     X(EndPath)                                                                                     \
-    X(PathToRegion)
+    X(PathToRegion)                                                                                \
+    X(WidenPath)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
 BOOL WINAPI g32_BeginPath(DWORD hdc);
 BOOL WINAPI g32_EndPath(DWORD hdc);
 DWORD WINAPI g32_PathToRegion(DWORD hdc);
+BOOL WINAPI g32_WidenPath(DWORD hdc);
 BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
 BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd);
 

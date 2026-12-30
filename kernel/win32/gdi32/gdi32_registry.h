@@ -221,7 +221,8 @@ extern "C" {
     X(ExtCreateRegion, 12, 200)                                                                    \
     X(BeginPath, 4, 113)                                                                           \
     X(EndPath, 4, 184)                                                                             \
-    X(PathToRegion, 4, 333)
+    X(PathToRegion, 4, 333)                                                                        \
+    X(WidenPath, 4, 431)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

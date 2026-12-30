@@ -6,12 +6,21 @@
 
 /*
  * A DC's path: which points go on from the last figure and which begin one,
- * what a full block refuses, and the polygons the figures make.
+ * what a full block refuses, and the polygons the figures make. And the
+ * outlines pens of 1 and of 5 pixels make of figures, held to the regions
+ * Windows 95 made of them, read from the trace itself.
  */
 
 #include "host_test.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "gui_path.h"
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q119PTH.TXT"
 
 #define ROOM 6U
 #define BYTES (sizeof(GuiPath) + ROOM * sizeof(GuiPathPoint))
@@ -80,8 +89,152 @@ static void test_path_room(void)
     host_expect_u32("three polygons", gui_path_polygons(larger, points, counts, 16), 3);
 }
 
+#define SIDE 64
+#define WIDE_ROOM 512U
+
+static uint8_t filled[SIDE][SIDE];
+
+static void put_run(void *context, int32_t y, int32_t left, int32_t right)
+{
+    (void) context;
+    for (int32_t x = left; x <= right; x++) {
+        filled[y][x] = 1;
+    }
+}
+
+/*
+ * The pixels unlike Windows 95's in the region it made of a figure widened,
+ * the @p nth of that name in the trace: "rgn|f=NAME|k=3|..." and lines of its
+ * rectangles, "rects|i=0|r=3,2,5,3|...". The trace has the first 48 of them,
+ * so what lies from the last one's row down is not looked at when it is full.
+ */
+static uint32_t unlike_trace(const char *name, uint32_t nth)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+    char head[64];
+    char line[256];
+    uint32_t seen = 0;
+    uint32_t rects = 0;
+    uint32_t wrong = 0;
+    int32_t end = SIDE;
+    bool inside = false;
+
+    if (file == NULL) {
+        return UINT32_MAX;
+    }
+    snprintf(head, sizeof(head), "Q119PTH|rgn|f=%s|", name);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        bool listed = strncmp(line, "Q119PTH|rects|", 14) == 0;
+
+        if (inside && !listed) {
+            break;
+        }
+        inside = inside || (strncmp(line, head, strlen(head)) == 0 && ++seen == nth);
+        for (char *at = inside && listed ? strstr(line, "|r=") : NULL; at != NULL;
+             at = strstr(at + 3, "|r=")) {
+            int left;
+            int top;
+            int right;
+            int bottom;
+
+            if (sscanf(at, "|r=%d,%d,%d,%d", &left, &top, &right, &bottom) != 4) {
+                break;
+            }
+            rects++;
+            end = rects == 48U ? top : SIDE;
+            for (int32_t y = top; y < bottom; y++) {
+                for (int32_t x = left; x < right; x++) {
+                    filled[y][x] ^= 1U;
+                }
+            }
+        }
+    }
+    fclose(file);
+    for (int32_t y = 0; y < end; y++) {
+        for (int32_t x = 0; x < SIDE; x++) {
+            wrong += filled[y][x];
+        }
+    }
+
+    return rects != 0 ? wrong : UINT32_MAX;
+}
+
+static void test_path_widen(void)
+{
+    static const GfxPoint triangle[4] = {{4, 4}, {34, 9}, {12, 33}, {12, 33}};
+    static const GfxPoint level[2] = {{6, 20}, {30, 20}};
+    /* Which of the trace's regions of that name: those of the path come first, and of width 0. */
+    static const struct
+    {
+        const char *name;
+        const GfxPoint *points;
+        uint32_t count;
+        gui_path_join_t join;
+        uint32_t width;
+        uint32_t nth;
+    } cases[] = {
+        /* "open" is also the name of a path not ended yet, which made no region. */
+        {"open", triangle, 3, GuiPathJoined, 1, 4}, {"polygon", triangle, 3, GuiPathClosed, 1, 3},
+        {"poly", triangle, 4, GuiPathOpen, 1, 3},   {"line", level, 2, GuiPathJoined, 1, 3},
+        {"open", triangle, 3, GuiPathJoined, 5, 5}, {"polygon", triangle, 4, GuiPathClosed, 5, 4},
+        {"poly", triangle, 3, GuiPathOpen, 5, 4},   {"line", level, 2, GuiPathJoined, 5, 4},
+    };
+    static uint32_t wide_block[(sizeof(GuiPath) + WIDE_ROOM * sizeof(GuiPathPoint)) / 4U];
+    static GfxPoint outline[WIDE_ROOM];
+    static uint32_t outline_counts[WIDE_ROOM];
+    GuiPath *path = (GuiPath *) large_block;
+    GuiPath *wide = (GuiPath *) wide_block;
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        char what[96];
+
+        gui_path_init(path, sizeof(large_block));
+        gui_path_init(wide, sizeof(wide_block));
+        gui_path_add(path, cases[index].points, cases[index].count, 0, 0, cases[index].join);
+        snprintf(what, sizeof(what), "%s, %u wide", cases[index].name,
+                 (unsigned) cases[index].width);
+        host_expect(what, gui_path_widen(path, cases[index].width, wide));
+
+        uint32_t polygons = gui_path_polygons(wide, outline, outline_counts, WIDE_ROOM);
+
+        memset(filled, 0, sizeof(filled));
+        gfx_polygons_runs(outline, outline_counts, polygons, false, put_run, NULL);
+        snprintf(what, sizeof(what), "%s, %u wide: pixels unlike Windows 95's", cases[index].name,
+                 (unsigned) cases[index].width);
+        host_expect_u32(what, unlike_trace(cases[index].name, cases[index].nth), 0);
+    }
+
+    /* Room for some of the outline is not enough, and a figure of one point has none. */
+    gui_path_init(path, sizeof(large_block));
+    gui_path_init((GuiPath *) small_block, BYTES);
+    gui_path_add(path, triangle, 3, 0, 0, GuiPathOpen);
+    host_expect("a block too small says so", !gui_path_widen(path, 5, (GuiPath *) small_block));
+    gui_path_init(path, sizeof(large_block));
+    gui_path_init(wide, sizeof(wide_block));
+    gui_path_add(path, triangle + 2, 2, 0, 0, GuiPathClosed);
+    host_expect("a point has no outline", gui_path_widen(path, 5, wide) && wide->count == 0);
+
+    /* Tried again in a larger block, points that repeat are left out as they were the first time.
+     */
+    static const GfxPoint repeats[] = {{10, 10}, {10, 10}, {30, 12}, {30, 12}, {20, 30}, {20, 30}};
+
+    for (uint32_t closed = 0; closed < 2U; closed++) {
+        gui_path_init(path, sizeof(large_block));
+        gui_path_add(path, repeats, 6, 0, 0, closed != 0 ? GuiPathClosed : GuiPathOpen);
+        gui_path_init(wide, sizeof(wide_block));
+        (void) gui_path_widen(path, 5, wide);
+
+        uint32_t once = wide->count;
+
+        gui_path_init(wide, sizeof(wide_block));
+        host_expect("a second try is as good as the first",
+                    gui_path_widen(path, 5, wide) && once != 0 && wide->count == once);
+    }
+}
+
 void test_gui_path(void)
 {
+    test_path_widen();
     test_path_figures();
     test_path_room();
 }

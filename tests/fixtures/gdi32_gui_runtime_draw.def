@@ -34,3 +34,5 @@ RoundRect@28
 SaveDC@4
 RestoreDC@8
 SetPolyFillMode@8
+WidenPath@4
+CreatePen@12

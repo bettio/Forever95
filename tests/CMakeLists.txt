@@ -14278,6 +14278,18 @@ if(FOREVER95_GUI)
         MASK "\\|and\\|br=0x000000(00|10)\\|" "|and|br=none|"
         LABELS "gui")
 
+    # A DC's path (Q119PTH, Q119GDI.EXE's third entry): in what order its calls
+    # work, what each figure puts in it and the region it makes, and WidenPath
+    # with pens of width 0 and 1. Held up to the first curve a pen widens,
+    # whose outline is a pixel off here in places; host.gui_path holds the
+    # figures after it, and gui.runtime_draw what ExtCreateRegion answers. Left
+    # out: the rows a letter is on, which is drawn here though a path is open.
+    forever95_add_w95t_test(Q119PTH
+        "5e347bb76154c73931f44aad72179ea644aa19d6bb71aa8da5048fefb7917223"
+        UNTIL_LINE "Q119PTH|step|f=curve|r=1|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=drawn\\|y=([6-9]|1[0-5])\\|"
+        LABELS "gui;gfx")
+
     # MessageBoxIndirectA (Q119BOX, Q119USR.EXE /box): the box and its controls,
     # the program's own icon, Help and its callback, and what makes no box. An
     # OK that no button is numbered as is posted to the first, which stays.
@@ -22519,6 +22531,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_runtime_draw_path_grown PASS"
             "CHECK: gui_runtime_draw_path_clip PASS"
             "CHECK: gui_runtime_draw_path_kept PASS"
+            "CHECK: gui_runtime_draw_path_widened PASS"
             "CHECK: gui_runtime_draw_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

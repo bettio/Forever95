@@ -4516,6 +4516,7 @@
 #define APP_GUI_RUNTIME_DRAW_PATH_GROWN 0x0040
 #define APP_GUI_RUNTIME_DRAW_PATH_CLIP 0x0080
 #define APP_GUI_RUNTIME_DRAW_PATH_KEPT 0x0100
+#define APP_GUI_RUNTIME_DRAW_PATH_WIDENED 0x0200
 
 /* gui.box_layout: message boxes laid out as Windows 95's with the same words. */
 #define APP_GUI_BOX_LAYOUT_PLAIN 0x0001

@@ -83,6 +83,22 @@ bool gui_path_add(GuiPath *path, const GfxPoint *points, uint32_t count, int32_t
 uint32_t gui_path_polygons(const GuiPath *path, GfxPoint *points_out, uint32_t *counts_out,
                            uint32_t most);
 
+/**
+ * @brief The outline of what a pen @p width pixels wide draws along the path
+ *
+ * A pen of one pixel makes a strip of each side, a pixel high or, on a side
+ * that crosses at least as many rows as columns, a pixel wide. A wider one
+ * makes one figure of an open figure, down one flank and back up the other,
+ * and two of a closed one, with round corners and ends (Q119PTH wide1, wide5).
+ * The figures of a curve are Windows 95's but for a pixel here and there, and
+ * the round corners were measured on a pen of 5 pixels alone (PROVISIONAL).
+ *
+ * @param path Loses the points that repeat the one before
+ * @param wide An empty path, which takes the figures
+ * @return false when @p wide has no room for them all
+ */
+bool gui_path_widen(GuiPath *path, uint32_t width, GuiPath *wide);
+
 #ifdef __cplusplus
 }
 #endif

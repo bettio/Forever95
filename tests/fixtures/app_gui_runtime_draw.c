@@ -78,6 +78,8 @@ __declspec(dllimport) int __stdcall PtInRegion(void *hrgn, int X, int Y);
 __declspec(dllimport) int __stdcall BeginPath(void *hdc);
 __declspec(dllimport) int __stdcall EndPath(void *hdc);
 __declspec(dllimport) void *__stdcall PathToRegion(void *hdc);
+__declspec(dllimport) int __stdcall WidenPath(void *hdc);
+__declspec(dllimport) void *__stdcall CreatePen(int fnPenStyle, int nWidth, unsigned long crColor);
 __declspec(dllimport) int __stdcall SelectClipPath(void *hdc, int iMode);
 __declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cPoints,
                                                        int fnPolyFillMode);
@@ -404,6 +406,72 @@ static int clipped_right(void *dc)
     return right;
 }
 
+/* A line of the path widened by the DC's pen, whose region is its answer. */
+static void *widened(void *dc, int width, int answer)
+{
+    void *pen = CreatePen(0, width, 0);
+    void *old = SelectObject(dc, pen);
+    int right;
+
+    BeginPath(dc);
+    MoveToEx(dc, 6, 20, 0);
+    LineTo(dc, 30, 20);
+    right = WidenPath(dc) == 0;
+    EndPath(dc);
+    right = right && WidenPath(dc) == answer;
+    SelectObject(dc, old);
+    DeleteObject(pen);
+
+    void *region = PathToRegion(dc);
+
+    if (!right) {
+        DeleteObject(region);
+        region = 0;
+    }
+
+    return region;
+}
+
+static int widened_right(void *dc)
+{
+    int right = WidenPath(dc) == 0 && WidenPath(0) == 0;
+
+    /* What SelectClipPath's test drew. */
+    PatBlt(dc, 0, 0, SIDE, SIDE, WHITENESS);
+
+    /* No pen makes anything of an empty path, which is no failure (Q119PTH wide0). */
+    BeginPath(dc);
+    EndPath(dc);
+    right = right && WidenPath(dc) == 1 && PathToRegion(dc) == 0;
+
+    /* A pen of width 0 leaves the line, which fills nothing. */
+    right = right && region_is(widened(dc, 0, 0), 0, 0, 0, 0) == NULLREGION;
+    right = right && region_is(widened(dc, 1, 1), 6, 20, 30, 21) != 0;
+    right = right && region_is(widened(dc, 5, 1), 4, 18, 32, 23) != 0;
+
+    /* More of it than the first block holds. */
+    BeginPath(dc);
+    MoveToEx(dc, 0, 0, 0);
+    for (int index = 1; index <= 200; index++) {
+        LineTo(dc, index * 2, index % 2 != 0 ? 1 : 0);
+    }
+    EndPath(dc);
+
+    /* The stock pen has width 0. */
+    right = right && WidenPath(dc) == 0;
+
+    void *pen = CreatePen(0, 1, 0);
+    void *old = SelectObject(dc, pen);
+
+    right = right && WidenPath(dc) == 1;
+    SelectObject(dc, old);
+    DeleteObject(pen);
+
+    void *region = PathToRegion(dc);
+
+    return right && region_is(region, 0, 0, 400, 2) != 0 && blank(dc);
+}
+
 /* A path outlives a RestoreDC, and drawing goes on once it ended. */
 static int kept_right(void *dc)
 {
@@ -440,6 +508,7 @@ void mainCRTStartup(void)
     checks |= left_out(dc) ? APP_GUI_RUNTIME_DRAW_PATH_LEFT_OUT : 0;
     checks |= grown_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_GROWN : 0;
     checks |= clipped_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_CLIP : 0;
+    checks |= widened_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_WIDENED : 0;
     checks |= kept_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_KEPT : 0;
     checks |= stack_balanced ? APP_GUI_RUNTIME_DRAW_STACK_BALANCE : 0;
     BeginPath(dc);

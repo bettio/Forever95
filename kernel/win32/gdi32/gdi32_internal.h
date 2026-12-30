@@ -239,6 +239,10 @@ bool gdi32_metafile_kind(const GuiGdiObject *object);
 /** @brief End the program if @p hdc is a metafile DC of the caller's: its call is not recorded */
 void gdi32_metafile_refuse(const GuiCall *call, DWORD hdc);
 
+/** @brief The width in pixels of the DC's pen, or 0 for one of width 0 and one that draws nothing
+ */
+uint32_t gdi32_pen_width(const GuiDc *dc);
+
 /** @brief Whether the DC has a path open, which takes its lines, polygons and curves */
 bool gdi32_path_open(const GuiDc *dc);
 
