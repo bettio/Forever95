@@ -380,7 +380,9 @@ static bool names_resource(const W16Ne *ne, uint16_t word, uint16_t number, cons
 
 /*
  * Walks the resource table to the first entry @p wanted takes: by its type
- * and name, or by its place in the file (@p entry, when not 0).
+ * and name, or by its place in the file (@p entry, when not 0). One that
+ * ends past the file's end is found all the same: compilers leave the last
+ * one so, and Windows 95 tells its size (run.w16_cutres).
  */
 static bool find_resource(const W16Ne *ne, uint16_t type, const char *type_name,
                           uint32_t type_length, uint16_t id, const char *id_name,
@@ -421,7 +423,8 @@ static bool find_resource(const W16Ne *ne, uint16_t type, const char *type_name,
                 out->length = (uint32_t) u16(entry, 2) << shift;
                 out->flags = u16(entry, 4);
                 out->entry = place;
-                return within(ne, out->offset, out->length);
+                out->whole = within(ne, out->offset, out->length);
+                return true;
             }
         }
         at += (uint32_t) count * RESOURCE_ENTRY;

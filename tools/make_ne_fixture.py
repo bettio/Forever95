@@ -6,7 +6,8 @@
 """Build and verify a 16-bit Windows test program with Open Watcom.
 
   make_ne_fixture.py build [@ARGS] --watcom DIR --name NAME --out FILE --objdir DIR
-                           [--module MODULE] [--stack N] [--heap N] [--include DIR]... SOURCE...
+                           [--module MODULE] [--stack N] [--heap N] [--cut N]
+                           [--include DIR]... SOURCE...
   make_ne_fixture.py verify FILE --name NAME [--module MODULE] [--import MODULE]...
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
@@ -181,7 +182,7 @@ def rename_module(data, ne, module):
     data[at:] = tables.ljust(first + (units << shift) - at, b"\0") + body
 
 
-def mark(path, module):
+def mark(path, module, cut):
     with open(path, "rb") as stream:
         data = bytearray(stream.read())
     ne = read_header(data)
@@ -190,7 +191,7 @@ def mark(path, module):
     struct.pack_into("<H", data, ne + NE_EXPECTED_VERSION, WINDOWS_310)
     unstamp_versions(data, ne)
     with open(path, "wb") as stream:
-        stream.write(data)
+        stream.write(data[:len(data) - cut])
 
 
 def verify(path, name, described, imports):
@@ -293,7 +294,7 @@ def build(arguments):
     if resources is not None:
         run(["wrc"] + BIND_FLAGS + [resources, os.path.abspath(arguments.out)], env)
 
-    mark(arguments.out, arguments.module)
+    mark(arguments.out, arguments.module, arguments.cut)
     verify(arguments.out, arguments.module or arguments.name, arguments.name,
            [module for _, module in arguments.imports])
 
@@ -312,6 +313,7 @@ def main(argv):
     builder.add_argument("--include", action="append", default=[])
     builder.add_argument("--library", action="store_true")
     builder.add_argument("--module", help="the module's name, where it is not NAME")
+    builder.add_argument("--cut", type=int, default=0, help="bytes the file lacks at its end")
     builder.add_argument("--import", dest="imports", nargs=2, action="append", default=[],
                          metavar=("ENTRY", "MODULE"))
     builder.add_argument("sources", nargs="+")

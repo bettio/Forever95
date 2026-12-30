@@ -138,7 +138,7 @@ static void ne_resources(void)
     W16NeResource resource;
 
     host_expect("the icon", w16_ne_resource(&ne, 0x8003, NULL, 0, 0x8007, NULL, 0, &resource));
-    host_expect("its bytes", resource.length >= sizeof(icon) &&
+    host_expect("its bytes", resource.whole && resource.length >= sizeof(icon) &&
                                  memcmp(&file[resource.offset], icon, sizeof(icon)) == 0);
     host_expect("no other id", !w16_ne_resource(&ne, 0x8003, NULL, 0, 0x8008, NULL, 0, &resource));
     host_expect("no other type",

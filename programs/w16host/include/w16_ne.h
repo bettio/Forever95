@@ -127,9 +127,10 @@ typedef struct
 
 typedef struct
 {
-    /* Where its bytes are in the file, and how many. */
+    /* Where its bytes are in the file, and how many; the file may end before them. */
     uint32_t offset;
     uint32_t length;
+    bool whole;
     uint16_t flags;
     /* Where its entry in the resource table is in the file. */
     uint32_t entry;

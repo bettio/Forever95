@@ -1,0 +1,4 @@
+=W16CUT:resource|id=1|found=1|size=38|loaded=1|first=116|there=0|zeros=20|read=64|last=70
+=W16CUT:resource|id=2|found=1|size=64|loaded=0|read=44|last=114
+=W16CUT:resource|id=3|found=0|size=0|loaded=0|read=65535|last=114
+=W16CUT:end|done=1

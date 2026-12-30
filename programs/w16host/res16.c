@@ -95,7 +95,8 @@ const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t typ
     if (ne == NULL || !name_of(host, type_far, &type, type_text, &type_length) ||
         !name_of(host, name_far, &name, name_text, &name_length) ||
         !w16_ne_resource(ne, type, type_length != 0 ? type_text : NULL, type_length, name,
-                         name_length != 0 ? name_text : NULL, name_length, &where)) {
+                         name_length != 0 ? name_text : NULL, name_length, &where) ||
+        !where.whole) {
         return NULL;
     }
     if (place != NULL) {
@@ -123,7 +124,8 @@ const uint8_t *w16_resource_of_type(W16Host *host, uint16_t instance, const char
     *length_out = 0;
     if (ne == NULL || !name_of(host, name_far, &name, name_text, &name_length) ||
         !w16_ne_resource(ne, 0, type, type_length, name, name_length != 0 ? name_text : NULL,
-                         name_length, &where)) {
+                         name_length, &where) ||
+        !where.whole) {
         return NULL;
     }
     *length_out = where.length;
@@ -157,14 +159,16 @@ cpu_next_t k16_FindResource(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* LoadResource(hInstance, hResInfo): the bytes in a block of their own, its handle, or 0. */
+/* LoadResource(hInstance, hResInfo): the bytes in a block of their own, its handle, or 0, as for
+ * one that the file's end cuts short (run.w16_cutres). */
 cpu_next_t k16_LoadResource(W16Host *host, GuestRegs *regs)
 {
     const W16Ne *ne;
     W16NeResource where;
     uint16_t handle = 0;
 
-    if (resource_of(host, w16_arg16(host, regs, 2), w16_arg16(host, regs, 0), &ne, &where)) {
+    if (resource_of(host, w16_arg16(host, regs, 2), w16_arg16(host, regs, 0), &ne, &where) &&
+        where.whole) {
         handle = w16_global_alloc(host->global, 0, where.length);
     }
     if (handle != 0) {
