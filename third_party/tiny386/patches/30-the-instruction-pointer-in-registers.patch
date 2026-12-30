@@ -1,0 +1,633 @@
+The place of the next byte of code was in the processor's structure, once as
+an offset and once as an address, and each byte that was read waited for both
+to be stored by the one before it. The main loop has them in two registers
+now. The compiler had to keep an operand's address, its segment and what is
+known of its page in memory too, for their addresses were given to calls that
+are hardly ever made: those work on copies. And a load into a register is no
+call any more.
+
+--- a/i386.c
++++ b/i386.c
+@@ -831,7 +831,12 @@ static always_inline bool translate_near(CPUI386 *cpu, OptAddr *res, int rwm, in
+ 			return true;
+ 		}
+ 	}
+-	return translate(cpu, res, rwm, seg, addr, size, cpu->cpl);
++	/* the long way works on a copy: what is never given away can be in
++	   registers (and so in all that follows) */
++	OptAddr far;
++	TRY(translate(cpu, &far, rwm, seg, addr, size, cpu->cpl));
++	*res = far;
++	return true;
+ }
+ 
+ static always_inline bool translate8(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
+@@ -998,15 +1003,18 @@ static always_inline u ## BIT load ## BIT(CPUI386 *cpu, OptAddr *res) \
+ 		return pload ## BIT(cpu, res->addr1); \
+ 	if (likely(res->res == ADDR_RMW)) \
+ 		return res->old = pload ## BIT(cpu, res->addr1); \
+-	return load ## BIT ## _far(cpu, res); \
++	OptAddr far = *res; \
++	return load ## BIT ## _far(cpu, &far); \
+ } \
+ \
+ static always_inline void store ## BIT(CPUI386 *cpu, OptAddr *res, u ## BIT val) \
+ { \
+-	if (likely(res->res >= ADDR_MEM)) \
++	if (likely(res->res >= ADDR_MEM)) { \
+ 		pstore ## BIT(cpu, res->addr1, val); \
+-	else \
+-		store ## BIT ## _far(cpu, res, val); \
++	} else { \
++		OptAddr far = *res; \
++		store ## BIT ## _far(cpu, &far, val); \
++	} \
+ } \
+ \
+ /* for an instruction's own operand: false where another thread has changed it \
+@@ -1075,7 +1083,7 @@ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
+ 		if (after > left) after = left;
+ 		cpu->ifetch.ip = cpu->next_ip - before;
+ 		cpu->ifetch.size = before + after + 1;
+-		/* 15 bytes, and the two of a jump behind them (try_jcc8) */
++		/* 15 bytes, and the two of a jump behind them (TRY_JCC8) */
+ 		cpu->ifetch.ahead = cpu->ifetch.size > 17 ? cpu->ifetch.size - 17 : 0;
+ 		cpu->ifetch.base = paddr - before;
+ 	}
+@@ -1112,22 +1120,6 @@ static always_inline bool fetch8(CPUI386 *cpu, u8 *val)
+ 	return fetch8_far(cpu, val);
+ }
+ 
+-static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+-{
+-	uword off = cpu->next_ip - cpu->ifetch.ip;
+-	if (likely(off < cpu->ifetch.ahead)) {
+-		uword paddr = cpu->ifetch.base + off;
+-		*val = pload8(cpu, paddr);
+-		cpu->ifetch.paddr = paddr + 1;
+-		cpu->next_ip++;
+-		return true;
+-	}
+-	cpu->ifetch.paddr = 0;
+-	TRY(peek8(cpu, val));
+-	cpu->next_ip++;
+-	return true;
+-}
+-
+ static never_inline bool IRAM_ATTR fetch16_far(CPUI386 *cpu, u16 *val)
+ {
+ 	TRYFETCH(2);
+@@ -1255,29 +1247,6 @@ static never_inline bool IRAM_ATTR modsib_far(CPUI386 *cpu, int adsz16, int mod,
+ 	else return modsib32(cpu, mod, rm, addr, seg);
+ }
+ 
+-/* what most operands of 32-bit code are, a register with a byte behind it or
+-   with nothing, is worked out in the instruction itself */
+-static always_inline bool modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *addr, int *seg)
+-{
+-	if (likely(!adsz16 && rm != 4 && cpu->ifetch.paddr)) {
+-		if (likely(mod == 1)) {
+-			*addr = REGi(rm) + (s8) pload8(cpu, cpu->ifetch.paddr);
+-			cpu->ifetch.paddr++;
+-			cpu->next_ip++;
+-			if (*seg == -1)
+-				*seg = rm == 5 ? SEG_SS : SEG_DS;
+-			return true;
+-		}
+-		if (mod == 0 && rm != 5) {
+-			*addr = REGi(rm);
+-			if (*seg == -1)
+-				*seg = SEG_DS;
+-			return true;
+-		}
+-	}
+-	return modsib_far(cpu, adsz16, mod, rm, addr, seg);
+-}
+-
+ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
+ {
+ 	OptAddr meml;
+@@ -1625,10 +1594,23 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define EbCL(...) ECL_helper(8, , __VA_ARGS__)
+ #define EvCL(...) if (opsz16) { ECL_helper(16, w, __VA_ARGS__) } else { ECL_helper(32, d, __VA_ARGS__) }
+ 
+-#define GE_helper(BIT, SUFFIX, rwm, INST) \
+-	int reg; \
++/* opr: what is in the register or in memory */
++#define GE_operand(BIT) \
+ 	u ## BIT opr; \
+-	TRY(__GE_helper ## BIT(cpu, adsz16, curr_seg, &reg, &opr)); \
++	TRY(fetch8(cpu, &modrm)); \
++	int reg = (modrm >> 3) & 7; \
++	int mod = modrm >> 6; \
++	int rm = modrm & 7; \
++	if (mod == 3) { \
++		opr = lreg ## BIT(rm); \
++	} else { \
++		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
++		TRY(translate ## BIT(cpu, &meml, 1, curr_seg, addr)); \
++		opr = laddr ## BIT(&meml); \
++	}
++
++#define GE_helper(BIT, SUFFIX, rwm, INST) \
++	GE_operand(BIT) \
+ 	INST ## SUFFIX(reg, opr, lreg ## BIT, sreg ## BIT, limm, 0)
+ 
+ #define GbEb(...) GE_helper(8, , __VA_ARGS__)
+@@ -1660,9 +1642,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define GvMp(...) if (opsz16) { GvMp_helper(16, w, __VA_ARGS__) } else { GvMp_helper(32, d, __VA_ARGS__) }
+ 
+ #define GE_helper2(BIT, SUFFIX, BIT2, SUFFIX2, rwm, INST) \
+-	int reg; \
+-	u ## BIT2 opr; \
+-	TRY(__GE_helper ## BIT2(cpu, adsz16, curr_seg, &reg, &opr)); \
++	GE_operand(BIT2) \
+ 	INST ## SUFFIX ## SUFFIX2(reg, opr, lreg ## BIT, sreg ## BIT, limm, 0)
+ 
+ #define GvEb(...) if (opsz16) { GE_helper2(16, w, 8, b, __VA_ARGS__) } else { GE_helper2(32, d, 8, b, __VA_ARGS__) }
+@@ -1988,30 +1968,6 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define lseg(i) ((u16) SEGi((i)))
+ #define set_sp(v, mask) (sreg32(4, ((v) & mask) | (lreg32(4) & ~mask)))
+ 
+-#define GEN___GE_helper(BIT) \
+-static bool IRAM_ATTR __GE_helper ## BIT \
+-(CPUI386 *cpu, int adsz16, int curr_seg, int *reg, u ## BIT *opr) \
+-{ \
+-	uword addr; \
+-	OptAddr meml; \
+-	u8 modrm; \
+-	TRY(fetch8(cpu, &modrm)); \
+-	*reg = (modrm >> 3) & 7; \
+-	int mod = modrm >> 6; \
+-	int rm = modrm & 7; \
+-	if (mod == 3) { \
+-		*opr = lreg ## BIT(rm); \
+-	} else { \
+-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+-		TRY(translate ## BIT(cpu, &meml, 1, curr_seg, addr)); \
+-		*opr = laddr ## BIT(&meml); \
+-	} \
+-	return true; \
+-}
+-GEN___GE_helper(8)
+-GEN___GE_helper(16)
+-GEN___GE_helper(32)
+-
+ /*
+  * instructions
+  */
+@@ -2063,31 +2019,29 @@ GEN___GE_helper(32)
+ 	sa(a, dst); \
+ 	SET_CC(CC_NEG ## BIT, src1, cpu->cc.src2, dst)
+ 
+-noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+-{
+-	if (likely(cpu->ifetch.paddr)) {
+-		u8 op = pload8(cpu, cpu->ifetch.paddr);
+-		// catches ~60%
+-		if ((op & ~1) == 0x74 && !(cpu->flags & TF)) {
+-			if ((cpu->cc.dst == 0) ^ (op & 1)) {
+-				sword d = sext8(pload8(cpu, cpu->ifetch.paddr + 1));
+-				uword to = cpu->next_ip + d + 2;
+-				if (cpu->code16) to &= 0xffff;
+-				/* the jump faults by itself */
+-				if (likely(to <= cpu->seg[SEG_CS].limit))
+-					cpu->next_ip = to;
+-			}
+-		}
++/* the short jump behind a comparison, two of three times JZ or JNZ: it goes by
++   what was compared, and is done with it */
++#define TRY_JCC8() \
++	if (likely(paddr)) { \
++		u8 op = pload8(cpu, paddr); \
++		if ((op & ~1) == 0x74 && !(cpu->flags & TF)) { \
++			if ((dst == 0) ^ (op & 1)) { \
++				uword to = next_ip + (s8) pload8(cpu, paddr + 1) + 2; \
++				if (code16) to &= 0xffff; \
++				/* the jump faults by itself */ \
++				if (likely(to <= cpu->seg[SEG_CS].limit)) \
++					next_ip = to; \
++			} \
++		} \
+ 	}
+-}
+ 
+ #define CMP_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+ 	AOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+-	try_jcc8(cpu);
++	TRY_JCC8()
+ 
+ #define TEST_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+ 	LOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+-	try_jcc8(cpu);
++	TRY_JCC8()
+ 
+ #define ADCb(...) ACOP_helper(ADC, ADD,  8, +, __VA_ARGS__)
+ #define ADCw(...) ACOP_helper(ADC, ADD, 16, +, __VA_ARGS__)
+@@ -2637,8 +2591,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ /* an interrupt that the program makes: its gate has to be open to it */
+ #define SOFTINT(no) \
+ 	uword oldip = cpu->ip; \
+-	cpu->ip = cpu->next_ip; \
+-	if (!call_isr(cpu, no, false, 0)) { \
++	cpu->ip = NEXT_IP; \
++	if (!CALLED(call_isr(cpu, no, false, 0))) { \
+ 		cpu->ip = oldip; \
+ 		return false; \
+ 	}
+@@ -2659,9 +2613,9 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define IRET() \
+ 	if ((cpu->cr0 & 1) && (!(cpu->flags & VM) || get_IOPL(cpu) < 3)) { \
+-		TRY(pmret(cpu, opsz16, 0, true)); \
++		TRY(CALLED(pmret(cpu, opsz16, 0, true))); \
+ 	} else if (!opsz16) { \
+-		TRY(__IRETD_real_mode_helper(cpu)); \
++		TRY(CALLED(__IRETD_real_mode_helper(cpu))); \
+ 	} else { \
+ 		OptAddr meml1, meml2, meml3; \
+ 		uword sp = lreg32(4); \
+@@ -2678,14 +2632,14 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		if (!set_seg(cpu, SEG_CS, newcs)) { cpu->flags = oldflags; return false; } \
+ 		cpu->cc.mask = 0; \
+ 		set_sp(sp + 6, sp_mask); \
+-		cpu->next_ip = newip; \
++		NEXT_IP = newip; \
+ 	} \
+ 	TRACED() \
+-	if (cpu->intr && (cpu->flags & IF)) return true;
++	if (cpu->intr && (cpu->flags & IF)) LEAVE_LOOP();
+ 
+ #define RETFARw(i, li, _) \
+ 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
+-		TRY(pmret(cpu, opsz16, li(i), false)); \
++		TRY(CALLED(pmret(cpu, opsz16, li(i), false))); \
+ 	} else { \
+ 		if (opsz16) { \
+ 			OptAddr meml1, meml2; \
+@@ -2696,7 +2650,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 			int newcs = laddr16(&meml2); \
+ 			TRY(set_seg(cpu, SEG_CS, newcs)); \
+ 			set_sp(sp + 4 + li(i), sp_mask); \
+-			cpu->next_ip = newip; \
++			NEXT_IP = newip; \
+ 		} else { \
+ 			OptAddr meml1, meml2; \
+ 			uword sp = lreg32(4); \
+@@ -2707,7 +2661,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 			if (newip > 0xffff) THROW(EX_GP, 0); \
+ 			TRY(set_seg(cpu, SEG_CS, newcs)); \
+ 			set_sp(sp + 8 + li(i), sp_mask); \
+-			cpu->next_ip = newip; \
++			NEXT_IP = newip; \
+ 		} \
+ 	}
+ 
+@@ -2715,7 +2669,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define HLT() \
+ 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+-	cpu->halt = true; return true;
++	cpu->halt = true; LEAVE_LOOP();
+ #define NOP()
+ 
+ #define LAHF() \
+@@ -2873,7 +2827,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	cpu->flags |= 0x2; \
+ 	cpu->cc.mask = 0; \
+ 	TRACED() \
+-	if (cpu->intr && (cpu->flags & IF)) return true;
++	if (cpu->intr && (cpu->flags & IF)) LEAVE_LOOP();
+ 
+ #define PUSHSeg(seg) \
+ 	if (opsz16) { \
+@@ -3190,7 +3144,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		left--; \
+ 		if (adsz16) { sreg16(1, left); } else { sreg32(1, left); } \
+ 		if (left && (goes_on)) { \
+-			cpu->next_ip = cpu->ip; \
++			NEXT_IP = cpu->ip; \
+ 			cpu->cc = before; \
+ 		} \
+ 	}
+@@ -3346,11 +3300,11 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define JCXZb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	if ((adsz16 ? lreg16(1) : lreg32(1)) == 0) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; }
++	if ((adsz16 ? lreg16(1) : lreg32(1)) == 0) { NEAR(to, NEXT_IP + d) NEXT_IP = to; }
+ 
+ #define LOOP_helper(COUNT_COND) \
+ 	uword left = adsz16 ? (u16) (lreg16(1) - 1) : lreg32(1) - 1; \
+-	if (left && COUNT_COND) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; } \
++	if (left && COUNT_COND) { NEAR(to, NEXT_IP + d) NEXT_IP = to; } \
+ 	if (adsz16) sreg16(1, left); else sreg32(1, left);
+ 
+ #define LOOPb(i, li, _) \
+@@ -3388,7 +3342,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define JCC_common(d) \
+ 	COND() \
+-	if (cond) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; } \
++	if (cond) { NEAR(to, NEXT_IP + d) NEXT_IP = to; } \
+ 
+ #define SETCCb(a, la, sa) \
+ 	COND() \
+@@ -3408,39 +3362,39 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define JMPb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	NEAR(to, cpu->next_ip + d) \
+-	cpu->next_ip = to;
++	NEAR(to, NEXT_IP + d) \
++	NEXT_IP = to;
+ 
+ #define JMPw(i, li, _) \
+ 	sword d = sext16(li(i)); \
+-	NEAR(to, cpu->next_ip + d) \
+-	cpu->next_ip = to;
++	NEAR(to, NEXT_IP + d) \
++	NEXT_IP = to;
+ 
+ #define JMPd(i, li, _) \
+ 	sword d = sext32(li(i)); \
+-	NEAR(to, cpu->next_ip + d) \
+-	cpu->next_ip = to;
++	NEAR(to, NEXT_IP + d) \
++	NEXT_IP = to;
+ 
+ #define JMPABSw(i, li, _) \
+ 	NEAR(to, li(i)) \
+-	cpu->next_ip = to;
++	NEXT_IP = to;
+ 
+ #define JMPABSd(i, li, _) \
+ 	NEAR(to, li(i)) \
+-	cpu->next_ip = to;
++	NEXT_IP = to;
+ 
+ #define JMPFAR(addr, seg) \
+ 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
+-		TRY(pmcall(cpu, opsz16, addr, seg, true)); \
++		TRY(CALLED(pmcall(cpu, opsz16, addr, seg, true))); \
+ 	} else { \
+ 	if (addr > 0xffff) THROW(EX_GP, 0); \
+ 	TRY(set_seg(cpu, SEG_CS, seg)); \
+-	cpu->next_ip = addr; \
++	NEXT_IP = addr; \
+ 	}
+ 
+ #define CALLFAR(addr, seg) \
+ 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
+-		TRY(pmcall(cpu, opsz16, addr, seg, false)); \
++		TRY(CALLED(pmcall(cpu, opsz16, addr, seg, false))); \
+ 	} else { \
+ 	OptAddr meml1, meml2; \
+ 	uword sp = lreg32(4); \
+@@ -3449,55 +3403,55 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		TRY(translate16(cpu, &meml2, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 		if (addr > 0xffff) THROW(EX_GP, 0); \
+ 		saddr16(&meml1, cpu->seg[SEG_CS].sel); \
+-		saddr16(&meml2, cpu->next_ip); \
++		saddr16(&meml2, NEXT_IP); \
+ 		set_sp(sp - 4, sp_mask); \
+ 	} else { \
+ 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 		TRY(translate32(cpu, &meml2, 2, SEG_SS, (sp - 8) & sp_mask)); \
+ 		if (addr > 0xffff) THROW(EX_GP, 0); \
+ 		saddr32(&meml1, cpu->seg[SEG_CS].sel); \
+-		saddr32(&meml2, cpu->next_ip); \
++		saddr32(&meml2, NEXT_IP); \
+ 		set_sp(sp - 8, sp_mask); \
+ 	} \
+ 	TRY(set_seg(cpu, SEG_CS, seg)); \
+-	cpu->next_ip = addr; \
++	NEXT_IP = addr; \
+ 	}
+ 
+ #define CALLw(i, li, _) \
+ 	sword d = sext16(li(i)); \
+ 	uword sp = lreg32(4); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+-	NEAR(to, cpu->next_ip + d) \
+-	saddr16(&meml, cpu->next_ip); \
++	NEAR(to, NEXT_IP + d) \
++	saddr16(&meml, NEXT_IP); \
+ 	set_sp(sp - 2, sp_mask); \
+-	cpu->next_ip = to;
++	NEXT_IP = to;
+ 
+ #define CALLd(i, li, _) \
+ 	sword d = sext32(li(i)); \
+ 	uword sp = lreg32(4); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+-	NEAR(to, cpu->next_ip + d) \
+-	saddr32(&meml, cpu->next_ip); \
++	NEAR(to, NEXT_IP + d) \
++	saddr32(&meml, NEXT_IP); \
+ 	set_sp(sp - 4, sp_mask); \
+-	cpu->next_ip = to;
++	NEXT_IP = to;
+ 
+ #define CALLABSw(i, li, _) \
+ 	uword sp = lreg32(4); \
+ 	uword target = li(i); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+ 	NEAR(nip, target) \
+-	saddr16(&meml, cpu->next_ip); \
++	saddr16(&meml, NEXT_IP); \
+ 	set_sp(sp - 2, sp_mask); \
+-	cpu->next_ip = nip;
++	NEXT_IP = nip;
+ 
+ #define CALLABSd(i, li, _) \
+ 	uword sp = lreg32(4); \
+ 	uword target = li(i); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 	NEAR(nip, target) \
+-	saddr32(&meml, cpu->next_ip); \
++	saddr32(&meml, NEXT_IP); \
+ 	set_sp(sp - 4, sp_mask); \
+-	cpu->next_ip = nip;
++	NEXT_IP = nip;
+ 
+ #define RETw(i, li, _) \
+ 	if (opsz16) { \
+@@ -3505,13 +3459,13 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+ 		NEAR(to, laddr16(&meml)) \
+ 		set_sp(sp + 2 + li(i), sp_mask); \
+-		cpu->next_ip = to; \
++		NEXT_IP = to; \
+ 	} else { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+ 		NEAR(to, laddr32(&meml)) \
+ 		set_sp(sp + 4 + li(i), sp_mask); \
+-		cpu->next_ip = to; \
++		NEXT_IP = to; \
+ 	}
+ 
+ #define RET() RETw(0, limm, 0)
+@@ -4244,13 +4198,13 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
+ 	cpu->flags &= ~(VM | IF); \
+ 	__sysenter(cpu, 0, cpu->sysenter.cs); \
+ 	REGi(4) = cpu->sysenter.esp; \
+-	cpu->next_ip = cpu->sysenter.eip;
++	NEXT_IP = cpu->sysenter.eip;
+ 
+ #define SYSEXIT() \
+ 	if (!(cpu->cr0 & 1) || (cpu->sysenter.cs & ~0x3) == 0 || cpu->cpl) THROW(EX_GP, 0); \
+ 	__sysenter(cpu, 3, cpu->sysenter.cs + 16); \
+ 	REGi(4) = REGi(1); \
+-	cpu->next_ip = REGi(2);
++	NEXT_IP = REGi(2);
+ 
+ #if defined(I386_ENABLE_MMX) || defined(I386_ENABLE_SSE)
+ #define SIMD_i386_c
+@@ -4331,6 +4285,66 @@ static bool verbose;
+ #define C_16(_1, ...) CX(_1) C_15(__VA_ARGS__)
+ #define C(...) PASTE(C_, ARGCOUNT(__VA_ARGS__))(__VA_ARGS__)
+ 
++/* The place of the next byte of code, in the segment and in memory, is where the
++   main loop has it, in two registers: with both in the processor each byte
++   waited for the one before it to be stored. Whoever is called and reads code,
++   or goes elsewhere, finds it there and leaves it there. */
++#define NEXT_IP next_ip
++#define CALLED(call) ({ \
++	cpu->next_ip = next_ip; \
++	cpu->ifetch.paddr = paddr; \
++	bool done = (call); \
++	next_ip = cpu->next_ip; \
++	paddr = cpu->ifetch.paddr; \
++	done; })
++#define LEAVE_LOOP() do { cpu->next_ip = next_ip; return true; } while (0)
++
++#define FETCH(BIT, val) ({ \
++	bool there = true; \
++	if (likely(paddr)) { \
++		*(val) = pload ## BIT(cpu, paddr); \
++		paddr += BIT / 8; \
++		next_ip += BIT / 8; \
++	} else { \
++		there = CALLED(fetch ## BIT ## _far(cpu, &far.v ## BIT)); \
++		*(val) = far.v ## BIT; \
++	} \
++	there; })
++#define fetch8(cpu, val) FETCH(8, val)
++#define fetch16(cpu, val) FETCH(16, val)
++#define fetch32(cpu, val) FETCH(32, val)
++#define peek8a(cpu, val) ({ \
++	bool there = true; \
++	if (likely(paddr)) { \
++		*(val) = pload8(cpu, paddr); \
++	} else { \
++		there = CALLED((peek8a)(cpu, &far.v8)); \
++		*(val) = far.v8; \
++	} \
++	there; })
++
++/* what most operands of 32-bit code are, a register with a byte behind it or
++   with nothing, is worked out in the instruction itself */
++#define modsib(cpu, adsz16, mod, rm, addr, seg) ({ \
++	bool there = true; \
++	if (likely(!(adsz16) && (rm) != 4 && paddr && ((mod) == 1 || ((mod) == 0 && (rm) != 5)))) { \
++		uword at = REGi(rm); \
++		if ((mod) == 1) { \
++			at += (s8) pload8(cpu, paddr); \
++			paddr++; \
++			next_ip++; \
++		} \
++		*(addr) = at; \
++		if (*(seg) == -1) \
++			*(seg) = (rm) == 5 ? SEG_SS : SEG_DS; \
++	} else { \
++		far_seg = *(seg); \
++		there = CALLED(modsib_far(cpu, adsz16, mod, rm, &far.v32, &far_seg)); \
++		*(addr) = far.v32; \
++		*(seg) = far_seg; \
++	} \
++	there; })
++
+ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ {
+ #ifndef I386_OPT2
+@@ -4355,12 +4369,27 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 	u8 modrm;
+ 	OptAddr meml;
+ 	uword addr;
++	uword next_ip = cpu->next_ip;
++	uword paddr = 0;
++	/* what the calls that are hardly ever made bring back, one place for all */
++	union { u8 v8; u16 v16; u32 v32; } far;
++	int far_seg;
+ 	for (; stepcount > 0; stepcount--) {
+ 	bool code16 = cpu->code16;
+ 	uword sp_mask = cpu->sp_mask;
+ 
+-	cpu->ip = cpu->next_ip;
+-	TRY(fetch8pf(cpu, &b1));
++	cpu->ip = next_ip;
++	paddr = next_ip - cpu->ifetch.ip;
++	if (likely(paddr < cpu->ifetch.ahead)) {
++		paddr += cpu->ifetch.base;
++		b1 = pload8(cpu, paddr);
++		paddr++;
++	} else {
++		paddr = 0;
++		TRY(CALLED(peek8(cpu, &far.v8)));
++		b1 = far.v8;
++	}
++	next_ip++;
+ 	cpu->cycle++;
+ 
+ #ifndef I386_OPT1
+@@ -4379,7 +4408,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #define HANDLE_PREFIX(C, STMT) \
+ 		if (b1 == C) { \
+ 			STMT; \
+-			if (unlikely(cpu->next_ip - cpu->ip > 4)) cpu->ifetch.paddr = 0; \
++			if (unlikely(next_ip - cpu->ip > 4)) paddr = 0; \
+ 			TRY(fetch8(cpu, &b1)); \
+ 			continue; \
+ 		}
+@@ -4393,7 +4422,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 		HANDLE_PREFIX(0x67, adsz16 = !code16)
+ 		HANDLE_PREFIX(0xf3, rep = 1) // REP
+ 		HANDLE_PREFIX(0xf2, rep = 2) // REPNE
+-		HANDLE_PREFIX(0xf0, if (!lock_allowed(cpu)) THROW0(EX_UD))
++		HANDLE_PREFIX(0xf0, if (!CALLED(lock_allowed(cpu))) THROW0(EX_UD))
+ #undef HANDLE_PREFIX
+ 		break;
+ 	}
+@@ -4436,7 +4465,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #define HANDLE_PREFIX(C, STMT) \
+ 		pfx ## C: { \
+ 			STMT; \
+-			if (unlikely(cpu->next_ip - cpu->ip > 4)) cpu->ifetch.paddr = 0; \
++			if (unlikely(next_ip - cpu->ip > 4)) paddr = 0; \
+ 			TRY(fetch8(cpu, &b1)); \
+ 			goto *pfxlabel[b1]; \
+ 		}
+@@ -4450,7 +4479,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 		HANDLE_PREFIX(67, adsz16 = !code16)
+ 		HANDLE_PREFIX(f3, rep = 1) // REP
+ 		HANDLE_PREFIX(f2, rep = 2) // REPNE
+-		HANDLE_PREFIX(f0, if (!lock_allowed(cpu)) THROW0(EX_UD))
++		HANDLE_PREFIX(f0, if (!CALLED(lock_allowed(cpu))) THROW0(EX_UD))
+ #undef HANDLE_PREFIX
+ #endif
+ 	eswitch(b1) {
+@@ -4649,10 +4678,10 @@ GRPEND
+ again:
+ 	/* another thread came between this instruction's load and its store, and
+ 	   it is as good as never begun */
+-	cpu->next_ip = cpu->ip;
++	next_ip = cpu->ip;
+ 	stepcount++;
+ 	}
+-	return true;
++	LEAVE_LOOP();
+ }
+ 
+ // XXX: incomplete
