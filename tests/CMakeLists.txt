@@ -34225,6 +34225,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16FPL LIBRARY SOURCES fplib.c HEAP 1024 IMPORTS __FPMATH WIN87EM
                 OUT_VARIABLE w16_fpl_library)
+            forever95_build_ne_fixture(
+                NAME W16LGROW SOURCES lgrow.c lgrowh.asm OUT_VARIABLE w16_lgrow_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36085,6 +36087,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_fpl_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FPM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A full local heap: its blocks moved together, then its segment
+            # grown to 64 KB, each block's place and each size as Windows 95's.
+            forever95_add_runtime_test(
+                NAME run.w16_lgrow
+                APP "${w16_lgrow_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16LGROW.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

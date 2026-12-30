@@ -201,7 +201,7 @@ cpu_next_t k16_LocalInit(W16Host *host, GuestRegs *regs)
 /* LocalAlloc(wFlags, wBytes): a fixed block's address or a moveable one's handle, or 0. */
 cpu_next_t k16_LocalAlloc(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, w16_local_alloc(host->vm, heap_of(regs), w16_arg16(host, regs, 2),
+    w16_set_ax(regs, w16_local_alloc(host->global, heap_of(regs), w16_arg16(host, regs, 2),
                                      w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
@@ -210,7 +210,7 @@ cpu_next_t k16_LocalAlloc(W16Host *host, GuestRegs *regs)
 /* LocalReAlloc(hMem, wBytes, wFlags). */
 cpu_next_t k16_LocalReAlloc(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, w16_local_realloc(host->vm, heap_of(regs), w16_arg16(host, regs, 4),
+    w16_set_ax(regs, w16_local_realloc(host->global, heap_of(regs), w16_arg16(host, regs, 4),
                                        w16_arg16(host, regs, 2), w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
@@ -264,10 +264,10 @@ cpu_next_t k16_LocalFlags(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* LocalCompact(wMinFree): the largest free block, as no block moves (PROVISIONAL). */
+/* LocalCompact(wMinFree): whatever is asked for, the whole heap is gathered. */
 cpu_next_t k16_LocalCompact(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, w16_local_largest(host->vm, heap_of(regs)));
+    w16_set_ax(regs, w16_local_compact(host->vm, heap_of(regs)));
 
     return CpuGoOn;
 }

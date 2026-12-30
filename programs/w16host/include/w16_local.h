@@ -13,7 +13,9 @@
  * "LH", as the first busy block, which DGROUP's word 6 or the segment's names;
  * fixed blocks taken from the bottom, moveable ones from the top, each of the
  * latter behind a handle in a table of 20h entries and with a word pointing
- * back at it. Pure: the heap is only the segment's bytes, reached through the
+ * back at it. A heap with no room for a block moves those that may move
+ * together, then grows with its segment, up to 64 KB, as KERNEL's do whoever
+ * made them. Pure: the heap is only the segment's bytes, reached through the
  * CPU interface.
  */
 #ifndef _W16HOST_W16_LOCAL_H_
@@ -23,12 +25,14 @@
 #include <stdint.h>
 
 #include "cpu.h"
+#include "w16_global.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define W16_LMEM_MOVEABLE 0x0002U
+#define W16_LMEM_NOCOMPACT 0x0010U
 #define W16_LMEM_ZEROINIT 0x0040U
 #define W16_LMEM_MODIFY 0x0080U
 #define W16_LMEM_DISCARDABLE 0x0F00U
@@ -45,10 +49,10 @@ bool w16_local_init(Vm *vm, uint16_t selector, uint16_t start, uint16_t end);
 
 /** @brief LocalAlloc in the heap of @p selector's segment: a fixed block's offset, a moveable one's
  * handle, or 0. */
-uint16_t w16_local_alloc(Vm *vm, uint16_t selector, uint16_t flags, uint16_t size);
+uint16_t w16_local_alloc(W16Global *global, uint16_t selector, uint16_t flags, uint16_t size);
 
 /** @brief LocalReAlloc: the same handle, its block moved or not; 0 when it cannot. */
-uint16_t w16_local_realloc(Vm *vm, uint16_t selector, uint16_t handle, uint16_t size,
+uint16_t w16_local_realloc(W16Global *global, uint16_t selector, uint16_t handle, uint16_t size,
                            uint16_t flags);
 
 /** @brief LocalFree: 0, or @p handle when it names no block. */
@@ -69,8 +73,9 @@ uint16_t w16_local_flags(Vm *vm, uint16_t selector, uint16_t handle);
 /** @brief LocalHandle: the handle of the block at @p address. */
 uint16_t w16_local_handle(Vm *vm, uint16_t selector, uint16_t address);
 
-/** @brief The heap's largest free block, as LocalCompact answers without moving anything. */
-uint16_t w16_local_largest(Vm *vm, uint16_t selector);
+/** @brief LocalCompact: the blocks that may move gathered, and the largest moveable one there is
+ * room for. */
+uint16_t w16_local_compact(Vm *vm, uint16_t selector);
 
 #ifdef __cplusplus
 }
