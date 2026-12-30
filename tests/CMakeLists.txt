@@ -1321,6 +1321,7 @@ forever95_add_qemu_test(
         "DEBUG: thread_block=7FFE0000"
         "CHECK: tib_in_arena PASS"
         "CHECK: tss_esp0_current PASS"
+        "CHECK: running_page_names_it PASS"
         "CHECK: seh_chain_head PASS"
         "CHECK: thread_stack_bounds PASS"
         "CHECK: thread_last_error PASS"
@@ -7172,6 +7173,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "null_read|1|vector=0E|error=00000004 cr2=00000000|C0000005"
         "rdata_write|2|vector=0E|error=00000007|C0000005"
         "thunk_write|3|vector=0E|error=00000007 cr2=BFF70000|C0000005"
+        "running_write|10|vector=0E|error=00000007 cr2=BFF7F000|C0000005"
         "kernel_read|4|vector=0E|error=00000005 cr2=00100000|C0000005"
         "physmap_read|5|vector=0E|error=00000005 cr2=C0000000|C0000005"
         "kernel_stack_read|6|vector=0E|error=00000005 cr2=E0001000|C0000005"
@@ -8164,8 +8166,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Every kind of thread at once, quanta cut to a fifty-third of a tick:
-    # memory, copies, interlocked calls, events, critical sections, and
-    # children started and ended (ADR-354).
+    # memory, copies, interlocked calls, events, critical sections, children
+    # started and ended, and one that reads who runs (ADR-354, ADR-1001).
     forever95_build_pe_fixture(
         NAME app_torture
         SOURCE app_torture.c
@@ -8191,6 +8193,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: torture_sections PASS"
             "CHECK: torture_children PASS"
             "CHECK: torture_kills PASS"
+            "CHECK: torture_running PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

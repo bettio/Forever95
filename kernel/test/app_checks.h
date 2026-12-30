@@ -1270,6 +1270,7 @@
 #define APP_TORTURE_SECTIONS 0x0010
 #define APP_TORTURE_CHILDREN 0x0020
 #define APP_TORTURE_KILLS 0x0040
+#define APP_TORTURE_RUNNING 0x0080
 
 /*
  * The thread.tls test (TG18): two threads with values of their own in the

@@ -49,6 +49,9 @@ static Thread *current_thread;
 /* One for each slot of the pool. */
 static FpuThreadState *fpu_states;
 
+/* The page at USER_RUNNING, where the kernel writes it. */
+static volatile uint32_t *running_page;
+
 /*
  * A call queued to a thread (QueueUserAPC), which owns it by its TID. There
  * are as many as programs queue: past those the boot has memory for, more is
@@ -1158,9 +1161,26 @@ void thread_park(void)
     cpu_interrupts_restore(flags);
 }
 
+bool thread_running_page_boot(VmSpace *kernel)
+{
+    uint32_t frame;
+
+    if (frame_alloc(kernel->allocator, &frame) != PhysOk) {
+        return false;
+    }
+    if (vm_map_page(kernel, USER_RUNNING, frame, VmPageUser) != VmOk) {
+        frame_free(kernel->allocator, frame);
+        return false;
+    }
+    running_page = phys_to_virt(frame);
+
+    return true;
+}
+
 void thread_make_current(Thread *thread)
 {
     current_thread = thread;
+    running_page[USER_RUNNING_TID / sizeof(uint32_t)] = thread->tid;
 
     /* PRABI-1 section 5: never back to ring 3 on another thread's kernel stack. */
     tss_set_kernel_stack(thread_entry_stack());

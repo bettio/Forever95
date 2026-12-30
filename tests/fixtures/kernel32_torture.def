@@ -18,3 +18,4 @@ GetExitCodeProcess@8
 TerminateProcess@8
 Sleep@4
 GetCommandLineA@0
+GetCurrentThreadId@0

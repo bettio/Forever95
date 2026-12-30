@@ -1847,21 +1847,22 @@ static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *expo
 }
 
 /*
- * The system DLLs' images are all that lives in the system-DLL arena: every
- * page of each is mapped, and nothing around or between them.
+ * The system DLLs' images are all that lives in the system-DLL arena, but for
+ * the page that says who runs: every page of each is mapped, and nothing else
+ * around or between them.
  */
 static bool is_rest_of_system_dll_arena_empty(const VmSpace *space)
 {
     for (uint32_t va = VM_SYSTEM_DLL_BASE; va < PHYSMAP_BASE; va += VM_PAGE_SIZE) {
-        bool in_image = false;
+        bool is_taken = va == USER_RUNNING;
 
         for (uint32_t index = 0; index < system_dll_count(); index++) {
             uint32_t base = system_dll(index)->base;
 
-            in_image = in_image || (va >= base && va - base < system_dll_size(index));
+            is_taken = is_taken || (va >= base && va - base < system_dll_size(index));
         }
 
-        if (vm_lookup(space, va, NULL, NULL) != in_image) {
+        if (vm_lookup(space, va, NULL, NULL) != is_taken) {
             return false;
         }
     }
@@ -2604,6 +2605,16 @@ static bool is_new_stack(const Thread *thread)
  * first one does: the next kernel stack slot, the next thread block page, and
  * a user stack of its own in the same arena.
  */
+/* As a program sees it: there to read, not to write, and with this thread's ID in it. */
+static bool is_named_running(const Thread *thread)
+{
+    uint32_t flags;
+
+    return vm_lookup(process_space(), USER_RUNNING, NULL, &flags) &&
+           flags == (VmPagePresent | VmPageUser) &&
+           *(const volatile uint32_t *) (USER_RUNNING + USER_RUNNING_TID) == thread->tid;
+}
+
 static void run_second_thread_checks(const Thread *primary)
 {
     Thread *thread;
@@ -2720,6 +2731,7 @@ static void run_thread_checks(const SuiteContext *context)
 
     qemu_test_check("tib_in_arena", is_block_in_arena(thread));
     qemu_test_check("tss_esp0_current", live_ring0_stack() == thread->kernel_stack.top);
+    qemu_test_check("running_page_names_it", is_named_running(thread));
     qemu_test_check("seh_chain_head", read_thread_field(0) == 0xFFFFFFFFU);
     qemu_test_check("thread_stack_bounds",
                     read_thread_field(4) == stack.base + stack.size &&
@@ -12444,6 +12456,7 @@ static const StatusCheck torture_checks[] = {
     {"torture_sections", APP_TORTURE_SECTIONS},
     {"torture_children", APP_TORTURE_CHILDREN},
     {"torture_kills", APP_TORTURE_KILLS},
+    {"torture_running", APP_TORTURE_RUNNING},
 };
 
 #define TORTURE_CHECKS_LEN (sizeof(torture_checks) / sizeof(torture_checks[0]))

@@ -8,11 +8,11 @@
  * the API it calls.
  *
  * A program that does one thing ring 3 forbids, chosen by FAULT at build time:
- * reads page 0, writes its own read-only data or KERNEL32's thunks, reads the
- * kernel's image, its direct map of RAM or a kernel stack, or runs cli, out or
- * int3. Each has to fault, end this program and nothing else (ADR-058). The
- * accesses are written in assembly, so the compiler can neither drop them nor
- * turn them into a trap of its own.
+ * reads page 0, writes its own read-only data, KERNEL32's thunks or the page
+ * that says who runs, reads the kernel's image, its direct map of RAM or a
+ * kernel stack, or runs cli, out or int3. Each has to fault, end this program
+ * and nothing else (ADR-058). The accesses are written in assembly, so the
+ * compiler can neither drop them nor turn them into a trap of its own.
  *
  * ExitProcess is imported so that surviving is visible: the kernel would see
  * the program exit instead of fault.
@@ -29,6 +29,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define FAULT_CLI 7
 #define FAULT_OUT 8
 #define FAULT_BREAKPOINT 9
+#define FAULT_RUNNING_WRITE 10
 
 static const unsigned long read_only_word = 0x52444154UL;
 
@@ -50,6 +51,8 @@ void mainCRTStartup(void)
     write_at((unsigned long) &read_only_word);
 #elif FAULT == FAULT_THUNK_WRITE
     write_at(0xBFF70000UL);
+#elif FAULT == FAULT_RUNNING_WRITE
+    write_at(0xBFF7F000UL);
 #elif FAULT == FAULT_KERNEL_READ
     read_at(0x00100000UL);
 #elif FAULT == FAULT_PHYSMAP_READ

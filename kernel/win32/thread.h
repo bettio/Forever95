@@ -599,7 +599,16 @@ void thread_reclaim_ended(const Win32Process *process, AddressSpace *space);
 uint32_t thread_wait(uint32_t tid);
 
 /**
- * @brief Make a thread the one FS and the last error refer to
+ * @brief Take the page in which programs read who runs (USER_RUNNING)
+ *
+ * @param kernel The kernel's space, with paging on and before any other
+ *               copies its tables
+ * @return false when there was no memory for it
+ */
+bool thread_running_page_boot(VmSpace *kernel);
+
+/**
+ * @brief Make a thread the one FS, the last error and USER_RUNNING refer to
  */
 void thread_make_current(Thread *thread);
 

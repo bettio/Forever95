@@ -19,7 +19,9 @@
  *   section, and checks the sum;
  * - starts a copy of the program that ends with a code of its own, waits for
  *   it and reads the code;
- * - starts a copy that spins, ends it from outside and reads the code.
+ * - starts a copy that spins, ends it from outside and reads the code;
+ * - reads who runs for as long as the others are at work, and never finds
+ *   another than itself.
  */
 
 #include "app_checks.h"
@@ -96,6 +98,7 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 
 #define INFINITE 0xFFFFFFFFUL
 #define WAIT_OBJECT_0 0x00000000UL
@@ -104,6 +107,9 @@ __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 #define MEM_RESERVE 0x2000UL
 #define MEM_RELEASE 0x8000UL
 #define PAGE_READWRITE 0x04UL
+
+/* The running thread's ID, in a page of the kernel's that programs can read. */
+#define RUNNING_THREAD ((const volatile unsigned long *) 0xBFF7F000UL)
 
 #define ROUNDS 200UL
 #define BLOCK 0x10000UL
@@ -120,6 +126,7 @@ static void *pong;
 static CRITICAL_SECTION section;
 static volatile unsigned long guarded;
 static char *copy_source;
+static volatile unsigned long all_done;
 
 static void set_bit(unsigned long bit)
 {
@@ -313,6 +320,26 @@ static unsigned long __stdcall killer(void *argument)
     return 0;
 }
 
+static unsigned long __stdcall watcher(void *argument)
+{
+    unsigned long own = GetCurrentThreadId();
+    unsigned long looks = 0;
+
+    (void) argument;
+
+    while (!all_done) {
+        if (*RUNNING_THREAD != own) {
+            return 0;
+        }
+        looks++;
+    }
+    if (looks != 0) {
+        set_bit(APP_TORTURE_RUNNING);
+    }
+
+    return 0;
+}
+
 static char child_part(void)
 {
     const char *line = GetCommandLineA();
@@ -336,6 +363,7 @@ void mainCRTStartup(void)
 {
     char part = child_part();
     void *threads[8];
+    void *watching;
     unsigned long count = 0;
     unsigned long round;
     unsigned long i;
@@ -359,6 +387,7 @@ void mainCRTStartup(void)
         copy_source[i] = 0x5A;
     }
 
+    watching = start(watcher);
     threads[count++] = start(allocator);
     threads[count++] = start(mover);
     threads[count++] = start(kernel_incrementer);
@@ -391,6 +420,9 @@ void mainCRTStartup(void)
             CloseHandle(threads[i]);
         }
     }
+    all_done = 1;
+    WaitForSingleObject(watching, INFINITE);
+    CloseHandle(watching);
 
     if ((unsigned long) counted == ROUNDS * 20UL + own_increments && own_increments != 0) {
         set_bit(APP_TORTURE_INTERLOCKED);

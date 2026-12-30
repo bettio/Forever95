@@ -52,6 +52,16 @@ extern "C" {
  */
 #define USER_STARTUP_TOP_FILTER (USER_STARTUP_CTRL_LIST + USER_STARTUP_CTRL_LEN * 4)
 
+/*
+ * Who runs: one page of the kernel's behind KERNEL32's image, which every
+ * program can read and none can write. The running thread's ID is there from
+ * the switch to it until the next, so code in the program's ring that reads it
+ * reads its own: there is one processor (ADR-1001). FS would not do, for a
+ * thread's block ends where Windows 95's has fields that ours does not fill.
+ */
+#define USER_RUNNING 0xBFF7F000
+#define USER_RUNNING_TID 0x00
+
 /* How a process ends when no handler takes an event: Windows NT's code (PROVISIONAL). */
 #define USER_STARTUP_CTRL_EXIT 0xC000013A
 

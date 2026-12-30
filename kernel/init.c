@@ -456,8 +456,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, views_size);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
         !atoms_boot(&boot->allocator) || !thread_fpu_boot(&boot->allocator) ||
-        !sections_boot(&boot->allocator) || !thread_calls_boot(&boot->allocator) ||
-        !consoles_boot(&boot->allocator) || !components_boot(&boot->allocator)) {
+        !thread_running_page_boot(paging_kernel_space()) || !sections_boot(&boot->allocator) ||
+        !thread_calls_boot(&boot->allocator) || !consoles_boot(&boot->allocator) ||
+        !components_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
     report("registry", registry_boot(&boot->allocator));
