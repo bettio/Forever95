@@ -9,13 +9,15 @@
  * did it on a processor that looks at every access (Q126, Q127), a pure
  * function of the fault and the instruction it stopped at.
  *
- * Whatever the fault is, the instruction decides. Where Windows 95 can pass
- * over it, it asks in the white box, and Ignore does so: nothing is read or
- * written, and the flags stay. It can for most that read or write memory, for
- * loads of any segment register but SS, and for a near call. It cannot for
- * strings, pushes, returns, jumps, far calls, the x87's and what is locked, so
- * there the task ends at once, as it does where the code is no module's. What a
- * program may not do with the control registers it passes over unasked.
+ * Whatever the fault is, the instruction decides: a page fault, tried with
+ * eleven of them, came to the same as a general protection fault. Where Windows
+ * 95 can pass over it, it asks in the white box, and Ignore does so: nothing is
+ * read or written, and the flags stay. It can for most that read or write
+ * memory, for loads of any segment register but SS, and for a near call through
+ * a register or memory. It cannot for strings, pushes, returns, jumps, other
+ * calls, the x87's and what is locked, so there the task ends at once, as it
+ * does where the code is no module's. What a program may not do with the control
+ * registers it passes over unasked.
  *
  * QEMU's own processor looks at no segment's end and no null selector: there
  * most of these accesses land, and one through a null selector goes to its base,
@@ -156,7 +158,10 @@ static fault16_kind_t kind_of(const Fault16Event *event)
     }
 }
 
-/* CLTS and the moves to and from the control, debug and test registers; not INVD and WBINVD. */
+/*
+ * CLTS and the moves to and from the control and debug registers; not INVD and
+ * WBINVD. PROVISIONAL for the test registers: the PC that was asked has none.
+ */
 static bool is_skipped(const Fault16Event *event)
 {
     if (event->vector != FAULT16_GENERAL_PROTECTION || !event->decoded ||

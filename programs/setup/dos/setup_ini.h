@@ -5,11 +5,11 @@
  */
 
 /*
- * INI texts as DOS and Windows keep them, read and changed by Setup's DOS
- * stage: SETUP.INI on the Setup CD, SYSTEM.INI's [boot] shell= and MSDOS.SYS's
- * [Options] (ADR-454). A section starts at a line "[name]"; a key's line is
- * "key=value"; names compare without regard to case, and blanks around them
- * do not count. Lines starting with ';' are comments.
+ * INI texts as DOS and Windows keep them, read and changed by both of Setup's
+ * stages: SETUP.INI on the Setup CD, SYSTEM.INI, and MSDOS.SYS's [Options]
+ * (ADR-454). A section starts at a line "[name]"; a key's line is "key=value";
+ * names compare without regard to case, and blanks around them do not count.
+ * Lines starting with ';' are comments.
  *
  * A change leaves every other byte as it was, so the text of a Windows that
  * Setup takes over keeps its own lines, comments and order. Lines added end
@@ -56,6 +56,16 @@ setup_ini_result_t setup_ini_set(const char *text, uint32_t length, const char *
  */
 setup_ini_result_t setup_ini_line(const char *text, uint32_t length, const char *section,
                                   uint32_t *cursor, char *line, uint32_t size);
+
+/**
+ * @brief What goes behind a text so that it has a section as @p ours has it,
+ *        its comments too: a blank line and the section, or nothing where the
+ *        text has a section of that name already
+ * @param out Room for it; @p out_length is 0 for nothing
+ */
+setup_ini_result_t setup_ini_to_add(const char *text, uint32_t length, const char *section,
+                                    const char *ours, uint32_t ours_length, char *out,
+                                    uint32_t out_size, uint32_t *out_length);
 
 /**
  * @brief Whether one of a section's lines is @p line, whatever its case

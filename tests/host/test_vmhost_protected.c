@@ -8,6 +8,7 @@
  * What ended a run of a DPMI client's protected-mode code (ADR-336): the
  * processor's one fault told apart by the instruction it stopped at, in a
  * 16-bit and in a Big code segment; CLI, STI and the instruction after it;
+ * the POPF that gives the interrupts back, and all that does not (ADR-719);
  * what the host passes over; and the faults that stay faults.
  */
 
@@ -22,6 +23,9 @@
 #define PAGE_FAULT 14U
 #define CODE_AT VMHOST_FAKE_ARENA_BASE
 #define START 0x100U
+#define STACK 0x800U
+/* As a PUSHF has them that runs with the trap flag set. */
+#define FLAGS_PUSHED 0x0346U
 
 static VmhostFake protected_fake;
 static CpuSegments protected_segments;
@@ -188,6 +192,186 @@ static void test_interrupt_flag(void)
     host_expect_u32("takes it back", protected_regs.eflags, CPU_FLAG_INTERRUPT);
 }
 
+/* Bytes that begin with a PUSHF and a CLI, up to that CLI, on a stack that has the flags. */
+static void at_cli(bool big, const uint8_t *bytes, uint32_t count)
+{
+    CpuDescriptor stack =
+        cpu_descriptor(CODE_AT, 0xFFFFU, big ? CpuSegmentData32 : CpuSegmentData16);
+    uint16_t selector = 0;
+
+    raised(big, bytes, count, GENERAL_PROTECTION, 0);
+    host_expect("a stack", cpu_selectors_alloc(&protected_vm, 1, &selector) &&
+                               cpu_segments_set(&protected_vm, selector, 1, &stack));
+    protected_vm.popf_restores = true;
+    protected_regs.ss = selector;
+    protected_regs.esp = STACK;
+    protected_regs.eip = START + 1U;
+    protected_regs.eflags = CPU_FLAG_INTERRUPT;
+}
+
+/* Whether the next run is of one instruction alone, as each is while the host looks for a POPF. */
+static bool steps(void)
+{
+    uint32_t before = protected_regs.eflags;
+
+    protected_begins(&protected_vm, &protected_regs);
+    host_expect_u32("the host sees no trap flag of its own", before & CPU_FLAG_TRAP, 0);
+
+    return (protected_regs.eflags & CPU_FLAG_TRAP) != 0;
+}
+
+/* One instruction runs, up to @p eip with the stack at @p esp; whether it ended the run. */
+static bool stepped(uint32_t eip, uint32_t esp, bool window)
+{
+    host_expect("a step", steps());
+    protected_regs.eip = eip;
+    protected_regs.esp = esp;
+    protected_step = CpuStepFault;
+    protected_event = (CpuEvent) {.vector = DEBUG_EXCEPTION};
+
+    return ended(window);
+}
+
+/* The interrupts, and whether the host has stopped looking for the POPF. */
+static void left_with(const char *what, uint32_t interrupts)
+{
+    host_expect_u32(what, protected_regs.eflags & CPU_FLAG_INTERRUPT, interrupts);
+    host_expect("no more steps", !steps());
+}
+
+static void test_popf(bool big)
+{
+    static const uint8_t section[] = {0x9C, 0xFA, 0x90, 0x9D, 0x90};
+    static const uint8_t prefixed[] = {0x66, 0x9C, 0xFA, 0x66, 0x9D, 0x90};
+    static const uint8_t nested[] = {0x9C, 0xFA, 0x9C, 0xFA, 0x9D, 0x9D, 0x90};
+    uint16_t pushed = 0;
+
+    at_cli(big, section, sizeof(section));
+    host_expect("the CLI goes on", !ended(true));
+    host_expect_u32("the interrupts off", protected_regs.eflags, 0);
+    (void) cpu_write16(&protected_vm, protected_regs.ss, STACK, FLAGS_PUSHED);
+    host_expect("the NOP too", !stepped(START + 3U, STACK, true));
+    host_expect_u32("and nothing else", protected_regs.eflags, 0);
+    host_expect("nor on the stack", cpu_read16(&protected_vm, protected_regs.ss, STACK, &pushed) &&
+                                        pushed == FLAGS_PUSHED);
+    host_expect("again a step", steps());
+    protected_step = CpuStepStopped;
+    protected_event = (CpuEvent) {CPU_STOPPED_DEADLINE, 0, 0};
+    host_expect("a deadline before the POPF is one",
+                ended(true) && protected_step == CpuStepStopped &&
+                    protected_event.vector == CPU_STOPPED_DEADLINE && protected_regs.eflags == 0);
+    host_expect("the POPF ends the run for who waits", stepped(START + 4U, STACK + 4U, true));
+    host_expect_u32("a stop", protected_step, CpuStepStopped);
+    host_expect_u32("for the window", protected_event.vector, CPU_STOPPED_WINDOW);
+    host_expect_u32("the interrupts on", protected_regs.eflags, CPU_FLAG_INTERRUPT);
+    protected_regs.eflags = 0;
+    protected_regs.esp = STACK - 8U;
+    host_expect("the handler of one that came runs freely", !steps());
+
+    at_cli(big, prefixed, sizeof(prefixed));
+    protected_regs.eip = START + 2U;
+    host_expect("where nobody waits", !ended(false) && !stepped(START + 5U, STACK + 2U, false));
+    left_with("they are on as well", CPU_FLAG_INTERRUPT);
+
+    /* The inner CLI has nothing to turn off, so the inner POPF nothing to give back. */
+    at_cli(big, nested, sizeof(nested));
+    (void) ended(true);
+    (void) cpu_write16(&protected_vm, protected_regs.ss, STACK - 4U, FLAGS_PUSHED);
+    host_expect("a PUSHF inside", !stepped(START + 3U, STACK - 4U, true));
+    host_expect("pushes the program's flags",
+                cpu_read16(&protected_vm, protected_regs.ss, STACK - 4U, &pushed) &&
+                    pushed == (FLAGS_PUSHED & ~CPU_FLAG_TRAP));
+    host_expect("a CLI inside", steps());
+    protected_event = (CpuEvent) {GENERAL_PROTECTION, 0, 0};
+    host_expect("goes on", !ended(true) && protected_regs.eip == START + 4U);
+    host_expect("its POPF", !stepped(START + 5U, STACK, true));
+    host_expect_u32("gives nothing back", protected_regs.eflags, 0);
+    host_expect("the outer one does", stepped(START + 6U, STACK + 4U, true));
+    left_with("at last", CPU_FLAG_INTERRUPT);
+}
+
+/* The same start, and no POPF for its flags: the interrupts stay off, as on Windows 95. */
+static void test_no_popf(void)
+{
+    static const uint8_t section[] = {0x9C, 0xFA, 0x90, 0x9D, 0x90};
+    static const uint8_t popped[] = {0x9C, 0xFA, 0x58, 0x50, 0x9D, 0x90};
+    static const uint8_t other[] = {0x90, 0xFA, 0x90, 0x9D, 0x90};
+    static const uint8_t sti[] = {0x9C, 0xFA, 0xFB, 0x9D, 0x90};
+
+    at_cli(true, section, sizeof(section));
+    protected_vm.popf_restores = false;
+    host_expect("as the user may want it", !ended(true));
+    left_with("off for good", 0);
+
+    at_cli(true, other, sizeof(other));
+    host_expect("a CLI by itself", !ended(true));
+    left_with("is only one", 0);
+
+    at_cli(true, section, sizeof(section));
+    protected_regs.eflags = 0;
+    host_expect("the interrupts off before", !ended(true));
+    left_with("nobody turned them off here", 0);
+
+    at_cli(true, section, sizeof(section));
+    protected_regs.eflags = CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP;
+    host_expect("a guest that steps itself", !ended(true));
+    protected_begins(&protected_vm, &protected_regs);
+    host_expect_u32("keeps its flag", protected_regs.eflags, CPU_FLAG_TRAP);
+    protected_event = (CpuEvent) {.vector = DEBUG_EXCEPTION};
+    host_expect("and gets its steps", ended(true) && protected_step == CpuStepFault);
+
+    at_cli(true, popped, sizeof(popped));
+    (void) ended(true);
+    host_expect("a POP takes the flags", !stepped(START + 3U, STACK + 4U, true));
+    left_with("which gives nothing back", 0);
+
+    at_cli(true, section, sizeof(section));
+    (void) ended(true);
+    host_expect("a step", steps());
+    protected_regs.ss = 0;
+    protected_event = (CpuEvent) {.vector = DEBUG_EXCEPTION};
+    host_expect("another stack", !ended(true));
+    left_with("has none of them", 0);
+
+    at_cli(true, section, sizeof(section));
+    (void) ended(true);
+    protected_regs.esp = STACK - 8U;
+    host_expect("a POPF further down",
+                !stepped(START + 3U, STACK - 8U, true) && !stepped(START + 4U, STACK - 4U, true));
+    host_expect_u32("finds others", protected_regs.eflags, 0);
+    host_expect("while these are still looked for", steps());
+
+    at_cli(true, sti, sizeof(sti));
+    (void) ended(false);
+    host_expect("an STI", steps());
+    protected_event = (CpuEvent) {GENERAL_PROTECTION, 0, 0};
+    host_expect("goes on", !ended(false));
+    left_with("with them on by itself", CPU_FLAG_INTERRUPT);
+
+    at_cli(true, section, sizeof(section));
+    (void) ended(true);
+    for (uint32_t i = 0; i < 256U; i++) {
+        host_expect("a long way", !stepped(START + 2U, STACK, true));
+    }
+    left_with("is left as it is on Windows 95", 0);
+}
+
+/* An INT on the way to the POPF: who serves it finds no trap flag, and the way goes on behind it.
+ */
+static void test_popf_after_int(void)
+{
+    static const uint8_t bytes[] = {0x9C, 0xFA, 0xCD, 0x21, 0x9D, 0x90};
+
+    at_cli(true, bytes, sizeof(bytes));
+    (void) ended(true);
+    host_expect("a step", steps());
+    protected_event = (CpuEvent) {.vector = GENERAL_PROTECTION, .error = 0x21U * 8U + 2U};
+    host_expect("the INT is served",
+                ended(true) && protected_step == CpuStepInterrupt && protected_regs.eflags == 0);
+    host_expect("then the POPF", stepped(START + 5U, STACK + 4U, true));
+    left_with("gives them back", CPU_FLAG_INTERRUPT);
+}
+
 static void test_passed_over(void)
 {
     static const uint8_t passed[][3] = {{0x0F, 0x06, 0x90},
@@ -229,6 +413,10 @@ void test_vmhost_protected(void)
     test_events(true);
     test_faults();
     test_interrupt_flag();
+    test_popf(false);
+    test_popf(true);
+    test_no_popf();
+    test_popf_after_int();
     test_passed_over();
     test_ends();
 }

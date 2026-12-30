@@ -1412,6 +1412,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3sel_program)
     forever95_build_dos_fixture(NAME D3INT SOURCES d3int.c d3int_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3int_program)
+    forever95_build_dos_fixture(NAME POPF SOURCES popf.c popf_a.asm kit/self.c kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_popf_program)
     forever95_build_dos_fixture(NAME D3REAL SOURCES d3real.c d3real_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3real_program)
     forever95_build_dos_fixture(NAME D3EXC SOURCES d3exc.c d3exc_a.asm kit/pm_a.asm kit/pm.c
@@ -10064,7 +10066,10 @@ if(FOREVER95_GUI)
         "dir \"WINDOWS\\Desktop\"\n")
     set(shell_disk_entries "dir WINDOWS\\INF\ndir WINDOWS\\MEDIA\n")
     set(shell_disk_files "")
-    forever95_manifest_files(shell_disk_entries shell_disk_files ${own_files})
+    # Setup makes an installed PC's SYSTEM.INI, so this one is none of the files it copies.
+    set(shell_system_ini "${CMAKE_SOURCE_DIR}/programs/init/SYSTEM.INI")
+    forever95_manifest_files(shell_disk_entries shell_disk_files ${own_files}
+        "WINDOWS\\SYSTEM.INI=${shell_system_ini}")
     if(EXISTS "${FOREVER95_CALC_EXE}")
         string(APPEND shell_links
             "link \"${programs_folder}\\Accessories\\Calculator.lnk\" WINDOWS\\CALC.EXE\n")
@@ -10364,7 +10369,10 @@ if(FOREVER95_GUI)
         set(live_programs "WINDOWS\\Start Menu\\Programs")
         set(live_entries "")
         set(live_files "")
+        # Nobody edits a file on it: README.txt says what to write behind this one (ADR-719).
+        forever95_system_ini(live_system_ini live "${FOREVER95_SHELL_PROGRAM}" "")
         forever95_manifest_files(live_entries live_files ${own_files}
+            "WINDOWS\\SYSTEM.INI=${live_system_ini}"
             "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
             "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
         string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
@@ -10846,7 +10854,8 @@ if(FOREVER95_GUI)
                 "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL")
             list(APPEND setup_disk_facts --cd-file "${entry}")
         endforeach()
-        list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}")
+        list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}"
+             --file "WINDOWS/SYSTEM.INI=${shell_system_ini}")
         forever95_add_f95_test(
             NAME runtime.setup_cd
             DISK blank_big
@@ -11123,7 +11132,8 @@ if(FOREVER95_GUI)
     # FDCONFIG.SYS: SETUP finds no batch file named, takes C:\AUTOEXEC.BAT,
     # adds F95 to it, and F95 starts the kernel with no XMS. An earlier Setup
     # has been here: its COMCTL32.DLL, by its date, and its sound under the long
-    # name are replaced; the CONTROL.INI is the person's own, and stays.
+    # name are replaced; the CONTROL.INI is the person's own, and stays. So does
+    # SYSTEM.INI but for the shell, with our section behind it (ADR-719).
     set(setup_earlier "${CMAKE_CURRENT_BINARY_DIR}/setup/earlier")
     forever95_write_if_changed("${setup_earlier}/SYSTEM/COMCTL32.DLL" "An earlier Setup's.\n")
     forever95_write_if_changed("${setup_earlier}/MEDIA/Glass Start.wav" "An earlier Setup's.\n")
@@ -11135,6 +11145,7 @@ if(FOREVER95_GUI)
             DISK setup_bare_freedos
             PUT "${setup_test_tree}=F95SETUP" "${setup_earlier}=WINDOWS"
             FILE "C:\\WINDOWS\\CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
+                 "C:\\WINDOWS\\SYSTEM.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_system.ini"
                  "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_again.txt"
             BOOTS 2
             TIMEOUT 300
@@ -11144,7 +11155,17 @@ if(FOREVER95_GUI)
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
-            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
+            REJECT "SETUP: cannot" "SETUP: SYSTEM.INI is without"
+                   "INIT: the session ended to shut down")
+        add_test(NAME runtime.f95_setup_bare_freedos_disk
+            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_system_ini.py"
+                    "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.f95_setup_bare_freedos.img"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/setup/own_system.ini" "${shell_system_ini}")
+        set_tests_properties(runtime.f95_setup_bare_freedos
+            PROPERTIES FIXTURES_SETUP f95_setup_bare_freedos)
+        set_tests_properties(runtime.f95_setup_bare_freedos_disk PROPERTIES
+            FIXTURES_REQUIRED f95_setup_bare_freedos LABELS "runtime;f95")
     endif()
     # The same on MS-DOS 7.1 as Windows 95's own SYS leaves a disk (local,
     # ADR-463): its MSDOS.SYS holds no setting (";SYS"), so SETUP adds F95 to
@@ -33228,6 +33249,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
+            # The interrupts that a client turns off by "pushf, cli" come back
+            # at the popf, which on Windows 95 they do not (ADR-719; D3INT's
+            # cli_popf_on, whose cli stands by itself, is as there).
+            forever95_add_runtime_test(
+                NAME run.dpmi_popf${bits}
+                APP "${dos_popf_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits}"
+                LABELS "runtime;process;win32"
+                REAL_TIME "counts the timer's ticks in loops that never wait"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF.txt"
+                STDOUT_MASK "bits=${bits}" "bits=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            # With PopfRestoresInterrupts=0 in SYSTEM.INI they stay off here as well.
+            forever95_add_runtime_test(
+                NAME run.dpmi_popf_off${bits}
+                APP "${dos_popf_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/popf_off/SYSTEM.INI"
+                ARGS "/B:${bits}"
+                LABELS "runtime;process;win32"
+                REAL_TIME "counts the timer's ticks in loops that never wait"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF_OFF.txt"
+                STDOUT_MASK "bits=${bits}" "bits=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
             # Masked: the block's reserved field, which Windows 95 wrote over;
             # the callback's stack selector once it is over, made anew with
             # base 0 on Windows 95 and here still that stack's; and the
@@ -36326,6 +36392,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\EXEC.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-719: an option of our own in SYSTEM.INI, read for every DOS program
+        # that starts, a program's own children too, and as the file is by then,
+        # however it was changed: here by DOS's own calls, as an editor saves it.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_options.txt"
+            CONTENT "dir DOS\nfile DOS\\POPF.EXE ${dos_popf_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_options
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_options.txt"
+            FILES "${dos_popf_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_OPTIONS)
+        forever95_add_qemu_test(
+            NAME k32.dos_options
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "POPF /S"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_OPTIONS}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF_SETTINGS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\POPF.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

@@ -333,6 +333,33 @@ static void test_client_stops(void)
     host_expect("the trap flag is the client's", (regs.eflags & CPU_FLAG_TRAP) != 0);
 }
 
+/* A POPF for the flags of a "pushf, cli" gives the interrupts back, where the user has that. */
+static void test_client_popf(void)
+{
+    /* pushf; cli; inc eax; popf; inc eax; hlt */
+    static const uint8_t section[] = {0x9C, 0xFA, 0x40, 0x9D, 0x40, HALT};
+    static const uint16_t widths[] = {CODE32, CODE16};
+
+    for (size_t width = 0; width < 2; width++) {
+        begin(section, sizeof(section), widths[width], CPU_FLAG_INTERRUPT);
+        host_expect("off for good, as on Windows 95",
+                    step() == CpuStepHalt && (regs.eflags & CPU_FLAG_INTERRUPT) == 0);
+
+        guest->vm.popf_restores = true;
+        begin(section, sizeof(section), widths[width], CPU_FLAG_INTERRUPT);
+        host_expect("on again at the POPF", step() == CpuStepHalt);
+        host_expect_u32("with no trap left", regs.eflags & (CPU_FLAG_TRAP | CPU_FLAG_INTERRUPT),
+                        CPU_FLAG_INTERRUPT);
+        host_expect("each instruction once", regs.eax == 2 && regs.esp == STACK_TOP);
+
+        begin(section, sizeof(section), widths[width], CPU_FLAG_INTERRUPT | CPU_FLAG_WINDOW);
+        host_expect("which opens the window",
+                    step() == CpuStepStopped && event.vector == CPU_STOPPED_WINDOW);
+        host_expect("right behind it", regs.eip == 4 && regs.eax == 1);
+        guest->vm.popf_restores = false;
+    }
+}
+
 /* What the VM gives back, or cuts short, is no memory to the guest from then on. */
 static void test_client_memory(void)
 {
@@ -732,6 +759,7 @@ void test_engine_protected(void)
     test_client_events();
     test_client_faults();
     test_client_stops();
+    test_client_popf();
     test_client_memory();
     test_two_clients();
     emulated_end(&guest->vm);

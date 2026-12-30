@@ -28,9 +28,11 @@ For release/qemu, a program's folder with a space and a comma in its path:
     program's own takes the place of the boot's of that name; a file that is
     not a DLL stays out; --messages is the kernel's word messages, which the
     guide tells of;
-  - SYSTEM.INI starts the program with the arguments after --; C: is the
-    release's blank disk, snapshot=on; QEMU options before the program go
-    to QEMU; sound by PulseAudio unless SOUND=none; --cd and KVM as setup's;
+  - SYSTEM.INI starts the program with the arguments after --, and has each
+    --setting NAME=VALUE as a line in [Forever95] (ADR-719), of which the
+    guide tells; C: is the release's blank disk, snapshot=on; QEMU options
+    before the program go to QEMU; sound by PulseAudio unless SOUND=none;
+    --cd and KVM as setup's;
   - a folder with two programs, a missing file and no program are refused,
     and --list lists the folders under local/ that hold a program.
 For release/live: the CD alone, read only in the secondary master, booted
@@ -365,8 +367,20 @@ def check_qemu(templates, work, failures):
     expect(status == 0 and "-append" in words
            and words[words.index("-append") + 1] == "exit=qemu messages"
            and "--messages" not in words, f"--messages leads to {words}")
+    result = subprocess.run([os.path.join(folder, "run-qemu.sh"), "--setting", "One=0", "--setting",
+                             "Another=a b", "--print", local], capture_output=True, text=True,
+                            cwd="/")
+    expect(result.stdout.splitlines()[1:] == ["# SYSTEM.INI: [boot] shell=WINMINE.EXE "
+                                              " [Forever95] One=0 Another=a b "],
+           f"two settings lead to {result.stdout.splitlines()[1:]}")
+    expect("--setting" not in result.stdout, "--setting goes to QEMU")
+    for wrong in (["--setting", "One", local], ["--setting", "=1", local], ["--setting"]):
+        _, status = run(folder, "run-qemu.sh", *wrong)
+        expect(status == 2, f"{wrong[:2]} ends with {status}")
     with open(os.path.join(templates, "qemu", "README.txt"), encoding="utf-8") as guide:
-        expect("\n  --messages " in guide.read(), "README.txt does not explain --messages")
+        text = guide.read()
+    for option in ("--messages", "--setting"):
+        expect(f"\n  {option} " in text, f"README.txt does not explain {option}")
 
     words, status = run(folder, "run-kvm.sh", "--cd", cd, local)
     expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")

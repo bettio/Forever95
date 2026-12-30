@@ -17,6 +17,8 @@
  * .PIF, from the first of five places that has one (D2, W8). For a program
  * with none, it is the settings APPS.INF, in the Windows directory's INF,
  * keeps for a program it knows by its file's name (D2, W6).
+ *
+ * And what the user has set for all of them, in SYSTEM.INI (ADR-719).
  */
 
 #include "win32.h"
@@ -56,6 +58,16 @@ typedef struct
  * only a PIF takes away.
  */
 void settings_read(const char *path, DosSettings *settings_out);
+
+/**
+ * @brief Whether a POPF gives a DPMI client its interrupts back, as programs
+ *        for plain DOS expect, and as it does not on Windows 95
+ *
+ * It does but for PopfRestoresInterrupts=0 in SYSTEM.INI's section
+ * [Forever95], where each option of our own has its name. The file is read
+ * anew at each call.
+ */
+BOOL settings_popf_restores(void);
 
 /** @brief The settings @p pif keeps, all of them: a PIF is all of a program's settings */
 void settings_from_pif(const PifFile *pif, DosSettings *settings_out);

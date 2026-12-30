@@ -31,6 +31,7 @@
 #define PIF_PLACE "\\PIF"
 /* Windows 95's own files are 967 bytes; what a longer one holds past this is not read. */
 #define PIF_BYTES_MOST 2048UL
+#define SYSTEM_INI "SYSTEM.INI"
 
 static DWORD length_of(const char *text)
 {
@@ -212,6 +213,18 @@ static BOOL find_pif(const char *directory, const char *stem, PifFile *pif_out)
     }
 
     return pif_on_path(stem, pif_out);
+}
+
+/*
+ * The system keeps the text of the INI file it read last, and an editor that
+ * saves the file does not tell it. A write of nothing at all has it let go of
+ * that text, as on Windows 95 (ADR-191).
+ */
+BOOL settings_popf_restores(void)
+{
+    WritePrivateProfileStringA(0, 0, 0, SYSTEM_INI);
+
+    return GetPrivateProfileIntA("Forever95", "PopfRestoresInterrupts", 1, SYSTEM_INI) != 0;
 }
 
 void settings_from_pif(const PifFile *pif, DosSettings *settings_out)

@@ -1,0 +1,17 @@
+=POPF:client|bits=16
+=POPF:after|of=popf|on=1
+=POPF:END|verdict=0
+=POPF:client|bits=16
+=POPF:after|of=popf|on=0
+=POPF:END|verdict=0
+=POPF:client|bits=16
+=POPF:after|of=popf|on=1
+=POPF:END|verdict=0
+=POPF:client|bits=16
+=POPF:after|of=popf|on=0
+=POPF:END|verdict=0
+=POPF:client|bits=16
+=POPF:after|of=popf|on=1
+=POPF:END|verdict=0
+=POPF:saved|times=4
+=POPF:END|verdict=0

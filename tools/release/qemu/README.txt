@@ -97,6 +97,12 @@ Options, for both scripts, before the program
               leave the network card out of the machine
   --port PORT this computer, and nobody else, reaches the machine's PORT, at
               127.0.0.1 and the same number
+  --setting NAME=VALUE
+              one of Forever95's own options, a line in the section [Forever95]
+              of SYSTEM.INI; once for each. There is one so far,
+              PopfRestoresInterrupts: with 1, as without it, a DOS program's
+              interrupts come on again at a POPF, as programs written for plain
+              DOS expect; with 0 they stay off in 32-bit ones, as on Windows 95
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other

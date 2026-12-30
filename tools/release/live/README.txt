@@ -38,6 +38,14 @@ DOS commands and batch files
   FREECOM.ZIP. None of FreeDOS's other programs are here; Forever95's Setup CD
   has them.
 
+Forever95's own options
+  There is one so far, PopfRestoresInterrupts. A DOS program's interrupts come
+  on again at a POPF, as programs written for plain DOS expect; on Windows 95
+  they stay off in 32-bit ones. To have that here, type at the MS-DOS Prompt:
+    echo [Forever95]>>c:\windows\system.ini
+    echo PopfRestoresInterrupts=0>>c:\windows\system.ini
+  It counts for each DOS program you start after it, until the machine stops.
+
 C: is in memory: everything written goes when the machine stops. Shut Down
 ends the session.
 

@@ -20,8 +20,8 @@
  *   T a near call past the code's end, U a read of CR0, Y a write past the limit
  *   by code that lies in no module.
  * The bytes past the limit are read through a selector of a larger limit. A
- * processor that checks segments raises a fault for each; QEMU's own lets 1, 7,
- * 9, A, B, C, D and K pass.
+ * processor that checks segments raises a fault for each; QEMU's own lets most
+ * of them pass, but for those that run.w16_flt_ignored goes through.
  */
 #include "kit.h"
 

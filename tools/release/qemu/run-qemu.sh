@@ -29,6 +29,9 @@ go to the program.
   --no-network
               leave the network card out of the machine
   --port PORT let this computer reach the machine's PORT, at 127.0.0.1:PORT
+  --setting NAME=VALUE
+              one of Forever95's own options, a line in SYSTEM.INI's section
+              [Forever95]; once for each. README.txt has their names
   --print     print the QEMU command instead of running it
 Any other option before PROGRAM goes to QEMU as it is (-full-screen, for one).
 The window is SDL's where QEMU has one; -display gtk gives GTK's, which stands
@@ -57,6 +60,7 @@ files=()
 arguments=()
 print=no
 window=ours
+settings=""
 kernel_words="exit=qemu"
 while [ $# -gt 0 ]; do
     if [ -n "$program" ]; then
@@ -98,6 +102,13 @@ while [ $# -gt 0 ]; do
                 exit 2
             fi
             network[1]+=",hostfwd=tcp:127.0.0.1:$2-:$2"
+            shift 2 ;;
+        --setting)
+            if [[ ${2:-} != ?*=* ]]; then
+                echo "run-qemu.sh: --setting needs NAME=VALUE" >&2
+                exit 2
+            fi
+            settings+=$2$'\r\n'
             shift 2 ;;
         --print)
             print=yes
@@ -154,6 +165,9 @@ ln -s "$here/boot/forever95.elf" "$scratch/k"
 name=$(basename "$program")
 # The program's name, then its arguments: INIT starts what SYSTEM.INI's shell names.
 printf '[boot]\r\nshell=%s%s\r\n' "$name" "${arguments[*]+ ${arguments[*]}}" > "$scratch/SYSTEM.INI"
+if [ -n "$settings" ]; then
+    printf '\r\n[Forever95]\r\n%s' "$settings" >> "$scratch/SYSTEM.INI"
+fi
 
 modules=()
 taken=" ${name^^} SYSTEM.INI "

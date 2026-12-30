@@ -398,6 +398,12 @@ static void compose_title(void)
     show_title();
 }
 
+/* What the user has set for all DOS programs, which counts from the next that starts (ADR-719). */
+static void take_options(void)
+{
+    vm.popf_restores = settings_popf_restores();
+}
+
 /*
  * While a program of the box runs another, the application's title is the
  * other's name, so the window reads "PARENT - CHILD", and the parent's comes
@@ -417,6 +423,9 @@ static void program_runs(void *context, const char *child, bool windows)
     DosMultiplex *titles = &host.multiplex;
 
     (void) context;
+    if (child != NULL) {
+        take_options();
+    }
     if (!own_window) {
         if (child != NULL && windows && own_console) {
             lstrcpynA(shown_title, child, sizeof(shown_title));
@@ -1972,6 +1981,7 @@ void mainCRTStartup(void)
     dpmi_amounts.machine = extended_kilobytes();
     dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
     dpmi_start(&host.dpmi, &dpmi_os, &host, &dos, &host.memory, &dpmi_amounts);
+    take_options();
     host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);

@@ -107,6 +107,7 @@ typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 #define HWND_BROADCAST ((HWND) 0xFFFF)
 #define WAIT_TIMEOUT 0x00000102UL
 #define FILE_BEGIN 0UL
+#define FILE_END 2UL
 #define STARTF_USESTDHANDLES 0x00000100
 
 __declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);

@@ -99,6 +99,17 @@ with your router's address, or any other computer's name, in place of
 that one: a line comes for each answer until you close the window. Among
 virtual machines QEMU has such a card, and VirtualBox has none.
 
+Forever95's own options
+-----------------------
+The file C:\WINDOWS\SYSTEM.INI has them in its section [Forever95], each
+with what it does; any editor can change them. There is one so far:
+
+    PopfRestoresInterrupts=1
+
+With 1 a DOS program's interrupts come on again at a POPF, as programs
+written for plain DOS expect. With 0 they stay off in 32-bit ones, as on
+Windows 95. A change counts for each DOS program you start after it.
+
 FreeDOS's games and tools
 -------------------------
 When the PC starts, its menu offers FreeDOS's command prompt. There each

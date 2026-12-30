@@ -104,6 +104,7 @@ static cpu_step_t client_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
 
     regs->eflags &= FLAGS_CLIENT;
     do {
+        protected_begins(vm, regs);
         step = go(vm, vm->segments->entries, regs, event);
         regs->eflags &= FLAGS_CLIENT;
     } while (!protected_ended(vm, regs, event, window, &step));

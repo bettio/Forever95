@@ -29,6 +29,14 @@ What is on C:
   DirectDraw demo (C:\DX), the 16-bit demos (C:\WIN16) and the DOS hello
   programs (C:\DOS).
 
+Forever95's own options
+  C:\WINDOWS\SYSTEM.INI has them in its section [Forever95], each with what it
+  does. There is one so far, PopfRestoresInterrupts: with 1 a DOS program's
+  interrupts come on again at a POPF, as programs written for plain DOS
+  expect; with 0 they stay off in 32-bit ones, as on Windows 95. Change it in
+  Notepad and save the file. That counts for each DOS program you start after
+  it, until you close QEMU: the next start has a new C:, with --d too.
+
 Your own D:
   ./run-kvm.sh --d /path/to/d.qcow2    (a raw disk works too)
   Without --d the machine has no D:.
