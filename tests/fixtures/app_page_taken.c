@@ -14,7 +14,10 @@
  * reached. And while one thread counts in a page, another closes and opens it,
  * woken by the clock in the middle of the count: the first addition after each
  * closing is a fault, one and no more, and once the page is open again it is
- * done, once. A bit of the exit code each.
+ * done, once. An addition with a carry whose store is refused has that carry
+ * again when it is done anew; a right that another thread has given counts at
+ * once; and past the program's own memory there is nothing. A bit of the exit
+ * code each.
  */
 
 #define THREADS_FIRST_CONTROL 0x01U
@@ -22,11 +25,15 @@
 #define THREADS_STACK_GREW 0x04U
 #define THREADS_COUNT_KEPT 0x08U
 #define THREADS_PAGE_TAKEN 0x10U
+#define THREADS_CARRY_KEPT 0x20U
+#define THREADS_RIGHT_GIVEN 0x40U
+#define THREADS_NOTHING_BEYOND 0x80U
 
 #define CONTROL_FIRST 0x037FU
 #define CONTROL_OTHER 0x027FU
 #define PAGE_SIZE 0x1000UL
 #define PAGE_NOACCESS 0x01UL
+#define PAGE_READONLY 0x02UL
 #define PAGE_READWRITE 0x04UL
 #define MEM_COMMIT 0x1000UL
 #define INFINITE 0xFFFFFFFFUL
@@ -38,6 +45,12 @@
 #define TICK 15UL
 #define FRAME_SIZE 0x1000
 #define FRAMES 40
+/* Where an emulator is, in a kernel that has one (w32host_call.h), and where a thread's own is. */
+#define EMULATOR 0xA0000000UL
+#define EMULATOR_THREAD 0xA0411000UL
+/* mov al, [edx]. */
+#define LOAD_SIZE 2UL
+#define CONTEXT_EIP 46
 
 typedef unsigned long(__stdcall *ThreadProc)(void *parameter);
 
@@ -71,6 +84,8 @@ typedef struct
 static volatile unsigned long *page;
 static volatile int is_closed;
 static volatile int is_over;
+static volatile int is_given;
+static volatile int opens_page;
 static volatile unsigned long faults;
 static unsigned int bits;
 
@@ -114,9 +129,23 @@ static unsigned long __stdcall take_page(void *parameter)
     return reach_down(FRAMES);
 }
 
+static unsigned long __stdcall give_right(void *parameter)
+{
+    unsigned long before;
+
+    (void) parameter;
+    Sleep(TICK);
+    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READWRITE, &before);
+    is_given = 1;
+
+    return 0;
+}
+
 /* The instruction begins again when the page is back. */
 static int __cdecl on_fault(const Record *record, void *frame, void *context, void *dispatcher)
 {
+    unsigned long before;
+
     (void) frame;
     (void) context;
     (void) dispatcher;
@@ -125,6 +154,9 @@ static int __cdecl on_fault(const Record *record, void *frame, void *context, vo
         return CONTINUE_SEARCH;
     }
     faults++;
+    if (opens_page) {
+        VirtualProtect((void *) page, PAGE_SIZE, PAGE_READWRITE, &before);
+    }
     while (is_closed) {
         Sleep(1);
     }
@@ -147,6 +179,78 @@ static void add(unsigned long times)
                          : "+c"(times)
                          : "d"(page), "a"(on_fault)
                          : "memory", "cc");
+}
+
+/* The page is only read when the sum is to be stored, and its handler opens it then. */
+static int is_carry_kept(void)
+{
+    unsigned long before;
+
+    page[1] = 5;
+    opens_page = 1;
+    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READONLY, &before);
+    __asm__ __volatile__("pushl %2\n\t"
+                         "pushl %%fs:0\n\t"
+                         "movl %%esp, %%fs:0\n\t"
+                         "stc\n\t"
+                         "adcl %0, 4(%1)\n\t"
+                         "popl %%fs:0\n\t"
+                         "addl $4, %%esp"
+                         :
+                         : "c"(0xFFFFFFF0UL), "d"(page), "a"(on_fault)
+                         : "memory", "cc");
+    opens_page = 0;
+
+    return page[1] == 0xFFFFFFF6UL;
+}
+
+/* Read over and over while it is only to be read, and written as soon as it may be. */
+static int is_right_seen(void)
+{
+    unsigned long faults_before = faults;
+    unsigned long before;
+    void *thread;
+
+    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READONLY, &before);
+    thread = CreateThread(0, 0, give_right, 0, 0, 0);
+    while (!is_given) {
+        (void) page[0];
+    }
+    page[2] = 7;
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+
+    return page[2] == 7 && faults == faults_before;
+}
+
+static int __cdecl on_nothing(const Record *record, void *frame, void *context, void *dispatcher)
+{
+    (void) frame;
+    (void) dispatcher;
+    if (record->code != EXCEPTION_ACCESS_VIOLATION) {
+        return CONTINUE_SEARCH;
+    }
+    faults++;
+    ((unsigned long *) context)[CONTEXT_EIP] += LOAD_SIZE;
+
+    return CONTINUE_EXECUTION;
+}
+
+static int is_nothing_at(unsigned long address)
+{
+    unsigned long faults_before = faults;
+
+    __asm__ __volatile__("pushl %1\n\t"
+                         "pushl %%fs:0\n\t"
+                         "movl %%esp, %%fs:0\n\t"
+                         ".byte 0x8A, 0x02\n\t"
+                         "popl %%fs:0\n\t"
+                         "addl $4, %%esp"
+                         :
+                         : "d"(address), "c"(on_nothing)
+                         : "eax", "memory", "cc");
+
+    return faults == faults_before + 1;
 }
 
 void mainCRTStartup(void)
@@ -176,6 +280,15 @@ void mainCRTStartup(void)
     }
     if (faults == TIMES) {
         bits |= THREADS_PAGE_TAKEN;
+    }
+    if (page != 0 && is_carry_kept()) {
+        bits |= THREADS_CARRY_KEPT;
+    }
+    if (page != 0 && is_right_seen()) {
+        bits |= THREADS_RIGHT_GIVEN;
+    }
+    if (is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD)) {
+        bits |= THREADS_NOTHING_BEYOND;
     }
     if (reach_down(FRAMES) == wanted) {
         bits |= THREADS_STACK_GREW;

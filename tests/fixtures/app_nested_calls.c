@@ -11,8 +11,9 @@
 /*
  * Calls that the kernel makes into a program, with no window system: each of
  * EnumDateFormatsA's asks for them once more, as deep as such calls go, and the
- * text that each was given has to be the same when all below it are over. Then
- * so many one after another that whatever one left behind would show. A bit of
+ * text that each was given has to be the same when all below it are over. The
+ * x87's control word goes through them all as the program set it. Then so many
+ * calls one after another that whatever one left behind would show. A bit of
  * the exit code each.
  */
 
@@ -20,11 +21,14 @@
 #define NESTED_TEXT_KEPT 0x02U
 #define NESTED_LEVELS_LEFT 0x04U
 #define NESTED_MANY 0x08U
+#define NESTED_CONTROL_KEPT 0x10U
 
 /* THREAD_USER_CALL_DEPTH. */
 #define DEEPEST 24
 #define ROUNDS 3000
 #define TEXT_SIZE 64
+/* To 24 bits, and up: no thread starts so. */
+#define CONTROL_WORD 0x087FU
 
 #define LOCALE_ENGLISH 0x0409UL
 #define DATE_SHORTDATE 1UL
@@ -38,7 +42,17 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 static int depth;
 static int deepest;
 static int changed;
+static int control_lost;
 static unsigned int calls;
+
+static unsigned short control_word(void)
+{
+    unsigned short control;
+
+    __asm__ __volatile__("fnstcw %0" : "=m"(control));
+
+    return control;
+}
 
 static void copy_text(char *to, const char *from)
 {
@@ -78,6 +92,9 @@ static int __stdcall deeper(char *format)
     if (before[0] == '\0' || !is_same(before, format)) {
         changed = 1;
     }
+    if (control_word() != CONTROL_WORD) {
+        control_lost = 1;
+    }
 
     return 0;
 }
@@ -94,8 +111,13 @@ void mainCRTStartup(void)
 {
     unsigned int bits = 0;
     unsigned int formats;
+    unsigned short control = CONTROL_WORD;
 
+    __asm__ __volatile__("fldcw %0" : : "m"(control));
     EnumDateFormatsA(deeper, LOCALE_ENGLISH, DATE_SHORTDATE);
+    if (!control_lost && control_word() == CONTROL_WORD) {
+        bits |= NESTED_CONTROL_KEPT;
+    }
     if (deepest == DEEPEST) {
         bits |= NESTED_AS_DEEP;
     }

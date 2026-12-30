@@ -156,10 +156,10 @@ if(NOT FOREVER95_ENGINE)
 endif()
 
 # Each program says at its head what the bits of its exit code are.
-engine_w32_pair(nested_calls app_nested_calls 15 REJECT "USER_EXCEPTION:")
-engine_w32_pair(nested_fault app_nested_fault 15 ALLOW_FAULTS "vector=0E")
-string(REPEAT "vector=0E;" 12 one_a_closing)
-engine_w32_pair(page_taken app_page_taken 31 ALLOW_FAULTS ${one_a_closing})
+engine_w32_pair(nested_calls app_nested_calls 31 REJECT "USER_EXCEPTION:")
+engine_w32_pair(nested_fault app_nested_fault 63 ALLOW_FAULTS "vector=0E" "vector=0E")
+string(REPEAT "vector=0E;" 15 each_fault)
+engine_w32_pair(page_taken app_page_taken 255 ALLOW_FAULTS ${each_fault})
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
 # interrupt: all of them have to agree. That they are slower, the tests show that
