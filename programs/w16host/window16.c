@@ -320,6 +320,25 @@ cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
 }
 
 /*
+ * A program paints a standard control into a DC of its choice: the control's
+ * own procedure called with WM_PAINT and that DC, as Visual Basic paints its
+ * frames. STAND-IN: USER32's controls but the edit box draw on the screen
+ * alone, and only what is owed there. So where the DC is the window's, all of
+ * the window is owed once more, and the control draws it there itself.
+ */
+static uint32_t dc_to_paint(uint32_t hwnd, uint32_t message, uint32_t hdc)
+{
+    HWND window = (HWND) (uintptr_t) hwnd;
+
+    if (message != WM_PAINT || hdc == 0 || WindowFromDC((HDC) (uintptr_t) hdc) != window) {
+        return hdc;
+    }
+    (void) InvalidateRect(window, NULL, FALSE);
+
+    return 0;
+}
+
+/*
  * CallWindowProc(lpPrevWndFunc, hWnd, msg, wParam, lParam): a THUNK entry's
  * 32-bit procedure through the conversion; a 16-bit procedure called as it
  * is, on the caller's stack, with its DGROUP in AX and DS.
@@ -343,10 +362,12 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
 
         const W16Message *m = &converted.message;
 
-        w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
-                                            host->os->call_proc(host->os_context, proc32, m->hwnd,
-                                                                m->message, m->wparam, m->lparam),
-                                            &converted));
+        w16_set_dx_ax(
+            regs, w16_answer_to16(host, &message16,
+                                  host->os->call_proc(host->os_context, proc32, m->hwnd, m->message,
+                                                      dc_to_paint(m->hwnd, m->message, m->wparam),
+                                                      m->lparam),
+                                  &converted));
         return CpuGoOn;
     }
 

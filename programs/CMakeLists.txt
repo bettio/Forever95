@@ -384,7 +384,7 @@ forever95_build_program(
     NAME W16HOST.EXE
     DIRECTORY w16host
     SOURCES w16host.c entry.c registries.c kernel16.c user16.c task.c load16.c ne.c global.c
-            local.c system16.c heap16.c file16.c string16.c module16.c sysmod16.c exec16.c catch16.c sel16.c keyboard16.c input16.c temp16.c clip16.c meta16.c hook16.c mdi16.c map16.c print16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c mm16.c ver16.c winsock16.c float16.c comm16.c tool16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../comdlg32/file_title.c ../wsock32/memory.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/ldt.c ../vmhost/pm16.c
+            local.c system16.c heap16.c file16.c string16.c module16.c sysmod16.c exec16.c catch16.c sel16.c keyboard16.c input16.c temp16.c clip16.c meta16.c hook16.c mdi16.c map16.c print16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c own16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c mm16.c ver16.c winsock16.c float16.c comm16.c tool16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../comdlg32/file_title.c ../wsock32/memory.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/ldt.c ../vmhost/pm16.c
             ../vmhost/faultbox.c ../vmhost/faultbox_text.c
             ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
             ../vmhost/dos_searches.c

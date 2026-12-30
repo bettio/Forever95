@@ -109,3 +109,10 @@ StartPage@4
 EndPage@4
 AbortDoc@4
 SetMapperFlags@8
+GetCurrentObject@8
+GetPolyFillMode@4
+SetPolyFillMode@8
+GetStretchBltMode@4
+GetBrushOrgEx@8
+GetClipRgn@8
+GetViewportOrgEx@8

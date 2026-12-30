@@ -208,3 +208,4 @@ BeginDeferWindowPos@4
 DeferWindowPos@32
 EndDeferWindowPos@4
 CharUpperA@4
+WindowFromDC@4

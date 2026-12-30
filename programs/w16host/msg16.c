@@ -16,6 +16,7 @@
 #define WM_ACTIVATE 0x0006U
 #define WM_SETFOCUS 0x0007U
 #define WM_KILLFOCUS 0x0008U
+#define WM_PAINT 0x000FU
 #define WM_ERASEBKGND 0x0014U
 #define WM_CTLCOLOR 0x0019U
 #define WM_SETCURSOR 0x0020U
@@ -946,6 +947,8 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
             message->wparam = w16_window16(host, wparam);
         }
         break;
+    /* A window painted into another DC than its own BeginPaint's has that one in WM_PAINT. */
+    case WM_PAINT:
     case WM_ERASEBKGND:
     case WM_ICONERASEBKGND:
         message->wparam = w16_object16(host, W16HandleDc, wparam);
@@ -1108,6 +1111,7 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
             message->wparam = w16_window32(host, (uint16_t) wparam);
         }
         break;
+    case WM_PAINT:
     case WM_ERASEBKGND:
     case WM_ICONERASEBKGND:
         message->wparam = w16_object32(host, W16HandleDc, (uint16_t) wparam);

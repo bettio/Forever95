@@ -21,6 +21,15 @@ HWND w16_hwnd_arg(W16Host *host, GuestRegs *regs, uint32_t at);
 /* The DC the 16-bit handle at @p at among the entry's arguments names. */
 HDC w16_hdc_arg(W16Host *host, GuestRegs *regs, uint32_t at);
 
+/* The DC a window of a CS_OWNDC class keeps, made when it is first asked for; NULL for any other's
+ * window (own16.c). */
+HDC w16_own_dc(W16Host *host, HWND hwnd);
+bool w16_is_own_dc(HDC hdc);
+
+/* BeginPaint and EndPaint, whose DC is such a window's own. */
+HDC w16_own_begin_paint(W16Host *host, HWND hwnd, PAINTSTRUCT *paint);
+void w16_own_end_paint(HWND hwnd, PAINTSTRUCT *paint);
+
 /* The RECT16 at @p far, widened; false for a bad pointer. */
 bool w16_read_rect(W16Host *host, uint32_t far, RECT *rect);
 

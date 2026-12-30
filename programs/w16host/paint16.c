@@ -46,7 +46,7 @@ cpu_next_t u16_BeginPaint(W16Host *host, GuestRegs *regs)
     uint32_t far = w16_arg32(host, regs, 0);
     uint8_t paint16[PAINTSTRUCT16_BYTES] = {0};
     PAINTSTRUCT paint;
-    HDC dc = BeginPaint(w16_hwnd_arg(host, regs, 4), &paint);
+    HDC dc = w16_own_begin_paint(host, w16_hwnd_arg(host, regs, 4), &paint);
     uint16_t dc16 = w16_object16(host, W16HandleDc, (uint32_t) (uintptr_t) dc);
 
     put16(paint16 + 0, dc16);
@@ -82,7 +82,7 @@ cpu_next_t u16_EndPaint(W16Host *host, GuestRegs *regs)
         paint.rcPaint.bottom = word_at(paint16 + 10);
         paint.fRestore = word_at(paint16 + 12);
         paint.fIncUpdate = word_at(paint16 + 14);
-        (void) EndPaint(w16_hwnd_arg(host, regs, 4), &paint);
+        w16_own_end_paint(w16_hwnd_arg(host, regs, 4), &paint);
     }
     w16_set_ax(regs, 1);
 
@@ -91,7 +91,10 @@ cpu_next_t u16_EndPaint(W16Host *host, GuestRegs *regs)
 
 cpu_next_t u16_GetDC(W16Host *host, GuestRegs *regs)
 {
-    return answer_dc(host, regs, GetDC(w16_hwnd_arg(host, regs, 0)));
+    HWND hwnd = w16_hwnd_arg(host, regs, 0);
+    HDC own = w16_own_dc(host, hwnd);
+
+    return answer_dc(host, regs, own != NULL ? own : GetDC(hwnd));
 }
 
 cpu_next_t u16_GetWindowDC(W16Host *host, GuestRegs *regs)
@@ -99,10 +102,13 @@ cpu_next_t u16_GetWindowDC(W16Host *host, GuestRegs *regs)
     return answer_dc(host, regs, GetWindowDC(w16_hwnd_arg(host, regs, 0)));
 }
 
-/* ReleaseDC(hWnd, hDC). */
+/* ReleaseDC(hWnd, hDC): a window's own stays. */
 cpu_next_t u16_ReleaseDC(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) ReleaseDC(w16_hwnd_arg(host, regs, 2), w16_hdc_arg(host, regs, 0)));
+    HDC hdc = w16_hdc_arg(host, regs, 0);
+
+    w16_set_ax(regs,
+               w16_is_own_dc(hdc) ? 1U : (uint16_t) ReleaseDC(w16_hwnd_arg(host, regs, 2), hdc));
 
     return CpuGoOn;
 }

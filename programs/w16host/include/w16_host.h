@@ -291,6 +291,9 @@ struct W16Host
      * anything else as it is; NULL until a box is opened.
      */
     uint32_t (*shown_structure)(W16Host *host, uint32_t flat);
+    /* The DC that one a 16-bit handle names stands for: a window's own is made anew where the
+     * window went (own16.c); NULL until a window has one. */
+    uint32_t (*current_dc)(uint32_t full);
 };
 
 /* The registries W16HOST.EXE answers with. */

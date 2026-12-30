@@ -1701,6 +1701,7 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
 /* What the 16-bit host takes besides: the calls behind a 16-bit program's own (programs/w16host/). */
 #define ERROR_FILE_EXISTS 80UL
 #define GCL_MENUNAME (-8)
+#define GCL_STYLE (-26)
 #define GCL_HCURSOR (-12)
 #define GCL_HMODULE (-16)
 #define GCL_WNDPROC (-24)
@@ -1796,6 +1797,14 @@ __declspec(dllimport) BOOL WINAPI Arc(HDC hdc, int x1, int y1, int x2, int y2, i
 __declspec(dllimport) BOOL WINAPI Pie(HDC hdc, int left, int top, int right, int bottom, int xr1,
                                       int yr1, int xr2, int yr2);
 __declspec(dllimport) int WINAPI GetROP2(HDC hdc);
+__declspec(dllimport) HWND WINAPI WindowFromDC(HDC hDC);
+__declspec(dllimport) HGDIOBJ WINAPI GetCurrentObject(HDC hdc, UINT type);
+__declspec(dllimport) int WINAPI GetPolyFillMode(HDC hdc);
+__declspec(dllimport) int WINAPI SetPolyFillMode(HDC hdc, int mode);
+__declspec(dllimport) int WINAPI GetStretchBltMode(HDC hdc);
+__declspec(dllimport) BOOL WINAPI GetBrushOrgEx(HDC hdc, POINT *lppt);
+__declspec(dllimport) int WINAPI GetClipRgn(HDC hdc, HGDIOBJ hrgn);
+__declspec(dllimport) BOOL WINAPI GetViewportOrgEx(HDC hdc, POINT *lppoint);
 __declspec(dllimport) HGDIOBJ WINAPI CreateRectRgnIndirect(const RECT *lprect);
 __declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgnIndirect(const RECT *lprect);
 __declspec(dllimport) BOOL WINAPI FillRgn(HDC hdc, HGDIOBJ hrgn, HBRUSH hbr);
