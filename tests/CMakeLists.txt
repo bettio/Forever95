@@ -34335,7 +34335,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16REFOC SOURCES refocus.c OUT_VARIABLE w16_refoc_program)
             forever95_build_ne_fixture(
-                NAME W16LONGT SOURCES longtext.c OUT_VARIABLE w16_longt_program)
+                NAME W16LONGT SOURCES longtext.c STACK 8192 HEAP 49000
+                OUT_VARIABLE w16_longt_program)
             forever95_build_ne_fixture(
                 NAME W16MINUS SOURCES minusone.c OUT_VARIABLE w16_minus_program)
             forever95_build_ne_fixture(
@@ -37117,7 +37118,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:")
 
             # Texts of some thousand characters to and from an edit box that has a procedure of
-            # the program's before its own.
+            # the program's before its own, and places past 32767 in a longer one.
             forever95_add_runtime_test(
                 NAME run.w16_longtext
                 APP "${w16_longt_program}"

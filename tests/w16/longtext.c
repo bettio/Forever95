@@ -7,7 +7,8 @@
 /*
  * Texts of some thousand characters on their way to an edit box that has a
  * procedure of the program's before its own, and back: what the procedure is
- * shown and what the box and the program then have.
+ * shown and what the box and the program then have. And positions past 32767
+ * in a longer text.
  */
 
 #include "kit.h"
@@ -94,6 +95,35 @@ static void read_back(int answer)
     back[0] = '\0';
 }
 
+/* Lines of eight characters, ten with their ends, so that a line begins at ten times its number. */
+static void positions(void)
+{
+    const unsigned count = 36000U;
+    HGLOBAL block = GlobalAlloc(GMEM_MOVEABLE, count + 1UL);
+    char FAR *many = (char FAR *) GlobalLock(block);
+    unsigned at;
+
+    for (at = 0; at < count; at++) {
+        many[at] = at % 10U == 8U ? '\r' : at % 10U == 9U ? '\n' : (char) ('a' + at % 26U);
+    }
+    many[count] = '\0';
+    SendMessage(box, EM_LIMITTEXT, 0, 0L);
+    SetWindowText(box, many);
+    w16_line("many");
+    w16_hex("length", (DWORD) SendMessage(box, WM_GETTEXTLENGTH, 0, 0L), 8);
+    w16_dec("lines", (int) SendMessage(box, EM_GETLINECOUNT, 0, 0L));
+    w16_hex("index", (DWORD) SendMessage(box, EM_LINEINDEX, 3590, 0L), 8);
+    w16_flush();
+    w16_line("chosen");
+    SendMessage(box, EM_SETSEL, 1, MAKELONG(35900U, 35950U));
+    w16_hex("selection", (DWORD) SendMessage(box, EM_GETSEL, 0, 0L), 8);
+    SendMessage(box, EM_SETSEL, 1, MAKELONG(35900U, 0xFFFFU));
+    w16_hex("rest", (DWORD) SendMessage(box, EM_GETSEL, 0, 0L), 8);
+    w16_flush();
+    GlobalUnlock(block);
+    GlobalFree(block);
+}
+
 int w16_main(void)
 {
     HINSTANCE instance = (HINSTANCE) w16_init[5];
@@ -140,6 +170,7 @@ int w16_main(void)
     read_back((int) SendMessage(box, WM_GETTEXT, sizeof(back), (LPARAM) (char FAR *) back));
     started("part");
     read_back(GetWindowText(box, back, 2000));
+    positions();
     DestroyWindow(parent);
     w16_line("end");
     w16_dec("done", 1);

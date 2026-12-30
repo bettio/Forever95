@@ -7,4 +7,6 @@
 =W16LONGT:getitem|gettext=3002|own=1|answer=3000|same=3000|end=0
 =W16LONGT:asked|gettext=3002|own=1|answer=3000|same=3000|end=0
 =W16LONGT:part|gettext=2000|own=1|answer=1999|same=1999|end=0
+=W16LONGT:many|length=00008CA0|lines=3601|index=00008C3C
+=W16LONGT:chosen|selection=8C6E8C3C|rest=8CA08C3C
 =W16LONGT:end|done=1

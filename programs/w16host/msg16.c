@@ -256,6 +256,12 @@ static uint32_t signed16(uint32_t value)
     return (uint32_t) (int32_t) (int16_t) (value & WORD_MASK);
 }
 
+/* A word that is an index or a place in a text: -1, or as many as 65534 (run.w16_longtext). */
+static uint32_t index32(uint32_t value)
+{
+    return (value & WORD_MASK) == WORD_MASK ? 0xFFFFFFFFU : value & WORD_MASK;
+}
+
 static uint32_t coordinate16(uint32_t value)
 {
     return value == CW_USEDEFAULT32 ? CW_USEDEFAULT16 : value & WORD_MASK;
@@ -826,7 +832,7 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
     }
     message->message = range->first32 + (number - range->first16);
     if (takes_index(message->message)) {
-        message->wparam = signed16(wparam);
+        message->wparam = index32(wparam);
     }
     if (takes_text(message->message, control)) {
         message->lparam = flat_text(host, lparam);
@@ -850,15 +856,15 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
         return message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
     }
     case EM_SETSEL:
-        message->wparam = signed16(low_word(lparam));
-        message->lparam = signed16(high_word(lparam));
+        message->wparam = index32(low_word(lparam));
+        message->lparam = index32(high_word(lparam));
         return W16MessageConverted;
     case EM_LINESCROLL:
         message->wparam = signed16(high_word(lparam));
         message->lparam = signed16(low_word(lparam));
         return W16MessageConverted;
     case LB_SETSEL:
-        message->lparam = signed16(low_word(lparam));
+        message->lparam = index32(low_word(lparam));
         return W16MessageConverted;
     case EM_SETRECT:
     case EM_SETRECTNP:
@@ -1493,6 +1499,8 @@ typedef enum
     AnswerLong,
     AnswerWord,
     AnswerSigned,
+    /* A place in a text, -1 for none. */
+    AnswerIndex,
     AnswerBrush,
     AnswerIcon,
     AnswerWindow,
@@ -1513,6 +1521,9 @@ static answer_t answer_of(uint32_t message)
     /* An item's data is the program's, a far pointer more often than not. */
     if (message == LB_GETITEMDATA || message == CB_GETITEMDATA) {
         return AnswerLong;
+    }
+    if (message == EM_LINEINDEX) {
+        return AnswerIndex;
     }
     /* A control's answers are ints, -1 for an error, but for the two selections' packed pair. */
     if ((message > EM_GETSEL && message <= EM_GETPASSWORDCHAR) ||
@@ -1665,6 +1676,8 @@ uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t an
         return low_word(answer16);
     case AnswerSigned:
         return (uint32_t) (int32_t) (int16_t) low_word(answer16);
+    case AnswerIndex:
+        return index32(answer16);
     case AnswerIcon:
         return w16_object32(host, W16HandleIcon, (uint16_t) answer16);
     case AnswerWindow:
@@ -1705,6 +1718,7 @@ uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t an
         return answer32 & WORD_MASK;
     case AnswerLong:
     case AnswerSigned:
+    case AnswerIndex:
     default:
         return answer32;
     }
