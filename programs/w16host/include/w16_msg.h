@@ -62,6 +62,9 @@ typedef struct
 /* MSG16: hwnd, message, wParam (words), lParam, time (longs), the point (words). */
 #define W16_MSG16_BYTES 18U
 
+/* CLIENTCREATESTRUCT as USER32 reads it: the Window menu, the first child's number. */
+#define W16_CLIENT_CREATE_BYTES 8U
+
 /* "USER!MSG_xxxx" and its NUL. */
 #define W16_MESSAGE_NAME_SIZE 16U
 

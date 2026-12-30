@@ -499,6 +499,12 @@ cpu_next_t u16_SetWindowsHookEx(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_UnhookWindowsHookEx(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_CallNextHookEx(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_CallMsgFilter(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DefFrameProc(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DefMDIChildProc(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_TranslateMDISysAccel(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_BeginDeferWindowPos(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DeferWindowPos(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_EndDeferWindowPos(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
@@ -658,6 +664,10 @@ bool w16_queue_to16(W16Host *host, const W16QueueMessage *in, uint8_t *out);
 /** @brief MSG16 as a queue's message; false for one whose conversion is not built. */
 bool w16_queue_to32(W16Host *host, const uint8_t *in, W16QueueMessage *out);
 
+/** @brief An MDI client's CLIENTCREATESTRUCT at @p far, as the eight bytes USER32's client reads.
+ */
+bool w16_client_to32(W16Host *host, uint32_t far, uint8_t *out);
+
 /**
  * @brief The MSG at @p flat that a message hook is shown, as MSG16 below
  * @p stack's SP; false for a message Win16 lacks.
@@ -676,6 +686,9 @@ bool w16_training_to16(W16Host *host, uint32_t code, uint32_t wparam, uint32_t l
 
 /** @brief "USER!MSG_xxxx", the name an unconvertible 16-bit message ends its task with. */
 void w16_message_name(uint32_t message16, char *out, uint32_t size);
+
+/** @brief The end of a task whose code sent a message that cannot be converted, which it names. */
+cpu_next_t w16_unconvertible(W16Host *host, uint32_t message16);
 
 /** @brief A 32-bit thunk's call: its 16-bit procedure called on the task's stack. */
 uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t message,

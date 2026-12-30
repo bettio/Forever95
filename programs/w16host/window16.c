@@ -227,12 +227,18 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
                       : (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, menu);
     const W16ClassMenu *kept =
         (style & WS_CHILD) == 0 && menu == 0 ? class_menu(host, w16_arg32(host, regs, 26)) : NULL;
+    uint8_t client[W16_CLIENT_CREATE_BYTES];
     HWND hwnd;
 
     if (kept != NULL) {
         hmenu = w16_load_menu(host, kept->instance, kept->menu);
     }
 
+    /* An MDI client reads its own structure there; any other class's is for 16-bit code alone. */
+    if (((uintptr_t) class_name >> 16) != 0 && lstrcmpiA(class_name, "MDICLIENT") == 0 &&
+        w16_client_to32(host, param, client)) {
+        param = (uint32_t) (uintptr_t) client;
+    }
     host->creating_instance = instance != 0 ? instance : host->task.hinstance;
     hwnd = CreateWindowExA(
         ex_style, class_name, window_name, style, coordinate(w16_arg16(host, regs, 16)),
@@ -291,17 +297,6 @@ cpu_next_t u16_IsWindow(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* An unconvertible message 16-bit code sent ends its task, naming it. */
-static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
-{
-    char name[W16_MESSAGE_NAME_SIZE];
-
-    w16_message_name(message16, name, sizeof(name));
-    host->os->stub(host->os_context, name);
-
-    return w16_end(host, W16_EXIT_UNBUILT);
-}
-
 /* DefWindowProc(hWnd, msg, wParam, lParam): DefWindowProcA's answer to the message converted. */
 cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
 {
@@ -310,7 +305,7 @@ cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
     W16Converted converted;
 
     if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
-        return unconvertible(host, message16.message);
+        return w16_unconvertible(host, message16.message);
     }
 
     const W16Message *m = &converted.message;
@@ -343,7 +338,7 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
         W16Converted converted;
 
         if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
-            return unconvertible(host, message16.message);
+            return w16_unconvertible(host, message16.message);
         }
 
         const W16Message *m = &converted.message;

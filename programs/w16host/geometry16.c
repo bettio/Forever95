@@ -114,6 +114,40 @@ cpu_next_t u16_SetWindowPos(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+cpu_next_t u16_BeginDeferWindowPos(W16Host *host, GuestRegs *regs)
+{
+    HANDLE moves = BeginDeferWindowPos((int16_t) w16_arg16(host, regs, 0));
+
+    w16_set_ax(regs, w16_object16(host, W16HandleMoves, (uint32_t) (uintptr_t) moves));
+
+    return CpuGoOn;
+}
+
+/* DeferWindowPos(hWinPosInfo, hWnd, hWndInsertAfter, x, y, cx, cy, flags). */
+cpu_next_t u16_DeferWindowPos(W16Host *host, GuestRegs *regs)
+{
+    HANDLE moves = DeferWindowPos(
+        (HANDLE) (uintptr_t) w16_object32(host, W16HandleMoves, w16_arg16(host, regs, 14)),
+        w16_hwnd_arg(host, regs, 12), after_of(host, w16_arg16(host, regs, 10)),
+        (int16_t) w16_arg16(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
+        (int16_t) w16_arg16(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+        w16_arg16(host, regs, 0));
+
+    w16_set_ax(regs, w16_object16(host, W16HandleMoves, (uint32_t) (uintptr_t) moves));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_EndDeferWindowPos(W16Host *host, GuestRegs *regs)
+{
+    HANDLE moves =
+        (HANDLE) (uintptr_t) w16_object32(host, W16HandleMoves, w16_arg16(host, regs, 0));
+
+    w16_set_ax(regs, EndDeferWindowPos(moves) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 /* MoveWindow(hWnd, X, Y, nWidth, nHeight, bRepaint). */
 cpu_next_t u16_MoveWindow(W16Host *host, GuestRegs *regs)
 {

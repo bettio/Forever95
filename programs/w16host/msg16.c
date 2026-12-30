@@ -86,6 +86,15 @@
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_NCCALCSIZE 0x0083U
+#define WM_MDICREATE 0x0220U
+#define WM_MDIDESTROY 0x0221U
+#define WM_MDIACTIVATE 0x0222U
+#define WM_MDIRESTORE 0x0223U
+#define WM_MDINEXT 0x0224U
+#define WM_MDIMAXIMIZE 0x0225U
+#define WM_MDIGETACTIVE 0x0229U
+#define WM_MDISETMENU 0x0230U
+#define WM_MDIREFRESHMENU 0x0234U
 #define WM_CHANGECBCHAIN 0x030DU
 
 /* WM_PARENTNOTIFY's events that name a child, as against a press's point. */
@@ -158,10 +167,13 @@
 #define WINDOWPOS16 14U
 #define MSG32 28U
 #define MSG16 18U
+#define MDICREATE32 36U
+#define MDICREATE16 26U
 #define CBT_CREATE32 8U
 #define CBT_CREATE16 6U
 #define CBT_ACTIVATE32 8U
 #define CBT_ACTIVATE16 4U
+#define WS_EX_MDICHILD 0x00000040UL
 #define DRAWITEM32 48U
 #define DRAWITEM16 26U
 #define MEASURE32 24U
@@ -296,28 +308,93 @@ static uint32_t flat_text(W16Host *host, uint32_t far)
     return text != NULL ? host->os->flat_address(host->os_context, text) : 0;
 }
 
+/* A class's name or its atom, which stays an atom. */
+static bool class_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t *far_out)
+{
+    *far_out = flat;
+
+    return (flat >> 16) == 0 || text_below(host, stack, flat, far_out);
+}
+
+static uint32_t creating_instance(const W16Host *host)
+{
+    return host->creating_instance != 0 ? host->creating_instance : host->task.hinstance;
+}
+
+/* MDICREATESTRUCT, which WM_MDICREATE carries and the child's CREATESTRUCT then points at. */
+static bool mdi_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t mdi32[MDICREATE32];
+    uint8_t mdi16[MDICREATE16];
+    uint32_t class_name = 0;
+    uint32_t title = 0;
+
+    if (!flat_get(host, flat, mdi32, sizeof(mdi32)) ||
+        !text_below(host, stack, get32(mdi32 + 4), &title) ||
+        !class_below(host, stack, get32(mdi32 + 0), &class_name)) {
+        return false;
+    }
+    put32(mdi16 + 0, class_name);
+    put32(mdi16 + 4, title);
+    put16(mdi16 + 8, creating_instance(host));
+    for (uint32_t at = 0; at < 4U; at++) {
+        put16(mdi16 + 10 + 2 * at, coordinate16(get32(mdi32 + 12 + 4 * at)));
+    }
+    put32(mdi16 + 18, get32(mdi32 + 28));
+    put32(mdi16 + 22, get32(mdi32 + 32));
+
+    return below_stack(host, stack, mdi16, sizeof(mdi16), far_out);
+}
+
+static bool mdi_to32(W16Host *host, uint32_t far, W16Converted *out)
+{
+    uint8_t mdi16[MDICREATE16];
+    uint8_t *mdi32 = out->buffer;
+    uint32_t class_name;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, mdi16, sizeof(mdi16))) {
+        return false;
+    }
+    class_name = get32(mdi16 + 0);
+    put32(mdi32 + 0, (class_name >> 16) == 0 ? class_name : flat_text(host, class_name));
+    put32(mdi32 + 4, flat_text(host, get32(mdi16 + 4)));
+    /* The host's own module, which every 16-bit class is registered for. */
+    put32(mdi32 + 8, 0);
+    for (uint32_t at = 0; at < 4U; at++) {
+        put32(mdi32 + 12 + 4 * at, coordinate32(get16(mdi16 + 10 + 2 * at)));
+    }
+    put32(mdi32 + 28, get32(mdi16 + 18));
+    put32(mdi32 + 32, get32(mdi16 + 22));
+    out->message.lparam = host->os->flat_address(host->os_context, mdi32);
+
+    return true;
+}
+
 /* CREATESTRUCT, its texts copied too; a class atom stays an atom. */
 static bool create_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
 {
     uint8_t cs32[CREATE32];
     uint8_t cs16[CREATE16];
     uint32_t name = 0;
-    uint32_t class_name;
+    uint32_t class_name = 0;
+    uint32_t params;
     uint32_t style;
     uint32_t menu;
 
     if (!flat_get(host, flat, cs32, sizeof(cs32))) {
         return false;
     }
+    params = get32(cs32 + 0);
     style = get32(cs32 + 32);
     menu = get32(cs32 + 8);
-    class_name = get32(cs32 + 40);
     if (!text_below(host, stack, get32(cs32 + 36), &name) ||
-        ((class_name >> 16) != 0 && !text_below(host, stack, class_name, &class_name))) {
+        !class_below(host, stack, get32(cs32 + 40), &class_name) ||
+        ((get32(cs32 + 44) & WS_EX_MDICHILD) != 0 && params != 0 &&
+         !mdi_to16(host, params, stack, &params))) {
         return false;
     }
-    put32(cs16 + 0, get32(cs32 + 0));
-    put16(cs16 + 4, host->creating_instance != 0 ? host->creating_instance : host->task.hinstance);
+    put32(cs16 + 0, params);
+    put16(cs16 + 4, creating_instance(host));
     put16(cs16 + 6, (style & WS_CHILD) != 0 ? menu : w16_object16(host, W16HandleMenu, menu));
     put16(cs16 + 8, w16_window16(host, get32(cs32 + 12)));
     for (uint32_t at = 0; at < 4U; at++) {
@@ -893,6 +970,37 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
         done = windowpos_below(host, stack, lparam, &message->lparam);
         out->copy = in->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
         break;
+    case WM_MDICREATE:
+        done = mdi_to16(host, lparam, stack, &message->lparam);
+        break;
+    case WM_MDIDESTROY:
+    case WM_MDIRESTORE:
+    case WM_MDINEXT:
+    case WM_MDIMAXIMIZE:
+        message->wparam = w16_window16(host, wparam);
+        break;
+    case WM_MDIACTIVATE:
+        if (in->hwnd == wparam || in->hwnd == lparam) {
+            /* A child is told whether it is the one, then which comes and which goes. */
+            message->wparam = in->hwnd == lparam ? 1U : 0U;
+            message->lparam = pack(w16_window16(host, lparam), w16_window16(host, wparam));
+        } else {
+            message->wparam = w16_window16(host, wparam);
+        }
+        break;
+    case WM_MDIGETACTIVE:
+        message->lparam = 0;
+        break;
+    case WM_MDIREFRESHMENU:
+        message->message = WM_MDISETMENU;
+        message->wparam = 1;
+        message->lparam = 0;
+        break;
+    case WM_MDISETMENU:
+        message->wparam = 0;
+        message->lparam = pack(w16_object16(host, W16HandleMenu, wparam),
+                               w16_object16(host, W16HandleMenu, lparam));
+        break;
     case WM_CHANGECBCHAIN:
         message->wparam = w16_window16(host, wparam);
         message->lparam = w16_window16(host, lparam);
@@ -1043,6 +1151,32 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
         windowpos_to32(host, shorts, out->buffer);
         out->copy = message->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
         break;
+    case WM_MDICREATE:
+        done = mdi_to32(host, lparam, out);
+        break;
+    case WM_MDIDESTROY:
+    case WM_MDIRESTORE:
+    case WM_MDINEXT:
+    case WM_MDIMAXIMIZE:
+        message->wparam = w16_window32(host, (uint16_t) wparam);
+        break;
+    case WM_MDIACTIVATE:
+        if (lparam != 0) {
+            message->wparam = w16_window32(host, (uint16_t) high_word(lparam));
+            message->lparam = w16_window32(host, (uint16_t) lparam);
+        } else {
+            message->wparam = w16_window32(host, (uint16_t) wparam);
+        }
+        break;
+    case WM_MDIGETACTIVE:
+        put32(out->buffer, 0);
+        message->lparam = host->os->flat_address(host->os_context, out->buffer);
+        break;
+    case WM_MDISETMENU:
+        message->message = wparam != 0 ? WM_MDIREFRESHMENU : WM_MDISETMENU;
+        message->wparam = w16_object32(host, W16HandleMenu, (uint16_t) lparam);
+        message->lparam = w16_object32(host, W16HandleMenu, (uint16_t) high_word(lparam));
+        break;
     case WM_CHANGECBCHAIN:
         message->wparam = w16_window32(host, (uint16_t) wparam);
         message->lparam = w16_window32(host, (uint16_t) lparam);
@@ -1089,7 +1223,11 @@ typedef enum
     AnswerWord,
     AnswerSigned,
     AnswerBrush,
-    AnswerIcon
+    AnswerIcon,
+    AnswerWindow,
+    AnswerMenu,
+    /* A window in the low word, whether it is maximized in the high one. */
+    AnswerActive
 } answer_t;
 
 /* What a message's answer is: Win16 answers most in AX alone. */
@@ -1114,6 +1252,13 @@ static answer_t answer_of(uint32_t message)
         return AnswerBrush;
     case WM_QUERYDRAGICON:
         return AnswerIcon;
+    case WM_MDICREATE:
+        return AnswerWindow;
+    case WM_MDISETMENU:
+    case WM_MDIREFRESHMENU:
+        return AnswerMenu;
+    case WM_MDIGETACTIVE:
+        return AnswerActive;
     case WM_CREATE:
     case WM_NCHITTEST:
     case WM_VKEYTOITEM:
@@ -1241,6 +1386,17 @@ uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t an
         return (uint32_t) (int32_t) (int16_t) low_word(answer16);
     case AnswerIcon:
         return w16_object32(host, W16HandleIcon, (uint16_t) answer16);
+    case AnswerWindow:
+        return w16_window32(host, (uint16_t) answer16);
+    case AnswerMenu:
+        return w16_object32(host, W16HandleMenu, (uint16_t) answer16);
+    case AnswerActive: {
+        uint8_t maximized[4];
+
+        put32(maximized, high_word(answer16) != 0 ? 1U : 0U);
+        (void) flat_put(host, message32->lparam, maximized, sizeof(maximized));
+        return w16_window32(host, (uint16_t) answer16);
+    }
     case AnswerLong:
     default:
         return answer16;
@@ -1256,6 +1412,13 @@ uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t an
     switch (answer_of(converted != NULL ? converted->message.message : message16->message)) {
     case AnswerIcon:
         return w16_object16(host, W16HandleIcon, answer32);
+    case AnswerWindow:
+        return w16_window16(host, answer32);
+    case AnswerMenu:
+        return w16_object16(host, W16HandleMenu, answer32);
+    case AnswerActive:
+        return pack(w16_window16(host, answer32),
+                    converted != NULL && get32(converted->buffer) != 0 ? 1U : 0U);
     case AnswerWord:
     case AnswerBrush:
         return answer32 & WORD_MASK;
@@ -1281,6 +1444,20 @@ void w16_message_name(uint32_t message16, char *out, uint32_t size)
     if (size != 0) {
         out[at] = '\0';
     }
+}
+
+bool w16_client_to32(W16Host *host, uint32_t far, uint8_t *out)
+{
+    uint8_t client16[W16_CLIENT_CREATE_BYTES / 2U];
+
+    if (far == 0 ||
+        !cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, client16, sizeof(client16))) {
+        return false;
+    }
+    put32(out + 0, w16_object32(host, W16HandleMenu, (uint16_t) get16(client16 + 0)));
+    put32(out + 4, get16(client16 + 2));
+
+    return true;
 }
 
 #define WM_TIMER 0x0113U

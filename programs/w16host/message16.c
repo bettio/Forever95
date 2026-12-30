@@ -18,6 +18,9 @@
 
 #include "dos_calls.h"
 
+/* MDICREATESTRUCT's hOwner, after its class's and its title's addresses. */
+#define MDI_OWNER 8U
+
 #define BROADCAST16 0xFFFFU
 #define PM_REMOVE16 0x0001U
 
@@ -173,7 +176,7 @@ cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs)
 }
 
 /* An unconvertible message 16-bit code sent ends its task, naming it. */
-static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
+cpu_next_t w16_unconvertible(W16Host *host, uint32_t message16)
 {
     char name[W16_MESSAGE_NAME_SIZE];
 
@@ -181,6 +184,17 @@ static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
     host->os->stub(host->os_context, name);
 
     return w16_end(host, W16_EXIT_UNBUILT);
+}
+
+/* The instance that WM_MDICREATE's structure at @p far makes a window for. */
+static uint16_t child_owner(W16Host *host, uint32_t far)
+{
+    uint16_t owner = 0;
+
+    (void) cpu_read16(host->vm, (uint16_t) (far >> 16), (far & DOS_OFFSET_MASK) + MDI_OWNER,
+                      &owner);
+
+    return owner;
 }
 
 /*
@@ -202,7 +216,7 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
     }
     if (w16_message_to32(host, &unaddressed, &converted) != W16MessageConverted ||
         (post && converted.copy != W16CopyNone)) {
-        return unconvertible(host, message16.message);
+        return w16_unconvertible(host, message16.message);
     }
     if (broadcast) {
         const W16Message *b = &converted.message;
@@ -221,10 +235,16 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
         w16_set_dx_ax(regs,
                       PostMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam) ? 1U : 0U);
     } else {
+        uint16_t outer = host->creating_instance;
+
+        if (message16.message == WM_MDICREATE) {
+            host->creating_instance = child_owner(host, message16.lparam);
+        }
         w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
                                             (uint32_t) SendMessageA(hwnd, m->message, m->wparam,
                                                                     (LPARAM) m->lparam),
                                             &converted));
+        host->creating_instance = outer;
     }
 
     return CpuGoOn;

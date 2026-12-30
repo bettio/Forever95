@@ -1737,11 +1737,22 @@ __declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpsz
 __declspec(dllimport) HWND WINAPI SetClipboardViewer(HWND hWndNewViewer);
 __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWndNewNext);
 
+#define WM_MDICREATE 0x0220U
 #define WH_MSGFILTER (-1)
 #define WH_GETMESSAGE 3
 #define WH_CBT 5
 #define WH_SYSMSGFILTER 6
 __declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
+__declspec(dllimport) LRESULT WINAPI DefFrameProcA(HWND hWnd, HWND hWndMDIClient, UINT uMsg,
+                                                   WPARAM wParam, LPARAM lParam);
+__declspec(dllimport) LRESULT WINAPI DefMDIChildProcA(HWND hWnd, UINT uMsg, WPARAM wParam,
+                                                      LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI TranslateMDISysAccel(HWND hWndClient, MSG *lpMsg);
+__declspec(dllimport) HANDLE WINAPI BeginDeferWindowPos(int nNumWindows);
+__declspec(dllimport) HANDLE WINAPI DeferWindowPos(HANDLE hWinPosInfo, HWND hWnd,
+                                                   HWND hWndInsertAfter, int x, int y, int cx,
+                                                   int cy, UINT uFlags);
+__declspec(dllimport) BOOL WINAPI EndDeferWindowPos(HANDLE hWinPosInfo);
 
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 typedef HANDLE HMETAFILE;

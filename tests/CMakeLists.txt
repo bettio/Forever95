@@ -34236,6 +34236,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16NOPRN SOURCES noprint.c OUT_VARIABLE w16_noprn_program)
             forever95_build_ne_fixture(NAME W16META SOURCES meta.c OUT_VARIABLE w16_meta_program)
             forever95_build_ne_fixture(NAME W16HOOK SOURCES hook.c OUT_VARIABLE w16_hook_program)
+            forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36258,6 +36259,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16HOOK.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Windows within windows, and several moved at once.
+            forever95_add_runtime_test(
+                NAME run.w16_mdi
+                APP "${w16_mdi_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MDI.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

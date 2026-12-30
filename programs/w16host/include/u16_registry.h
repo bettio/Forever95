@@ -191,6 +191,9 @@
     X(249, GETASYNCKEYSTATE, W16Pascal, 2, u16_GetAsyncKeyState)                                   \
     X(250, GETMENUSTATE, W16Pascal, 6, u16_GetMenuState)                                           \
     X(258, MAPWINDOWPOINTS, W16Pascal, 10, u16_MapWindowPoints)                                    \
+    X(259, BEGINDEFERWINDOWPOS, W16Pascal, 2, u16_BeginDeferWindowPos)                             \
+    X(260, DEFERWINDOWPOS, W16Pascal, 16, u16_DeferWindowPos)                                      \
+    X(261, ENDDEFERWINDOWPOS, W16Pascal, 2, u16_EndDeferWindowPos)                                 \
     X(262, GETWINDOW, W16Pascal, 4, u16_GetWindow)                                                 \
     X(263, GETMENUITEMCOUNT, W16Pascal, 2, u16_GetMenuItemCount)                                   \
     X(264, GETMENUITEMID, W16Pascal, 4, u16_GetMenuItemID)                                         \
@@ -232,6 +235,9 @@
     X(434, ISCHARALPHANUMERIC, W16Pascal, 2, u16_IsCharAlphaNumeric)                               \
     X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
     X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \
+    X(445, DEFFRAMEPROC, W16Pascal, 12, u16_DefFrameProc)                                          \
+    X(447, DEFMDICHILDPROC, W16Pascal, 10, u16_DefMDIChildProc)                                    \
+    X(451, TRANSLATEMDISYSACCEL, W16Pascal, 6, u16_TranslateMDISysAccel)                           \
     X(452, CREATEWINDOWEX, W16Pascal, 34, u16_CreateWindowEx)                                      \
     X(454, ADJUSTWINDOWRECTEX, W16Pascal, 14, u16_AdjustWindowRectEx)                              \
     X(457, DESTROYICON, W16Pascal, 2, u16_DestroyIcon)                                             \

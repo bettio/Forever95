@@ -201,3 +201,9 @@ SetWindowsHookExA@16
 UnhookWindowsHookEx@4
 CallNextHookEx@16
 CallMsgFilterA@8
+DefFrameProcA@20
+DefMDIChildProcA@16
+TranslateMDISysAccel@8
+BeginDeferWindowPos@4
+DeferWindowPos@32
+EndDeferWindowPos@4

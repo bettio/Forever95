@@ -1,0 +1,27 @@
+=W16MDI:client|made=1|id=3244
+=W16MDI:child|title=One|class=W16MdiChild|owner=1|x=10|y=20|cx=150|cy=80|style=00000000|lparam=11112222|id=500
+=W16MDI:activate|me=1|on=1|active=1|deactive=0
+=W16MDI:child|title=Two|class=W16MdiChild|owner=1|x=-32768|y=0|cx=150|cy=80|style=00000000|lparam=00000000|id=501
+=W16MDI:activate|me=1|on=0|active=2|deactive=1
+=W16MDI:activate|me=2|on=1|active=2|deactive=1
+=W16MDI:made|one=1|two=2
+=W16MDI:second|active=2|maximized=0
+=W16MDI:activate|me=2|on=0|active=1|deactive=2
+=W16MDI:activate|me=1|on=1|active=1|deactive=2
+=W16MDI:first|active=1|maximized=0
+=W16MDI:activate|me=1|on=0|active=2|deactive=1
+=W16MDI:activate|me=2|on=1|active=2|deactive=1
+=W16MDI:next|active=2|maximized=0
+=W16MDI:menu|was=1|items=4|first=&1 One|second=&2 Two
+=W16MDI:defer|begun=1|first=1|second=1|ended=1|x1=5|y1=6|cx1=120|cy1=70|x2=25|y2=36|cx2=150
+=W16MDI:frame_command|id=500|lparam=00000000
+=W16MDI:activate|me=2|on=0|active=1|deactive=2
+=W16MDI:activate|me=1|on=1|active=1|deactive=2
+=W16MDI:chosen|active=1|maximized=0
+=W16MDI:maximized|active=1|maximized=1
+=W16MDI:restored|active=1|maximized=0
+=W16MDI:accelerator|plain=0
+=W16MDI:closed|one=0|two=1
+=W16MDI:last|active=2|maximized=0
+=W16MDI:cascade|cascade=1|tile=1|icons=0
+=W16MDI:end|done=1

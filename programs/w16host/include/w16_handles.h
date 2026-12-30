@@ -31,6 +31,8 @@ typedef enum
     W16HandleMenu,
     W16HandleIcon,
     W16HandleAccel,
+    /* Windows to be moved together: an HDWP. */
+    W16HandleMoves,
     W16HandleKinds
 } w16_handle_t;
 
