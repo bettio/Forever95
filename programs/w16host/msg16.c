@@ -111,11 +111,14 @@
 #define EM_SETRECT 0x00B3U
 #define EM_SETRECTNP 0x00B4U
 #define EM_LINESCROLL 0x00B6U
+#define EM_LINEINDEX 0x00BBU
 #define EM_SETHANDLE 0x00BCU
 #define EM_GETHANDLE 0x00BDU
+#define EM_LINELENGTH 0x00C1U
 #define EM_SETSEL 0x00B1U
 #define EM_REPLACESEL 0x00C2U
 #define EM_GETLINE 0x00C4U
+#define EM_LINEFROMCHAR 0x00C9U
 #define EM_SETTABSTOPS 0x00CBU
 #define EM_SETWORDBREAKPROC 0x00D0U
 #define EM_GETWORDBREAKPROC 0x00D1U
@@ -124,27 +127,43 @@
 #define BM_SETSTYLE 0x00F4U
 #define CB_GETEDITSEL 0x0140U
 #define CB_ADDSTRING 0x0143U
+#define CB_DELETESTRING 0x0144U
 #define CB_DIR 0x0145U
 #define CB_GETLBTEXT 0x0148U
+#define CB_GETLBTEXTLEN 0x0149U
 #define CB_INSERTSTRING 0x014AU
 #define CB_FINDSTRING 0x014CU
 #define CB_SELECTSTRING 0x014DU
+#define CB_SETCURSEL 0x014EU
 #define CB_GETDROPPEDCONTROLRECT 0x0152U
 #define CB_GETITEMDATA 0x0150U
+#define CB_SETITEMDATA 0x0151U
+#define CB_SETITEMHEIGHT 0x0153U
+#define CB_GETITEMHEIGHT 0x0154U
 #define CB_FINDSTRINGEXACT 0x0158U
 #define STM_SETICON 0x0170U
 #define STM_GETICON 0x0171U
 #define LB_ADDSTRING 0x0180U
 #define LB_INSERTSTRING 0x0181U
+#define LB_DELETESTRING 0x0182U
+#define LB_SETSEL 0x0185U
+#define LB_SETCURSEL 0x0186U
+#define LB_GETSEL 0x0187U
 #define LB_GETTEXT 0x0189U
+#define LB_GETTEXTLEN 0x018AU
 #define LB_SELECTSTRING 0x018CU
 #define LB_DIR 0x018DU
 #define LB_FINDSTRING 0x018FU
 #define LB_GETSELITEMS 0x0191U
 #define LB_SETTABSTOPS 0x0192U
 #define LB_ADDFILE 0x0196U
+#define LB_SETTOPINDEX 0x0197U
 #define LB_GETITEMRECT 0x0198U
 #define LB_GETITEMDATA 0x0199U
+#define LB_SETITEMDATA 0x019AU
+#define LB_SETCARETINDEX 0x019EU
+#define LB_SETITEMHEIGHT 0x01A0U
+#define LB_GETITEMHEIGHT 0x01A1U
 #define LB_FINDSTRINGEXACT 0x01A2U
 
 #define PARENT_CREATE WM_CREATE
@@ -708,6 +727,49 @@ static bool takes_text(uint32_t message32, w16_control_t control)
     }
 }
 
+/* A message whose wParam is an index: -1 is the end, none, the edit part or the caret's line
+ * (run.w16_minusone). */
+static bool takes_index(uint32_t message32)
+{
+    switch (message32) {
+    case LB_INSERTSTRING:
+    case LB_DELETESTRING:
+    case LB_SETCURSEL:
+    case LB_GETSEL:
+    case LB_GETTEXT:
+    case LB_GETTEXTLEN:
+    case LB_SELECTSTRING:
+    case LB_FINDSTRING:
+    case LB_SETTOPINDEX:
+    case LB_GETITEMRECT:
+    case LB_GETITEMDATA:
+    case LB_SETITEMDATA:
+    case LB_SETCARETINDEX:
+    case LB_SETITEMHEIGHT:
+    case LB_GETITEMHEIGHT:
+    case LB_FINDSTRINGEXACT:
+    case CB_DELETESTRING:
+    case CB_GETLBTEXT:
+    case CB_GETLBTEXTLEN:
+    case CB_INSERTSTRING:
+    case CB_FINDSTRING:
+    case CB_SELECTSTRING:
+    case CB_SETCURSEL:
+    case CB_GETITEMDATA:
+    case CB_SETITEMDATA:
+    case CB_SETITEMHEIGHT:
+    case CB_GETITEMHEIGHT:
+    case CB_FINDSTRINGEXACT:
+    case EM_LINEINDEX:
+    case EM_LINELENGTH:
+    case EM_GETLINE:
+    case EM_LINEFROMCHAR:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /* A 16-bit buffer of @p size bytes, for 32-bit code to write where it is; 0 for a bad one. */
 static uint32_t flat_buffer(W16Host *host, uint32_t far, uint32_t size)
 {
@@ -733,6 +795,9 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
         return W16MessageConverted;
     }
     message->message = range->first32 + (number - range->first16);
+    if (takes_index(message->message)) {
+        message->wparam = signed16(wparam);
+    }
     if (takes_text(message->message, control)) {
         message->lparam = flat_text(host, lparam);
         return lparam == 0 || message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
@@ -760,6 +825,9 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
         return W16MessageConverted;
     case EM_LINESCROLL:
         message->wparam = signed16(high_word(lparam));
+        message->lparam = signed16(low_word(lparam));
+        return W16MessageConverted;
+    case LB_SETSEL:
         message->lparam = signed16(low_word(lparam));
         return W16MessageConverted;
     case EM_SETRECT:

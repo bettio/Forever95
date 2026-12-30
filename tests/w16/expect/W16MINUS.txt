@@ -1,0 +1,8 @@
+=W16MINUS:list|insert=1|insert_first=0|find=2|exact=1|select=1|choose=-1|chosen=-1
+=W16MINUS:list_wrong|remove=-1|length=-1|data=-1|is=-1|count=3
+=W16MINUS:list_all|chosen=2|left=0
+=W16MINUS:combo|insert=1|find=1|exact=0|select=1|choose=-1|chosen=-1
+=W16MINUS:combo_wrong|remove=-1|length=-1|data=-1|count=2
+=W16MINUS:combo_edit|set=0|is=30
+=W16MINUS:edit|line_starts=5|line_is=1|unchosen=5|length=5
+=W16MINUS:end|done=1

@@ -705,6 +705,27 @@ static void test_handed_on(void)
     }
 }
 
+/* An index keeps its sign, a length or a flag does not get one. */
+static void test_indexes(void)
+{
+    const W16Message insert = {0x0401, 0x0402, 0xFFFF, 0};
+    const W16Message all = {0x0401, 0x0406, 1, 0x0000FFFF};
+    const W16Message room = {0x0403, 0x0415, 0xFFFF, 0};
+    W16Converted converted;
+
+    start();
+    memset(&converted, 0, sizeof(converted));
+    host_expect("LB_INSERTSTRING converted",
+                w16_message_to32(&host, &insert, &converted) == W16MessageConverted);
+    host_expect_u32("at the end", converted.message.wparam, 0xFFFFFFFF);
+    host_expect("LB_SETSEL converted",
+                w16_message_to32(&host, &all, &converted) == W16MessageConverted);
+    host_expect_u32("all of them", converted.message.lparam, 0xFFFFFFFF);
+    host_expect("EM_LIMITTEXT converted",
+                w16_message_to32(&host, &room, &converted) == W16MessageConverted);
+    host_expect_u32("64 KB less one", converted.message.wparam, 0xFFFF);
+}
+
 /* What 16-bit code sends reaches a 16-bit procedure as it was sent, whatever it became between. */
 static void test_sent_by_16(void)
 {
@@ -764,6 +785,7 @@ void test_w16_msg(void)
     test_controls();
     test_over_a_control();
     test_handed_on();
+    test_indexes();
     test_sent_by_16();
     test_chosen_items();
 }
