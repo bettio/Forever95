@@ -50,6 +50,12 @@ static int32_t width_of(const Layout *layout, const char *text, uint32_t length)
     return length == 0 ? 0 : layout->metrics->width(text, length, layout->metrics->context);
 }
 
+/* A width of @p length characters as the text's extent: with the overhang, which no text has. */
+static int32_t extent_of(const Layout *layout, int32_t width, uint32_t length)
+{
+    return length == 0 ? width : width + layout->metrics->overhang;
+}
+
 /* The width of shown text, tabs stopping every tab_width from the line's start. */
 static int32_t line_width(const Layout *layout, const char *text, uint32_t length)
 {
@@ -111,7 +117,7 @@ static bool has_room(const Layout *layout, int32_t width)
 
 static bool fits(const Layout *layout, const char *text, uint32_t length, int32_t extra)
 {
-    return has_room(layout, line_width(layout, text, length) + extra);
+    return has_room(layout, extent_of(layout, line_width(layout, text, length), length) + extra);
 }
 
 /* Answers how many characters from the start of text fit on the line with extra more pixels. */
@@ -258,11 +264,13 @@ static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_
         start = index + 1;
     }
     line->run_count = out->run_count - line->first_run;
-    line->width = x;
-    line->calc_width = x;
+    line->width = extent_of(layout, x, length);
+    line->calc_width = line->width;
     if (underline != NO_UNDERLINE && underline < length) {
+        int32_t overhang = layout->metrics->overhang;
+
         line->underline_x = line_width(layout, shown, underline);
-        line->underline_width = width_of(layout, shown + underline, 1);
+        line->underline_width = width_of(layout, shown + underline, 1) + overhang - overhang / 2;
     }
 }
 

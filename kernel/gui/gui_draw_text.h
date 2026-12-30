@@ -58,13 +58,20 @@ extern "C" {
  */
 typedef struct GuiTextMetrics
 {
-    /* The width of @p length bytes as the font draws them in a row. */
+    /* The width of @p length bytes as the font draws them in a row, without the overhang. */
     int32_t (*width)(const char *text, uint32_t length, void *context);
     void *context;
     int32_t height;
     int32_t external_leading;
     /* Tabs stop every eight of these, or as many as DT_TABSTOP says. */
     int32_t average_width;
+    /*
+     * What a face made bold or slanted adds once to a text's width. A line is
+     * as wide as its extent, this counted, in all that is done with it: what
+     * fits, where it is placed, what DT_CALCRECT gives. Only tabs stop by the
+     * widths without it (asked of Windows 95, 2026-12-30).
+     */
+    int32_t overhang;
 } GuiTextMetrics;
 
 /* Characters drawn in one go, from @p x across the rectangle's left. */

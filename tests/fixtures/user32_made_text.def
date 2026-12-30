@@ -1,0 +1,14 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+SendMessageA@16
+UpdateWindow@4
+SetFocus@4
+GetDC@4
+ReleaseDC@8
+GetSysColor@4
+DrawTextA@20
+DrawCaptionTempA@28

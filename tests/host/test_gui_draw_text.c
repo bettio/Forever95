@@ -45,9 +45,9 @@ static int32_t sans_width(const char *text, uint32_t length, void *context)
     return width;
 }
 
-static const GuiTextMetrics fixed = {fixed_width, NULL, 16, 0, 6};
-static const GuiTextMetrics sans = {sans_width, NULL, 13, 0, 6};
-static const GuiTextMetrics varied = {varied_width, NULL, 16, 2, 7};
+static const GuiTextMetrics fixed = {fixed_width, NULL, 16, 0, 6, 0};
+static const GuiTextMetrics sans = {sans_width, NULL, 13, 0, 6, 0};
+static const GuiTextMetrics varied = {varied_width, NULL, 16, 2, 7, 0};
 static GuiDrawText laid;
 
 static void lay(const GuiTextMetrics *metrics, const char *text, uint32_t format, int32_t width,
@@ -408,7 +408,7 @@ static void test_mapped(void)
 
     for (uint32_t index = 0; index < sizeof(mapped) / sizeof(mapped[0]); index++) {
         int32_t width = mapped[index].width;
-        const GuiTextMetrics metrics = {told_width, &width, mapped[index].height, 0, 6};
+        const GuiTextMetrics metrics = {told_width, &width, mapped[index].height, 0, 6, 0};
 
         gui_draw_text_layout("Hi", 2, GUI_DT_CENTER | GUI_DT_VCENTER | GUI_DT_SINGLELINE,
                              mapped[index].rect, &metrics, &laid);
@@ -473,26 +473,36 @@ static void test_turned(void)
     static const char text[] = "one two three four\n\tfive\nsix seven eight\nnine\nten";
     static GuiDrawText straight;
 
-    for (size_t index = 0; index < sizeof(formats) / sizeof(formats[0]); index++) {
+    /* A face made slanted, too: its overhang goes the way the axis does. */
+    for (size_t index = 0; index < 2U * sizeof(formats) / sizeof(formats[0]); index++) {
+        size_t format = index / 2U;
+        int32_t overhang = (index & 1U) != 0 ? 6 : 0;
+
         for (int32_t turned = 0; turned < 4; turned++) {
             int32_t across = (turned & 1) != 0 ? -1 : 1;
             int32_t down = (turned & 2) != 0 ? -1 : 1;
-            GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width, NULL, 13 * down, 0,
-                                      6 * across};
+            GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width,
+                                      NULL,
+                                      13 * down,
+                                      0,
+                                      6 * across,
+                                      overhang * across};
             char what[96];
 
-            gui_draw_text_layout(text, sizeof(text) - 1U, formats[index].format,
+            gui_draw_text_layout(text, sizeof(text) - 1U, formats[format].format,
                                  (RECT) {0, 0, 60 * across, 41 * down}, &metrics, &laid);
             if (turned == 0) {
                 straight = laid;
-                host_expect_u32(formats[index].what, laid.line_count, formats[index].lines);
             }
-            snprintf(what, sizeof(what), "  %s, turned %d", formats[index].what, (int) turned);
+            if (turned == 0 && overhang == 0) {
+                host_expect_u32(formats[format].what, laid.line_count, formats[format].lines);
+            }
+            snprintf(what, sizeof(what), "  %s, turned %d", formats[format].what, (int) turned);
             host_expect(what, turned_round(&straight, across, down));
         }
     }
     for (int32_t across = -1; across < 2; across += 2) {
-        GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width, NULL, 13, 0, 6};
+        GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width, NULL, 13, 0, 6, 0};
 
         gui_draw_text_layout("abc\nab\n", 7, GUI_DT_CALCRECT, (RECT) {0, 0, 0, 0}, &metrics, &laid);
         host_expect("the widest line counts, not the last or an empty one",
@@ -500,8 +510,129 @@ static void test_turned(void)
     }
 }
 
+/* MS Sans Serif 8's own widths, a pixel more each where @p context says that it is made bold. */
+static int32_t made_width(const char *text, uint32_t length, void *context)
+{
+    const int32_t *more = context;
+    int32_t width = 0;
+
+    for (uint32_t index = 0; index < length; index++) {
+        switch (text[index]) {
+        case ' ':
+        case '.':
+        case 't':
+            width += 3;
+            break;
+        case 'Q':
+            width += 8;
+            break;
+        case 'W':
+            width += 11;
+            break;
+        case 'i':
+            width += 2;
+            break;
+        default:
+            width += 6;
+            break;
+        }
+        width += *more;
+    }
+
+    return width;
+}
+
+/* What Windows 95 answered for MS Sans Serif 8 made bold, slanted, and both (2026-12-30). */
+static void test_made_faces(void)
+{
+    static const struct
+    {
+        const char *name;
+        int32_t more;
+        int32_t average;
+        int32_t overhang;
+        /* "Quit" measured, and placed in the middle and at the right of 65 and of 66. */
+        int32_t quit;
+        int32_t centred[2];
+        int32_t right[2];
+        /* "Q&uit"'s underline, and those of "&Quit", "&WWW" and "&iii". */
+        int32_t under_x;
+        int32_t under[4];
+        /* "a\tb", and "aaaaaiiii\tb", whose extent passes the stop its widths do not. */
+        int32_t tab;
+        /* "aaa bbb": its extent, and the width of its lines a pixel short of it. */
+        int32_t two;
+        int32_t broken;
+        /* What is left of "Quit" a pixel short of it. */
+        int32_t dots;
+        /* DT_EDITCONTROL: four letters, and the width of lines of three. */
+        int32_t four;
+        int32_t three;
+    } faces[] = {
+        {"bold", 1, 6, 1, 24, {20, 21}, {41, 42}, 9, {8, 10, 13, 4}, 56, 47, 26, 22, 29, 22},
+        {"slanted", 0, 5, 6, 25, {20, 20}, {40, 41}, 8, {9, 11, 14, 5}, 52, 45, 27, 23, 30, 24},
+        {"both", 1, 6, 7, 30, {17, 18}, {35, 36}, 9, {11, 13, 16, 7}, 62, 53, 32, 28, 35, 28},
+    };
+    static const char *const marked[4] = {"Q&uit", "&Quit", "&WWW", "&iii"};
+
+    for (size_t index = 0; index < sizeof(faces) / sizeof(faces[0]); index++) {
+        int32_t more = faces[index].more;
+        const GuiTextMetrics made = {made_width,           &more, 13, 0, faces[index].average,
+                                     faces[index].overhang};
+        const char *name = faces[index].name;
+
+        lay(&made, "&Quit", GUI_DT_CALCRECT | GUI_DT_WORDBREAK | GUI_DT_EDITCONTROL, 200, 50);
+        host_expect_u32(name, (uint32_t) (laid.calc.right - laid.calc.left),
+                        (uint32_t) faces[index].quit);
+        for (int32_t wider = 0; wider < 2; wider++) {
+            lay(&made, "&Quit", GUI_DT_CENTER, 65 + wider, 50);
+            host_expect_u32("  in the middle", (uint32_t) laid.lines[0].x,
+                            (uint32_t) faces[index].centred[wider]);
+            lay(&made, "&Quit", GUI_DT_RIGHT, 65 + wider, 50);
+            host_expect_u32("  at the right", (uint32_t) laid.lines[0].x,
+                            (uint32_t) faces[index].right[wider]);
+        }
+        for (uint32_t which = 0; which < 4; which++) {
+            lay(&made, marked[which], GUI_DT_SINGLELINE, 200, 50);
+            host_expect_u32("  as wide an underline", (uint32_t) laid.lines[0].underline_width,
+                            (uint32_t) faces[index].under[which]);
+            host_expect_u32("  from there", (uint32_t) laid.lines[0].underline_x,
+                            which == 0 ? (uint32_t) faces[index].under_x : 0);
+        }
+        lay(&made, "a\tb", GUI_DT_CALCRECT | GUI_DT_EXPANDTABS, 200, 50);
+        host_expect_u32("  after a tab", (uint32_t) (laid.calc.right - laid.calc.left),
+                        (uint32_t) faces[index].tab);
+        lay(&made, "aaaaaiiii\tb", GUI_DT_CALCRECT | GUI_DT_EXPANDTABS, 200, 50);
+        host_expect_u32("  after one the overhang alone passes",
+                        (uint32_t) (laid.calc.right - laid.calc.left), (uint32_t) faces[index].tab);
+        lay(&made, "aaa bbb", GUI_DT_CALCRECT | GUI_DT_WORDBREAK, faces[index].two, 50);
+        host_expect("  a line that just fits",
+                    laid.answer == 13 && laid.calc.right - laid.calc.left == faces[index].two);
+        lay(&made, "aaa bbb", GUI_DT_CALCRECT | GUI_DT_WORDBREAK, faces[index].two - 1, 50);
+        host_expect("  and one that does not",
+                    laid.answer == 26 && laid.calc.right - laid.calc.left == faces[index].broken);
+        lay(&made, "Quit", GUI_DT_CALCRECT | GUI_DT_SINGLELINE | GUI_DT_END_ELLIPSIS,
+            faces[index].quit, 50);
+        host_expect("  whole where it fits", !laid.ellipsis);
+        lay(&made, "Quit", GUI_DT_CALCRECT | GUI_DT_SINGLELINE | GUI_DT_END_ELLIPSIS,
+            faces[index].quit - 1, 50);
+        host_expect("  and cut where it does not",
+                    laid.modified_length == 4 && memcmp(laid.modified, "Q...", 4) == 0 &&
+                        laid.calc.right - laid.calc.left == faces[index].dots);
+        for (int32_t less = 0; less < 2; less++) {
+            lay(&made, "aaaaaaaa", GUI_DT_CALCRECT | GUI_DT_WORDBREAK | GUI_DT_EDITCONTROL,
+                faces[index].four - less, 80);
+            host_expect("  letters broken where they no longer fit",
+                        laid.answer == (less == 0 ? 26 : 39) &&
+                            laid.calc.right - laid.calc.left ==
+                                (less == 0 ? faces[index].four : faces[index].three));
+        }
+    }
+}
+
 void test_gui_draw_text(void)
 {
+    test_made_faces();
     test_lines();
     test_wrap();
     test_edit_control();

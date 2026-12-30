@@ -2068,6 +2068,15 @@
 #define APP_GUI_COMBO_SIMPLE_WIDER 0x0008
 #define APP_GUI_COMBO_SIMPLE_NOT_CUT 0x0010
 
+/* gui.made_text, one bit per check of where controls put text made bold or slanted. */
+#define APP_GUI_MADE_TEXT_PUSH 0x0001
+#define APP_GUI_MADE_TEXT_LINES 0x0002
+#define APP_GUI_MADE_TEXT_GRAYED 0x0004
+#define APP_GUI_MADE_TEXT_CHECK 0x0008
+#define APP_GUI_MADE_TEXT_GROUP 0x0010
+#define APP_GUI_MADE_TEXT_STATIC 0x0020
+#define APP_GUI_MADE_TEXT_MEASURED 0x0040
+
 /* gui.list_many, one bit per check the program with long lists makes. */
 #define APP_GUI_LIST_MANY_ADDED 0x0001
 #define APP_GUI_LIST_MANY_TEXT 0x0002

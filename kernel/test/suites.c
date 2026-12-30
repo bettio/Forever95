@@ -637,6 +637,7 @@
 #define GUI_COMBO_OWNER_SUITE "gui.combo_owner"
 #define GUI_LISTBOX_TABS_SUITE "gui.listbox_tabs"
 #define GUI_LIST_MANY_SUITE "gui.list_many"
+#define GUI_MADE_TEXT_SUITE "gui.made_text"
 #define GUI_COMBO_SIMPLE_SUITE "gui.combo_simple"
 #define GUI_LIST_HEIGHTS_SUITE "gui.list_heights"
 #define GUI_MANY_DCS_SUITE "gui.many_dcs"
@@ -13355,6 +13356,18 @@ static const StatusCheck gui_combo_simple_checks[] = {
 #define GUI_COMBO_SIMPLE_CHECKS_LEN                                                                \
     (sizeof(gui_combo_simple_checks) / sizeof(gui_combo_simple_checks[0]))
 
+static const StatusCheck gui_made_text_checks[] = {
+    {"gui_made_text_push", APP_GUI_MADE_TEXT_PUSH},
+    {"gui_made_text_lines", APP_GUI_MADE_TEXT_LINES},
+    {"gui_made_text_grayed", APP_GUI_MADE_TEXT_GRAYED},
+    {"gui_made_text_check", APP_GUI_MADE_TEXT_CHECK},
+    {"gui_made_text_group", APP_GUI_MADE_TEXT_GROUP},
+    {"gui_made_text_static", APP_GUI_MADE_TEXT_STATIC},
+    {"gui_made_text_measured", APP_GUI_MADE_TEXT_MEASURED},
+};
+
+#define GUI_MADE_TEXT_CHECKS_LEN (sizeof(gui_made_text_checks) / sizeof(gui_made_text_checks[0]))
+
 static const StatusCheck gui_list_many_checks[] = {
     {"gui_list_many_added", APP_GUI_LIST_MANY_ADDED},
     {"gui_list_many_text", APP_GUI_LIST_MANY_TEXT},
@@ -17722,6 +17735,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMBO_SIMPLE_SUITE) == 0) {
         run_gui_status_checks(context, gui_combo_simple_checks, GUI_COMBO_SIMPLE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MADE_TEXT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_made_text_checks, GUI_MADE_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_LIST_MANY_SUITE) == 0) {
         run_gui_status_checks(context, gui_list_many_checks, GUI_LIST_MANY_CHECKS_LEN);
     } else if (strcmp(name, GUI_LISTBOX_TABS_SUITE) == 0) {

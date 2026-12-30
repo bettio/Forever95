@@ -393,8 +393,12 @@ static int32_t tab_unit(const GfxFace *face)
 /* What DrawTextA's layout measures with: the face's widths, height, leading and tab unit. */
 static GuiTextMetrics face_metrics(GfxFace *face)
 {
-    GuiTextMetrics metrics = {face_width, face, gfx_face_height(face),
-                              (int32_t) face->font->external_leading * face->scale, tab_unit(face)};
+    GuiTextMetrics metrics = {face_width,
+                              face,
+                              gfx_face_height(face),
+                              (int32_t) face->font->external_leading * face->scale,
+                              tab_unit(face),
+                              gfx_face_overhang(face)};
 
     return metrics;
 }
@@ -438,6 +442,8 @@ static GuiTextMetrics mapped_metrics(MappedFace *mapped)
     metrics.external_leading =
         signed_by(down, gui_axis_logical_measure(down, metrics.external_leading));
     metrics.average_width = signed_by(&mapped->mapping->x, tab > 0 ? tab : 1);
+    metrics.overhang = signed_by(&mapped->mapping->x,
+                                 gui_axis_logical_measure(&mapped->mapping->x, metrics.overhang));
 
     return metrics;
 }
@@ -865,7 +871,8 @@ static bool draw_caption(GuiDc *dc, RECT rect, uint32_t font, const GfxIconImage
                     gui_rect_intersect(dc->clip, gui_dc_screen_rect(dc, words)));
 
     return !centered &&
-           gfx_text_width(&face, draw_text_in, length, NULL) <= words.right - words.left;
+           gfx_text_width(&face, draw_text_in, length, NULL) + gfx_face_overhang(&face) <=
+               words.right - words.left;
 }
 
 /*

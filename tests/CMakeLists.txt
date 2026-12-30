@@ -21438,6 +21438,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Text made bold, slanted and both, in the columns Windows 95 puts it in: on
+    # push buttons, check boxes, group boxes and labels, and as DrawTextA
+    # measures it.
+    forever95_build_pe_fixture(
+        NAME app_gui_made_text
+        SOURCE app_gui_made_text.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_made_text.def gdi32_made_text.def
+        PROFILE minimal
+        OUT_VARIABLE gui_made_text_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.made_text
+        ALSO_CPU 486
+        APP "${gui_made_text_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.made_text"
+            "CHECK: gui_made_text_push PASS"
+            "CHECK: gui_made_text_lines PASS"
+            "CHECK: gui_made_text_grayed PASS"
+            "CHECK: gui_made_text_check PASS"
+            "CHECK: gui_made_text_group PASS"
+            "CHECK: gui_made_text_static PASS"
+            "CHECK: gui_made_text_measured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Lists longer than the memory a list box is made with: a box where several
     # items are selected, and a sorted combo box of the numbers up to 1024.
     forever95_build_pe_fixture(

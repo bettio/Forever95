@@ -279,6 +279,12 @@ static const char *window_text_of(const GuiWindow *window)
     return gui_window_text(&user32_desktop()->windows, window);
 }
 
+/* A text's extent: a face made bold or slanted adds its overhang once. */
+static int32_t extent_of(const GfxFace *face, const char *text, uint32_t length)
+{
+    return length == 0 ? 0 : gfx_text_width(face, text, length, NULL) + gfx_face_overhang(face);
+}
+
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
 static int32_t label_width(const GfxFace *face, const char *text)
 {
@@ -292,7 +298,7 @@ static int32_t label_width(const GfxFace *face, const char *text)
         shown[length++] = text[index];
     }
 
-    return gfx_text_width(face, shown, length, NULL);
+    return extent_of(face, shown, length);
 }
 
 /* The DT_ flags a static's kind is written with, as Windows' STATIC asks DrawTextA. */
@@ -758,7 +764,7 @@ static GuiButton button_shape(const GuiWindow *window, const GfxFace *face)
         .style = window->style,
         .is_default = type == BS_DEFPUSHBUTTON,
         .client = client_box(window),
-        .zero_width = gfx_text_width(face, "0", 1, NULL),
+        .zero_width = extent_of(face, "0", 1),
         .zero_height = gfx_face_height(face),
     };
 }

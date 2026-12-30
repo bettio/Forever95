@@ -664,16 +664,17 @@ static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int3
 
 /*
  * A label's mnemonic underline: under its character, as wide as the
- * character's extent, its advance and the overhang a made bold adds
- * (Q27KMENU: the system menu's bold Close, 9 pixels under its C), from where
- * the text before it ends.
+ * character's extent less half the overhang a face made bold or slanted has
+ * (Q27KMENU: the system menu's bold Close, 9 pixels under its C; a slanted Q
+ * 8 wide with an overhang of 6 has 11), from where the text before it ends.
  */
 static GfxRect underline_of(const GfxFace *face, int32_t x, int32_t y, const char *shown,
                             int32_t mnemonic)
 {
     int32_t left = x + gfx_text_width(face, shown, (uint32_t) mnemonic, NULL);
     int32_t top = y + gfx_face_ascent(face) + LABEL_UNDERLINE_DROP;
-    int32_t width = gfx_face_advance(face, (uint8_t) shown[mnemonic]) + gfx_face_overhang(face);
+    int32_t overhang = gfx_face_overhang(face);
+    int32_t width = gfx_face_advance(face, (uint8_t) shown[mnemonic]) + overhang - overhang / 2;
 
     return gfx_rect(left, top, left + width, top + 1);
 }
