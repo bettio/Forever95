@@ -130,13 +130,19 @@ cpu_next_t k16_AllocDStoCSAlias(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* PrestoChangoSelector(wSourceSel, wDestSel): the destination made the source's other kind. */
+/*
+ * PrestoChangoSelector(wSourceSel, wDestSel): the destination made the
+ * source's other kind, often the source itself: a program that writes code
+ * turns its block so and back (run.w16_presto).
+ */
 cpu_next_t k16_PrestoChangoSelector(W16Host *host, GuestRegs *regs)
 {
     uint16_t to = w16_arg16(host, regs, 0);
     CpuDescriptor descriptor;
+    CpuDescriptor before;
 
-    if (!present(host, w16_arg16(host, regs, 2), &descriptor) || !owned(host, to)) {
+    if (!present(host, w16_arg16(host, regs, 2), &descriptor) ||
+        (!owned(host, to) && !present(host, to, &before))) {
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }
