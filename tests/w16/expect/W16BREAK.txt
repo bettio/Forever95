@@ -1,0 +1,11 @@
+=W16BREAK:text|ends=cr_lf|height=32|bottom=32|drawn=32|lowest=28
+=W16BREAK:text|ends=lf_cr|height=32|bottom=32|drawn=32|lowest=28
+=W16BREAK:text|ends=cr|height=32|bottom=32|drawn=32|lowest=28
+=W16BREAK:text|ends=lf|height=32|bottom=32|drawn=32|lowest=28
+=W16BREAK:text|ends=cr_cr_lf|height=48|bottom=48|drawn=48|lowest=44
+=W16BREAK:text|ends=lf_lf|height=48|bottom=48|drawn=48|lowest=44
+=W16BREAK:text|ends=cr_lf_twice|height=48|bottom=48|drawn=48|lowest=44
+=W16BREAK:text|ends=lf_cr_twice|height=48|bottom=48|drawn=48|lowest=44
+=W16BREAK:text|ends=at_the_end|height=32|bottom=32|drawn=32|lowest=12
+=W16BREAK:text|ends=lf_cr_lf|height=48|bottom=48|drawn=48|lowest=44
+=W16BREAK:end|done=1
