@@ -519,6 +519,7 @@ cpu_next_t u16_EndDeferWindowPos(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EnumTaskWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetClassLong(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_IsCharAlpha(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_EnumWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
@@ -536,6 +537,7 @@ cpu_next_t sh16_RegSetValue(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_RegQueryValue(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_RegEnumKey(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_ExtractIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_DragAcceptFiles(W16Host *host, GuestRegs *regs);
 
 /* SOUND (sound16.c). */
 cpu_next_t snd16_OpenSound(W16Host *host, GuestRegs *regs);

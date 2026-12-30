@@ -1,0 +1,2 @@
+=W16DROPS:accepts|first=00000000|yes=00000010|again=00000010|no=00000000
+=W16DROPS:end|done=1

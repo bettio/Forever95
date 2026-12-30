@@ -434,6 +434,17 @@ cpu_next_t u16_EnumTaskWindows(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* EnumWindows(lpEnumFunc, lParam): every program's windows that have no parent. */
+cpu_next_t u16_EnumWindows(W16Host *host, GuestRegs *regs)
+{
+    W16Callback callback =
+        w16_callback(host, regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0));
+
+    w16_set_ax(regs, callback.proc != 0 && EnumWindows(each_child, (LPARAM) &callback) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 /* EnumChildWindows(hWndParent, lpEnumFunc, lParam). */
 cpu_next_t u16_EnumChildWindows(W16Host *host, GuestRegs *regs)
 {

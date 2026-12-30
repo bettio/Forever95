@@ -476,3 +476,11 @@ cpu_next_t u16_IsCharAlphaNumeric(W16Host *host, GuestRegs *regs)
     return answer_word(regs,
                        IsCharAlphaNumericA((char) (w16_arg16(host, regs, 0) & 0xFFU)) ? 1U : 0U);
 }
+
+/* SHELL's DragAcceptFiles(hWnd, fAccept). */
+cpu_next_t sh16_DragAcceptFiles(W16Host *host, GuestRegs *regs)
+{
+    DragAcceptFiles(w16_hwnd_arg(host, regs, 2), w16_arg16(host, regs, 0) != 0);
+
+    return CpuGoOn;
+}

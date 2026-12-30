@@ -2,3 +2,4 @@ LIBRARY SHELL32.dll
 EXPORTS
 ShellAboutA@16
 ExtractIconA@12
+DragAcceptFiles@8

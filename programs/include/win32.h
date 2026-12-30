@@ -1872,6 +1872,7 @@ __declspec(dllimport) HANDLE WINAPI CreateToolhelp32Snapshot(DWORD dwFlags, DWOR
 __declspec(dllimport) BOOL WINAPI Process32First(HANDLE hSnapshot, PROCESSENTRY32 *lppe);
 __declspec(dllimport) BOOL WINAPI Process32Next(HANDLE hSnapshot, PROCESSENTRY32 *lppe);
 
+__declspec(dllimport) void WINAPI DragAcceptFiles(HWND hWnd, BOOL fAccept);
 __declspec(dllimport) HICON WINAPI ExtractIconA(HINSTANCE hInst, const char *pszExeFileName,
                                                 UINT nIconIndex);
 

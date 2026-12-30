@@ -48,6 +48,7 @@
     X(49, ISWINDOWVISIBLE, W16Pascal, 2, u16_IsWindowVisible)                                      \
     X(50, FINDWINDOW, W16Pascal, 8, u16_FindWindow)                                                \
     X(53, DESTROYWINDOW, W16Pascal, 2, u16_DestroyWindow)                                          \
+    X(54, ENUMWINDOWS, W16Pascal, 8, u16_EnumWindows)                                              \
     X(55, ENUMCHILDWINDOWS, W16Pascal, 10, u16_EnumChildWindows)                                   \
     X(56, MOVEWINDOW, W16Pascal, 12, u16_MoveWindow)                                               \
     X(57, REGISTERCLASS, W16Pascal, 4, u16_RegisterClass)                                          \

@@ -16,6 +16,7 @@
     X(5, REGSETVALUE, W16Pascal, 20, sh16_RegSetValue)                                             \
     X(6, REGQUERYVALUE, W16Pascal, 16, sh16_RegQueryValue)                                         \
     X(7, REGENUMKEY, W16Pascal, 16, sh16_RegEnumKey)                                               \
+    X(9, DRAGACCEPTFILES, W16Pascal, 4, sh16_DragAcceptFiles)                                      \
     X(22, SHELLABOUT, W16Pascal, 12, sh16_ShellAbout)                                              \
     X(34, EXTRACTICON, W16Pascal, 8, sh16_ExtractIcon)
 
