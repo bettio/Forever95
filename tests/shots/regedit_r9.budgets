@@ -4,6 +4,6 @@
 # where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34).
 R36.0 0  # #32770
 R36.1 0  # RegEdit_RegEdit
-R37.0 3386  # #32770: the message box 3 pixels wider here (PROVISIONAL: MessageBoxA's width)
-R37.1 357  # RegEdit_RegEdit
-R38.0 3386  # #32770: the message box 3 pixels wider here (PROVISIONAL: MessageBoxA's width)
+R37.0 0  # #32770
+R37.1 0  # RegEdit_RegEdit
+R38.0 0  # #32770

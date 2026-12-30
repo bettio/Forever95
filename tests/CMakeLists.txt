@@ -104,7 +104,7 @@ set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "2220069bfdefb7a156a725d4392abdfba6
 set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "01997bb4ccc775b97233a216d8b98226387e9c898d624c6208ce40254ef0c0eb")
 set(FOREVER95_SCENE_SETUP_FEW_SHA256 "39421df2ebd423fd70047cbe187e6f0240ed6ba088d3b1c0793465f508d9efeb")
 set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "232af4d292e97908a99d4020aa6c97fac2e3f1b00c0e25183a2050c4ced45bd0")
-set(FOREVER95_SCENE_SETUP_FULL_SHA256 "c9c23f228b0c64e3567b792d76c0926f7463c9578a47bf5fa0cf5d4217202667")
+set(FOREVER95_SCENE_SETUP_FULL_SHA256 "e2be8f48a2797c86d177e588d6a3641c8f22034d379d480af0f131597659d6c6")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -15450,20 +15450,16 @@ if(FOREVER95_GUI)
 
     # GALLERY, the common controls' gallery, with Windows 95's own COMCTL32 as
     # for Q48CCA: every page, held line for line to its end. Replaced: a
-    # screenshot's file, which needs a file system; where MessageBoxA puts
-    # GALLERY's About box (G08), two pixels left of Windows 95's (PROVISIONAL:
-    # its centring rule, refitted when REGEDIT's two boxes are measured too).
-    # Masked: the screenshots' checksums, and the notices' leftovers, as for
-    # Q81CCE. Its eight shots are compared with run 3's pictures, which are
-    # Windows 95's own (their CRCs are REF's), in the assets tree
-    # (shots.gallery).
+    # screenshot's file, which needs a file system. Masked: the screenshots'
+    # checksums, and the notices' leftovers, as for Q81CCE. Its eight shots are
+    # compared with run 3's pictures, which are Windows 95's own (their CRCs are
+    # REF's), in the assets tree (shots.gallery).
     forever95_add_w95t_test(GALLERY
         "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
                         "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
         LABELS comctl32
         REPLACE "|file=1|" "|file=0|"
-                "|shotw|f=G08|c=#32770|r=164,198,484,324|" "|shotw|f=G08|c=#32770|r=162,198,482,324|"
         MASK ${cc470_notice_masks} "(\\|shotw?\\|f=G0[1-8]\\|.*crc=)0x[0-9A-F]+" "\\1*"
         SKIP "\\|env2?\\|"
         PIXELS
@@ -16106,10 +16102,8 @@ if(FOREVER95_GUI)
     # Replaced: what the reference machine had and this one has not, by choice:
     # a printer (R29: Print's own box there, the no-printer box here), a
     # network (R34: Browse for Computer under NoNetHood, ADR-240), and its
-    # name, 6 letters there; a message box's place and width (R37, R38, R43;
-    # PROVISIONAL: MessageBoxA's layout was fitted to thirteen boxes before
-    # them). Export and Import run on the disk whose Recent the reference's
-    # was, with its RecentDocs.
+    # name, 6 letters there. Export and Import run on the disk whose Recent the
+    # reference's was, with its RecentDocs.
     forever95_local_binary(shots_regedit "apps/REGEDIT.EXE" "${regedit_sha256}")
     function(regedit_hold mode run)
         cmake_parse_arguments(HOLD "" "DISK" "SKIP;REPLACE;MASK;REGISTRY" ${ARGN})
@@ -16150,12 +16144,10 @@ if(FOREVER95_GUI)
                     "|shotvi|f=R34|i=0|s=0x00000062|ch=1|c=1|r=38,0,152,16|tx=Network Neighborhood"
                     "|shotvi|f=R34|i=0|s=0x00000042|ch=1|c=1|r=38,0,42,16|tx=")
         regedit_hold(R8 run11 DISK recent REGISTRY w95t_recent_docs.txt)
-        regedit_hold(R9 run11 DISK recent REGISTRY w95t_recent_docs.txt
-            REPLACE "|c=#32770|r=123,202,524,321|" "|c=#32770|r=122,202,526,321|")
+        regedit_hold(R9 run11 DISK recent REGISTRY w95t_recent_docs.txt)
         regedit_hold(R10 run11)
         regedit_hold(R11 run11)
-        regedit_hold(R13 run11
-            REPLACE "|f=R43|c=#32770|r=185,202,463,321|" "|f=R43|c=#32770|r=183,202,461,321|")
+        regedit_hold(R13 run11)
         regedit_hold(R14 run11)
         # The one under Explorer: REGEDIT's Browse for Computer from Connect,
         # the computer's name typed (R47, R48).
@@ -16845,13 +16837,10 @@ if(FOREVER95_GUI)
     # The Explorer box's prompts (Q86ERR): a file or a folder missing, a file to
     # make, one to replace, one another holder keeps, a buffer too small, and
     # the arguments refused. Replaced: the prompts' words, ours where Windows
-    # 95's are, but in a build that carries its own; the create prompt's place,
-    # whose widest line is its path, and with Windows 95's words the missing
-    # file's too: our centring puts them 2 pixels left, and that one's OK a
-    # pixel right (PROVISIONAL, B7); the registry and Recent of a machine that
-    # had been used, which the shell runner's disk is not. Masked: the stack
-    # addresses Windows 95 answered, the probe's timer ticks and its count of
-    # paint and pointer messages, the pictures and the times.
+    # 95's are, but in a build that carries its own; the registry and Recent of
+    # a machine that had been used, which the shell runner's disk is not.
+    # Masked: the stack addresses Windows 95 answered, the probe's timer ticks
+    # and its count of paint and pointer messages, the pictures and the times.
     set(q86err_words)
     if(NOT FOREVER95_WIN95_COMDLG32)
         set(q86err_words
@@ -16867,18 +16856,7 @@ if(FOREVER95_GUI)
             "|n=67|t0=C:\\W95T\\Q86\\A.TXT?This f" "|n=63|t0=C:\\W95T\\Q86\\A.TXT?A file"
             "|t1=ile already exists.??Rep|t2=lace existing file?"
             "|t1= has this name.??Save it|t2= over that one?")
-    else()
-        set(q86err_words
-            "|dlg|f=e3b|t=Open|rc=191,198,457,324|" "|dlg|f=e3b|t=Open|rc=189,198,455,324|"
-            "|dlgc|f=e3b|cl=0,0,260,101|off=167,155|" "|dlgc|f=e3b|cl=0,0,260,101|off=165,155|"
-            "|ctl|f=e3b|d=0|i=0|c=Button|id=2|st=0x50030001|rc=92,67,167,90"
-            "|ctl|f=e3b|d=0|i=0|c=Button|id=2|st=0x50030001|rc=93,67,168,90"
-            "|shotw|f=CD22|c=#32770|r=191,198,457,324|" "|shotw|f=CD22|c=#32770|r=189,198,455,324|")
     endif()
-    list(APPEND q86err_words
-        "|dlg|f=e4b|t=Open|rc=221,198,427,324|" "|dlg|f=e4b|t=Open|rc=219,198,425,324|"
-        "|dlgc|f=e4b|cl=0,0,200,101|off=197,155|" "|dlgc|f=e4b|cl=0,0,200,101|off=195,155|"
-        "|shotw|f=CD23|c=#32770|r=221,198,427,324|" "|shotw|f=CD23|c=#32770|r=219,198,425,324|")
     forever95_add_w95t_test(Q86ERR
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
@@ -22418,6 +22396,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
+    # Message boxes with the words, the buttons and the icon of boxes that
+    # Windows 95 was asked for: as wide, as high, and everything in its place.
+    forever95_build_pe_fixture(
+        NAME app_gui_box_layout
+        SOURCE app_gui_box_layout.c
+        DEF kernel32_exit.def
+        LIBRARIES user32_gui_box_layout.def
+        PROFILE minimal
+        OUT_VARIABLE gui_box_layout_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.box_layout
+        APP "${gui_box_layout_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.box_layout"
+            "CHECK: gui_box_layout_plain PASS"
+            "CHECK: gui_box_layout_buttons PASS"
+            "CHECK: gui_box_layout_icon PASS"
+            "CHECK: gui_box_layout_broken PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What answers a box with OK alone, whose button is numbered IDCANCEL: not
     # a posted IDOK (Q119BOX plain), but its keys, a click and its close box.
     forever95_build_pe_fixture(
@@ -22443,6 +22448,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_box_answers_enter_unfocused PASS"
             "CHECK: gui_box_answers_escape PASS"
             "CHECK: gui_box_answers_close PASS"
+            "CHECK: gui_box_answers_width PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -25368,13 +25374,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME gui.exclusive_box
         APP "${gui_exclusive_fixture}"
         ARGS "/box"
-        SCREENDUMP "f8b9abc45c15da5ec789f633e12016a21305dfe95d578d100eb08fc31c023f3f"
+        SCREENDUMP "2fa62c6c0f43ab52eea456c2f332e6fde05c4bf0306b1c93830902216cb34622"
         LABELS "gui;gfx;win32"
         TIMEOUT 60
         EXPECT
             "TEST_BEGIN: gui.exclusive_box"
             "GUI_FRAME_READY: scene=exclusive_box"
-            "GUI_FRAME_HASH: scene=exclusive_box fmt=rgb24 w=800 h=600 sha256=f8b9abc45c15da5ec789f633e12016a21305dfe95d578d100eb08fc31c023f3f"
+            "GUI_FRAME_HASH: scene=exclusive_box fmt=rgb24 w=800 h=600 sha256=2fa62c6c0f43ab52eea456c2f332e6fde05c4bf0306b1c93830902216cb34622"
             "CHECK: excl_taken PASS"
             "CHECK: excl_mode PASS"
             "CHECK: excl_buffers PASS"
@@ -30257,7 +30263,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NET peer
                 INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/telnet_count.script"
                 INPUT_READY "TELNET: Telnet - 10.9.0.1"
-                SCREENDUMP "378516f7da3bee54aecd83f649de8c651e497fdde446085d64977f06475e0198"
+                SCREENDUMP "1a256f42fc1561770f30948af4fd778a09d1a387d5c8f76eb3f2d2cac0ecd31e"
                 SCREENDUMP_AT "TELNET: Connection to host lost."
                 DONE_MARKER "TELNET: Connection to host lost."
                 LABELS "dll;gfx;gui;input;local;net;runtime;winsock;win32"

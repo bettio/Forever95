@@ -20,7 +20,7 @@ key backslash
 type acrobat3
 key dot
 type exe\r
-until 300 209 000080          # the self-extractor's question, its caption
+until 400 209 000080          # the self-extractor's question, its caption past the title
 key ret
 until 86 68 ffffff            # the first box's caption text
 mask 314 230 336 266          # W1's pointer, at the screen's middle

@@ -4511,6 +4511,12 @@
 #define APP_GUI_RUNTIME_DRAW_STACK_BALANCE 0x0002
 #define APP_GUI_RUNTIME_DRAW_REGION 0x0004
 
+/* gui.box_layout: message boxes laid out as Windows 95's with the same words. */
+#define APP_GUI_BOX_LAYOUT_PLAIN 0x0001
+#define APP_GUI_BOX_LAYOUT_BUTTONS 0x0002
+#define APP_GUI_BOX_LAYOUT_ICON 0x0004
+#define APP_GUI_BOX_LAYOUT_BROKEN 0x0008
+
 /* gui.box_answers: what answers a box with OK alone (Q119BOX plain). */
 #define APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS 0x0001
 #define APP_GUI_BOX_ANSWERS_POSTED_OK 0x0002
@@ -4521,5 +4527,6 @@
 #define APP_GUI_BOX_ANSWERS_ENTER_UNFOCUSED 0x0040
 #define APP_GUI_BOX_ANSWERS_ESCAPE 0x0080
 #define APP_GUI_BOX_ANSWERS_CLOSE 0x0100
+#define APP_GUI_BOX_ANSWERS_WIDTH 0x0200
 
 #endif /* _APP_CHECKS_H_ */

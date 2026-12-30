@@ -7,5 +7,5 @@ R23.0 0  # #32768
 R23.1 0  # #32768
 R23.2 50  # RegEdit_RegEdit
 R24.0 715  # RegEdit_RegEdit
-R25.0 552  # #32770: the buttons' edges a pixel apart (PROVISIONAL: MessageBoxA's place)
+R25.0 0  # #32770
 R25.1 697  # RegEdit_RegEdit

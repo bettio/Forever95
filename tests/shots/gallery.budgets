@@ -2,15 +2,14 @@
 # with Windows 95's COMCTL32 (shots.gallery, ADR-234's probe shots).
 # Held within budgets: the List page's report view, whose column header is not drawn here once
 # the view is switched to report (G04; queued); the Header page's toolbar labels a pixel apart
-# (G06); the About box two pixels left of Windows 95's (G08: PROVISIONAL, MessageBoxA's place),
-# and GALLERY's window round it.
+# (G06), which show round the About box too (G08).
 G01.0 0  # W95T_GAL
 G02.0 0  # W95T_GAL
 G03.0 0  # W95T_GAL
 G04.0 12234  # W95T_GAL
 G05.0 0  # W95T_GAL
-G06.0 411  # W95T_GAL
+G06.0 207  # W95T_GAL
 G07.0 0  # #32770
 G07.1 0  # W95T_GAL
-G08.0 3271  # #32770
-G08.1 643  # W95T_GAL
+G08.0 0  # #32770
+G08.1 207  # W95T_GAL

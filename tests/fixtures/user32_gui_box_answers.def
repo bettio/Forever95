@@ -1,6 +1,7 @@
 LIBRARY USER32.dll
 EXPORTS
 FindWindowA@8
+GetClientRect@8
 GetDlgItem@8
 GetFocus@0
 KillTimer@8

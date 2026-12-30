@@ -1568,23 +1568,6 @@ RECT user32_text_rect_face(const GfxFace *face, RECT rect, const char *text, uin
                            uint32_t format);
 
 /**
- * @brief The widest line of @p text laid out at words in @p rect, a line
- *        broken at a space counting that space
- *
- * A message box sizes its text so (SHOTSU's U0E, run 11's W34, SHOTSB3's
- * B13), where DrawTextA's DT_CALCRECT leaves the space out (Q30DRAW, wrap).
- *
- * @param face The font the text is in.
- * @param rect The width the lines break at.
- * @param text The text, @p length bytes.
- * @param length How many bytes of @p text.
- * @param format The DT_ flags, DT_WORDBREAK among them.
- * @return The width, in pixels.
- */
-int32_t user32_text_widest_broken(const GfxFace *face, RECT rect, const char *text, uint32_t length,
-                                  uint32_t format);
-
-/**
  * @brief Text laid out as DrawTextA lays it out in @p rect, on the screen, and
  *        drawn in @p face and @p color, clipped to @p visible and, unless
  *        DT_NOCLIP, to @p rect

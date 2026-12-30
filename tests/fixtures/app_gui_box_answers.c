@@ -12,7 +12,8 @@
  * Enter with the focus on the button and off it, Esc, the close box and a
  * posted IDCANCEL do, each with IDOK. A box with OK and Cancel still takes a
  * posted IDOK. A timer of the program's plays each part while the box's own
- * loop runs. It reports through its exit status (ADR-029).
+ * loop runs. The box is as wide as Windows 95's with the same words. It
+ * reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -21,8 +22,17 @@
 typedef void(__stdcall *TIMERPROC)(void *hwnd, unsigned int message, unsigned int id,
                                    unsigned long time);
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
 __declspec(dllimport) void *__stdcall GetFocus(void);
 __declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
@@ -69,6 +79,7 @@ typedef enum
 
 static way_t way;
 static int ticks;
+static RECT client;
 
 static void key(void *window, unsigned int code)
 {
@@ -96,6 +107,7 @@ static void __stdcall tick(void *hwnd, unsigned int message, unsigned int id, un
     if (ticks != 1) {
         return;
     }
+    GetClientRect(box, &client);
 
     switch (way) {
     case WayPostedOk:
@@ -138,7 +150,7 @@ static int answered(way_t by, unsigned int type)
     way = by;
     ticks = 0;
     timer = SetTimer(0, 0, TICK_MS, tick);
-    answer = MessageBoxA(0, "Who answers?", CAPTION, type);
+    answer = MessageBoxA(0, "What the box says", CAPTION, type);
     KillTimer(0, timer);
 
     return ticks <= STAYS ? answer : 0;
@@ -149,6 +161,7 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
 
     checks |= answered(WayPostedOk, MB_OK) == 0 ? APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS : 0;
+    checks |= client.right == 110 && client.bottom == 75 ? APP_GUI_BOX_ANSWERS_WIDTH : 0;
     checks |= answered(WayPostedOk, MB_OKCANCEL) == IDOK ? APP_GUI_BOX_ANSWERS_POSTED_OK : 0;
     checks |= answered(WayPostedCancel, MB_OK) == IDOK ? APP_GUI_BOX_ANSWERS_POSTED_CANCEL : 0;
     checks |= answered(WayClick, MB_OK) == IDOK ? APP_GUI_BOX_ANSWERS_CLICK : 0;
