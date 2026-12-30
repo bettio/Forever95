@@ -680,6 +680,12 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
  */
 w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted *out);
 
+/**
+ * @brief A Throw goes on (catch16.c): the registers Catch left when this is
+ * its level of calls, else the level stops, as the ones around it will.
+ */
+cpu_next_t w16_throw_on(W16Host *host, GuestRegs *regs);
+
 /** @brief As w16_message_to32, for a message that 16-bit code gives 32-bit procedure @p proc32. */
 w16_message_t w16_message_for(W16Host *host, uint32_t proc32, const W16Message *in,
                               W16Converted *out);

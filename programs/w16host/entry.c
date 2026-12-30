@@ -49,8 +49,15 @@ cpu_run_t w16_call_far(W16Host *host, GuestRegs *regs, uint16_t cs, uint16_t ip,
                        const uint16_t *words, uint32_t count)
 {
     GuestRegs stack = *regs;
-    cpu_run_t run = cpu_call_far(host->vm, regs, cs, ip, words, count);
+    const W16Level level = {host->level, regs->ss, (uint16_t) regs->esp};
+    cpu_run_t run = CpuRunStopped;
 
+    /* No 16-bit code runs while a Throw passes the calls between it and its Catch. */
+    if (!host->thrown.on) {
+        host->level = &level;
+        run = cpu_call_far(host->vm, regs, cs, ip, words, count);
+        host->level = level.outer;
+    }
     if (run == CpuRunNotRun) {
         host->os->stub(host->os_context, "W16HOST!NESTING");
         (void) w16_end(host, W16_EXIT_NESTED);
@@ -128,7 +135,7 @@ cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs)
         cpu_next_t thunked = w16_thunk_entry(host, ordinal, regs);
 
         host->live_entries--;
-        return thunked;
+        return host->thrown.on ? w16_throw_on(host, regs) : thunked;
     }
     if (built == NULL) {
         char name[STUB_NAME_SIZE];
@@ -145,6 +152,9 @@ cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs)
     cpu_next_t next = built->handler(host, regs);
 
     host->live_entries--;
+    if (host->thrown.on) {
+        return w16_throw_on(host, regs);
+    }
     if (next != CpuGoOn || built->kind == W16Register) {
         return next;
     }

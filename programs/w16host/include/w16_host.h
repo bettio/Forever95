@@ -65,6 +65,26 @@ typedef struct W16Host W16Host;
 typedef struct W16IconMemory W16IconMemory;
 typedef struct W16EditText W16EditText;
 
+/* A call into 16-bit code that is going on, the calls around it, and where it found the stack. */
+typedef struct W16Level
+{
+    const struct W16Level *outer;
+    uint16_t ss;
+    uint16_t sp;
+} W16Level;
+
+/* CATCHBUF's nine words and what Throw gives back; ON while calls lie between it and its Catch,
+ * which ran in LEVEL, NULL outside them all. */
+#define W16_CATCH_WORDS 9U
+
+typedef struct
+{
+    bool on;
+    const W16Level *level;
+    uint16_t words[W16_CATCH_WORDS];
+    uint16_t value;
+} W16Throw;
+
 /* What kind of control a window is, by its class, for the numbers of its messages. */
 typedef enum
 {
@@ -276,6 +296,9 @@ struct W16Host
     uint32_t live_entries;
     /* The 16-bit instance a CreateWindow in progress names, for its CREATESTRUCT; 0 for none. */
     uint16_t creating_instance;
+    /* The newest call into 16-bit code, and a Throw on its way out of some (catch16.c). */
+    const W16Level *level;
+    W16Throw thrown;
     /* The 32-bit procedure a message is being converted for; 0 for one that is sent. */
     uint32_t called_proc;
     /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */

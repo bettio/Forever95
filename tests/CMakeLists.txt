@@ -34298,6 +34298,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 OUT_VARIABLE w16_nodat_library)
             forever95_build_ne_fixture(
                 NAME W16PREST SOURCES presto.c rights.asm OUT_VARIABLE w16_prest_program)
+            forever95_build_ne_fixture(NAME W16THROW SOURCES throw.c OUT_VARIABLE w16_throw_program)
+            forever95_build_ne_fixture(
+                NAME W16CBUF SOURCES catchbuf.c catchr.asm OUT_VARIABLE w16_cbuf_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36775,6 +36778,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16PREST.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Throw out of procedures that Windows called, and what goes on afterwards.
+            forever95_add_runtime_test(
+                NAME run.w16_throw
+                APP "${w16_throw_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16THROW.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A CATCHBUF's nine words, and one filled by hand.
+            forever95_add_runtime_test(
+                NAME run.w16_catchbuf
+                APP "${w16_cbuf_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CBUF.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

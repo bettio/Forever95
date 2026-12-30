@@ -1,0 +1,7 @@
+=W16THROW:sent|value=5|kept=11|left=0|next=12345678
+=W16THROW:deeper|value=7|kept=12|left=0|next=12345678
+=W16THROW:between|answer=00550028|left=0
+=W16THROW:listed|value=90|kept=12|left=0|next=12345678
+=W16THROW:posted|value=33|kept=12|left=0|next=12345678
+=W16THROW:waiting|next=1|message=4
+=W16THROW:end|window=0

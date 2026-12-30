@@ -211,32 +211,46 @@ static void push_call(GuestRegs *regs, const uint16_t *words, uint32_t count)
 }
 
 /*
- * A Throw within the level its Catch ran at goes back to Catch's caller; one
- * from another level ends the task, naming Throw, as no level is unwound.
+ * A Throw within the call its Catch ran in goes back to Catch's caller. One
+ * from a call that began after Catch stops it, and goes back once the call
+ * that Catch ran in is the newest again; none begins meanwhile.
  */
 static void test_throw_levels(void)
 {
     GuestRegs regs;
+    uint16_t sp = 0;
 
     called(&regs, NULL, 0);
 
     const uint16_t catch_words[] = {regs.ss, 0x0100};
     const uint16_t throw_words[] = {regs.ss, 0x0100, 7};
+    const W16Level outer = {NULL, regs.ss, 0x0900};
+    const W16Level inner = {&outer, regs.ss, 0x0700};
 
+    host.level = &outer;
     push_call(&regs, catch_words, 2);
     host_expect("Catch", k16_Catch(&host, &regs) == CpuGoOn);
+    (void) cpu_read16(&vm, regs.ss, 0x0100 + 4, &sp);
+    host_expect_u32("its stack 16 bytes below the caller's", sp, 0x0800 - 16);
     push_call(&regs, throw_words, 3);
-    host_expect("a Throw in Catch's level", k16_Throw(&host, &regs) == CpuGoOn);
+    host_expect("a Throw in Catch's call", k16_Throw(&host, &regs) == CpuGoOn);
     host_expect_u32("goes back to Catch's caller", regs.eip, 0x1234);
+    host_expect_u32("to its stack", regs.esp & 0xFFFFU, 0x0800);
     host_expect_u32("with the value thrown", regs.eax & 0xFFFFU, 7);
 
-    push_call(&regs, catch_words, 2);
-    (void) k16_Catch(&host, &regs);
-    vm.depth = 1;
+    host.level = &inner;
     push_call(&regs, throw_words, 3);
-    host_expect("a Throw from a level within it stops", k16_Throw(&host, &regs) == CpuStop);
-    host_expect_string("naming Throw", said, "KERNEL!THROW");
-    host_expect_u32("with 104h", host.exit_code, W16_EXIT_UNBUILT);
+    host_expect("a Throw from a call within it stops that", k16_Throw(&host, &regs) == CpuStop);
+    host_expect("and is on its way", host.thrown.on);
+    host_expect("no call begins meanwhile",
+                w16_call_far(&host, &regs, 0x000F, 0, NULL, 0) == CpuRunStopped);
+    host.level = &outer;
+    regs.eip = 0;
+    host_expect("in Catch's call it goes back", w16_throw_on(&host, &regs) == CpuGoOn);
+    host_expect_u32("to Catch's caller", regs.eip, 0x1234);
+    host_expect_u32("with the value", regs.eax & 0xFFFFU, 7);
+    host_expect("and is over", !host.thrown.on);
+    host.level = NULL;
 }
 
 /* A call from 32-bit code whose 16-bit callee calls USER.174, which nobody built. */
