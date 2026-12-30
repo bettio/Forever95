@@ -26,8 +26,10 @@
 #define OF_SHARE_MODE 0x0070U
 #define OF_PARSE 0x0100U
 #define OF_DELETE 0x0200U
+#define OF_VERIFY 0x0400U
 #define OF_CREATE 0x1000U
 #define OF_EXIST 0x4000U
+#define OF_REOPEN 0x8000U
 
 /* DOS's error for an open another open's sharing refuses. */
 #define DOS_ERROR_SHARING_VIOLATION 32U
@@ -214,6 +216,58 @@ static bool open_asking(W16Host *host, const char *path, uint16_t style, uint16_
 }
 
 /*
+ * OF_REOPEN: the file whose path the OFSTRUCT at @p report holds, whatever
+ * the name says. Its date is written there anew; with OF_VERIFY it must be the
+ * one that is there, and nothing else tells of a refusal (gui.w16_reopen).
+ */
+static uint16_t open_again(W16Host *host, uint32_t report, uint16_t style)
+{
+    uint8_t block[OFS_SIZE];
+    char path[OFS_SIZE - OFS_PATH + 1U];
+    uint16_t handle = HFILE_ERROR;
+    uint16_t error = 0;
+    uint16_t date = 0;
+    uint16_t time = 0;
+
+    if (!cpu_read(host->vm, (uint16_t) (report >> 16), report & DOS_OFFSET_MASK, block,
+                  sizeof(block))) {
+        return HFILE_ERROR;
+    }
+    for (uint32_t at = 0; at < sizeof(path) - 1U; at++) {
+        path[at] = (char) block[OFS_PATH + at];
+    }
+    path[sizeof(path) - 1U] = '\0';
+    if (open_asking(host, path, style, &handle, &error)) {
+        (void) dos_handle_time(host->vm, &host->dos, handle, &date, &time);
+
+        const uint8_t stamp[4] = {(uint8_t) (date & 0xFFU), (uint8_t) (date >> 8),
+                                  (uint8_t) (time & 0xFFU), (uint8_t) (time >> 8)};
+        bool same = true;
+
+        for (uint32_t at = 0; at < sizeof(stamp); at++) {
+            same = same && block[OFS_DATE + at] == stamp[at];
+            block[OFS_DATE + at] = (style & OF_VERIFY) != 0 ? block[OFS_DATE + at] : stamp[at];
+        }
+        if ((style & (OF_EXIST | OF_DELETE)) != 0 || ((style & OF_VERIFY) != 0 && !same)) {
+            (void) dos_close_handle(host->vm, &host->dos, handle);
+        }
+        if (((style & OF_VERIFY) != 0 && !same) ||
+            ((style & OF_DELETE) != 0 &&
+             !host->dos.os->path_delete(host->dos.os_context, path, &error))) {
+            handle = HFILE_ERROR;
+        }
+    } else {
+        handle = HFILE_ERROR;
+        block[OFS_ERROR] = (uint8_t) error;
+        block[OFS_ERROR + 1U] = (uint8_t) (error >> 8);
+    }
+    (void) cpu_write(host->vm, (uint16_t) (report >> 16), report & DOS_OFFSET_MASK, block,
+                     sizeof(block));
+
+    return handle;
+}
+
+/*
  * OpenFile(lpFileName, lpReOpenBuff, wStyle): KERNEL's open, search and
  * report. A file found is opened as 3Dh or 3Ch would open it, one in use
  * asking first in the System Error box; OF_EXIST and
@@ -234,6 +288,10 @@ cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
     uint16_t date = 0;
     uint16_t time = 0;
 
+    if ((style & OF_REOPEN) != 0) {
+        w16_set_ax(regs, open_again(host, report, style));
+        return CpuGoOn;
+    }
     for (uint32_t at = 0; at < sizeof(block); at++) {
         block[at] = 0;
     }

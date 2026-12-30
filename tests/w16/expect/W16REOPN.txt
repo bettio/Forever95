@@ -1,0 +1,11 @@
+=W16REOPN:null|open=1|text=one|bytes=0|error=0|path=1|date=1
+=W16REOPN:empty|open=1|text=one|bytes=0|error=0|path=1|date=1
+=W16REOPN:other|open=1|text=one|bytes=0|error=0|path=1|date=1
+=W16REOPN:exist|open=1|text=|bytes=0|error=0|path=1|date=1
+=W16REOPN:verify|open=1|text=one|bytes=0|error=0|path=1|date=1
+=W16REOPN:another_date|open=0|text=|bytes=0|error=0|path=1|date=0
+=W16REOPN:no_verify|open=1|text=one|bytes=0|error=0|path=1|date=1
+=W16REOPN:no_length|open=1|text=one|bytes=-36|error=5|path=1|date=1
+=W16REOPN:delete|open=1|text=|bytes=0|error=0|path=1|date=1
+=W16REOPN:gone|open=0|text=|bytes=0|error=2|path=1|date=1
+=W16REOPN:end|done=1
