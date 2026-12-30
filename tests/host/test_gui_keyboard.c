@@ -15,6 +15,7 @@
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q43USER.TXT"
+#define ASCII_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q119USR.TXT"
 
 /* HID usages and set 1 codes of the keys the tests press. */
 #define USAGE_A 0x04U
@@ -514,8 +515,100 @@ static void test_scan(void)
     host_expect_u32("nothing types 0x80", gui_keyboard_scan(0x80), GUI_KEY_TYPED_NONE);
 }
 
+/* The key states Q119USR gave ToAscii, but "up", in which every key is let go. */
+typedef struct
+{
+    const char *name;
+    uint32_t held[2];
+    uint32_t toggled;
+} AsciiState;
+
+static const AsciiState ascii_states[] = {
+    {"none", {0, 0}, 0},          {"shift", {VK_SHIFT, 0}, 0},
+    {"ctrl", {VK_CONTROL, 0}, 0}, {"ctrlshift", {VK_SHIFT, VK_CONTROL}, 0},
+    {"alt", {VK_MENU, 0}, 0},     {"caps", {0, 0}, VK_CAPITAL},
+    {"num", {0, 0}, VK_NUMLOCK},  {"ctrlalt", {VK_CONTROL, VK_MENU}, 0},
+};
+
+/*
+ * One of ToAscii's rows: eight keys, of each how many characters and which,
+ * or "0..". A row the trace leaves out had no character among its sixteen.
+ */
+static uint32_t ascii_row_wrong(const AsciiState *state, uint32_t row, const char *text)
+{
+    uint8_t keys[256] = {0};
+    uint32_t wrong = 0;
+
+    for (uint32_t index = 0; index < 2; index++) {
+        if (state->held[index] != 0) {
+            keys[state->held[index]] = GUI_KEY_DOWN;
+        }
+    }
+    if (state->toggled != 0) {
+        keys[state->toggled] = 1;
+    }
+    for (uint32_t index = 0; index < 8; index++) {
+        uint32_t vk = row + index;
+        uint32_t character = 0;
+        char got[4] = "0..";
+
+        if (gui_keyboard_to_ascii(keys, vk, gui_keyboard_map(vk, 0), &character)) {
+            snprintf(got, sizeof(got), "1%02X", (unsigned) (character & 0xFFU));
+        }
+        wrong += strncmp(got, text != NULL ? text + 3U * index : "0..", 3) != 0 ? 1U : 0U;
+    }
+
+    return wrong;
+}
+
+static void test_to_ascii(void)
+{
+    static char rows[sizeof(ascii_states) / sizeof(ascii_states[0])][16][25];
+    FILE *file = fopen(ASCII_PATH, "rb");
+    char line[256];
+    uint32_t read = 0;
+    uint32_t wrong = 0;
+    uint32_t character = 0;
+    const uint8_t none[256] = {0};
+
+    host_expect("Q119USR's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        char name[16];
+        char text[25];
+        unsigned row;
+
+        if (sscanf(line, "Q119USR|asc|s=%15[^|]|vk=%x|t=%24[^\r\n]", name, &row, text) != 3) {
+            continue;
+        }
+        for (size_t index = 0; index < sizeof(ascii_states) / sizeof(ascii_states[0]); index++) {
+            if (strcmp(ascii_states[index].name, name) == 0 && row < 256U) {
+                memcpy(rows[index][row / 16U], text, sizeof(text));
+                read++;
+            }
+        }
+    }
+    fclose(file);
+
+    for (size_t index = 0; index < sizeof(ascii_states) / sizeof(ascii_states[0]); index++) {
+        for (uint32_t row = 0; row < 16; row++) {
+            const char *text = rows[index][row];
+
+            wrong +=
+                ascii_row_wrong(&ascii_states[index], row * 16U, text[0] != '\0' ? text : NULL);
+        }
+    }
+    host_expect("the trace's rows were read", read > 40);
+    host_expect_u32("ToAscii finds Windows 95's character for every key", wrong, 0);
+    host_expect("a key let go has none",
+                !gui_keyboard_to_ascii(none, 'A', 0x1EU | GUI_SCAN_RELEASED, &character));
+}
+
 void test_gui_keyboard(void)
 {
+    test_to_ascii();
     test_scan();
     test_vk();
     test_plain_keys();
