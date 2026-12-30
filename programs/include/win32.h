@@ -1209,6 +1209,8 @@ __declspec(dllimport) HDC WINAPI GetDC(HWND hWnd);
 __declspec(dllimport) HDC WINAPI GetWindowDC(HWND hWnd);
 __declspec(dllimport) int WINAPI ReleaseDC(HWND hWnd, HDC hDC);
 __declspec(dllimport) BOOL WINAPI DrawFocusRect(HDC hDC, const RECT *lprc);
+__declspec(dllimport) int WINAPI GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData,
+                                                int cchData);
 __declspec(dllimport) char *WINAPI CharLowerA(char *lpsz);
 __declspec(dllimport) char *WINAPI CharUpperA(char *lpsz);
 __declspec(dllimport) BOOL WINAPI TextOutA(HDC hdc, int x, int y, const char *lpString, int c);

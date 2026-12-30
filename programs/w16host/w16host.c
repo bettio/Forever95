@@ -34,6 +34,8 @@
 #include "w16_win32.h"
 #include "win32.h"
 
+/* Room for a setting of the country's, a long date's form the longest. */
+#define COUNTRY_SETTING_SIZE 80U
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
 #define SYSCALL_BOOT_MODULE 0xF090UL
 #define PROGRAM_NE 3UL
@@ -483,7 +485,12 @@ static uint32_t os_system_directory(void *context, char *out, uint32_t size)
 static uint32_t os_profile_string(void *context, const char *section, const char *key,
                                   const char *fallback, char *out, uint32_t size, const char *file)
 {
+    char setting[COUNTRY_SETTING_SIZE];
+
     (void) context;
+    if (w16_country_setting(file, section, key, setting, sizeof(setting))) {
+        fallback = setting;
+    }
     if (file == NULL) {
         return GetProfileStringA(section, key, fallback, out, size);
     }
@@ -494,7 +501,15 @@ static uint32_t os_profile_string(void *context, const char *section, const char
 static uint32_t os_profile_int(void *context, const char *section, const char *key,
                                int32_t fallback, const char *file)
 {
+    char setting[COUNTRY_SETTING_SIZE];
+
     (void) context;
+    if (w16_country_setting(file, section, key, setting, sizeof(setting))) {
+        fallback = 0;
+        for (uint32_t at = 0; setting[at] >= '0' && setting[at] <= '9'; at++) {
+            fallback = fallback * 10 + (setting[at] - '0');
+        }
+    }
     if (file == NULL) {
         return GetProfileIntA(section, key, fallback);
     }

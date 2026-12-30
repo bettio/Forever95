@@ -56,6 +56,10 @@ HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cu
  * (edit16.c); false for any other message. */
 bool w16_edit_handle(W16Host *host, HWND hwnd, uint32_t message, uint32_t wparam, uint32_t *answer);
 
+/* A setting of WIN.INI's [intl] as KERNEL32's locale has it (intl16.c); false for anything else. */
+bool w16_country_setting(const char *file, const char *section, const char *key, char *out,
+                         uint32_t size);
+
 /* The blocks of edit boxes that are gone go too. */
 void w16_edit_sweep(W16Host *host);
 

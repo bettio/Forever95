@@ -34301,6 +34301,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16THROW SOURCES throw.c OUT_VARIABLE w16_throw_program)
             forever95_build_ne_fixture(
                 NAME W16CBUF SOURCES catchbuf.c catchr.asm OUT_VARIABLE w16_cbuf_program)
+            forever95_build_ne_fixture(NAME W16INTL SOURCES intl.c OUT_VARIABLE w16_intl_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36816,6 +36817,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CBUF.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The country's settings where 16-bit programs look for them.
+            forever95_add_runtime_test(
+                NAME run.w16_intl
+                APP "${w16_intl_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16INTL.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
