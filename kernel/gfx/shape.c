@@ -532,12 +532,12 @@ void gfx_draw_round_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 }
 
 /*
- * The column where an edge meets the top of row @p y, to the nearest,
- * halves up. An edge that crosses more columns than rows is met 3/16 of a
- * row lower: any part from there to 1/5 draws all of Windows 95's polygons
- * that have such an edge, and why it does is not known (PROVISIONAL:
- * Q100GSHP, Q113GDI). Coordinates are 16 bits wide, as Windows 95's GDI has
- * them.
+ * The column where an edge meets row @p y. One that crosses at least as many
+ * rows as columns is met at the row's top, to the nearest column, halves up.
+ * One that crosses more columns than rows is met at the last pixel that a line
+ * drawn along it has on the row, and on its first row where it begins: that
+ * draws every polygon Windows 95 was asked for (Q100GSHP, Q113GDI, Q119PTH).
+ * Coordinates are 16 bits wide, as Windows 95's GDI has them.
  */
 static int32_t edge_column(GfxPoint top, GfxPoint bottom, int32_t y)
 {
@@ -545,16 +545,17 @@ static int32_t edge_column(GfxPoint top, GfxPoint bottom, int32_t y)
     uint32_t across = (uint32_t) (leftwards ? top.x - bottom.x : bottom.x - top.x);
     uint32_t down = (uint32_t) (bottom.y - top.y);
     uint32_t walked = across * (uint32_t) (y - top.y);
-    /* What is left of a column, in sixteenths of a row's share of the edge. */
-    uint32_t rest = 16U * (walked % down) + (across > down ? 3U * across : 0U);
-    uint32_t columns = walked / down + rest / (16U * down);
+    uint32_t columns = walked / down;
+    /* What is left of a column, in halves of a row's share of the edge. */
+    uint32_t rest = 2U * (walked % down);
 
-    rest %= 16U * down;
-    if (leftwards) {
-        return top.x - (int32_t) (columns + (rest > 8U * down ? 1U : 0U));
+    if (across > down) {
+        columns = y == top.y ? 0U : columns + (rest + across - 1U) / (2U * down);
+    } else if (leftwards ? rest > down : rest >= down) {
+        columns++;
     }
 
-    return top.x + (int32_t) (columns + (rest >= 8U * down ? 1U : 0U));
+    return leftwards ? top.x - (int32_t) columns : top.x + (int32_t) columns;
 }
 
 /* Where each row's top meets the edges, from the left. */

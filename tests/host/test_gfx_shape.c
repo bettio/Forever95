@@ -1187,9 +1187,65 @@ static void expect_runs(const char *name, const GfxPoint *points, uint32_t count
 }
 
 /*
+ * Q119PTH's triangle, whose upper edge goes six columns a row, against the
+ * rectangles of its region: "rects|i=0|r=4,5,12,6|r=...", those of the first
+ * region the trace has.
+ */
+static void expect_triangle(void)
+{
+    static const GfxPoint triangle[3] = {{4, 4}, {34, 9}, {12, 33}};
+    FILE *file = fopen(STRINGIFY(FOREVER95_W95T_RESULTS) "/Q119PTH.TXT", "rb");
+    char line[256];
+    uint32_t read = 0;
+    uint32_t wrong = 0;
+    bool inside = false;
+
+    host_expect("Q119PTH's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    memset(run_pixels, 0, sizeof(run_pixels));
+    gfx_polygon_runs(triangle, 3, false, put_run, NULL);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        bool rects = strncmp(line, "Q119PTH|rects|", 14) == 0;
+
+        if (inside && !rects) {
+            break;
+        }
+        inside = strncmp(line, "Q119PTH|rgn|f=open|k=3|box=4,4,34,33|", 37) == 0 || inside;
+        for (char *at = rects ? strstr(line, "|r=") : NULL; at != NULL; at = strstr(at, "|r=")) {
+            int left;
+            int top;
+            int right;
+            int bottom;
+
+            if (sscanf(at, "|r=%d,%d,%d,%d", &left, &top, &right, &bottom) != 4) {
+                break;
+            }
+            at += 3;
+            for (int32_t y = top; y < bottom && y < 64; y++) {
+                for (int32_t x = left; x < right && x < 64; x++) {
+                    read++;
+                    wrong += run_pixels[y][x] == 0 ? 1U : 0U;
+                    run_pixels[y][x] = 0;
+                }
+            }
+        }
+    }
+    fclose(file);
+    for (uint32_t y = 0; y < 64U; y++) {
+        for (uint32_t x = 0; x < 64U; x++) {
+            wrong += run_pixels[y][x];
+        }
+    }
+    host_expect("the triangle's rows were read", read > 300);
+    host_expect_u32("the triangle's rows run as Windows 95's", wrong, 0);
+}
+
+/*
  * Run 12's polygons, whose edges are steep, shallow, crossing and both: a
- * crossing is rounded to the nearest column, and a shallow edge's is taken
- * a little below the row's top.
+ * crossing is rounded to the nearest column, and a shallow edge's is where a
+ * line drawn along it leaves the row.
  */
 static void test_polygon_runs(void)
 {
@@ -1203,6 +1259,7 @@ static void test_polygon_runs(void)
     expect_runs("rwsteep", steep, 3, true, 182);
     expect_runs("rabow", bow, 4, false, 90);
     expect_runs("rwbow", bow, 4, true, 90);
+    expect_triangle();
 }
 
 /*
