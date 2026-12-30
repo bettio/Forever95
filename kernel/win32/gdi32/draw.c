@@ -166,6 +166,23 @@ static void draw(const GuiDc *dc, const Shape *shape)
     user32_dc_end(dc, &visible, reach);
 }
 
+/*
+ * A shape drawn, or, with a path open, its @p count points added to the path
+ * and nothing drawn; a shape with none adds nothing either (Q119PTH).
+ */
+static bool draw_or_add(GuiDc *dc, const Shape *shape, const GfxPoint *points, uint32_t count,
+                        gui_path_join_t join)
+{
+    if (gdi32_path_open(dc)) {
+        return count == 0 || gdi32_path_add(dc, points, count, join);
+    }
+    if (shape->kind != ShapeLine || shape->style.pen_width != 0) {
+        draw(dc, shape);
+    }
+
+    return true;
+}
+
 /* The position moves to the end even when the pen draws nothing. */
 BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
 {
@@ -183,12 +200,13 @@ BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
                                 gui_dc_screen_y(dc, nYEnd)),
                        style_of(dc)};
 
-        if (shape.style.pen_width != 0) {
-            draw(dc, &shape);
+        GfxPoint ends[2] = {{shape.box.left, shape.box.top}, {shape.box.right, shape.box.bottom}};
+
+        if (draw_or_add(dc, &shape, ends, 2, GuiPathJoined)) {
+            dc->position_x = nXEnd;
+            dc->position_y = nYEnd;
+            drawn = TRUE;
         }
-        dc->position_x = nXEnd;
-        dc->position_y = nYEnd;
-        drawn = TRUE;
     }
 
     gui_gateway_leave(&call);
@@ -212,8 +230,7 @@ static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG rig
                                 gui_dc_screen_x(dc, right), gui_dc_screen_y(dc, bottom)),
                        style_of(dc), NULL, 0};
 
-        draw(dc, &shape);
-        drawn = TRUE;
+        drawn = draw_or_add(dc, &shape, NULL, 0, GuiPathOpen) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);
@@ -266,8 +283,7 @@ BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
                                 gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),
                        style_of(dc), corner, 1};
 
-        draw(dc, &shape);
-        drawn = TRUE;
+        drawn = draw_or_add(dc, &shape, NULL, 0, GuiPathOpen) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);
@@ -275,18 +291,39 @@ BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
     return drawn;
 }
 
-/* The first @p count points of polygon_given drawn, as so many polygons unless that is 0. */
-static void draw_given(shape_kind_t kind, const GuiDc *dc, uint32_t count, uint32_t polygons)
+/*
+ * The first @p count points of polygon_given drawn, as so many polygons
+ * unless that is 0, or added to the open path, joined to it when they come
+ * from the position.
+ */
+static bool draw_given(shape_kind_t kind, GuiDc *dc, uint32_t count, uint32_t polygons,
+                       bool from_position)
 {
     for (uint32_t index = 0; index < count; index++) {
         polygon_points[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
         polygon_points[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
     }
 
+    if (polygons != 0 && gdi32_path_open(dc)) {
+        uint32_t first = 0;
+
+        for (uint32_t index = 0; index < polygons; index++) {
+            if (!gdi32_path_add(dc, &polygon_points[first], polygon_counts[index], GuiPathClosed)) {
+                return false;
+            }
+            first += polygon_counts[index];
+        }
+
+        return true;
+    }
+
     Shape shape = {kind, box_of(polygon_points, count), style_of(dc), polygon_points,
                    polygons != 0 ? polygons : count};
 
-    draw(dc, &shape);
+    return draw_or_add(dc, &shape, polygon_points, count,
+                       from_position          ? GuiPathJoined
+                       : kind == ShapePolygon ? GuiPathClosed
+                                              : GuiPathOpen);
 }
 
 /*
@@ -315,12 +352,11 @@ static BOOL draw_points(shape_kind_t kind, DWORD hdc, const POINT *lpPoints, LON
         if (from_position) {
             polygon_given[0] = (POINT) {dc->position_x, dc->position_y};
         }
-        draw_given(kind, dc, count, 0);
-        if (from_position) {
+        drawn = draw_given(kind, dc, count, 0, from_position) ? TRUE : FALSE;
+        if (from_position && drawn) {
             dc->position_x = polygon_given[count - 1U].x;
             dc->position_y = polygon_given[count - 1U].y;
         }
-        drawn = TRUE;
     }
 
     gui_gateway_leave(&call);
@@ -355,7 +391,7 @@ BOOL WINAPI g32_PolyPolygon(DWORD hdc, const POINT *lpPoints, const LONG *lpPoly
 
     gui_gateway_enter(&call, GuiOpDraw);
 
-    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
     uint32_t total =
         polygons != 0 && polygons <= POLYGONS_MOST &&
                 process_copy_in(polygon_counts, lpPolyCounts, polygons * sizeof(polygon_counts[0]))
@@ -364,8 +400,7 @@ BOOL WINAPI g32_PolyPolygon(DWORD hdc, const POINT *lpPoints, const LONG *lpPoly
 
     if (dc != NULL && !dc->information && total != 0 &&
         process_copy_in(polygon_given, lpPoints, total * sizeof(POINT))) {
-        draw_given(ShapePolygons, dc, total, polygons);
-        drawn = TRUE;
+        drawn = draw_given(ShapePolygons, dc, total, polygons, false) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);
@@ -400,7 +435,7 @@ BOOL gdi32_play_points(DWORD hdc, bool closed, uint32_t counts, uint32_t polygon
 
     gui_gateway_enter(&call, GuiOpDraw);
 
-    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
     uint32_t total = polygons != 0 && polygons <= POLYGONS_MOST &&
                              read_words(counts, polygons, (LONG *) polygon_counts)
                          ? points_of(polygons)
@@ -408,8 +443,10 @@ BOOL gdi32_play_points(DWORD hdc, bool closed, uint32_t counts, uint32_t polygon
 
     if (dc != NULL && !dc->information && total != 0 && 4U * total <= room &&
         read_words(points, 2U * total, &polygon_given[0].x)) {
-        draw_given(closed ? ShapePolygons : ShapePolyline, dc, total, closed ? polygons : 0);
-        drawn = TRUE;
+        drawn = draw_given(closed ? ShapePolygons : ShapePolyline, dc, total, closed ? polygons : 0,
+                           false)
+                    ? TRUE
+                    : FALSE;
     }
 
     gui_gateway_leave(&call);
@@ -488,13 +525,17 @@ static BOOL draw_beziers(DWORD hdc, const POINT *lpPoints, LONG nCount, bool fro
             Shape shape = {ShapePolyline, box_of(polygon_points, flat), style_of(dc),
                            polygon_points, flat};
 
-            draw(dc, &shape);
+            drawn = draw_or_add(dc, &shape, polygon_points, flat,
+                                from_position ? GuiPathJoined : GuiPathOpen)
+                        ? TRUE
+                        : FALSE;
+        } else {
+            drawn = TRUE;
         }
-        if (from_position) {
+        if (from_position && drawn) {
             dc->position_x = last.x;
             dc->position_y = last.y;
         }
-        drawn = TRUE;
     }
 
     gui_gateway_leave(&call);
@@ -808,8 +849,7 @@ static BOOL draw_radial_shape(DWORD hdc, uint32_t kind, RECT rect, POINT start, 
                                 gui_dc_screen_x(dc, rect.right), gui_dc_screen_y(dc, rect.bottom)),
                        style_of(dc), radials, 2};
 
-        draw(dc, &shape);
-        drawn = TRUE;
+        drawn = draw_or_add(dc, &shape, NULL, 0, GuiPathOpen) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);

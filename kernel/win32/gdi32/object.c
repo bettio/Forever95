@@ -490,6 +490,7 @@ BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
         if (lpPoint == NULL || process_copy_out(lpPoint, &previous, sizeof(previous))) {
             dc->position_x = X;
             dc->position_y = Y;
+            gdi32_path_moved(dc);
             moved = TRUE;
         }
     }

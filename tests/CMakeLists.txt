@@ -443,6 +443,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_mapping.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_mapping.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_path.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu_cascade.c"
@@ -643,7 +645,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_path gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -14216,7 +14218,8 @@ if(FOREVER95_GUI)
     # ExtSelectClipRgn's modes, what setting and scaling the extents does to
     # MM_TEXT and to MM_ANISOTROPIC, and copies turned round, grown and shrunk
     # (Q100GCLP). Left out: ExtSelectClipRgn with no region for another mode
-    # than RGN_COPY, and clipping by a path, which nothing begins here yet.
+    # than RGN_COPY, and clipping by a path, for which the probe asks for
+    # AbortPath too, not here yet (gui.runtime_draw clips by one).
     forever95_add_w95t_test(Q100GCLP
         "7492236836a04e1c22525d5ee5fc50fb894853b65bf214d684c7648630af4a21"
         SKIP "\\|env2?\\|" "\\|mouse\\|"
@@ -22493,7 +22496,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Drawing calls that Visual Basic's runtimes import: a pixel set without
-    # its colour being answered, and regions made of data.
+    # its colour being answered, regions made of data, and paths.
     forever95_build_pe_fixture(
         NAME app_gui_runtime_draw
         SOURCE app_gui_runtime_draw.c
@@ -22510,6 +22513,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.runtime_draw"
             "CHECK: gui_runtime_draw_pixel PASS"
             "CHECK: gui_runtime_draw_region PASS"
+            "CHECK: gui_runtime_draw_path_order PASS"
+            "CHECK: gui_runtime_draw_path_figures PASS"
+            "CHECK: gui_runtime_draw_path_left_out PASS"
+            "CHECK: gui_runtime_draw_path_grown PASS"
+            "CHECK: gui_runtime_draw_path_clip PASS"
+            "CHECK: gui_runtime_draw_path_kept PASS"
             "CHECK: gui_runtime_draw_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

@@ -218,7 +218,10 @@ extern "C" {
     X(SetEnhMetaFileBits, 8, 384)                                                                  \
     X(PolyPolygon, 16, 343)                                                                        \
     X(SetPixelV, 16, 399)                                                                          \
-    X(ExtCreateRegion, 12, 200)
+    X(ExtCreateRegion, 12, 200)                                                                    \
+    X(BeginPath, 4, 113)                                                                           \
+    X(EndPath, 4, 184)                                                                             \
+    X(PathToRegion, 4, 333)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

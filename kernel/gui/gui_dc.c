@@ -244,6 +244,8 @@ uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc)
 
     *state = *dc;
     state->meta_region = 0;
+    /* A path is the DC's alone: SaveDC keeps none and RestoreDC leaves it (PROVISIONAL). */
+    state->path = 0;
     dc->saved = handle_of(ref);
     dc->saved_levels++;
 
@@ -267,7 +269,10 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     GuiDc live = *dc;
     uint32_t live_meta = dc->meta_region;
 
+    uint32_t live_path = dc->path;
+
     live.meta_region = 0;
+    live.path = 0;
     drop(dcs, &live);
 
     /* Its levels too: what the state held when it was kept. */
@@ -280,6 +285,7 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     dc->caret_hidden = live.caret_hidden;
     dc->memory = live.memory;
     dc->meta_region = live_meta;
+    dc->path = live_path;
     dc->visible_flags = live.visible_flags;
     dc->visible_hwnd = live.visible_hwnd;
     if (!live.memory) {

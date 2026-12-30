@@ -9,7 +9,9 @@
  *
  * GDI32's drawing calls that Visual Basic's runtimes import, in a memory DC:
  * SetPixelV inside the bitmap, outside it, outside the clip and with no DC;
- * and regions made of data, as they are and through a transform.
+ * regions made of data, as they are and through a transform; and paths: what
+ * they take and what they leave out, in what order their calls work, and
+ * what is made of them. One is left open for the program's end.
  * It reports in its exit status (ADR-029).
  */
 
@@ -23,6 +25,12 @@ typedef struct
     long right;
     long bottom;
 } RECT;
+
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
 
 typedef struct
 {
@@ -66,6 +74,35 @@ __declspec(dllimport) void *__stdcall ExtCreateRegion(const void *lpXform, unsig
                                                       const void *lpRgnData);
 __declspec(dllimport) int __stdcall GetRgnBox(void *hrgn, RECT *lprc);
 __declspec(dllimport) int __stdcall PtInRegion(void *hrgn, int X, int Y);
+
+__declspec(dllimport) int __stdcall BeginPath(void *hdc);
+__declspec(dllimport) int __stdcall EndPath(void *hdc);
+__declspec(dllimport) void *__stdcall PathToRegion(void *hdc);
+__declspec(dllimport) int __stdcall SelectClipPath(void *hdc, int iMode);
+__declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cPoints,
+                                                       int fnPolyFillMode);
+__declspec(dllimport) int __stdcall EqualRgn(void *hSrcRgn1, void *hSrcRgn2);
+__declspec(dllimport) int __stdcall GetClipBox(void *hdc, RECT *lprc);
+__declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
+__declspec(dllimport) int __stdcall Polygon(void *hdc, const POINT *lpPoints, int nCount);
+__declspec(dllimport) int __stdcall Polyline(void *hdc, const POINT *lpPoints, int nCount);
+__declspec(dllimport) int __stdcall PolylineTo(void *hdc, const POINT *lppt,
+                                               unsigned long cCount);
+__declspec(dllimport) int __stdcall PolyPolygon(void *hdc, const POINT *lpPoints,
+                                                const int *lpPolyCounts, int nCount);
+__declspec(dllimport) int __stdcall PolyBezierTo(void *hdc, const POINT *lppt,
+                                                 unsigned long cCount);
+__declspec(dllimport) int __stdcall Rectangle(void *hdc, int nLeftRect, int nTopRect,
+                                              int nRightRect, int nBottomRect);
+__declspec(dllimport) int __stdcall Ellipse(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                            int nBottomRect);
+__declspec(dllimport) int __stdcall RoundRect(void *hdc, int nLeftRect, int nTopRect,
+                                              int nRightRect, int nBottomRect, int nWidth,
+                                              int nHeight);
+__declspec(dllimport) int __stdcall SaveDC(void *hdc);
+__declspec(dllimport) int __stdcall RestoreDC(void *hdc, int nSavedDC);
+__declspec(dllimport) int __stdcall SetPolyFillMode(void *hdc, int iPolyFillMode);
 
 #define MARK 0x5A5A5A5AUL
 #define WHITENESS 0x00FF0062UL
@@ -182,6 +219,211 @@ static int regions_right(void)
     return plain && sizes && scaled && leaning && refused && GetLastError() == MARK;
 }
 
+#define ALTERNATE 1
+#define WINDING 2
+#define RGN_AND 1
+#define RGN_COPY 5
+#define NULLREGION 1
+
+static const POINT triangle[4] = {{4, 4}, {34, 9}, {12, 33}, {4, 4}};
+
+/* Whether the path, ended, fills what a polygon does; both are gone then. */
+static int fills(void *dc, const POINT *points, int count)
+{
+    void *polygon = CreatePolygonRgn(points, count, ALTERNATE);
+    int ended = EndPath(dc);
+    void *region = PathToRegion(dc);
+    int same = ended && region != 0 && EqualRgn(region, polygon) == 1;
+
+    DeleteObject(polygon);
+    DeleteObject(region);
+
+    return same;
+}
+
+static int blank(void *dc)
+{
+    for (int y = 0; y < SIDE; y++) {
+        for (int x = 0; x < SIDE; x++) {
+            if (GetPixel(dc, x, y) != WHITE) {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+static int order_right(void *dc)
+{
+    int right;
+    void *region;
+
+    SetLastError(MARK);
+    right = EndPath(dc) == 0 && PathToRegion(dc) == 0 && SelectClipPath(dc, RGN_COPY) == 0;
+    CALL(right = right && BeginPath(dc) == 1);
+    Polygon(dc, triangle, 3);
+    /* Begun again, it is empty; and open, it makes no region and stays. */
+    right = right && BeginPath(dc) == 1 && PathToRegion(dc) == 0;
+    CALL(right = right && EndPath(dc) == 1 && EndPath(dc) == 0);
+    CALL(region = PathToRegion(dc));
+    right = right && region == 0 && BeginPath(0) == 0 && EndPath(0) == 0 && PathToRegion(0) == 0;
+
+    return right && GetLastError() == MARK;
+}
+
+static int figures_right(void *dc)
+{
+    static const POINT holed[8] = {{2, 2}, {30, 2}, {30, 30}, {2, 30},
+                                   {8, 8}, {20, 8}, {20, 20}, {8, 20}};
+    static const int counts[2] = {4, 4};
+    POINT position;
+    void *region;
+    int right;
+
+    BeginPath(dc);
+    MoveToEx(dc, 4, 4, 0);
+    right = LineTo(dc, 34, 9) && LineTo(dc, 12, 33);
+    MoveToEx(dc, 0, 0, &position);
+    right = right && position.x == 12 && position.y == 33 && fills(dc, triangle, 3);
+
+    BeginPath(dc);
+    right = right && Polygon(dc, triangle, 3) && fills(dc, triangle, 3);
+    BeginPath(dc);
+    right = right && Polyline(dc, triangle, 3) && fills(dc, triangle, 3);
+    BeginPath(dc);
+    MoveToEx(dc, 4, 4, 0);
+    right = right && PolylineTo(dc, triangle + 1, 2) && fills(dc, triangle, 3);
+
+    /* A line that goes on after the position moved is a figure of its own. */
+    BeginPath(dc);
+    MoveToEx(dc, 2, 2, 0);
+    PolylineTo(dc, holed + 1, 3);
+    MoveToEx(dc, 8, 8, 0);
+    LineTo(dc, 20, 8);
+    LineTo(dc, 20, 20);
+    LineTo(dc, 8, 20);
+    EndPath(dc);
+    region = PathToRegion(dc);
+    right = right && PtInRegion(region, 4, 4) && !PtInRegion(region, 10, 10) &&
+            PtInRegion(region, 25, 25) && !PtInRegion(region, 31, 5);
+    DeleteObject(region);
+
+    /* By the fill mode, which alone fills the hole. */
+    SetPolyFillMode(dc, WINDING);
+    BeginPath(dc);
+    right = right && PolyPolygon(dc, holed, counts, 2);
+    EndPath(dc);
+    region = PathToRegion(dc);
+    right = right && PtInRegion(region, 4, 4) && PtInRegion(region, 10, 10);
+    DeleteObject(region);
+    SetPolyFillMode(dc, ALTERNATE);
+
+    BeginPath(dc);
+    MoveToEx(dc, 4, 30, 0);
+    right = right && PolyBezierTo(dc, holed, 3);
+    EndPath(dc);
+    region = PathToRegion(dc);
+    right = right && region != 0;
+    DeleteObject(region);
+
+    return right && blank(dc);
+}
+
+static int left_out(void *dc)
+{
+    int right;
+    void *region;
+
+    BeginPath(dc);
+    right = Rectangle(dc, 4, 4, 30, 30) && Ellipse(dc, 4, 4, 30, 30) &&
+            RoundRect(dc, 4, 4, 30, 30, 5, 5);
+    EndPath(dc);
+    right = right && PathToRegion(dc) == 0 && blank(dc);
+
+    /* A line alone fills nothing, and that is a region. */
+    BeginPath(dc);
+    MoveToEx(dc, 6, 20, 0);
+    LineTo(dc, 30, 20);
+    EndPath(dc);
+    region = PathToRegion(dc);
+
+    return right && region_is(region, 0, 0, 0, 0) == NULLREGION && blank(dc);
+}
+
+/* More points than its first block of memory holds, and more than a polygon may have. */
+static int grown_right(void *dc)
+{
+    void *region;
+    int right;
+
+    BeginPath(dc);
+    MoveToEx(dc, 0, 0, 0);
+    for (int index = 1; index <= 900; index++) {
+        LineTo(dc, index, index % 2 != 0 ? 0 : 1);
+    }
+    LineTo(dc, 900, 50);
+    LineTo(dc, 0, 50);
+    EndPath(dc);
+    region = PathToRegion(dc);
+    right = region != 0 && PtInRegion(region, 2, 20) && PtInRegion(region, 898, 20) &&
+            !PtInRegion(region, 2, 51);
+    DeleteObject(region);
+
+    BeginPath(dc);
+    MoveToEx(dc, 0, 0, 0);
+    for (int index = 1; index <= 3000; index++) {
+        LineTo(dc, index, index % 2 != 0 ? 0 : 1);
+    }
+    EndPath(dc);
+
+    return right && PathToRegion(dc) == 0;
+}
+
+static int clipped_right(void *dc)
+{
+    RECT box;
+    int right;
+
+    BeginPath(dc);
+    Polygon(dc, triangle, 3);
+    right = SelectClipPath(dc, RGN_COPY) == 0;
+    EndPath(dc);
+    right = right && SelectClipPath(dc, RGN_COPY) == 1 && SelectClipPath(dc, RGN_COPY) == 0 &&
+            GetClipBox(dc, &box) != NULLREGION && box.right <= SIDE && pixel(dc, 1, 1) == 0 &&
+            pixel(dc, 15, 15) == 1;
+
+    /* And with a line, nothing (Q100GCLP pline). */
+    BeginPath(dc);
+    MoveToEx(dc, 4, 4, 0);
+    LineTo(dc, 28, 20);
+    EndPath(dc);
+    right = right && SelectClipPath(dc, RGN_AND) == 1 && GetClipBox(dc, &box) == NULLREGION;
+    SelectClipRgn(dc, 0);
+
+    return right;
+}
+
+/* A path outlives a RestoreDC, and drawing goes on once it ended. */
+static int kept_right(void *dc)
+{
+    int right;
+
+    SaveDC(dc);
+    BeginPath(dc);
+    SaveDC(dc);
+    Polygon(dc, triangle, 3);
+    RestoreDC(dc, 1);
+    right = fills(dc, triangle, 3) && GetPixel(dc, 4, 6) != 0;
+
+    BeginPath(dc);
+    EndPath(dc);
+    MoveToEx(dc, 2, 38, 0);
+    LineTo(dc, 20, 38);
+
+    return right && GetPixel(dc, 5, 38) == 0;
+}
+
 void mainCRTStartup(void)
 {
     void *dc = CreateCompatibleDC(0);
@@ -192,10 +434,19 @@ void mainCRTStartup(void)
     PatBlt(dc, 0, 0, SIDE, SIDE, WHITENESS);
     checks |= pixels_right(dc) ? APP_GUI_RUNTIME_DRAW_PIXEL : 0;
     checks |= regions_right() ? APP_GUI_RUNTIME_DRAW_REGION : 0;
+    PatBlt(dc, 0, 0, SIDE, SIDE, WHITENESS);
+    checks |= order_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_ORDER : 0;
+    checks |= figures_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_FIGURES : 0;
+    checks |= left_out(dc) ? APP_GUI_RUNTIME_DRAW_PATH_LEFT_OUT : 0;
+    checks |= grown_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_GROWN : 0;
+    checks |= clipped_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_CLIP : 0;
+    checks |= kept_right(dc) ? APP_GUI_RUNTIME_DRAW_PATH_KEPT : 0;
     checks |= stack_balanced ? APP_GUI_RUNTIME_DRAW_STACK_BALANCE : 0;
+    BeginPath(dc);
     SelectObject(dc, old);
     DeleteObject(bitmap);
     DeleteDC(dc);
+    BeginPath(CreateCompatibleDC(0));
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

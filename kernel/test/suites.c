@@ -13685,6 +13685,12 @@ static const StatusCheck gui_box_answers_checks[] = {
 static const StatusCheck gui_runtime_draw_checks[] = {
     {"gui_runtime_draw_pixel", APP_GUI_RUNTIME_DRAW_PIXEL},
     {"gui_runtime_draw_region", APP_GUI_RUNTIME_DRAW_REGION},
+    {"gui_runtime_draw_path_order", APP_GUI_RUNTIME_DRAW_PATH_ORDER},
+    {"gui_runtime_draw_path_figures", APP_GUI_RUNTIME_DRAW_PATH_FIGURES},
+    {"gui_runtime_draw_path_left_out", APP_GUI_RUNTIME_DRAW_PATH_LEFT_OUT},
+    {"gui_runtime_draw_path_grown", APP_GUI_RUNTIME_DRAW_PATH_GROWN},
+    {"gui_runtime_draw_path_clip", APP_GUI_RUNTIME_DRAW_PATH_CLIP},
+    {"gui_runtime_draw_path_kept", APP_GUI_RUNTIME_DRAW_PATH_KEPT},
     {"gui_runtime_draw_stack_balance", APP_GUI_RUNTIME_DRAW_STACK_BALANCE},
 };
 

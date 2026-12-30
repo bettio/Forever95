@@ -398,4 +398,5 @@ void user32_dc_dropped(void *context, const GuiDc *state)
     (void) context;
     user32_region_free(state->clip_region);
     user32_region_free(state->meta_region);
+    gdi32_path_release(state->path);
 }

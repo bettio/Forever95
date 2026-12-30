@@ -165,18 +165,6 @@ BOOL WINAPI g32_SetColorAdjustment(DWORD hdc, const void *lpca)
 }
 
 /*
- * There are no paths here (BeginPath is not built), so no DC has one to clip
- * by: FALSE, the clip left as it is (PROVISIONAL: the last error).
- */
-BOOL WINAPI g32_SelectClipPath(DWORD hdc, LONG iMode)
-{
-    (void) hdc;
-    (void) iMode;
-
-    return FALSE;
-}
-
-/*
  * Any mode is kept and read back as given, the one before answered (Q66GDI
  * fill: get0=1, setw=1, getw=2, seta=2, set3=1, get3=3); only WINDING fills
  * by winding.

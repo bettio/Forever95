@@ -158,6 +158,8 @@ typedef struct GuiDc
     bool lock_proof;
     /* SetICMMode's, kept and read back: no colour is ever matched here. */
     uint32_t icm_mode;
+    /* The DC's path, where it lies in physical memory; 0 for none (gui_path.h). */
+    uint32_t path;
 } GuiDc;
 
 /* The memory the table grows by at a time, and the DCs there is room for in it. */

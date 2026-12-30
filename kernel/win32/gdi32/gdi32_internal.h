@@ -17,6 +17,7 @@ extern "C" {
 #include "gui_font.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
+#include "gui_path.h"
 #include "surface.h"
 #include "text.h"
 
@@ -237,6 +238,25 @@ bool gdi32_metafile_kind(const GuiGdiObject *object);
 
 /** @brief End the program if @p hdc is a metafile DC of the caller's: its call is not recorded */
 void gdi32_metafile_refuse(const GuiCall *call, DWORD hdc);
+
+/** @brief Whether the DC has a path open, which takes its lines, polygons and curves */
+bool gdi32_path_open(const GuiDc *dc);
+
+/**
+ * @brief Points where the DC draws, added to its open path
+ *
+ * @return false, with nothing added, when there is no memory for them
+ */
+bool gdi32_path_add(GuiDc *dc, const GfxPoint *points, uint32_t count, gui_path_join_t join);
+
+/** @brief The DC's position was moved: its path's next line starts a figure there */
+void gdi32_path_moved(const GuiDc *dc);
+
+/** @brief Give back a DC's path, or none for 0 */
+void gdi32_path_release(uint32_t path);
+
+/** @brief A new region of what a path's figures fill, or 0 for an empty path */
+DWORD gdi32_region_of_path(const GuiCall *call, const GuiPath *path, bool winding);
 
 /*
  * The face a DC's selected font maps to (ADR-145), and what was asked of the

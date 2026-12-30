@@ -188,9 +188,28 @@ static void add_run(void *context, int32_t y, int32_t left, int32_t right)
 }
 
 /*
- * The points the program gave, and the rectangle that holds them, which is the
- * region's box even where the region does not reach (Q100GSHP rastar). The
- * upper half of a coordinate counts for nothing on Windows 95.
+ * The rectangle that holds polygon_points, which is the region's box even
+ * where the region does not reach (Q100GSHP rastar).
+ */
+static RECT points_box(uint32_t count)
+{
+    RECT box = {polygon_points[0].x, polygon_points[0].y, polygon_points[0].x, polygon_points[0].y};
+
+    for (uint32_t index = 1; index < count; index++) {
+        GfxPoint point = polygon_points[index];
+
+        box.left = point.x < box.left ? point.x : box.left;
+        box.top = point.y < box.top ? point.y : box.top;
+        box.right = point.x > box.right ? point.x : box.right;
+        box.bottom = point.y > box.bottom ? point.y : box.bottom;
+    }
+
+    return box;
+}
+
+/*
+ * The points the program gave, and the rectangle that holds them. The upper
+ * half of a coordinate counts for nothing on Windows 95.
  */
 static bool read_points(const POINT *given, uint32_t count, RECT *box_out)
 {
@@ -198,19 +217,35 @@ static bool read_points(const POINT *given, uint32_t count, RECT *box_out)
         return false;
     }
     for (uint32_t index = 0; index < count; index++) {
-        GfxPoint point = {(int16_t) polygon_given[index].x, (int16_t) polygon_given[index].y};
-
-        polygon_points[index] = point;
-        if (index == 0) {
-            *box_out = (RECT) {point.x, point.y, point.x, point.y};
-        }
-        box_out->left = point.x < box_out->left ? point.x : box_out->left;
-        box_out->top = point.y < box_out->top ? point.y : box_out->top;
-        box_out->right = point.x > box_out->right ? point.x : box_out->right;
-        box_out->bottom = point.y > box_out->bottom ? point.y : box_out->bottom;
+        polygon_points[index] =
+            (GfxPoint) {(int16_t) polygon_given[index].x, (int16_t) polygon_given[index].y};
     }
+    *box_out = points_box(count);
 
     return true;
+}
+
+/* A new region of the pixels the polygons of polygon_points fill, its box @p box, or 0. */
+static DWORD filled_region(const GuiCall *call, const uint32_t *counts, uint32_t polygons,
+                           bool winding, RECT box)
+{
+    PolygonRegion building = {0, true};
+    DWORD handle = new_region(call->context.pid, &building.region);
+
+    if (handle != 0) {
+        gfx_polygons_runs(polygon_points, counts, polygons, winding, add_run, &building);
+
+        GuiRgn *rgn = user32_region(building.region);
+
+        if (!building.held || rgn == NULL) {
+            drop_region(call->context.pid, handle);
+            handle = 0;
+        } else if (rgn->count != 0) {
+            rgn->box = box;
+        }
+    }
+
+    return handle;
 }
 
 /* ALTERNATE's bit, the only one looked at: 0 fills by winding and 3 does not (Q100GSHP). */
@@ -220,25 +255,10 @@ static bool read_points(const POINT *given, uint32_t count, RECT *box_out)
 static DWORD polygons_region(const uint32_t *counts, uint32_t polygons, LONG mode, RECT box)
 {
     GuiCall call;
-    PolygonRegion building = {0, true};
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    DWORD handle = new_region(call.context.pid, &building.region);
-
-    if (handle != 0) {
-        gfx_polygons_runs(polygon_points, counts, polygons, (mode & FILL_ALTERNATE) == 0, add_run,
-                          &building);
-
-        GuiRgn *rgn = user32_region(building.region);
-
-        if (!building.held || rgn == NULL) {
-            drop_region(call.context.pid, handle);
-            handle = 0;
-        } else if (rgn->count != 0) {
-            rgn->box = box;
-        }
-    }
+    DWORD handle = filled_region(&call, counts, polygons, (mode & FILL_ALTERNATE) == 0, box);
 
     gui_gateway_leave(&call);
 
@@ -295,6 +315,16 @@ DWORD WINAPI g32_CreatePolyPolygonRgn(const POINT *lppt, const LONG *lpPolyCount
     }
 
     return polygons_region(polygon_counts, polygons, fnPolyFillMode, box);
+}
+
+DWORD gdi32_region_of_path(const GuiCall *call, const GuiPath *path, bool winding)
+{
+    uint32_t polygons =
+        gui_path_polygons(path, polygon_points, polygon_counts, GFX_POLYGON_MAX_POINTS);
+
+    return polygons != 0
+               ? filled_region(call, polygon_counts, polygons, winding, points_box(path->count))
+               : 0;
 }
 
 /* Every rectangle of the region, in the DC's logical units, filled with the brush as PATCOPY. */
