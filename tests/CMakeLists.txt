@@ -34367,6 +34367,18 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 IMPORTS W16ORDSAY W16ORDR W16ORDC W16ORDC
                 OUT_VARIABLE w16_ordf_library)
             forever95_build_ne_fixture(
+                NAME W16ORDX LIBRARY SOURCES orderx.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDY W16ORDY
+                OUT_VARIABLE w16_ordx_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDY LIBRARY SOURCES ordery.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDX W16ORDX
+                OUT_VARIABLE w16_ordy_library)
+            forever95_build_ne_fixture(
+                NAME W16ORDM LIBRARY SOURCES orderm.c HEAP 1024
+                IMPORTS W16ORDSAY W16ORDR W16ORDC W16ORDC W16ORDN W16ORDN
+                OUT_VARIABLE w16_ordm_library)
+            forever95_build_ne_fixture(
                 NAME W16ORDER SOURCES order.c IMPORTS W16ORDTOLD W16ORDR
                 OUT_VARIABLE w16_order_program)
             forever95_build_ne_fixture(
@@ -37230,7 +37242,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:")
 
             # Libraries that need libraries, loaded and freed: in which order they start and
-            # end, and how often each counts as used.
+            # end, and how often each counts as used; two that need each other; and one whose
+            # own import is not there.
             forever95_add_runtime_test(
                 NAME run.w16_order
                 APP "${w16_order_program}"
@@ -37242,6 +37255,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                           "${w16_orda_library}"
                           "${w16_ordd_library}"
                           "${w16_ordf_library}"
+                          "${w16_ordx_library}"
+                          "${w16_ordy_library}"
+                          "${w16_ordm_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ORDER.txt"
                 EXPECT

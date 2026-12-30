@@ -14,5 +14,10 @@
 =W16ORDER:d_gone|order=ecd|a=0|b=0|c=0|r=1
 =W16ORDER:c_and_a|order=CBA|a=1|b=1|c=1|r=2
 =W16ORDER:all_gone|order=bca|a=0|b=0|c=0|r=1
+=W16ORDER:both|order=YX|a=0|b=0|c=0|r=2
+=W16ORDER:called|order=12|a=0|b=0|c=0|r=3
+=W16ORDER:one_left|order=|a=0|b=0|c=0|r=2
+=W16ORDER:both_gone|order=xy|a=0|b=0|c=0|r=1
+=W16ORDER:missing|answer=2|m=0|c=0|r=1
 =W16ORDER:end|refusal=1
 =W16ORDER:ended|order=

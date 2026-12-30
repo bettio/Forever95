@@ -6,7 +6,8 @@
 
 /*
  * Libraries that need libraries, loaded by LoadLibrary: in which order they
- * are started and ended, and how often each counts as used.
+ * are started and ended, and how often each counts as used; two that need each
+ * other; and one that needs one that is not there.
  */
 #include "kit.h"
 
@@ -35,12 +36,28 @@ static void state(const char *tag)
     w16_flush();
 }
 
+/* A library whose own import is not there: what it would have brought along is not kept. */
+static void missing(void)
+{
+    HINSTANCE m = LoadLibrary("W16ORDM.DLL");
+    char order[40];
+
+    W16OrdTold(w16_name, order);
+    w16_line("missing");
+    w16_dec("answer", (int) m);
+    w16_dec("m", usage("W16ORDM"));
+    w16_dec("c", usage("W16ORDC"));
+    w16_dec("r", usage("W16ORDR"));
+    w16_flush();
+}
+
 int w16_main(void)
 {
     HINSTANCE a;
     HINSTANCE b;
     HINSTANCE c;
     HINSTANCE f;
+    FARPROC call;
 
     state("begun");
     a = LoadLibrary("W16ORDA.DLL");
@@ -76,6 +93,17 @@ int w16_main(void)
     state("c_and_a");
     FreeLibrary(a);
     state("all_gone");
+    a = LoadLibrary("W16ORDX.DLL");
+    state("both");
+    call = GetProcAddress(a, "W16ORDX");
+    call();
+    b = LoadLibrary("W16ORDY.DLL");
+    state("called");
+    FreeLibrary(a);
+    state("one_left");
+    FreeLibrary(b);
+    state("both_gone");
+    missing();
     w16_line("end");
     w16_dec("refusal", (int) f < 32);
     w16_flush();
