@@ -595,6 +595,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/file16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/string16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/module16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/sysmod16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/exec16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/catch16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
@@ -34254,6 +34255,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16TASKS SOURCES tasks.c
                 IMPORTS TASKFINDHANDLE TOOLHELP TASKFIRST TOOLHELP TASKNEXT TOOLHELP
                 OUT_VARIABLE w16_tasks_program)
+            forever95_build_ne_fixture(
+                NAME W16SMODS SOURCES sysmods.c OUT_VARIABLE w16_smods_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36395,6 +36398,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16TASKS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Windows' own modules loaded by their names, and entries found in them.
+            forever95_add_runtime_test(
+                NAME run.w16_sysmods
+                APP "${w16_smods_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SMODS.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

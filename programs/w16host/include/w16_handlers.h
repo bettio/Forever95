@@ -715,6 +715,21 @@ bool w16_training_to16(W16Host *host, uint32_t code, uint32_t wparam, uint32_t l
 /** @brief The file of the task's module or of a library's, by its module or its instance. */
 const char *w16_module_path(W16Host *host, uint16_t handle);
 
+/**
+ * @brief The system module that @p name names: by its file's name, or its own,
+ * with any extension or none @p to_load it, exactly for GetModuleHandle.
+ */
+bool w16_system_named(const char *name, uint32_t length, bool to_load, w16_module_t *module_out);
+
+/** @brief A system module's handle, or its instance, made when it is first asked for. */
+uint16_t w16_system_handle(W16Host *host, w16_module_t module, bool instance);
+
+/** @brief The system module whose handle or instance @p handle is; false for none. */
+bool w16_system_of(const W16Host *host, uint16_t handle, w16_module_t *module_out);
+
+/** @brief Where Windows has a system module's file, till the next call. */
+const char *w16_system_path(W16Host *host, w16_module_t module);
+
 /** @brief A DOS handle of the file at @p path, its next byte read @p offset's; or HFILE_ERROR. */
 uint16_t w16_open_at(W16Host *host, GuestRegs *regs, const char *path, uint32_t offset);
 

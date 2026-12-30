@@ -95,6 +95,11 @@ static bool own_module(const W16Host *host, uint16_t handle)
 const char *w16_module_path(W16Host *host, uint16_t handle)
 {
     int32_t library = w16_library_of(host, handle);
+    w16_module_t system;
+
+    if (w16_system_of(host, handle, &system)) {
+        return w16_system_path(host, system);
+    }
 
     return library >= 0               ? host->libraries[library].path
            : own_module(host, handle) ? host->path
@@ -131,7 +136,7 @@ static bool module_named(const W16Host *host, const char *name, uint32_t length)
 /*
  * GetModuleHandle(lpModuleName): the module whose name is given, or, with a
  * selector of 0, the module of the instance in the offset (PROVISIONAL: a
- * file name is not looked for).
+ * file name is looked for among the system's modules alone).
  */
 cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
 {
@@ -145,26 +150,34 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
     int32_t library = (far >> 16) == 0 ? w16_library_of(host, (uint16_t) (far & 0xFFFFU))
                       : name != NULL   ? w16_library_named(host, name, length)
                                        : -1;
+    w16_module_t system;
+    bool is_system =
+        !found && library < 0 &&
+        ((far >> 16) == 0 ? w16_system_of(host, (uint16_t) (far & 0xFFFFU), &system)
+                          : name != NULL && w16_system_named(name, length, false, &system));
 
     w16_set_ax(regs, found          ? host->module
                      : library >= 0 ? host->libraries[library].loaded.module
+                     : is_system    ? w16_system_handle(host, system, false)
                                     : 0);
 
     return CpuGoOn;
 }
 
-/* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses. */
+/* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses, and the
+ * system's. */
 cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
 {
     uint16_t handle = w16_arg16(host, regs, 0);
     int32_t library = w16_library_of(host, handle);
 
     W16Child *child = w16_child_of(host, handle);
+    w16_module_t system;
 
-    w16_set_ax(regs, own_module(host, handle) ? 1U
-                     : library >= 0           ? host->libraries[library].usage
-                     : child != NULL          ? w16_child_usage(host, child)
-                                              : 0U);
+    w16_set_ax(regs, own_module(host, handle) || w16_system_of(host, handle, &system) ? 1U
+                     : library >= 0  ? host->libraries[library].usage
+                     : child != NULL ? w16_child_usage(host, child)
+                                     : 0U);
 
     return CpuGoOn;
 }

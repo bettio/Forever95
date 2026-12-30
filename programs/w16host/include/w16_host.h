@@ -247,6 +247,11 @@ struct W16Host
     const W16Loaded *loaded;
     const W16Imports *imports;
     W16Library libraries[W16_LIBRARIES];
+    /* The system modules' own handles and instances, 0 until a program asks (sysmod16.c), and
+     * the path w16_system_path wrote last. */
+    uint16_t system_handles[W16ModuleCount];
+    uint16_t system_instances[W16ModuleCount];
+    char system_path[W16_LIBRARY_PATH_SIZE];
     uint32_t library_order;
     uint32_t loading_depth;
     W16Child children[W16_CHILDREN];

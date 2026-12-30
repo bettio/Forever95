@@ -276,7 +276,12 @@ cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
         cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
     uint32_t index = 0;
     uint16_t error = ERROR_FILE_NOT_FOUND;
+    w16_module_t system;
 
+    if (name != NULL && w16_system_named(name, length, true, &system)) {
+        w16_set_ax(regs, w16_system_handle(host, system, system != W16ModuleWin87em));
+        return CpuGoOn;
+    }
     if (name == NULL || !w16_library_load(host, name, length, host->imports, &index, &error)) {
         w16_set_ax(regs, error);
         return CpuGoOn;
@@ -303,9 +308,28 @@ cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* The number in a name like "#23"; 0 when it is none. */
+static uint16_t numbered(const char *name, uint32_t length)
+{
+    uint32_t number = 0;
+
+    if (length < 2 || name[0] != '#') {
+        return 0;
+    }
+    for (uint32_t at = 1; at < length; at++) {
+        if (name[at] < '0' || name[at] > '9' || number > DOS_OFFSET_MASK / 10U) {
+            return 0;
+        }
+        number = number * 10U + (uint32_t) (name[at] - '0');
+    }
+
+    return number <= DOS_OFFSET_MASK ? (uint16_t) number : 0U;
+}
+
 /*
- * GetProcAddress(hModule, lpProcName): an entry of a library or of the task's
- * own module, by name or, with a selector of 0, by ordinal; NULL for none.
+ * GetProcAddress(hModule, lpProcName): an entry of a system module, of a
+ * library or of the task's own module, by name, by a number written "#23" or,
+ * with a selector of 0, by ordinal; NULL for none.
  */
 cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs)
 {
@@ -315,20 +339,33 @@ cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs)
     const W16Ne *ne = index >= 0 ? &host->libraries[index].ne : host->ne;
     const W16Loaded *loaded = index >= 0 ? &host->libraries[index].loaded : host->loaded;
     uint16_t ordinal = (uint16_t) (far & DOS_OFFSET_MASK);
-    W16Target target;
+    const char *name = NULL;
+    uint32_t length = 0;
+    w16_module_t system;
+    bool is_system = w16_system_of(host, handle, &system);
+    W16Target target = {0};
+    bool found;
 
-    if (index < 0 && handle != host->module && handle != host->task.hinstance) {
+    if (!is_system && index < 0 && handle != host->module && handle != host->task.hinstance) {
         w16_set_dx_ax(regs, 0);
         return CpuGoOn;
     }
     if ((far >> 16) != 0) {
-        uint32_t length = 0;
-        const char *name =
-            cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
-
-        ordinal = name != NULL ? w16_ne_ordinal_named(ne, name, length) : 0;
+        name = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+        ordinal = name != NULL ? numbered(name, length) : 0U;
     }
-    if (ordinal == 0 || !w16_load_entry(ne, loaded, ordinal, &target) || target.constant) {
+    if (is_system) {
+        const W16Export *entry = name != NULL && ordinal == 0
+                                     ? w16_export_named(system, name, length)
+                                     : w16_export_at(system, ordinal);
+
+        found = entry != NULL && (entry->flags & W16_EXPORT_CONSTANT) == 0 &&
+                w16_system_target(host, system, entry->ordinal, &target.selector, &target.offset);
+    } else {
+        ordinal = name != NULL && ordinal == 0 ? w16_ne_ordinal_named(ne, name, length) : ordinal;
+        found = ordinal != 0 && w16_load_entry(ne, loaded, ordinal, &target) && !target.constant;
+    }
+    if (!found) {
         w16_set_dx_ax(regs, 0);
         return CpuGoOn;
     }
