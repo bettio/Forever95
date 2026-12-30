@@ -101,7 +101,7 @@ const char *w16_module_path(W16Host *host, uint16_t handle)
         return w16_system_path(host, system);
     }
 
-    return library >= 0               ? host->libraries[library].path
+    return library >= 0               ? host->libraries[library]->path
            : own_module(host, handle) ? host->path
                                       : NULL;
 }
@@ -157,7 +157,7 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
                           : name != NULL && w16_system_named(name, length, false, &system));
 
     w16_set_ax(regs, found          ? host->module
-                     : library >= 0 ? host->libraries[library].loaded.module
+                     : library >= 0 ? host->libraries[library]->loaded.module
                      : is_system    ? w16_system_handle(host, system, false)
                                     : 0);
 
@@ -175,7 +175,7 @@ cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
     w16_module_t system;
 
     w16_set_ax(regs, own_module(host, handle) || w16_system_of(host, handle, &system) ? 1U
-                     : library >= 0  ? host->libraries[library].usage
+                     : library >= 0  ? host->libraries[library]->usage
                      : child != NULL ? w16_child_usage(host, child)
                                      : 0U);
 

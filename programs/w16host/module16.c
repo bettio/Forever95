@@ -56,8 +56,8 @@ static uint32_t length_of(const char *text)
 
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length)
 {
-    for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
-        const W16Library *library = &host->libraries[at];
+    for (uint32_t at = 0; at < host->library_count; at++) {
+        const W16Library *library = host->libraries[at];
 
         if (library->used && same_name(library->name, library->name_length, name, length)) {
             return (int32_t) at;
@@ -84,8 +84,8 @@ static uint32_t file_part(const char *path, uint32_t length)
 /* The library whose file has the name @p name, its extension too. */
 static int32_t library_filed(const W16Host *host, const char *name, uint32_t length)
 {
-    for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
-        const W16Library *library = &host->libraries[at];
+    for (uint32_t at = 0; at < host->library_count; at++) {
+        const W16Library *library = host->libraries[at];
         uint32_t whole = library->used ? length_of(library->path) : 0;
         uint32_t base = file_part(library->path, whole);
 
@@ -106,8 +106,8 @@ int32_t w16_library_called(const W16Host *host, const char *name, uint32_t lengt
 
 int32_t w16_library_of(const W16Host *host, uint16_t handle)
 {
-    for (uint32_t at = 0; handle != 0 && at < W16_LIBRARIES; at++) {
-        const W16Library *library = &host->libraries[at];
+    for (uint32_t at = 0; handle != 0 && at < host->library_count; at++) {
+        const W16Library *library = host->libraries[at];
 
         if (library->used &&
             (library->loaded.module == handle ||
@@ -136,8 +136,8 @@ bool w16_module32(W16Host *host, uint16_t handle, uint32_t *module_out)
 {
     w16_module_t system;
 
-    for (uint32_t at = 0; handle != 0 && at < W16_LIBRARIES; at++) {
-        const W16Library *library = &host->libraries[at];
+    for (uint32_t at = 0; handle != 0 && at < host->library_count; at++) {
+        const W16Library *library = host->libraries[at];
 
         if (library->used && (library->loaded.module == handle || is_segment_of(library, handle))) {
             *module_out = w16_library_instance(library);
@@ -217,33 +217,55 @@ static int32_t library_again(const W16Host *host, const char *given)
     return found >= 0 ? found : w16_library_named(host, &given[base], stem);
 }
 
+/* A place for one more library, all zero: one whose library is gone, or a new one. */
+static bool place_for(W16Host *host, uint32_t *index_out)
+{
+    uint32_t at = 0;
+    W16Library **grown;
+
+    while (at < host->library_count && host->libraries[at]->used) {
+        at++;
+    }
+    *index_out = at;
+    if (at < host->library_count) {
+        for (uint32_t byte = 0; byte < sizeof(**host->libraries); byte++) {
+            ((uint8_t *) host->libraries[at])[byte] = 0;
+        }
+        return true;
+    }
+    grown = host->os->memory(host->os_context, host->libraries, (at + 1U) * sizeof(*grown));
+    if (grown == NULL) {
+        return false;
+    }
+    host->libraries = grown;
+    grown[at] = host->os->memory(host->os_context, NULL, sizeof(**grown));
+    if (grown[at] == NULL) {
+        return false;
+    }
+    host->library_count++;
+
+    return true;
+}
+
 bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imported,
                       uint32_t *index_out, uint16_t *error_out)
 {
     char given[W16_LIBRARY_PATH_SIZE];
-    W16Library *library = NULL;
+    W16Library *library;
     int32_t found;
 
     file_name(name, length, imported, given, sizeof(given));
     found = library_again(host, given);
     if (found >= 0) {
-        host->libraries[found].usage++;
+        host->libraries[found]->usage++;
         *index_out = (uint32_t) found;
         return true;
     }
-    for (uint32_t at = 0; at < W16_LIBRARIES && library == NULL; at++) {
-        if (!host->libraries[at].used) {
-            library = &host->libraries[at];
-            *index_out = at;
-        }
-    }
     *error_out = ERROR_NOT_ENOUGH_MEMORY;
-    if (library == NULL || host->loading_depth >= LOADING_DEPTH) {
+    if (host->loading_depth >= LOADING_DEPTH || !place_for(host, index_out)) {
         return false;
     }
-    for (uint32_t at = 0; at < sizeof(*library); at++) {
-        ((uint8_t *) library)[at] = 0;
-    }
+    library = host->libraries[*index_out];
     library->used = true;
     w16_search(host, given, library->path, sizeof(library->path));
     *error_out = ERROR_FILE_NOT_FOUND;
@@ -277,7 +299,7 @@ bool w16_library_load(W16Host *host, const char *name, uint32_t length, bool imp
 
 bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
 {
-    W16Library *library = &host->libraries[index];
+    W16Library *library = host->libraries[index];
     GuestRegs call = *stack;
     const W16Ne *ne = &library->ne;
 
@@ -321,7 +343,7 @@ static void end_library(W16Host *host, W16Library *library, const GuestRegs *sta
 
 void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack)
 {
-    W16Library *library = &host->libraries[index];
+    W16Library *library = host->libraries[index];
 
     if (library->used && --library->usage == 0) {
         end_library(host, library, stack, WEP_FREE_DLL);
@@ -333,8 +355,8 @@ void w16_libraries_end(W16Host *host, const GuestRegs *stack)
     for (;;) {
         W16Library *last = NULL;
 
-        for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
-            W16Library *library = &host->libraries[at];
+        for (uint32_t at = 0; at < host->library_count; at++) {
+            W16Library *library = host->libraries[at];
 
             if (library->used && (last == NULL || library->order > last->order)) {
                 last = library;
@@ -371,7 +393,7 @@ cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
         w16_set_ax(regs, ERROR_LIBRARY_REFUSED);
         return CpuGoOn;
     }
-    w16_set_ax(regs, w16_library_instance(&host->libraries[index]));
+    w16_set_ax(regs, w16_library_instance(host->libraries[index]));
 
     return CpuGoOn;
 }
@@ -399,7 +421,7 @@ cpu_next_t k16_FreeModule(W16Host *host, GuestRegs *regs)
     if (index >= 0) {
         w16_library_free(host, (uint32_t) index, regs);
     }
-    w16_set_ax(regs, index >= 0 && host->libraries[index].used ? 1U : 0U);
+    w16_set_ax(regs, index >= 0 && host->libraries[index]->used ? 1U : 0U);
 
     return CpuGoOn;
 }
@@ -432,8 +454,8 @@ cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs)
     uint32_t far = w16_arg32(host, regs, 0);
     uint16_t handle = w16_arg16(host, regs, 4);
     int32_t index = w16_library_of(host, handle);
-    const W16Ne *ne = index >= 0 ? &host->libraries[index].ne : host->ne;
-    const W16Loaded *loaded = index >= 0 ? &host->libraries[index].loaded : host->loaded;
+    const W16Ne *ne = index >= 0 ? &host->libraries[index]->ne : host->ne;
+    const W16Loaded *loaded = index >= 0 ? &host->libraries[index]->loaded : host->loaded;
     uint16_t ordinal = (uint16_t) (far & DOS_OFFSET_MASK);
     const char *name = NULL;
     uint32_t length = 0;

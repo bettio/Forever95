@@ -23,7 +23,6 @@
 extern "C" {
 #endif
 
-#define W16_LIBRARIES 16U
 #define W16_LIBRARY_PATH_SIZE 128U
 
 typedef struct

@@ -215,8 +215,8 @@ cpu_next_t k16_LocalInit(W16Host *host, GuestRegs *regs)
      * Start 0, as LIBENTRY.ASM asks: the heap the loader made room for in a
      * module's data segment, after its data (PROVISIONAL).
      */
-    for (uint32_t at = 0; start == 0 && at < W16_LIBRARIES; at++) {
-        const W16Library *library = &host->libraries[at];
+    for (uint32_t at = 0; start == 0 && at < host->library_count; at++) {
+        const W16Library *library = host->libraries[at];
 
         if (library->used && library->loaded.dgroup == segment) {
             start = library->loaded.heap_start;

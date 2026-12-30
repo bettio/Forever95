@@ -217,6 +217,8 @@ typedef struct
     bool (*read_file)(void *context, const char *path, const uint8_t **bytes_out,
                       uint32_t *size_out);
     void (*free_file)(void *context, const uint8_t *bytes);
+    /* Memory of the host's own: @p size bytes, zeroed past those of @p old, which may be NULL. */
+    void *(*memory)(void *context, void *old, uint32_t size);
     /* A library is gone: the classes that USER32 keeps for @p module go too. */
     void (*library_gone)(void *context, uint32_t module);
     /* A program started with @p command, its process and its kind (w16_child_t), or DOS's error. */
@@ -295,10 +297,12 @@ struct W16Host
     bool finishing;
     /* SetErrorMode's mode. */
     uint16_t error_mode;
-    /* The program's segments, the imports every module is loaded with, and its libraries. */
+    /* The program's segments, the imports every module is loaded with, and its libraries, each in
+     * memory of its own: one that is gone leaves its place to the next. */
     const W16Loaded *loaded;
     const W16Imports *imports;
-    W16Library libraries[W16_LIBRARIES];
+    W16Library **libraries;
+    uint32_t library_count;
     /* The system modules' own handles and instances, 0 until a program asks (sysmod16.c), and
      * the path w16_system_path wrote last. */
     uint16_t system_handles[W16ModuleCount];

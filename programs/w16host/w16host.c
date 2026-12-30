@@ -149,7 +149,7 @@ static bool resolve_library(const char *module, uint32_t module_length, uint16_t
         return false;
     }
 
-    W16Library *library = &host.libraries[index];
+    W16Library *library = host.libraries[index];
 
     if (ordinal == 0) {
         ordinal = w16_ne_ordinal_named(&library->ne, name, name_length);
@@ -324,8 +324,8 @@ static uint16_t fault_place(const GuestRegs *regs, char *module, const char **pa
     if (w16_ne_module_name(host.ne, &name, &length)) {
         copy_name(module, name, length);
     }
-    for (uint32_t i = 0; segment == 0 && i < W16_LIBRARIES; i++) {
-        const W16Library *library = &host.libraries[i];
+    for (uint32_t i = 0; segment == 0 && i < host.library_count; i++) {
+        const W16Library *library = host.libraries[i];
 
         if (library->used) {
             segment = segment_number(&library->loaded, library->ne.segment_count, regs->cs);
@@ -664,6 +664,14 @@ static bool os_read_file(void *context, const char *path, const uint8_t **bytes_
     *size_out = size;
 
     return true;
+}
+
+static void *os_memory(void *context, void *old, uint32_t size)
+{
+    (void) context;
+
+    return old == NULL ? HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size)
+                       : HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, old, size);
 }
 
 static void os_free_file(void *context, const uint8_t *bytes)
@@ -1161,6 +1169,7 @@ static const W16Os w16_os = {
     .yield = os_yield,
     .read_file = os_read_file,
     .free_file = os_free_file,
+    .memory = os_memory,
     .start_program = os_start_program,
     .process_alive = os_process_alive,
     .convert = os_convert,
@@ -1358,8 +1367,8 @@ void WinMainCRTStartup(void)
     }
     /* The libraries the program imports start before it, the first loaded first, on its stack. */
     for (uint32_t order = 0; order < host.library_order; order++) {
-        for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
-            if (host.libraries[at].used && host.libraries[at].order == order &&
+        for (uint32_t at = 0; at < host.library_count; at++) {
+            if (host.libraries[at]->used && host.libraries[at]->order == order &&
                 !w16_library_start(&host, at, &start)) {
                 ExitProcess(W16_EXIT_NOT_LOADED);
             }

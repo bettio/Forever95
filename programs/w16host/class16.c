@@ -247,7 +247,7 @@ static uint16_t class_module(W16Host *host, uint32_t module)
         return w16_system_handle(host, W16ModuleUser, false);
     }
 
-    return library >= 0 ? host->libraries[library].loaded.module : (uint16_t) module;
+    return library >= 0 ? host->libraries[library]->loaded.module : (uint16_t) module;
 }
 
 /* A class's module, menu name and handles as 16-bit code knows them; a word or more of its extra

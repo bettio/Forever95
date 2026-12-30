@@ -27,7 +27,7 @@ static const W16Ne *module_of(W16Host *host, uint16_t instance)
     int32_t library = w16_library_of(host, instance);
 
     if (library >= 0) {
-        return &host->libraries[library].ne;
+        return &host->libraries[library]->ne;
     }
 
     return instance == 0 || instance == host->task.hinstance || instance == host->module ? host->ne

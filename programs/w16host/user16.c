@@ -204,7 +204,7 @@ cpu_next_t u16_LoadString(W16Host *host, GuestRegs *regs)
     uint16_t id = w16_arg16(host, regs, 6);
     uint16_t instance = w16_arg16(host, regs, 8);
     int32_t library = w16_library_of(host, instance);
-    const W16Ne *ne = library >= 0 ? &host->libraries[library].ne : host->ne;
+    const W16Ne *ne = library >= 0 ? &host->libraries[library]->ne : host->ne;
     W16NeResource where;
     uint16_t copied = 0;
 
