@@ -47,6 +47,17 @@ enum
     IndexGs
 };
 
+/* The segments that he has loaded, by their selectors. */
+typedef struct
+{
+    uint16_t cs;
+    uint16_t ss;
+    uint16_t ds;
+    uint16_t es;
+    uint16_t fs;
+    uint16_t gs;
+} Selectors;
+
 struct EngineProcessor
 {
     EngineHost host;
@@ -55,6 +66,9 @@ struct EngineProcessor
     /* The system's descriptors, and whether they are the host's (system()). */
     CpuDescriptor *system;
     bool is_flat;
+    /* What a flat program stopped with, if one did. */
+    bool has_loaded;
+    Selectors loaded;
 };
 
 /*
@@ -108,6 +122,7 @@ static EngineProcessor *make(const EngineHost *host)
     processor->calls->own_size = host->own_size;
     processor->system = system_table;
     processor->is_flat = false;
+    processor->has_loaded = false;
     processor->calls->tables[0] = &system_table[0].low;
     processor->calls->table_limits[0] = sizeof(system_table) - 1U;
     cpui386_set_state(processor->cpu, &state);
@@ -147,20 +162,40 @@ static uint32_t segment_end(const EngineProcessor *processor, const CpuDescripto
     return (descriptor.high & DESCRIPTOR_PAGES) != 0 ? (limit << 12) | 0xFFFU : limit;
 }
 
+/*
+ * Whether he has all of them from the last time: nearly always, where a program
+ * comes back from a call of its system's, and to load them again would be most of
+ * what such a call costs here. A flat program's descriptors stay as they are
+ * (system()); one with a table of its own can have changed that.
+ */
+static bool is_loaded(const EngineProcessor *processor, const CpuDescriptor *table,
+                      const GuestRegs *regs)
+{
+    const Selectors *loaded = &processor->loaded;
+
+    return processor->has_loaded && table == NULL && regs->cs == loaded->cs &&
+           regs->ss == loaded->ss && regs->ds == loaded->ds && regs->es == loaded->es &&
+           regs->fs == loaded->fs && regs->gs == loaded->gs;
+}
+
 /* Whether guest code can begin: CS first, then EIP inside it, then SS, as our kernel looks. */
 static bool load_segments(const EngineProcessor *processor, const CpuDescriptor *table,
                           bool is_real, const GuestRegs *regs, CpuEvent *event)
 {
     CPUI386 *cpu = processor->cpu;
+    bool has_them = is_loaded(processor, table, regs);
 
     if (!is_real && (regs->cs & PRIVILEGE_3) != PRIVILEGE_3) {
         return refuse(event, GENERAL_PROTECTION, regs->cs & ~PRIVILEGE_3);
     }
-    if (!cpui386_load_seg(cpu, IndexCs, regs->cs)) {
+    if (!has_them && !cpui386_load_seg(cpu, IndexCs, regs->cs)) {
         return refuse(event, (uint32_t) cpui386_get_excno(cpu), cpui386_get_excerr(cpu));
     }
     if (!is_real && regs->eip > segment_end(processor, table, regs->cs)) {
         return refuse(event, GENERAL_PROTECTION, 0);
+    }
+    if (has_them) {
+        return true;
     }
     if (!cpui386_load_seg(cpu, IndexSs, regs->ss)) {
         return refuse(event, (uint32_t) cpui386_get_excno(cpu), cpui386_get_excerr(cpu));
@@ -216,18 +251,24 @@ static engine_end_t run(EngineProcessor *processor, CpuDescriptor *table, GuestR
                  (is_real ? FLAG_VIRTUAL_8086 : 0),
     };
     uint32_t address;
+    bool is_begun;
+    bool has_run;
 
     processor->calls->tables[1] = table != NULL ? &table[0].low : NULL;
     processor->calls->table_limits[1] = table != NULL ? TABLE_LIMIT : 0;
     cpui386_set_registers(cpu, &state);
-    if (!load_segments(processor, table, is_real, regs, event)) {
+    is_begun = load_segments(processor, table, is_real, regs, event);
+    processor->has_loaded = false;
+    if (!is_begun) {
         return EngineFaulted;
     }
-    if (cpui386_exec(cpu, (int) instructions)) {
-        give_registers(cpu, regs, &address);
+    has_run = cpui386_exec(cpu, (int) instructions);
+    give_registers(cpu, regs, &address);
+    processor->has_loaded = processor->is_flat && table == NULL;
+    processor->loaded = (Selectors) {regs->cs, regs->ss, regs->ds, regs->es, regs->fs, regs->gs};
+    if (has_run) {
         return EngineRan;
     }
-    give_registers(cpu, regs, &address);
     event->vector = (uint32_t) cpui386_get_excno(cpu);
     event->error = has_error_code(event->vector) ? cpui386_get_excerr(cpu) : 0;
     event->address = event->vector == PAGE_FAULT ? address : 0;
@@ -244,6 +285,7 @@ static void take_system(EngineProcessor *processor, CpuDescriptor *table, uint32
 {
     processor->system = table;
     processor->is_flat = true;
+    processor->has_loaded = false;
     processor->calls->tables[0] = &table[0].low;
     processor->calls->table_limits[0] = count * (uint32_t) sizeof(*table) - 1U;
 }

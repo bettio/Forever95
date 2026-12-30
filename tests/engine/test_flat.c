@@ -151,6 +151,72 @@ static void test_segments(void)
     host_expect_u32("at 400h", event.address, 0x400U);
 }
 
+/* Stops, and then goes through each data segment and the stack's. */
+static const uint8_t each_segment[] = {
+    0xCD, 0x30,                               /* 0: int 30h */
+    0xA1, 0x00, 0x20, 0x00, 0x00,             /* 2: mov eax, [2000h] */
+    0x64, 0x8B, 0x0D, 0x00, 0x00, 0x00, 0x00, /* 7: mov ecx, fs:[0] */
+    0x65, 0x8B, 0x15, 0x04, 0x00, 0x00, 0x00, /* 14: mov edx, gs:[4] */
+    0xAA,                                     /* 21: stosb */
+    0x50,                                     /* 22: push eax */
+    0xCD, 0x30,                               /* 23: int 30h */
+};
+
+static void stop_before_each(void)
+{
+    begin(each_segment, sizeof(each_segment));
+    regs.gs = THREAD_DATA;
+    regs.edi = DATA_AT + 0x20U;
+    run_to_fault("its first stop", GENERAL_PROTECTION, GATE_30, 0);
+    regs.eip += 2U;
+}
+
+/*
+ * A program goes on with the segments that its registers name by then, whichever
+ * of them its host has changed while it was stopped, and with the descriptors
+ * that its host has given last. That an engine keeps the ones that it has
+ * loaded may not show.
+ */
+static void test_segments_after_a_stop(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint16_t *selector;
+        uint16_t changed;
+        uint16_t error;
+        uint32_t eip;
+    } changes[] = {
+        {"DS that its host has made null", &regs.ds, 0, 0, 2},
+        {"FS", &regs.fs, 0, 0, 7},
+        {"GS", &regs.gs, 0, 0, 14},
+        {"ES", &regs.es, 0, 0, 21},
+        {"SS, with which nothing runs", &regs.ss, 0, 0, 2},
+        {"CS that is no code's", &regs.cs, USER_DATA, USER_DATA & ~3U, 2},
+    };
+    static const uint32_t block[4] = {0x11111111U, 0x22222222U, 0x33333333U, 0x44444444U};
+
+    memcpy(&memory[BLOCK_AT], block, sizeof(block));
+    for (size_t number = 0; number < sizeof(changes) / sizeof(changes[0]); number++) {
+        stop_before_each();
+        *changes[number].selector = changes[number].changed;
+        run_to_fault(changes[number].what, GENERAL_PROTECTION, changes[number].error,
+                     changes[number].eip);
+    }
+
+    stop_before_each();
+    run_to_fault("with all of them as they were", GENERAL_PROTECTION, GATE_30, 23);
+    host_expect("FS and GS", regs.ecx == block[0] && regs.edx == block[1]);
+
+    stop_before_each();
+    system_entries[6].low += 8U << 16;
+    engine->system(processor, system_entries, SYSTEM_ENTRIES);
+    run_to_fault("with a descriptor that is another by now", GENERAL_PROTECTION, GATE_30, 23);
+    host_expect("FS and GS, eight bytes on", regs.ecx == block[2] && regs.edx == block[3]);
+    system_entries[6].low -= 8U << 16;
+    engine->system(processor, system_entries, SYSTEM_ENTRIES);
+}
+
 static sigjmp_buf outside;
 
 static void leave_run(int number)
@@ -493,6 +559,7 @@ void test_engine_flat(void)
     host_expect("a processor", processor != NULL);
     engine->system(processor, system_entries, SYSTEM_ENTRIES);
     test_segments();
+    test_segments_after_a_stop();
     test_left();
     engine->end(processor);
     munmap(memory, MEMORY_SIZE);

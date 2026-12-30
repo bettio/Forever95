@@ -181,7 +181,7 @@ engine_w32_pair(page_taken app_page_taken 511
 # that has made every program slower.
 engine_w32_test(price app_call_price 7
     GUEST_TIME
-    ARGS "42 3400 10"
+    ARGS "42 2000 10"
     EXPECT "APP_STDOUT: PRICE: instruction=" REJECT "USER_EXCEPTION:")
 
 # What an emulated DLL of ours has done as native code (ADR-964), here for a

@@ -135,8 +135,10 @@ typedef struct
      * @brief Have the system's descriptors from @p table, for a program whose
      *        flat segments are its system's
      *
-     * They are read and marked where they are, as the guest's own. Without
-     * this there is the BIOS's data at 40h among them, and nothing else.
+     * They are read and marked where they are, as the guest's own, but not
+     * again for a program that goes on with the segments it stopped with: a
+     * host that changes one says so by calling this again. Without this there
+     * is the BIOS's data at 40h among them, and nothing else.
      */
     void (*system)(EngineProcessor *processor, CpuDescriptor *table, uint32_t count);
 
