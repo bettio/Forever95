@@ -17,6 +17,7 @@ set(w32host_objects "")
 file(MAKE_DIRECTORY "${w32host_dir}")
 file(GLOB w32host_headers CONFIGURE_DEPENDS
     "${w32host_source}/*.h" "${w32host_source}/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h")
@@ -35,7 +36,8 @@ function(w32host_object source)
                 -nostdlibinc -isystem "${CMAKE_SOURCE_DIR}/programs/engine/libc"
                 -I "${tiny386_dir}" -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
                 -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include" -I "${w32host_source}"
-                -I "${w32host_source}/include" -c -o "${object}" "${source}"
+                -I "${w32host_source}/include" -I "${CMAKE_SOURCE_DIR}/programs/ddraw"
+                -c -o "${object}" "${source}"
         DEPENDS "${source}" ${tiny386_outputs} ${w32host_headers}
         COMMENT "Compiling ${name} for W32HOST"
         VERBATIM)
@@ -46,7 +48,8 @@ foreach(file i386.c fpu.c)
     w32host_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
 endforeach()
 foreach(file engine/tiny386.c engine/libc/math.c engine/libc/divide.c wsock32/memory.c
-        w32host/memory.c w32host/w32host.c w32host/i386.S)
+        w32host/memory.c w32host/w32host.c w32host/i386.S w32host/native.c
+        ddraw/ddraw_blit.c ddraw/ddraw_clip.c ddraw/ddraw_rows.c)
     w32host_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -fno-strict-aliasing
                    -Wall -Wextra -Werror ${tiny386_32_bits})
 endforeach()
@@ -113,6 +116,14 @@ foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_cal
         OUT_VARIABLE program_file)
 endforeach()
 
+forever95_build_pe_fixture(
+    NAME app_native_call
+    SOURCE app_native_call.c
+    DEF kernel32_native_call.def
+    PROFILE minimal
+    INCLUDES "${w32host_source}/include"
+    OUT_VARIABLE program_file)
+
 # engine_w32_test(NAME FIXTURE EXIT_CODE ...) boots a Win32 test program with it,
 # in every tree: a few, so that whoever changes what it is linked from sees at
 # once that it still works. The rest is forever95_add_runtime_test's.
@@ -171,6 +182,13 @@ engine_w32_test(price app_call_price 7
     GUEST_TIME
     ARGS "100 4400 270"
     EXPECT "APP_STDOUT: PRICE: instruction=" REJECT "USER_EXCEPTION:")
+
+# What an emulated DLL of ours has done as native code (ADR-964), here for a
+# program that asks for it itself: at the three pages that it may not reach, and
+# at the two INTs that mean nothing, it has a fault.
+engine_w32_test(native_call app_native_call 63
+    ALLOW_FAULTS "error=000004AA" "error=000004AA" "error=00000006 cr2=50001000"
+        "error=00000007 cr2=50001000" "error=00000004 cr2=50011000")
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
 # interrupt: all of them have to agree. That they are slower, the tests show that

@@ -512,6 +512,7 @@ void __wrap_process_fault(TrapFrame *frame, uint32_t cr2)
     }
     if (frame->vector == PAGE_FAULT_VECTOR && !is_in_emulator(cr2)) {
         own_block()->address = cr2;
+        own_block()->error = frame->error_code;
         own_block()->told = W32HOST_TOLD_LEFT;
         begin_emulator(frame);
         return;

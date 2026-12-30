@@ -114,6 +114,7 @@ set(engine_machines thumbv7-none-eabihf riscv32-unknown-elf)
 file(GLOB engine_machine_headers CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/programs/w32host/*.h"
     "${CMAKE_SOURCE_DIR}/programs/w32host/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h")
@@ -155,10 +156,12 @@ if(FOREVER95_FIXTURE_CLANG)
                               -Werror -fdeclspec -Wno-ignored-attributes
                               -I "${CMAKE_SOURCE_DIR}/programs/include")
     endforeach()
-    foreach(file w32host/w32host.c w32host/memory.c)
+    foreach(file w32host/w32host.c w32host/memory.c w32host/native.c ddraw/ddraw_blit.c
+            ddraw/ddraw_clip.c ddraw/ddraw_rows.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
                               -Werror -I "${CMAKE_SOURCE_DIR}/programs/w32host"
-                              -I "${CMAKE_SOURCE_DIR}/programs/w32host/include")
+                              -I "${CMAKE_SOURCE_DIR}/programs/w32host/include"
+                              -I "${CMAKE_SOURCE_DIR}/programs/ddraw")
     endforeach()
     add_custom_target(engine_machine_objects ALL DEPENDS ${engine_machine_objects})
 endif()

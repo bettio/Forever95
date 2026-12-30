@@ -9,8 +9,9 @@
  * after each stop, as the real one does: where the program begins, what the
  * kernel is told, what W32HOST does with each thing that the kernel can say, a
  * call into the program in the middle of one of its own, what the processor
- * refuses, a page that goes under an instruction, and two threads. What a real
- * kernel makes of it all is run.engine_w32_*'s to show.
+ * refuses, a page that goes under an instruction, what is done as native code,
+ * and two threads. What a real kernel makes of it all is run.engine_w32_*'s to
+ * show.
  */
 
 /* The signals and the memory calls are not in standard C. */
@@ -21,7 +22,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <ucontext.h>
 
+#include "ddraw_blit.h"
+#include "ddraw_clip.h"
+#include "ddraw_rows.h"
 #include "engine.h"
 #include "engine_test.h"
 #include "host_test.h"
@@ -74,6 +79,8 @@ static uint32_t asked_at;
 /* Whether the page that goes is there, and whether the one to read can be written to. */
 static bool is_gone;
 static bool is_open;
+/* Whether another thread opens that one before the kernel is asked. */
+static bool is_opened_meanwhile;
 
 /* What the kernel does at each stop of the program's, one after the other, up to NULL. */
 typedef void (*Serve)(W32HostBlock *block);
@@ -88,10 +95,23 @@ typedef enum
 
 static sigjmp_buf left;
 static uint32_t fault_at;
+static uint32_t fault_error;
 
 void *w32host_thread(void)
 {
     return areas[thread_number];
+}
+
+static void open_page(void)
+{
+    is_open = true;
+    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ | PROT_WRITE);
+}
+
+static void close_page(void)
+{
+    is_open = false;
+    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ);
 }
 
 uint32_t w32host_call(uint32_t number, uint32_t argument)
@@ -104,6 +124,9 @@ uint32_t w32host_call(uint32_t number, uint32_t argument)
             return is_gone ? W32HOST_PAGE_NONE : W32HOST_PAGE_WRITE;
         }
         if (argument == READ_ONLY_AT) {
+            if (is_opened_meanwhile) {
+                open_page();
+            }
             return is_open ? W32HOST_PAGE_WRITE : W32HOST_PAGE_READ;
         }
         return argument - MEMORY < MEMORY_SIZE ? W32HOST_PAGE_WRITE : W32HOST_PAGE_NONE;
@@ -114,8 +137,8 @@ uint32_t w32host_call(uint32_t number, uint32_t argument)
 static void leave_emulator(int number, siginfo_t *info, void *context)
 {
     (void) number;
-    (void) context;
     fault_at = (uint32_t) (uintptr_t) info->si_addr;
+    fault_error = (uint32_t) ((const ucontext_t *) context)->uc_mcontext.gregs[REG_ERR];
     siglongjmp(left, Faulted);
 }
 
@@ -180,6 +203,7 @@ static bool run_program(const Serve *serve)
             /* The registers are the engine's to say: these are from before. */
             memset(block, 0xA5, offsetof(W32HostBlock, vector));
             block->address = fault_at;
+            block->error = fault_error;
             block->told = W32HOST_TOLD_LEFT;
             break;
 
@@ -324,8 +348,7 @@ static void serve_not_to_write(W32HostBlock *block)
     host_expect_u32("about that page", asked_at, READ_ONLY_AT);
     host_expect_u32("behind a load from it, which was let through", block->ecx, 0x5A5A5A5AU);
     /* What an exception handler does that mends it and goes on. */
-    is_open = true;
-    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ | PROT_WRITE);
+    open_page();
 }
 
 static void serve_emulators(W32HostBlock *block)
@@ -335,7 +358,6 @@ static void serve_emulators(W32HostBlock *block)
                     0x4321U);
     /* The third asking was about the page that could be written to by then. */
     expect_refused(block, W32HOST_BASE + 0x10U, 4U, 3);
-    is_open = false;
 }
 
 /*
@@ -356,10 +378,11 @@ static void test_refusals(void)
     new_thread(0);
     put_code(code, sizeof(code));
     memset(&memory[READ_ONLY_AT - MEMORY], 0x5A, 4);
-    (void) mprotect(&memory[READ_ONLY_AT - MEMORY], ENGINE_PAGE_SIZE, PROT_READ);
+    close_page();
     new_block(CODE_AT, STACK_TOP)->edx = 0x87654321U;
     asked = 0;
     host_expect("all of it", run_program(serve));
+    open_page();
 }
 
 /* An engine that does three instructions at a time, however many it is asked for. */
@@ -483,6 +506,272 @@ static void test_left(void)
     host_expect("all of it", run_program(serve));
 }
 
+/*
+ * What a DLL of ours has done as native code: its number, the mark and the INT,
+ * the arguments behind an address to go back to. Then a call of the kernel's.
+ */
+#define NATIVE_INT_AT (CODE_AT + 10U)
+#define NATIVE_AFTER (CODE_AT + 14U)
+#define ARGUMENTS_MOST 7U
+/* Two pictures, sixteen bytes a row, and what else a function is given. */
+#define FROM_AT (DATA_AT + 0x100U)
+#define TO_AT (DATA_AT + 0x400U)
+#define VIEW_TO_AT (DATA_AT + 0x800U)
+#define VIEW_FROM_AT (DATA_AT + 0x820U)
+#define KEY_AT (DATA_AT + 0x840U)
+#define COLOURS_AT (DATA_AT + 0x900U)
+#define PICTURE_SIZE 0x100U
+#define PITCH 16U
+
+typedef struct
+{
+    const char *name;
+    uint32_t number;
+    /* The two views: where, how wide, how high, bytes a pixel. */
+    uint32_t to[4];
+    uint32_t from[4];
+    uint32_t arguments[ARGUMENTS_MOST];
+} NativeCase;
+
+static const NativeCase native_cases[] = {
+    {"fill", NATIVE_CALL_DDRAW_BLIT_FILL, {TO_AT + 18U, 5, 3, 2}, {0}, {VIEW_TO_AT, 0xABCDU}},
+    {"copy",
+     NATIVE_CALL_DDRAW_BLIT_COPY,
+     {TO_AT + 1U, 13, 9, 1},
+     {FROM_AT + 2U, 13, 9, 1},
+     {VIEW_TO_AT, VIEW_FROM_AT, 0}},
+    {"copy over itself",
+     NATIVE_CALL_DDRAW_BLIT_COPY,
+     {FROM_AT + 35U, 9, 7, 1},
+     {FROM_AT, 9, 7, 1},
+     {VIEW_TO_AT, VIEW_FROM_AT, 0}},
+    {"copy with a key",
+     NATIVE_CALL_DDRAW_BLIT_COPY,
+     {TO_AT, 8, 10, 2},
+     {FROM_AT, 8, 10, 2},
+     {VIEW_TO_AT, VIEW_FROM_AT, KEY_AT}},
+    {"stretch",
+     NATIVE_CALL_DDRAW_BLIT_STRETCH,
+     {TO_AT, 7, 11, 2},
+     {FROM_AT, 3, 5, 2},
+     {VIEW_TO_AT, VIEW_FROM_AT, KEY_AT}},
+    {"piece of a stretch",
+     NATIVE_CALL_DDRAW_CLIP_COPY,
+     {TO_AT + 32U, 4, 5, 1},
+     {FROM_AT, 5, 6, 1},
+     {VIEW_TO_AT, 3, 2, 11, 9, VIEW_FROM_AT, 0}},
+    {"rows that differ",
+     NATIVE_CALL_DDRAW_ROWS_CHANGED,
+     {0},
+     {0},
+     {TO_AT, PITCH, FROM_AT, PITCH, 11, 6}},
+    {"rows drawn on",
+     NATIVE_CALL_DDRAW_ROWS_DRAWN,
+     {0},
+     {0},
+     {TO_AT, PITCH, FROM_AT, PITCH, 15, 8, COLOURS_AT}},
+};
+
+static void *at(uint32_t address)
+{
+    return address != 0 ? (void *) (uintptr_t) address : NULL;
+}
+
+/* A view as code of 32 bits has it. */
+static void put_view(uint32_t address, const uint32_t *view)
+{
+    const uint32_t words[5] = {view[0], PITCH, view[1], view[2], view[3]};
+
+    memcpy(at(address), words, sizeof(words));
+}
+
+static void prepare(const NativeCase *one)
+{
+    static const uint32_t key[3] = {0x2000U, 0x9FFFU, 0xFFFFU};
+    uint32_t *colours = at(COLOURS_AT);
+
+    for (uint32_t index = 0; index < 0x700U; index++) {
+        ((uint8_t *) at(DATA_AT))[index] = (uint8_t) (index * 73U + (index >> 4) * 29U);
+    }
+    memcpy(at(KEY_AT), key, sizeof(key));
+    /* Many indexes have one colour, so that some that differ show the same. */
+    for (uint32_t index = 0; index < 256U; index++) {
+        colours[index] = index % 3U;
+    }
+    put_view(VIEW_TO_AT, one->to);
+    put_view(VIEW_FROM_AT, one->from);
+}
+
+/* The same function as this machine's own code calls it. */
+static void do_directly(const NativeCase *one)
+{
+    const DdrawView to = {at(one->to[0]), PITCH, one->to[1], one->to[2], one->to[3]};
+    const DdrawView from = {at(one->from[0]), PITCH, one->from[1], one->from[2], one->from[3]};
+    const uint32_t *a = one->arguments;
+
+    switch (one->number) {
+    case NATIVE_CALL_DDRAW_BLIT_FILL:
+        ddraw_blit_fill(&to, a[1]);
+        break;
+    case NATIVE_CALL_DDRAW_BLIT_COPY:
+        ddraw_blit_copy(&to, &from, at(a[2]));
+        break;
+    case NATIVE_CALL_DDRAW_BLIT_STRETCH:
+        ddraw_blit_stretch(&to, &from, at(a[2]));
+        break;
+    case NATIVE_CALL_DDRAW_CLIP_COPY:
+        ddraw_clip_copy(&to, a[1], a[2], a[3], a[4], &from, at(a[6]));
+        break;
+    case NATIVE_CALL_DDRAW_ROWS_CHANGED:
+        ddraw_rows_changed(at(a[0]), a[1], at(a[2]), a[3], a[4], a[5]);
+        break;
+    default:
+        ddraw_rows_drawn(at(a[0]), a[1], at(a[2]), a[3], a[4], a[5], at(a[6]));
+        break;
+    }
+}
+
+/* The code of a DLL's with @p number, @p mark and @p arguments, and a block that begins there. */
+static W32HostBlock *put_native_call(uint32_t number, uint32_t mark, const uint32_t *arguments)
+{
+    const uint8_t code[] = {
+        0xB8,
+        (uint8_t) number,
+        0,
+        0,
+        0, /* 0: mov eax, number */
+        0xBA,
+        (uint8_t) mark,
+        (uint8_t) (mark >> 8),
+        (uint8_t) (mark >> 16),
+        (uint8_t) (mark >> 24), /* 5: mov edx, mark */
+        0xCD,
+        NATIVE_CALL_VECTOR, /* 10 */
+        CALL,               /* 12 */
+    };
+    uint32_t stack = STACK_TOP - 0x40U;
+
+    new_thread(0);
+    put_code(code, sizeof(code));
+    *(uint32_t *) at(stack) = 0xDEADBEEFU;
+    memcpy(at(stack + 4U), arguments, ARGUMENTS_MOST * sizeof(*arguments));
+
+    W32HostBlock *block = new_block(CODE_AT, stack);
+
+    block->ebx = 0x1111U;
+    block->ecx = 0x2222U;
+    block->esi = 0x3333U;
+    block->edi = 0x4444U;
+    block->ebp = 0x5555U;
+
+    return block;
+}
+
+static void serve_done(W32HostBlock *block)
+{
+    expect_call(block, NATIVE_AFTER);
+    host_expect("every other register is as it was",
+                block->ebx == 0x1111U && block->ecx == 0x2222U && block->esi == 0x3333U &&
+                    block->edi == 0x4444U && block->ebp == 0x5555U);
+    host_expect_u32("the stack is the DLL's to go back by", block->esp, STACK_TOP - 0x40U);
+}
+
+static void test_native_calls(void)
+{
+    static const Serve serve[] = {serve_done, NULL};
+    static uint8_t made[PICTURE_SIZE * 5U];
+
+    for (size_t index = 0; index < sizeof(native_cases) / sizeof(native_cases[0]); index++) {
+        const NativeCase *one = &native_cases[index];
+
+        prepare(one);
+        (void) put_native_call(one->number, NATIVE_CALL_MARK, one->arguments);
+        host_expect(one->name, run_program(serve));
+        memcpy(made, at(FROM_AT), sizeof(made));
+        prepare(one);
+        host_expect("something is done", memcmp(made, at(FROM_AT), sizeof(made)) != 0);
+        do_directly(one);
+        host_expect("and all of it, as natively", memcmp(made, at(FROM_AT), sizeof(made)) == 0);
+    }
+}
+
+static void serve_no_native_call(W32HostBlock *block)
+{
+    host_expect_u32("a fault", block->vector, GENERAL_PROTECTION);
+    host_expect_u32("of an INT without a gate", block->error, NATIVE_CALL_VECTOR << 3 | 2U);
+    host_expect_u32("at it", block->eip, NATIVE_INT_AT);
+}
+
+/* The same INT without the mark, and with a number that there is not. */
+static void test_not_native_calls(void)
+{
+    static const Serve serve[] = {serve_no_native_call, NULL};
+    const NativeCase *one = &native_cases[0];
+
+    for (uint32_t which = 0; which < 2; which++) {
+        prepare(one);
+        (void) put_native_call(which == 0 ? one->number : 99U,
+                               which == 0 ? NATIVE_CALL_MARK - 1U : NATIVE_CALL_MARK,
+                               one->arguments);
+        host_expect("all of it", run_program(serve));
+        host_expect_u32("nothing is done", *(uint8_t *) at(TO_AT + 18U),
+                        (uint8_t) (0x412U * 73U + (0x412U >> 4) * 29U));
+    }
+}
+
+/* A picture that begins in a page of the program's and goes on in one that is only to be read. */
+static const uint32_t over_the_end[4] = {READ_ONLY_AT - 2U * PITCH, 16, 4, 1};
+static const uint32_t over_arguments[ARGUMENTS_MOST] = {VIEW_TO_AT, 0x5AU};
+
+static void serve_native_refused(W32HostBlock *block)
+{
+    expect_refused(block, READ_ONLY_AT, 7U, 1);
+    host_expect_u32("at the INT that had it done", block->eip, NATIVE_INT_AT);
+    host_expect_u32("with its registers", block->eax, NATIVE_CALL_DDRAW_BLIT_FILL);
+    host_expect_u32("where the stack was", block->esp, STACK_TOP - 0x40U);
+    host_expect("what came before it is done", memory[READ_ONLY_AT - MEMORY - 1U] == 0x5A);
+    open_page();
+}
+
+static void serve_all_done(W32HostBlock *block)
+{
+    expect_call(block, NATIVE_AFTER);
+    host_expect("all of it is done", memory[READ_ONLY_AT - MEMORY + 2U * PITCH - 1U] == 0x5A);
+}
+
+/* The view itself is nowhere. */
+static void serve_no_view(W32HostBlock *block)
+{
+    /* Which of its words the compiler has read first is not said. */
+    host_expect("in the view", block->address - (NOWHERE + 0x20U) < 20U);
+    expect_refused(block, block->address, 4U, 1);
+    host_expect_u32("at the INT", block->eip, NATIVE_INT_AT);
+}
+
+static void test_native_refusals(void)
+{
+    static const Serve mended[] = {serve_native_refused, serve_all_done, NULL};
+    static const Serve meanwhile[] = {serve_all_done, NULL};
+    static const Serve no_view[] = {serve_no_view, NULL};
+    static const uint32_t nowhere[ARGUMENTS_MOST] = {NOWHERE + 0x20U, 0};
+
+    for (uint32_t which = 0; which < 2; which++) {
+        put_view(VIEW_TO_AT, over_the_end);
+        (void) put_native_call(NATIVE_CALL_DDRAW_BLIT_FILL, NATIVE_CALL_MARK, over_arguments);
+        memset(at(READ_ONLY_AT - 2U * PITCH), 0, 4U * PITCH);
+        close_page();
+        asked = 0;
+        /* A right that comes before the kernel is asked is no fault: it is all done again. */
+        is_opened_meanwhile = which == 1;
+        host_expect("all of it", run_program(which == 0 ? mended : meanwhile));
+        host_expect_u32("the kernel was asked once", asked, 1);
+        is_opened_meanwhile = false;
+    }
+    (void) put_native_call(NATIVE_CALL_DDRAW_BLIT_FILL, NATIVE_CALL_MARK, nowhere);
+    asked = 0;
+    host_expect("all of it", run_program(no_view));
+}
+
 /* The x87's status word that each thread starts with: another top. */
 static const uint16_t first_status[2] = {0x3800U, 0x3000U};
 
@@ -587,6 +876,9 @@ void test_engine_w32host(void)
     test_rests();
     test_nested();
     test_left();
+    test_native_calls();
+    test_not_native_calls();
+    test_native_refusals();
     test_two_threads();
     test_no_memory();
     sigaction(SIGSEGV, &before, NULL);

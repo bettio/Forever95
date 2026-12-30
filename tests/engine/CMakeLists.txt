@@ -16,6 +16,10 @@ endif()
 set(engine_test_binary "${CMAKE_CURRENT_BINARY_DIR}/engine_tests_runner")
 set(engine_test_sources
     "${CMAKE_SOURCE_DIR}/programs/engine/tiny386.c"
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_blit.c"
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_clip.c"
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_rows.c"
+    "${CMAKE_SOURCE_DIR}/programs/w32host/native.c"
     "${CMAKE_SOURCE_DIR}/tests/host/host_test.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/cpu.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/decode16.c"
@@ -45,6 +49,7 @@ set(engine_test_suites tiny386 interface real protected libc plain flat updates 
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.[ch]"
     "${CMAKE_SOURCE_DIR}/programs/include/*.h"
@@ -65,6 +70,7 @@ add_custom_command(
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost"
             -I "${CMAKE_SOURCE_DIR}/programs/w32host"
             -I "${CMAKE_SOURCE_DIR}/programs/w32host/include"
+            -I "${CMAKE_SOURCE_DIR}/programs/ddraw"
             -I "${CMAKE_SOURCE_DIR}/programs/include"
             -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
             -I "${CMAKE_SOURCE_DIR}/tests/host"

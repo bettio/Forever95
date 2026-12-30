@@ -63,8 +63,9 @@
 #define W32HOST_TOLD_X87 0x1
 /*
  * The registers in the block are old. The processor refused the engine what it
- * did at the block's address, where it is with the program's rights, and that
- * instruction of the program's is to begin again.
+ * did at the block's address, where it is with the program's rights, for the
+ * reason in the block's error code. That instruction of the program's is to
+ * begin again.
  */
 #define W32HOST_TOLD_LEFT 0x2
 

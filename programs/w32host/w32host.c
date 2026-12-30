@@ -23,6 +23,9 @@
  * not do. The kernel then has the instruction begun again, with that page named.
  * Only now is it asked what the program may do there, so that a refusal is a
  * fault of the program's own, and what is allowed by then goes on.
+ *
+ * A DLL of ours that is made for this has some of its functions done here, as
+ * native code (native_call.h). The kernel hears nothing of that.
  */
 #include "w32host.h"
 
@@ -32,15 +35,19 @@
 
 #include "cpu.h"
 #include "engine.h"
+#include "native_call.h"
 #include "w32host_call.h"
 
 /* As many instructions as an engine can be asked for: only the scheduler interrupts a program. */
 #define STRETCH 0x7FFFFFFFU
 
 #define GENERAL_PROTECTION 13U
-/* What INT 30h leaves where its gate is not there: the gate's number, in the interrupt table. */
+#define PAGE_FAULT 14U
+#define PAGE_FAULT_WRITE 2U
+/* What an INT leaves where its gate is not there: the gate's number, in the interrupt table. */
 #define CALL_ERROR ((W32HOST_VECTOR_CALL << 3) | 2U)
-#define CALL_SIZE 2U
+#define NATIVE_CALL_ERROR ((NATIVE_CALL_VECTOR << 3) | 2U)
+#define INT_SIZE 2U
 
 /* The kernel's segments for a program, by the numbers it gives them (kernel/arch/i386/gdt.h). */
 #define ENTRY_CODE 3U
@@ -72,6 +79,8 @@ typedef struct
     EngineProcessor *processor;
     /* The page that the processor refused last; at first that at 0, where null pointers go. */
     uint32_t refused;
+    /* Whether it is native code that the processor would refuse something now. */
+    volatile bool is_native;
     CpuDescriptor system[ENTRIES];
 } Thread;
 
@@ -127,23 +136,71 @@ static void heed(Thread *own, W32HostBlock *block, GuestRegs *regs)
     }
 }
 
+/* A fault of the program's, for the kernel, with the x87 for the exception's CONTEXT. */
+static void stop(const Thread *own, W32HostBlock *block, const CpuEvent *event)
+{
+    block->vector = event->vector;
+    block->error = event->error;
+    block->address = event->address;
+    tiny386_engine.x87_give(own->processor, (EngineX87 *) block->x87);
+}
+
+/*
+ * Whether native code was refused a page, and rightly. The program's instruction
+ * for that is the INT which had it run, and the fault is as if that one had done
+ * all of it: gone on from, it does all of it again.
+ */
+static bool is_native_fault(Thread *own, W32HostBlock *block)
+{
+    bool was_native = own->is_native;
+    uint32_t wanted =
+        (block->error & PAGE_FAULT_WRITE) != 0 ? W32HOST_PAGE_WRITE : W32HOST_PAGE_READ;
+
+    own->is_native = false;
+    if (!was_native || w32host_call(W32HOST_CALL_PAGE, own->refused) >= wanted) {
+        return false;
+    }
+    stop(own, block, &(CpuEvent) {PAGE_FAULT, block->error, block->address});
+
+    return true;
+}
+
+/* An INT of a DLL of ours, for a function that is done here. */
+static bool is_native_call(Thread *own, const GuestRegs *regs, const CpuEvent *event)
+{
+    bool is_done;
+
+    if (event->vector != GENERAL_PROTECTION || event->error != NATIVE_CALL_ERROR ||
+        regs->edx != NATIVE_CALL_MARK) {
+        return false;
+    }
+    own->is_native = true;
+    is_done = w32host_native(regs->eax, (const uint32_t *) (uintptr_t) regs->esp + 1);
+    own->is_native = false;
+
+    return is_done;
+}
+
 /* The program runs until there is something for the kernel, which the block then says. */
-static void run(const Thread *own, W32HostBlock *block, GuestRegs *regs)
+static void run(Thread *own, W32HostBlock *block, GuestRegs *regs)
 {
     CpuEvent event;
 
-    while (tiny386_engine.run(own->processor, NULL, regs, STRETCH, &event) == EngineRan) {
+    for (;;) {
+        while (tiny386_engine.run(own->processor, NULL, regs, STRETCH, &event) == EngineRan) {
+        }
+        if (!is_native_call(own, regs, &event)) {
+            break;
+        }
+        regs->eip += INT_SIZE;
     }
     if (event.vector == GENERAL_PROTECTION && event.error == CALL_ERROR) {
         /* The kernel's gate is open, and the instruction done once it is through it. */
-        regs->eip += CALL_SIZE;
+        regs->eip += INT_SIZE;
         block->vector = W32HOST_VECTOR_CALL;
         return;
     }
-    block->vector = event.vector;
-    block->error = event.error;
-    block->address = event.address;
-    tiny386_engine.x87_give(own->processor, (EngineX87 *) block->x87);
+    stop(own, block, &event);
 }
 
 __attribute__((noreturn)) void w32host_begin(W32HostBlock *block)
@@ -159,7 +216,9 @@ __attribute__((noreturn)) void w32host_begin(W32HostBlock *block)
         (void) w32host_call(0, 0);
     }
     heed(own, block, regs);
-    run(own, block, regs);
+    if (!is_native_fault(own, block)) {
+        run(own, block, regs);
+    }
     (void) w32host_call(W32HOST_CALL_STOPPED, 0);
     __builtin_trap();
 }
