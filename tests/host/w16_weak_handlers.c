@@ -49,6 +49,16 @@ W16_WEAK_HANDLER(mm16_timeGetTime)
 W16_WEAK_HANDLER(kb16_VkKeyScan)
 W16_WEAK_HANDLER(kb16_GetKBCodePage)
 
+/* SHELL's registry (reg16.c, over ADVAPI32) and its icons (icon16.c, over SHELL32). */
+W16_WEAK_HANDLER(sh16_RegOpenKey)
+W16_WEAK_HANDLER(sh16_RegCreateKey)
+W16_WEAK_HANDLER(sh16_RegCloseKey)
+W16_WEAK_HANDLER(sh16_RegDeleteKey)
+W16_WEAK_HANDLER(sh16_RegSetValue)
+W16_WEAK_HANDLER(sh16_RegQueryValue)
+W16_WEAK_HANDLER(sh16_RegEnumKey)
+W16_WEAK_HANDLER(sh16_ExtractIcon)
+
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)

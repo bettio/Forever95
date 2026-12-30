@@ -213,3 +213,38 @@ cpu_next_t u16_CreateIcon(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* An icon's number that asks how many there are. */
+#define HOW_MANY 0xFFFFU
+/* What SHELL32 answers for a file that is no program, and SHELL does not. */
+#define NOT_A_PROGRAM 1U
+
+/*
+ * SHELL's ExtractIcon(hInst, lpszExeFileName, nIconIndex): one of the icons in a
+ * program, a library or an icon file, for the caller to destroy; their count
+ * for the number FFFFh; 0 where there is none (gui.w16_shreg).
+ */
+cpu_next_t sh16_ExtractIcon(W16Host *host, GuestRegs *regs)
+{
+    uint16_t number = w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    uint32_t length = 0;
+    const char *path =
+        cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+    uint32_t icon =
+        path != NULL
+            ? (uint32_t) (uintptr_t) ExtractIconA(NULL, path, number == HOW_MANY ? 0U : number)
+            : 0U;
+
+    if (icon <= NOT_A_PROGRAM) {
+        icon = 0;
+    } else if (number == HOW_MANY) {
+        (void) DestroyIcon((HICON) (uintptr_t) icon);
+        icon = (uint32_t) (uintptr_t) ExtractIconA(NULL, path, (UINT) -1);
+    } else {
+        icon = w16_object16(host, W16HandleIcon, icon);
+    }
+    w16_set_ax(regs, icon);
+
+    return CpuGoOn;
+}

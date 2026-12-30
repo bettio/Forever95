@@ -518,6 +518,14 @@ cpu_next_t kb16_GetKBCodePage(W16Host *host, GuestRegs *regs);
 
 /* SHELL (shell16.c). */
 cpu_next_t sh16_ShellAbout(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegOpenKey(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegCreateKey(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegCloseKey(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegDeleteKey(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegSetValue(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegQueryValue(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_RegEnumKey(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_ExtractIcon(W16Host *host, GuestRegs *regs);
 
 /* SOUND (sound16.c). */
 cpu_next_t snd16_OpenSound(W16Host *host, GuestRegs *regs);

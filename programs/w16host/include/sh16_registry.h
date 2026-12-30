@@ -8,6 +8,15 @@
 #ifndef _W16HOST_SH16_REGISTRY_H_
 #define _W16HOST_SH16_REGISTRY_H_
 
-#define W16_SHELL_ENTRIES(X) X(22, SHELLABOUT, W16Pascal, 12, sh16_ShellAbout)
+#define W16_SHELL_ENTRIES(X)                                                                       \
+    X(1, REGOPENKEY, W16Pascal, 12, sh16_RegOpenKey)                                               \
+    X(2, REGCREATEKEY, W16Pascal, 12, sh16_RegCreateKey)                                           \
+    X(3, REGCLOSEKEY, W16Pascal, 4, sh16_RegCloseKey)                                              \
+    X(4, REGDELETEKEY, W16Pascal, 8, sh16_RegDeleteKey)                                            \
+    X(5, REGSETVALUE, W16Pascal, 20, sh16_RegSetValue)                                             \
+    X(6, REGQUERYVALUE, W16Pascal, 16, sh16_RegQueryValue)                                         \
+    X(7, REGENUMKEY, W16Pascal, 16, sh16_RegEnumKey)                                               \
+    X(22, SHELLABOUT, W16Pascal, 12, sh16_ShellAbout)                                              \
+    X(34, EXTRACTICON, W16Pascal, 8, sh16_ExtractIcon)
 
 #endif /* _W16HOST_SH16_REGISTRY_H_ */

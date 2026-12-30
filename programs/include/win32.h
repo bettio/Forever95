@@ -1828,4 +1828,7 @@ __declspec(dllimport) DWORD WINAPI SetMapperFlags(HDC hdc, DWORD flags);
 __declspec(dllimport) int WINAPI EnumFontsA(HDC hdc, const char *lpLogfont, FONTENUMPROCA lpProc,
                                             LPARAM lParam);
 
+__declspec(dllimport) HICON WINAPI ExtractIconA(HINSTANCE hInst, const char *pszExeFileName,
+                                                UINT nIconIndex);
+
 #endif /* _WIN32_H_ */

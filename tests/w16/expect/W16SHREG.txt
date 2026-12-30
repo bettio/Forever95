@@ -1,0 +1,8 @@
+=W16SHREG:open|missing=2|key=0|create=0|made=1|inner=0|bad=2
+=W16SHREG:set|value=0|below=0|other=0
+=W16SHREG:query|value=0|size=11|text=A document|own=0|size=11|below=0|size=11|text=w16.exe %1
+=W16SHREG:query2|short=0|size=4|text=A d|missing=2|none=0|size=1|text=
+=W16SHREG:enum|first=0|name=shell|second=0|name=zero|end=2|short=6
+=W16SHREG:gone|close=0|again=2|root=0|delete=0|twice=2|open=2
+=W16SHREG:icons|count=2|first=1|drawn=1|same=1|gone=1|past=0|text=0|text_count=0|none=0
+=W16SHREG:end|done=1
