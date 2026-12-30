@@ -140,6 +140,12 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_ENTER_SECTION;
     case K32IndexLeaveCriticalSection:
         return USER_STARTUP_LEAVE_SECTION;
+    case K32IndexGetLastError:
+        return USER_STARTUP_GET_LAST_ERROR;
+    case K32IndexSetLastError:
+        return USER_STARTUP_SET_LAST_ERROR;
+    case K32IndexGetCurrentThreadId:
+        return USER_STARTUP_GET_THREAD_ID;
     case K32IndexK32Thk1632Prolog:
     case K32IndexK32Thk1632Epilog:
         return USER_STARTUP_THK1632;

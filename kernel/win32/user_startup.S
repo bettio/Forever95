@@ -898,6 +898,28 @@ seh_unwind_guard:
     int $IDT_SYSCALL_VECTOR
     ret $4
 
+/*
+ * What a thread keeps for itself. No other can come between the two
+ * instructions that matter to it: whoever reads the block's address reads his
+ * own, and goes on with it whenever his turn comes again. Windows 95 keeps ECX
+ * and EDX in the two that only answer, and EDX in SetLastError, which leaves the
+ * error in EAX (Q133).
+ */
+.org USER_STARTUP_GET_LAST_ERROR, 0xCC
+    movl USER_RUNNING + USER_RUNNING_BLOCK, %eax
+    movl THREAD_BLOCK_LAST_ERROR(%eax), %eax
+    ret
+
+.org USER_STARTUP_SET_LAST_ERROR, 0xCC
+    movl USER_RUNNING + USER_RUNNING_BLOCK, %ecx
+    movl 4(%esp), %eax
+    movl %eax, THREAD_BLOCK_LAST_ERROR(%ecx)
+    ret $4
+
+.org USER_STARTUP_GET_THREAD_ID, 0xCC
+    movl USER_RUNNING + USER_RUNNING_TID, %eax
+    ret
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

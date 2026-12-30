@@ -68,8 +68,11 @@ typedef struct
 
 __declspec(dllimport) void __stdcall DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 /* What a call is given, and what Windows 95 leaves alone beside EBX, ESI, EDI and ESP. */
 typedef struct
@@ -82,6 +85,8 @@ typedef struct
 
 #define KEEPS_ECX 1UL
 #define KEEPS_EDX 2UL
+/* What it answers is the same there and here. */
+#define ANSWERS 4UL
 
 /* Read and written by the assembly below. */
 static Call called;
@@ -89,6 +94,7 @@ static unsigned long resume_esp;
 static unsigned long resume_ebp;
 static struct
 {
+    unsigned long eax;
     unsigned long ecx;
     unsigned long edx;
     unsigned long ebx;
@@ -158,6 +164,7 @@ static __attribute__((noinline)) void call_marked(void)
                          "movl %[mark_edi], %%edi\n\t"
                          "call *%[called]\n"
                          "call_gone_on:\n\t"
+                         "movl %%eax, %[eax]\n\t"
                          "movl %%ecx, %[ecx]\n\t"
                          "movl %%edx, %[edx]\n\t"
                          "movl %%ebx, %[ebx]\n\t"
@@ -168,8 +175,9 @@ static __attribute__((noinline)) void call_marked(void)
                          "popl %%fs:0\n\t"
                          "addl $4, %%esp\n\t"
                          "popal"
-                         : [ecx] "=m"(after.ecx), [edx] "=m"(after.edx), [ebx] "=m"(after.ebx),
-                           [esi] "=m"(after.esi), [edi] "=m"(after.edi), [esp] "=m"(after.esp),
+                         : [eax] "=m"(after.eax), [ecx] "=m"(after.ecx), [edx] "=m"(after.edx),
+                           [ebx] "=m"(after.ebx), [esi] "=m"(after.esi), [edi] "=m"(after.edi),
+                           [esp] "=m"(after.esp),
                            [resume_esp] "=m"(resume_esp), [resume_ebp] "=m"(resume_ebp)
                          : [handler] "i"(noting_handler), [called] "m"(called.function),
                            [count] "m"(called.count), [first] "m"(called.arguments[0]),
@@ -208,6 +216,9 @@ static void ask(const char *name)
         }
         put("\n");
         return;
+    }
+    if (called.keeps & ANSWERS) {
+        put_field("|eax=", after.eax);
     }
     if (called.keeps & KEEPS_ECX) {
         put(after.ecx == MARK_ECX ? "|ecx=kept" : "|ecx=changed");
@@ -277,10 +288,22 @@ static void ask_locks(void)
     put("\n");
 }
 
+static void ask_words(void)
+{
+    called = (Call) {SetLastError, 1, {0x1234UL, 0}, ANSWERS | KEEPS_EDX};
+    ask("set_last_error");
+    called = (Call) {GetLastError, 0, {0, 0}, ANSWERS | KEEPS_ECX | KEEPS_EDX};
+    ask("get_last_error");
+    /* Windows 95's IDs are not ours. */
+    called = (Call) {GetCurrentThreadId, 0, {0, 0}, KEEPS_ECX | KEEPS_EDX};
+    ask("thread_id");
+}
+
 void mainCRTStartup(void)
 {
     output = GetStdHandle(STD_OUTPUT_HANDLE);
     ask_locks();
+    ask_words();
 
     ExitProcess(0);
 }

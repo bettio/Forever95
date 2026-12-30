@@ -3600,10 +3600,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # TG13: KERNEL32 called through the thunks the program finds itself in the
-    # image at 0xBFF70000, so every call crosses the syscall gate. The line it
-    # writes is asserted here; what each call returned, and what it left of
-    # the caller's registers and stack, the program judges and reports.
+    # TG13: KERNEL32 called through the exports the program finds itself in the
+    # image at 0xBFF70000: every call but GetLastError crosses the syscall gate.
+    # The line it writes is asserted here; what each call returned, and what it
+    # left of the caller's registers and stack, the program judges and reports.
     forever95_add_qemu_test(
         NAME k32.syscall
         ALSO_CPU 486
@@ -8458,6 +8458,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: enter_old_copy|raised=C0000005|flags=00000000|np=00000000"
             "APP_STDOUT: enter_nameless|raised=C0000005|flags=00000000|np=00000000"
             "APP_STDOUT: wait_for_none=00000000"
+            "APP_STDOUT: set_last_error|eax=00001234|edx=kept|rest=kept"
+            "APP_STDOUT: get_last_error|eax=00001234|ecx=kept|edx=kept|rest=kept"
+            "APP_STDOUT: thread_id|ecx=kept|edx=kept|rest=kept"
             "CHECK: space_destroyed PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
@@ -8483,6 +8486,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         GUEST_TIME
         EXPECT
             "APP_STDOUT: no more than it may be: yes"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The same for the calls that read or write a word of the program's own
+    # (ADR-1001).
+    forever95_build_pe_fixture(
+        NAME app_quick_prices
+        SOURCE app_quick_prices.c
+        DEF kernel32_quick_prices.def
+        PROFILE minimal
+        OUT_VARIABLE quick_prices_fixture)
+
+    forever95_add_runtime_test(
+        NAME run.quick_prices
+        APP "${quick_prices_fixture}"
+        LABELS "runtime;thread;win32"
+        GUEST_TIME
+        EXPECT
+            "APP_STDOUT: none dearer than it may be: yes"
             "APP_EXIT: 0"
             "RUN: done"
         REJECT

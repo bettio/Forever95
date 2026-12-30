@@ -118,7 +118,7 @@ static void test_valid_image(void)
  * EnterCriticalSection and LeaveCriticalSection are code of KERNEL32's own, and
  * their two exports lead there (ADR-1000).
  */
-#define K32_IMAGE_SHA256 "dce301357318453694692ce592897fde1a21efa185e501a2bddf764fbfd62266"
+#define K32_IMAGE_SHA256 "ddf9f7d3758a1a297415a47011a93ca8417480746bbef41dccedd25ffb5a7316"
 
 static void test_bytes_pinned(void)
 {

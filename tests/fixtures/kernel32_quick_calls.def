@@ -3,7 +3,10 @@ EXPORTS
 DeleteCriticalSection@4
 EnterCriticalSection@4
 ExitProcess@4
+GetCurrentThreadId@0
+GetLastError@0
 GetStdHandle@4
 InitializeCriticalSection@4
 LeaveCriticalSection@4
+SetLastError@4
 WriteFile@20

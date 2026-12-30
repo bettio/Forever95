@@ -10,16 +10,17 @@
  * The TG13 program. It calls KERNEL32 without its import table: it reads the
  * DLL at 0xBFF70000 the way a program that looks up its own entry points
  * would, finds four exports by name in its export table, and calls them. What
- * it reaches is the thunk each export names, so every call goes through the
- * syscall gate, and the program checks what a __stdcall caller is owed on
- * the way back: the result in EAX, EBX, ESI, EDI and EBP as they were, and
- * exactly the arguments gone from its stack (ADR-029, ADR-057).
+ * it reaches is what each export names: the thunk that goes through the
+ * syscall gate, or KERNEL32's own code for GetLastError (ADR-1001). The
+ * program checks what a __stdcall caller is owed on the way back: the result
+ * in EAX, EBX, ESI, EDI and EBP as they were, and exactly the arguments gone
+ * from its stack (ADR-029, ADR-057).
  *
  * GetStdHandle is imported as well, so the handle the thunk returns can be
  * compared with the one the import table's own call returns. SetLastError
  * and GetLastError are imported too, and called the ordinary way: the value
  * set has to be the one GetLastError returns and the one the thread block
- * holds at FS:[0x0C], which the kernel writes on the program's behalf.
+ * holds at FS:[0x0C].
  */
 
 #include "app_checks.h"
@@ -262,7 +263,7 @@ void mainCRTStartup(void)
         checks |= APP_SYSCALL_WRITE;
     }
 
-    /* A refused call sets the error the next thunk reads back, both through the gate. */
+    /* The error that the kernel sets for a refused call is the one GetLastError finds. */
     int refused = write_file((void *) 2, message, sizeof(message) - 1, &written, 0);
 
     if (!refused && get_last_error() == ERROR_INVALID_HANDLE) {

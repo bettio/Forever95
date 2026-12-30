@@ -2611,14 +2611,15 @@ static bool is_new_stack(const Thread *thread)
  * first one does: the next kernel stack slot, the next thread block page, and
  * a user stack of its own in the same arena.
  */
-/* As a program sees it: there to read, not to write, and with this thread's ID in it. */
+/* As a program sees it: there to read, not to write, with this thread's ID and block in it. */
 static bool is_named_running(const Thread *thread)
 {
     uint32_t flags;
 
     return vm_lookup(process_space(), USER_RUNNING, NULL, &flags) &&
            flags == (VmPagePresent | VmPageUser) &&
-           *(const volatile uint32_t *) (USER_RUNNING + USER_RUNNING_TID) == thread->tid;
+           *(const volatile uint32_t *) (USER_RUNNING + USER_RUNNING_TID) == thread->tid &&
+           *(const volatile uint32_t *) (USER_RUNNING + USER_RUNNING_BLOCK) == thread->tib;
 }
 
 static void run_second_thread_checks(const Thread *primary)
@@ -4511,7 +4512,7 @@ static void run_syscall_checks(const SuiteContext *context)
     run_self_checking_application(context, syscall_checks,
                                   sizeof(syscall_checks) / sizeof(syscall_checks[0]));
 
-    /* GetStdHandle, two WriteFile calls, GetLastError and ExitProcess. */
+    /* GetStdHandle and WriteFile twice each, and ExitProcess. */
     qemu_test_check("syscalls_dispatched", syscall_dispatch_count() - before >= 5);
 }
 

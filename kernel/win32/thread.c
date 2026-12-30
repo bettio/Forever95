@@ -49,6 +49,9 @@ static Thread *current_thread;
 /* One for each slot of the pool. */
 static FpuThreadState *fpu_states;
 
+_Static_assert(offsetof(Win32ThreadBlock, last_error) == THREAD_BLOCK_LAST_ERROR,
+               "KERNEL32's own code finds the last error");
+
 /* The page at USER_RUNNING, where the kernel writes it. */
 static volatile uint32_t *running_page;
 
@@ -1181,6 +1184,7 @@ void thread_make_current(Thread *thread)
 {
     current_thread = thread;
     running_page[USER_RUNNING_TID / sizeof(uint32_t)] = thread->tid;
+    running_page[USER_RUNNING_BLOCK / sizeof(uint32_t)] = thread->tib;
 
     /* PRABI-1 section 5: never back to ring 3 on another thread's kernel stack. */
     tss_set_kernel_stack(thread_entry_stack());

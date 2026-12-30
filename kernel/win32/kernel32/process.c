@@ -142,6 +142,10 @@ BOOL WINAPI k32_GetVersionExA(void *lpVersionInformation)
  * Reads the field and changes nothing. A GetLastError that cleared what it
  * returned would make the error readable exactly once, and a runtime that
  * checks it twice would see the second call succeed.
+ *
+ * KERNEL32's own code does this, SetLastError and GetCurrentThreadId without
+ * the kernel (user_startup.S), so only a program that makes the call by its
+ * number comes here.
  */
 DWORD WINAPI k32_GetLastError(void)
 {

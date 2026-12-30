@@ -87,9 +87,11 @@ extern "C" {
  * the switch to it until the next, so code in the program's ring that reads it
  * reads its own: there is one processor (ADR-1001). FS would not do, for a
  * thread's block ends where Windows 95's has fields that ours does not fill.
+ * After the ID, the address of the thread's block.
  */
 #define USER_RUNNING 0xBFF7F000
 #define USER_RUNNING_TID 0x00
+#define USER_RUNNING_BLOCK 0x04
 
 /* How a process ends when no handler takes an event: Windows NT's code (PROVISIONAL). */
 #define USER_STARTUP_CTRL_EXIT 0xC000013A
@@ -177,12 +179,22 @@ extern "C" {
  */
 #define USER_STARTUP_ENTER_SECTION 0x770
 #define USER_STARTUP_LEAVE_SECTION 0x800
-#define USER_STARTUP_CODE_SIZE 0x880
+
+/*
+ * GetLastError, SetLastError and GetCurrentThreadId, a word of the thread's own
+ * each, which it needs no kernel to read or write (ADR-1001).
+ */
+#define USER_STARTUP_GET_LAST_ERROR 0x880
+#define USER_STARTUP_SET_LAST_ERROR 0x890
+#define USER_STARTUP_GET_THREAD_ID 0x8A0
+#define USER_STARTUP_CODE_SIZE 0x8B0
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
 #define SEH_TIB_STACK_BASE 0x04
 #define SEH_TIB_STACK_LIMIT 0x08
+/* And the thread's last error. */
+#define THREAD_BLOCK_LAST_ERROR 0x0C
 
 /* Win32's i386 EXCEPTION_RECORD, as abi.h declares it. */
 #define SEH_RECORD_CODE 0x00

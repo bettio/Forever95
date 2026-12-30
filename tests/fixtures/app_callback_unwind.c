@@ -16,7 +16,7 @@
 #include "app_support.h"
 
 __declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
-__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) unsigned long __stdcall GetVersion(void);
 
 typedef struct
 {
@@ -88,6 +88,6 @@ void mainCRTStartup(void)
                          : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory");
     __asm__ __volatile__("movl %0, %%fs:0" : : "r"(frame.next) : "memory");
 
-    GetLastError();
+    GetVersion();
     ExitProcess(0);
 }
