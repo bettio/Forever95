@@ -95,6 +95,32 @@ typedef struct
     uint32_t hbmColor;
 } ICONINFO;
 
+/* What MessageBoxIndirectA is given. */
+typedef struct
+{
+    uint32_t cbSize;
+    uint32_t hwndOwner;
+    uint32_t hInstance;
+    uint32_t lpszText;
+    uint32_t lpszCaption;
+    uint32_t dwStyle;
+    uint32_t lpszIcon;
+    uint32_t dwContextHelpId;
+    uint32_t lpfnMsgBoxCallback;
+    uint32_t dwLanguageId;
+} MSGBOXPARAMSA;
+
+/* What help is asked about: the program's callback or WM_HELP is given it. */
+typedef struct
+{
+    uint32_t cbSize;
+    int32_t iContextType;
+    int32_t iCtrlId;
+    uint32_t hItemHandle;
+    uint32_t dwContextId;
+    POINT MousePos;
+} HELPINFO;
+
 typedef struct
 {
     uint32_t cbSize;
@@ -304,6 +330,8 @@ _Static_assert(sizeof(COMPAREITEMSTRUCT) == 32, "COMPAREITEMSTRUCT is 32 bytes")
 _Static_assert(sizeof(DELETEITEMSTRUCT) == 20, "DELETEITEMSTRUCT is 20 bytes");
 _Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
 _Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
+_Static_assert(sizeof(MSGBOXPARAMSA) == 40, "MSGBOXPARAMSA is 40 bytes");
+_Static_assert(sizeof(HELPINFO) == 28, "HELPINFO is 28 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
 _Static_assert(sizeof(CBT_CREATEWNDA) == 8, "CBT_CREATEWNDA is 8 bytes");
 _Static_assert(offsetof(CREATESTRUCTA, cy) == 16, "the size comes before the position");
@@ -398,6 +426,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 /* The wheel's turn, 120 a notch. Introduced in Windows NT 4.0; not in Windows 95. */
 #define WM_MOUSEWHEEL 0x020AU
 #define WM_CONTEXTMENU 0x007BU
+#define WM_HELP 0x0053U
 #define WM_STYLECHANGING 0x007CU
 #define WM_STYLECHANGED 0x007DU
 /* What a common control tells its parent, an NMHDR first. */

@@ -56,6 +56,10 @@
 #define DS_CENTER 0x0800U
 #define MB_ICONMASK 0x00F0U
 #define MB_DEFMASK 0x0F00U
+/* A Help button after the others. */
+#define MB_HELP 0x4000U
+/* The program's own icon. */
+#define MB_USERICON 0x0080U
 
 #define MB_ICONHAND 0x0010U
 #define MB_ICONQUESTION 0x0020U
@@ -75,11 +79,15 @@
 #define IDYES 6U
 #define IDNO 7U
 #define IDCLOSE 8U
+#define IDHELP 9U
 
 /* A type of the system's own, past any a program's MessageBoxA can give: one button, Close. */
 #define BOX_CLOSE_ONLY 0x80000000U
 
 #define DC_HASDEFID 0x534BU
+
+/* What a HELPINFO is about: a window. */
+#define HELPINFO_WINDOW 1
 
 #define WS_POPUP 0x80000000U
 #define WS_CHILD 0x40000000U
@@ -104,6 +112,7 @@
 #define IDI_QUESTION 32514U
 #define IDI_EXCLAMATION 32515U
 #define IDI_ASTERISK 32516U
+#define IDI_WINLOGO 32517U
 #define SS_NOPREFIX 0x0080U
 #define SS_EDITCONTROL 0x2000U
 
@@ -138,6 +147,16 @@
 /* A button's kind, its style's low four bits. */
 #define BUTTON_KIND 0x0000000FU
 
+/* What MessageBoxIndirectA gives a box beyond its words and its type. */
+typedef struct BoxExtras
+{
+    /* The program's icon. */
+    uint32_t icon;
+    /* Whom Help calls, 0 for the owner, and about what. */
+    uint32_t help_procedure;
+    uint32_t help_id;
+} BoxExtras;
+
 typedef struct MessageBoxState
 {
     /* The box opened after this one, by whichever thread. */
@@ -157,6 +176,7 @@ typedef struct MessageBoxState
     bool lone_ok;
     /* A key is being taken by the box, whose Enter comes as IDOK. */
     bool takes_key;
+    BoxExtras extras;
     /* The icon drawn, or NULL for none. */
     const GfxIconImage *icon;
     bool done;
@@ -286,6 +306,8 @@ static const char *button_text(uint32_t id)
         return "&Yes";
     case IDCLOSE:
         return "&Close";
+    case IDHELP:
+        return "&Help";
     default:
         return "&No";
     }
@@ -317,6 +339,9 @@ static void buttons_of(MessageBoxState *state, uint32_t type)
         state->ids[0] = IDCLOSE;
         state->count = 1;
         state->lone_ok = false;
+    }
+    if ((type & MB_HELP) != 0) {
+        state->ids[state->count++] = IDHELP;
     }
 
     uint32_t default_index = (type & MB_DEFMASK) >> 8;
@@ -351,6 +376,13 @@ static uint32_t icon_id_of(uint32_t type)
         return IDI_QUESTION;
     case MB_ICONEXCLAMATION:
         return IDI_EXCLAMATION;
+    /*
+     * A program's own icon goes by a system one's number as well, not by its
+     * own (Q119BOX own icon); which one, the probe could not print
+     * (PROVISIONAL).
+     */
+    case MB_USERICON:
+        return IDI_WINLOGO;
     default:
         return IDI_ASTERISK;
     }
@@ -557,6 +589,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     }
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
+    /* Only a box with a Help button is told what it is about (Q119BOX question, help). */
+    window->help_id = (type & MB_HELP) != 0 ? state->extras.help_id : 0;
     /*
      * MB_OK's and MB_YESNO's boxes show their close box grayed (run 11's
      * Q97U1 and Q97U2; REGEDIT's, R25 and R32), and MB_ABORTRETRYIGNORE's
@@ -591,10 +625,11 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
         (void) create_child(call, box, "BUTTON",
                             WS_VISIBLE | WS_TABSTOP | (index == 0 ? WS_GROUP : 0U) |
                                 (id == state->default_id ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
-                            0, button, id, state->lone_ok ? "OK" : button_text(id));
+                            0, button, id,
+                            state->lone_ok && id == IDCANCEL ? "OK" : button_text(id));
         button_x += button_step;
     }
-    if (picture >= 0) {
+    if (picture >= 0 || state->extras.icon != 0) {
         int32_t margin_x = gui_dialog_x(BOX_MARGIN, base_x);
         int32_t margin_y = gui_dialog_y(BOX_MARGIN, base_y);
         RECT icon_rect = {margin_x, margin_y, margin_x + 32, margin_y + 32};
@@ -609,9 +644,11 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
                                       icon_rect, MESSAGE_BOX_ICON_ID, name);
 
         if (shown != 0) {
-            (void) user32_send(call, shown, STM_SETICON,
-                               user32_icon_from_system_picture(call, (uint32_t) picture, 32), 0,
-                               NULL);
+            uint32_t shows = picture >= 0
+                                 ? user32_icon_from_system_picture(call, (uint32_t) picture, 32)
+                                 : state->extras.icon;
+
+            (void) user32_send(call, shown, STM_SETICON, shows, 0, NULL);
         }
     }
     (void) create_child(call, box, "STATIC",
@@ -630,6 +667,32 @@ static bool has_button(const MessageBoxState *state, uint32_t id)
     }
 
     return false;
+}
+
+/*
+ * Help pressed: the program's callback is told of the box and the number it
+ * was given (Q119BOX help), or its owner by WM_HELP (PROVISIONAL: no probe
+ * left the callback out). The box stays.
+ */
+static void ask_help(const GuiCall *call, uint32_t hwnd, const MessageBoxState *state)
+{
+    HELPINFO help = {
+        .cbSize = sizeof(help),
+        .iContextType = HELPINFO_WINDOW,
+        .iCtrlId = IDHELP,
+        .hItemHandle = hwnd,
+        .dwContextId = state->extras.help_id,
+        .MousePos = {user32_desktop()->pointer.x, user32_desktop()->pointer.y},
+    };
+    uint32_t argument = 0;
+    uint32_t answer;
+
+    if (state->extras.help_procedure != 0) {
+        (void) gui_gateway_call_procedure_with(call, state->extras.help_procedure, &argument, 1,
+                                               &help, sizeof(help), 0, &answer);
+    } else if (state->owner != 0) {
+        (void) user32_send_with(call, state->owner, WM_HELP, 0, &help, sizeof(help), NULL, NULL);
+    }
 }
 
 /*
@@ -655,6 +718,12 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
     case WM_COMMAND:
         if (state != NULL && state->handler != NULL && state->handler->command != NULL &&
             state->handler->command(call, hwnd, wparam & 0xFFFFU, wparam >> 16, state->context)) {
+            return 0;
+        }
+        if (state != NULL && !state->from_template && (wparam & 0xFFFFU) == IDHELP) {
+            if (has_button(state, IDHELP)) {
+                ask_help(call, hwnd, state);
+            }
             return 0;
         }
         if (state != NULL && (has_button(state, wparam & 0xFFFFU) ||
@@ -778,8 +847,8 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
     return answer;
 }
 
-uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
-                            uint32_t type)
+static uint32_t show_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
+                         uint32_t type, const BoxExtras *extras)
 {
     MessageBoxState *state = take_state(call);
 
@@ -787,6 +856,7 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
         return 0;
     }
 
+    state->extras = *extras;
     buttons_of(state, type);
     owner = owner_of(call, owner);
 
@@ -816,6 +886,14 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
     (void) system_sound_request(type & MB_ICONMASK);
 
     return run_box(call, state, box, owner, owner_was_disabled);
+}
+
+uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
+                            uint32_t type)
+{
+    static const BoxExtras none;
+
+    return show_box(call, owner, text, caption, type, &none);
 }
 
 /*
@@ -1052,6 +1130,65 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
 LONG WINAPI u32_MessageBoxW(DWORD hWnd, const WCHAR *lpText, const WCHAR *lpCaption, DWORD uType)
 {
     return box_with_text(hWnd, lpText, lpCaption, uType, true);
+}
+
+/* A text MessageBoxIndirectA is given: a string, or the number of one of @p instance's. */
+static bool text_of(char *dest, uint32_t size, uint32_t instance, uint32_t text)
+{
+    if (text <= 0xFFFFU) {
+        return text != 0 && user32_resource_text(instance, (uint16_t) text, dest, size);
+    }
+
+    return process_user_string(dest, size, (const char *) (uintptr_t) text) != UserAccessFault;
+}
+
+/*
+ * MessageBoxA with an icon of the program's, a number for its help and whom
+ * Help calls. A structure of another size, no text and an icon that is not
+ * the program's own, a system one with no instance among them, make no box
+ * and leave the last error alone (Q119BOX). The language changes nothing.
+ */
+LONG WINAPI u32_MessageBoxIndirectA(const MSGBOXPARAMSA *lpMsgBoxParams)
+{
+    GuiCall call;
+    MSGBOXPARAMSA given;
+    char text[MESSAGE_BOX_TEXT_SIZE];
+    char caption[MESSAGE_BOX_CAPTION_SIZE];
+
+    if (!process_copy_in(&given, lpMsgBoxParams, sizeof(given)) || given.cbSize != sizeof(given)) {
+        return 0;
+    }
+
+    BoxExtras extras = {.help_procedure = given.lpfnMsgBoxCallback,
+                        .help_id = given.dwContextHelpId};
+
+    if ((given.dwStyle & MB_ICONMASK) == MB_USERICON) {
+        uint32_t error = thread_last_error();
+
+        if (given.hInstance != 0) {
+            extras.icon = u32_LoadIconA(given.hInstance, (const char *) (uintptr_t) given.lpszIcon);
+        }
+        thread_set_last_error(error);
+        if (extras.icon == 0) {
+            return 0;
+        }
+    }
+
+    gui_gateway_enter(&call, GuiOpMessageBox);
+
+    uint32_t answer = 0;
+
+    if (text_of(text, sizeof(text), given.hInstance, given.lpszText)) {
+        if (!text_of(caption, sizeof(caption), given.hInstance, given.lpszCaption)) {
+            memcpy(caption, "Error", sizeof("Error"));
+        }
+        answer = show_box(&call, given.hwndOwner, text, caption, given.dwStyle & ~BOX_CLOSE_ONLY,
+                          &extras);
+    }
+
+    gui_gateway_leave(&call);
+
+    return (LONG) answer;
 }
 
 /* The language changes nothing: the boxes have the system's own words (PROVISIONAL). */

@@ -379,7 +379,8 @@ extern "C" {
     X(IsCharAlphaA)                                                                                \
     X(ToAscii)                                                                                     \
     X(DestroyAcceleratorTable)                                                                     \
-    X(GetClassInfoExA)
+    X(GetClassInfoExA)                                                                             \
+    X(MessageBoxIndirectA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -495,6 +496,7 @@ BOOL WINAPI u32_TrackPopupMenu(DWORD hMenu, DWORD uFlags, LONG x, LONG y, LONG n
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType);
 
 LONG WINAPI u32_MessageBoxW(DWORD hWnd, const WCHAR *lpText, const WCHAR *lpCaption, DWORD uType);
+LONG WINAPI u32_MessageBoxIndirectA(const MSGBOXPARAMSA *lpMsgBoxParams);
 LONG WINAPI u32_MessageBoxExA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType,
                               DWORD wLanguageId);
 

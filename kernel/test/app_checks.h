@@ -4529,4 +4529,10 @@
 #define APP_GUI_BOX_ANSWERS_CLOSE 0x0100
 #define APP_GUI_BOX_ANSWERS_WIDTH 0x0200
 
+/* gui.box_indirect: MessageBoxIndirectA's words, help and refusals (Q119BOX). */
+#define APP_GUI_BOX_INDIRECT_WORDS 0x0001
+#define APP_GUI_BOX_INDIRECT_CALLBACK 0x0002
+#define APP_GUI_BOX_INDIRECT_OWNER 0x0004
+#define APP_GUI_BOX_INDIRECT_REFUSED 0x0008
+
 #endif /* _APP_CHECKS_H_ */

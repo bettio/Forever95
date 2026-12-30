@@ -681,6 +681,7 @@
 #define GUI_RUNTIME_DRAW_SUITE "gui.runtime_draw"
 #define GUI_BOX_ANSWERS_SUITE "gui.box_answers"
 #define GUI_BOX_LAYOUT_SUITE "gui.box_layout"
+#define GUI_BOX_INDIRECT_SUITE "gui.box_indirect"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13646,6 +13647,16 @@ static const StatusCheck gui_mdi_rules_checks[] = {
 
 #define GUI_MDI_RULES_CHECKS_LEN (sizeof(gui_mdi_rules_checks) / sizeof(gui_mdi_rules_checks[0]))
 
+static const StatusCheck gui_box_indirect_checks[] = {
+    {"gui_box_indirect_words", APP_GUI_BOX_INDIRECT_WORDS},
+    {"gui_box_indirect_callback", APP_GUI_BOX_INDIRECT_CALLBACK},
+    {"gui_box_indirect_owner", APP_GUI_BOX_INDIRECT_OWNER},
+    {"gui_box_indirect_refused", APP_GUI_BOX_INDIRECT_REFUSED},
+};
+
+#define GUI_BOX_INDIRECT_CHECKS_LEN                                                                \
+    (sizeof(gui_box_indirect_checks) / sizeof(gui_box_indirect_checks[0]))
+
 static const StatusCheck gui_box_layout_checks[] = {
     {"gui_box_layout_plain", APP_GUI_BOX_LAYOUT_PLAIN},
     {"gui_box_layout_buttons", APP_GUI_BOX_LAYOUT_BUTTONS},
@@ -17749,6 +17760,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, false);
     } else if (strcmp(name, GUI_MDI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, true);
+    } else if (strcmp(name, GUI_BOX_INDIRECT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_box_indirect_checks, GUI_BOX_INDIRECT_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_LAYOUT_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_layout_checks, GUI_BOX_LAYOUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {

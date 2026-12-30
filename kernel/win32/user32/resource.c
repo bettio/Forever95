@@ -133,6 +133,34 @@ static bool flush_string(char *buffer, uint32_t written, const char *chunk, uint
     return length == 0 || process_copy_out(buffer + written, chunk, length);
 }
 
+bool user32_resource_text(uint32_t instance, uint16_t id, char *dest, uint32_t size)
+{
+    PeResourceSource source;
+    uint32_t text_rva = 0;
+    uint16_t length = 0;
+
+    if (!user32_resources(instance, &source) ||
+        pe_resource_string(&source, id, &text_rva, &length) != PeResourceFound) {
+        return false;
+    }
+
+    uint32_t wanted = length < size - 1U ? length : size - 1U;
+
+    for (uint32_t index = 0; index < wanted; index++) {
+        uint16_t character;
+        uint8_t byte;
+
+        if (!read_image((void *) (uintptr_t) instance, text_rva + 2U * index, &character,
+                        sizeof(character))) {
+            return false;
+        }
+        dest[index] = codepage_from_unicode(CODE_PAGE_ANSI, character, &byte) ? (char) byte : '?';
+    }
+    dest[wanted] = '\0';
+
+    return true;
+}
+
 /*
  * At most cchBufferMax - 1 characters and a NUL; the answer leaves out the
  * NUL. With no room at all nothing is written, and a string that is not

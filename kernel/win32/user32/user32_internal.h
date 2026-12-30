@@ -2694,6 +2694,9 @@ void user32_read_begin(const GuiRegion *region);
 /* Register BUTTON, STATIC and EDIT, with no owner. */
 void user32_register_system_classes(GuiClassTable *classes);
 
+/* A string of a module's string table, cut to @p size with its NUL; false when it has none. */
+bool user32_resource_text(uint32_t instance, uint16_t id, char *dest, uint32_t size);
+
 /* The resource directory of the program's image or DLL at @p instance. */
 bool user32_resources(uint32_t instance, PeResourceSource *source_out);
 

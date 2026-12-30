@@ -1,0 +1,13 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * A box's words, named by their numbers.
+ */
+
+STRINGTABLE
+{
+    5 "Words of a table"
+    6 "Titled"
+}

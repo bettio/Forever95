@@ -14275,6 +14275,14 @@ if(FOREVER95_GUI)
         MASK "\\|and\\|br=0x000000(00|10)\\|" "|and|br=none|"
         LABELS "gui")
 
+    # MessageBoxIndirectA (Q119BOX, Q119USR.EXE /box): the box and its controls,
+    # the program's own icon, Help and its callback, and what makes no box. An
+    # OK that no button is numbered as is posted to the first, which stays.
+    forever95_add_w95t_test(Q119BOX
+        "ebb06020f3c8a267d68fdb33d2d1ef1cbfd48fb7b3df9da7e132ef2ea39024a5"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS "gui")
+
     # DDEML's two ends in one thread (Q119DDS, Q119DDE.EXE /dds): names and who
     # hears of them, a conversation's making, each transaction with the answers
     # that a server may give it, advises told at once, with no data and one at a
@@ -22395,6 +22403,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # MessageBoxIndirectA's words out of a string table, its Help told to a
+    # callback or to the owner, and what makes no box.
+    forever95_build_pe_fixture(
+        NAME app_gui_box_indirect
+        SOURCE app_gui_box_indirect.c
+        DEF kernel32_gui_box_indirect.def
+        LIBRARIES user32_gui_box_indirect.def
+        RESOURCES app_gui_box_indirect.rc
+        PROFILE minimal
+        OUT_VARIABLE gui_box_indirect_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.box_indirect
+        APP "${gui_box_indirect_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.box_indirect"
+            "CHECK: gui_box_indirect_words PASS"
+            "CHECK: gui_box_indirect_callback PASS"
+            "CHECK: gui_box_indirect_owner PASS"
+            "CHECK: gui_box_indirect_refused PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # Message boxes with the words, the buttons and the icon of boxes that
     # Windows 95 was asked for: as wide, as high, and everything in its place.

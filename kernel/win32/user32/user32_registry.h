@@ -392,7 +392,8 @@ extern "C" {
     X(IsCharAlphaA, 4, 331)                                                                        \
     X(ToAscii, 20, 538)                                                                            \
     X(DestroyAcceleratorTable, 4, 130)                                                             \
-    X(GetClassInfoExA, 12, 210)
+    X(GetClassInfoExA, 12, 210)                                                                    \
+    X(MessageBoxIndirectA, 4, 390)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
