@@ -42694,3 +42694,8 @@ add_test(NAME build.i386_audit COMMAND ${Python3_EXECUTABLE} ${FOREVER95_AUDIT_A
 set_tests_properties(build.i386_audit PROPERTIES
     LABELS "audit"
     PASS_REGULAR_EXPRESSION "I386_AUDIT: PASS")
+
+# Last, for it goes by the names of the tests above.
+if(FOREVER95_ENGINE)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/engine/left_out.cmake")
+endif()
