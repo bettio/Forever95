@@ -388,6 +388,22 @@ cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * FreeModule(hModule): FreeLibrary with an answer, not 0 while the library is
+ * still in use (run.w16_freemod). A system's module stays.
+ */
+cpu_next_t k16_FreeModule(W16Host *host, GuestRegs *regs)
+{
+    int32_t index = w16_library_of(host, w16_arg16(host, regs, 0));
+
+    if (index >= 0) {
+        w16_library_free(host, (uint32_t) index, regs);
+    }
+    w16_set_ax(regs, index >= 0 && host->libraries[index].used ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 /* The number in a name like "#23"; 0 when it is none. */
 static uint16_t numbered(const char *name, uint32_t length)
 {

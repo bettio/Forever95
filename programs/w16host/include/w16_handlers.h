@@ -289,6 +289,7 @@ cpu_next_t k16_AccessResource(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalFix(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalUnfix(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsTask(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_FreeModule(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs);

@@ -40,6 +40,7 @@
     X(30, WAITEVENT, W16Pascal, 2, k16_WaitEvent)                                                  \
     X(36, GETCURRENTTASK, W16Pascal, 0, k16_GetCurrentTask)                                        \
     X(37, GETCURRENTPDB, W16Pascal, 0, k16_GetCurrentPDB)                                          \
+    X(46, FREEMODULE, W16Pascal, 2, k16_FreeModule)                                                \
     X(47, GETMODULEHANDLE, W16Pascal, 4, k16_GetModuleHandle)                                      \
     X(48, GETMODULEUSAGE, W16Pascal, 2, k16_GetModuleUsage)                                        \
     X(49, GETMODULEFILENAME, W16Pascal, 8, k16_GetModuleFileName)                                  \

@@ -1,0 +1,5 @@
+=W16FREEM:library|usage=3|free=1|usage=2|free=1|usage=1|free=0|gone=1
+=W16FREEM:wrong|null=0|wild=0
+=W16FREEM:system|free=0|there=1
+=W16FREEM:last|usage=1|own=1
+=W16FREEM:end|done=1
