@@ -794,8 +794,6 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
     case STM_SETICON:
         message->wparam = w16_object32(host, W16HandleIcon, (uint16_t) wparam);
         return W16MessageConverted;
-    case EM_SETHANDLE:
-    case EM_GETHANDLE:
     case EM_SETWORDBREAKPROC:
     case EM_GETWORDBREAKPROC:
         return W16MessageUnbuilt;
@@ -848,8 +846,6 @@ static w16_message_t control_to16(W16Host *host, const W16Message *in, w16_contr
     case LB_SETTABSTOPS:
     case EM_SETTABSTOPS:
     case LB_GETSELITEMS:
-    case EM_SETHANDLE:
-    case EM_GETHANDLE:
     case EM_SETWORDBREAKPROC:
     case EM_GETWORDBREAKPROC:
         return W16MessageUnbuilt;

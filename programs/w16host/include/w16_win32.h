@@ -52,6 +52,13 @@ HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
  */
 HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor);
 
+/* EM_GETHANDLE and EM_SETHANDLE for EDIT's own procedure, whose text is no block of the program's
+ * (edit16.c); false for any other message. */
+bool w16_edit_handle(W16Host *host, HWND hwnd, uint32_t message, uint32_t wparam, uint32_t *answer);
+
+/* The blocks of edit boxes that are gone go too. */
+void w16_edit_sweep(W16Host *host);
+
 /* The thread of @p task (message16.c): any number but this task's is a process's; 0 for none that has
  * a window. */
 DWORD w16_thread_of(const W16Host *host, uint16_t task);

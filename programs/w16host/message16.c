@@ -237,17 +237,20 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
         w16_set_dx_ax(regs,
                       PostMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam) ? 1U : 0U);
     } else {
+        uint32_t own = (uint32_t) GetWindowLongA(hwnd, GWL_WNDPROC);
         uint16_t outer = host->creating_instance;
+        uint32_t answer = 0;
         uint32_t color_outer = host->color_passed;
 
         if (message16.message == WM_MDICREATE) {
             host->creating_instance = child_owner(host, message16.lparam);
         }
         host->color_passed = message16.message == WM_CTLCOLOR ? m->lparam : 0;
-        w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
-                                            (uint32_t) SendMessageA(hwnd, m->message, m->wparam,
-                                                                    (LPARAM) m->lparam),
-                                            &converted));
+        if (host->os->control_with(host->os_context, own, m->hwnd) != W16ControlEdit ||
+            !w16_edit_handle(host, hwnd, m->message, m->wparam, &answer)) {
+            answer = (uint32_t) SendMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam);
+        }
+        w16_set_dx_ax(regs, w16_answer_to16(host, &message16, answer, &converted));
         host->creating_instance = outer;
         host->color_passed = color_outer;
     }

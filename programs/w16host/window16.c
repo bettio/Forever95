@@ -267,6 +267,7 @@ cpu_next_t u16_CreateWindowEx(W16Host *host, GuestRegs *regs)
 cpu_next_t u16_DestroyWindow(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs, DestroyWindow(window_of(host, w16_arg16(host, regs, 0))) ? 1U : 0U);
+    w16_edit_sweep(host);
 
     return CpuGoOn;
 }

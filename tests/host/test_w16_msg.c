@@ -579,8 +579,8 @@ static void test_controls(void)
     host_expect_u32("EM_SETSEL as Win32's", message.message, 0x00B1);
     host_expect_u32("its start", message.wparam, 2);
     host_expect_u32("its end, -1 widened", message.lparam, 0xFFFFFFFF);
-    (void) to32(0x0403, 0x040D, 0, 0, &how);
-    host_expect("EM_GETHANDLE is not built", how == W16MessageUnbuilt);
+    message = to32(0x0403, 0x040D, 0, 0, &how);
+    host_expect_u32("EM_GETHANDLE as Win32's", message.message, 0x00BD);
     message = to32(0x0403, 0x0430, 7, 9, &how);
     host_expect_u32("a program's own WM_USER+n", message.message, 0x0430);
     message = to32(0x0286, 0x0401, 0, text, &how);

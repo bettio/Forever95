@@ -1,0 +1,13 @@
+=W16EDITH:box|name=line
+=W16EDITH:made|handle=0|length=3
+=W16EDITH:set|handle=0|length=41
+=W16EDITH:replaced|handle=0|length=42
+=W16EDITH:given|text=a TEXTS of some length, longer than before|same=0|old=0
+=W16EDITH:gone|left=1
+=W16EDITH:box|name=lines
+=W16EDITH:made|handle=1|room=1|flags=0001|text=abc|length=3
+=W16EDITH:set|handle=1|room=1|flags=0001|text=a text of some length, longer than before|length=41
+=W16EDITH:replaced|handle=1|room=1|flags=0001|text=a TEXTS of some length, longer than before|length=42
+=W16EDITH:given|text=from a block|same=1|old=1
+=W16EDITH:gone|left=0
+=W16EDITH:end|done=1

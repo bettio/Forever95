@@ -31,6 +31,7 @@
 #include "w16_ne.h"
 #include "w16_system.h"
 #include "w16_task.h"
+#include "w16_win32.h"
 #include "win32.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
@@ -907,13 +908,21 @@ static uint32_t os_flat_address(void *context, const void *pointer)
     return (uint32_t) (uintptr_t) pointer;
 }
 
+static w16_control_t os_control_with(void *context, uint32_t proc, uint32_t hwnd);
+
 static uint32_t os_call_proc(void *context, uint32_t proc, uint32_t hwnd, uint32_t message,
                              uint32_t wparam, uint32_t lparam)
 {
-    (void) context;
+    HWND window = (HWND) (uintptr_t) hwnd;
+    uint32_t answer = 0;
 
-    return (uint32_t) CallWindowProcA((WNDPROC) (uintptr_t) proc, (HWND) (uintptr_t) hwnd, message,
-                                      wparam, (LPARAM) lparam);
+    if (os_control_with(context, proc, hwnd) == W16ControlEdit &&
+        w16_edit_handle(&host, window, message, wparam, &answer)) {
+        return answer;
+    }
+
+    return (uint32_t) CallWindowProcA((WNDPROC) (uintptr_t) proc, window, message, wparam,
+                                      (LPARAM) lparam);
 }
 
 static uint32_t os_default_proc(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
