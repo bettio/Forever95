@@ -114,6 +114,7 @@ static void test_segments(void)
     static const uint8_t code[] = {0xA2, 0x00, 0x20, 0x00, 0x00,        /* mov [2000h], al */
                                    0x2E, 0xA2, 0x00, 0x20, 0x00, 0x00}; /* mov cs:[2000h], al */
     static const uint8_t own[] = {0x66, 0xB8, 0x0F, 0x00, 0x8E, 0xC0}; /* mov ax, 0Fh; mov es, ax */
+    static const uint8_t stack[] = {0x17, 0xF4};                       /* pop ss; hlt */
     static const uint8_t bios[] = {0x66, 0xB8, 0x43, 0x00, 0x8E, 0xC0, /* mov ax, 43h; mov es, ax */
                                    0x26, 0xA0, 0x00, 0x00, 0x00, 0x00}; /* mov al, es:[0] */
 
@@ -136,6 +137,14 @@ static void test_segments(void)
     run_to_fault("a store through the code's segment", GENERAL_PROTECTION, 0, 5);
     begin(own, sizeof(own));
     run_to_fault("a table of its own, which it has not", GENERAL_PROTECTION, 0x0C, 4);
+    /*
+     * As many instructions as there can be, and the first gives back its count: one that loads SS.
+     */
+    begin(stack, sizeof(stack));
+    memory[STACK_AT] = USER_DATA;
+    host_expect("a run that begins with one that is not counted",
+                engine->run(processor, NULL, &regs, INT32_MAX, &event) == EngineFaulted);
+    host_expect_u32("goes on behind it", regs.eip, CODE_AT + 1U);
     begin(own, sizeof(own));
     regs.ds = 0x0F;
     regs.gs = 0x4B;

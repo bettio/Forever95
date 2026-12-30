@@ -1,0 +1,19 @@
+An instruction that is begun again, because another thread was quicker, gives
+back the count that it took, and so does one that loads SS. Where that is the
+first one of a run with the largest count that there is, the sum went past the
+end of an int and the run was over with nothing done. A host asks for that many
+when it has no number in mind, and most of them ask again.
+
+--- a/i386.c
++++ b/i386.c
+@@ -6160,6 +6160,10 @@ static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
+ static bool exec_traced(CPUI386 *cpu, int stepcount)
+ {
+ 	bool trap = (cpu->flags & TF) && stepcount > 0;
++	/* an instruction that is not counted gives back its count, for which the
++	   largest one has no room */
++	if (stepcount == 0x7fffffff)
++		stepcount--;
+ 	bool ret = cpu_exec1(cpu, trap ? 1 : stepcount);
+ 	cpu->ifetch.paddr = 0;
+ 	if (ret && !trap && (cpu->flags & TF) && stepcount > 1) {
