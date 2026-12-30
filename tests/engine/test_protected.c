@@ -101,7 +101,7 @@ static bool memory_make(Guest *own, uint32_t *linear_out)
 
 static void guest_make(Guest *own, bool low)
 {
-    const EngineHost host = {(uint8_t *) &own->fake, page, own};
+    const EngineHost host = {.base = (uint8_t *) &own->fake, .page = page, .context = own};
 
     vmhost_fake_start_protected(&own->vm, &own->fake, &own->segments, NULL, 0);
     own->vm.low = low;
@@ -724,7 +724,7 @@ static bool was_told(uint32_t linear)
 /* An engine may keep any answer about a page, "nothing" too: what the VM changes is said to it. */
 static void test_told(void)
 {
-    const EngineHost host = {NULL, page, guest};
+    const EngineHost host = {.page = page, .context = guest};
     uint32_t block;
 
     vmhost_fake_start(&guest->vm, &guest->fake, NULL, 0);

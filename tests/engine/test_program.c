@@ -137,7 +137,7 @@ void test_engine_program(const char *path)
         cpu_descriptor(NATIVE_BASE, NATIVE_SIZE - 1U, CpuSegmentData32);
 
     memcpy(engine_memory, program, size);
-    processor = tiny386_engine.make(&(EngineHost) {engine_memory, page, NULL});
+    processor = tiny386_engine.make(&(EngineHost) {.base = engine_memory, .page = page});
     host_expect("a processor", processor != NULL);
     host_expect("the engine comes to the program's end",
                 said(engine_memory, by_engine, text[0], sizeof(text[0])));

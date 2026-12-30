@@ -170,8 +170,9 @@ endif()
 engine_w32_pair(nested_calls app_nested_calls 63 REJECT "USER_EXCEPTION:")
 engine_w32_pair(nested_fault app_nested_fault 63 ALLOW_FAULTS "vector=0E" "vector=0E")
 string(REPEAT "vector=0E;" 13 each_fault)
-engine_w32_pair(page_taken app_page_taken 255
+engine_w32_pair(page_taken app_page_taken 511
     ALLOW_FAULTS "error=00000005 cr2=C0000000" "error=00000004 cr2=50000000"
+        "error=00000004 cr2=FFFFFFFE"
         "error=00000004 cr2=A0000000" "error=00000004 cr2=A0405000" ${each_fault})
 
 # What a program pays on it, in instructions of the PC's: for one of its own, for a

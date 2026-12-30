@@ -402,7 +402,7 @@ void test_engine_x87(void)
         cpu_descriptor(NATIVE_BASE, NATIVE_CODE_SIZE - 1U, CpuSegmentCode32);
     table[CPU_SELECTOR_INDEX(DATA)] =
         cpu_descriptor(NATIVE_BASE, NATIVE_SIZE - 1U, CpuSegmentData32);
-    processor = tiny386_engine.make(&(EngineHost) {engine_memory, page, NULL});
+    processor = tiny386_engine.make(&(EngineHost) {.base = engine_memory, .page = page});
     host_expect("a processor", processor != NULL);
     test_given_and_taken(processor);
     if (native_memory == NULL) {

@@ -18,7 +18,9 @@
  * again when it is done anew; a right that another thread has given counts at
  * once; and there is nothing for it in a closed page, nor past the program's own
  * memory, neither where an emulator is nor where the kernel has its own, of
- * which alone the fault says that it is there. A bit of the exit code each.
+ * which alone the fault says that it is there; what goes over the last of all
+ * addresses is refused for its page, and not for its segment. A bit of the exit
+ * code each.
  */
 
 #define THREADS_FIRST_CONTROL 0x01U
@@ -29,6 +31,7 @@
 #define THREADS_CARRY_KEPT 0x20U
 #define THREADS_RIGHT_GIVEN 0x40U
 #define THREADS_NOTHING_BEYOND 0x80U
+#define THREADS_NOTHING_OVER_THE_END 0x100U
 
 #define CONTROL_FIRST 0x037FU
 #define CONTROL_OTHER 0x027FU
@@ -54,7 +57,9 @@
 #define PAGE_AT 0x50000000UL
 #define READ_ONLY_AT 0x50010000UL
 #define KERNEL_MEMORY 0xC0000000UL
-/* mov al, [edx]. */
+/* Of a dword whose other half would be at 0. */
+#define OVER_THE_END 0xFFFFFFFEUL
+/* mov al, [edx], and mov eax, [edx]. */
 #define LOAD_SIZE 2UL
 #define CONTEXT_EIP 46
 
@@ -93,6 +98,7 @@ static volatile int is_over;
 static volatile int is_given;
 static volatile int opens_page;
 static volatile unsigned long faults;
+static volatile unsigned long refused_at;
 static unsigned int bits;
 
 static unsigned short control_word(void)
@@ -241,6 +247,7 @@ static int __cdecl on_nothing(const Record *record, void *frame, void *context, 
         return CONTINUE_SEARCH;
     }
     faults++;
+    refused_at = record->information[1];
     ((unsigned long *) context)[CONTEXT_EIP] += LOAD_SIZE;
 
     return CONTINUE_EXECUTION;
@@ -261,6 +268,21 @@ static int is_nothing_at(unsigned long address)
                          : "eax", "memory", "cc");
 
     return faults == faults_before + 1;
+}
+
+static int is_nothing_over_the_end(void)
+{
+    __asm__ __volatile__("pushl %1\n\t"
+                         "pushl %%fs:0\n\t"
+                         "movl %%esp, %%fs:0\n\t"
+                         ".byte 0x8B, 0x02\n\t"
+                         "popl %%fs:0\n\t"
+                         "addl $4, %%esp"
+                         :
+                         : "d"(OVER_THE_END), "c"(on_nothing)
+                         : "eax", "memory", "cc");
+
+    return refused_at == OVER_THE_END;
 }
 
 static int is_closed_page_nothing(void)
@@ -312,6 +334,9 @@ void mainCRTStartup(void)
     }
     if (page != 0 && is_closed_page_nothing() && is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD) && is_nothing_at(KERNEL_MEMORY)) {
         bits |= THREADS_NOTHING_BEYOND;
+    }
+    if (is_nothing_over_the_end()) {
+        bits |= THREADS_NOTHING_OVER_THE_END;
     }
     if (reach_down(FRAMES) == wanted) {
         bits |= THREADS_STACK_GREW;

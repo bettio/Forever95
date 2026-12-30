@@ -405,7 +405,7 @@ static void test_closed(void)
 
 void test_engine_real(void)
 {
-    const EngineHost host = {(uint8_t *) &fake, page, &fake};
+    const EngineHost host = {.base = (uint8_t *) &fake, .page = page, .context = &fake};
 
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("a processor for the VM",

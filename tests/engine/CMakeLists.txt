@@ -36,6 +36,7 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_engine.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_flat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_libc.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_trust.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_plain.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_program.c"
@@ -46,7 +47,8 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_updates.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_w32host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_x87.c")
-set(engine_test_suites tiny386 interface real protected libc plain flat updates x87 w32host native)
+set(engine_test_suites tiny386 interface real protected libc plain flat updates x87 w32host native
+    trust)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS

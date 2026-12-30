@@ -58,6 +58,17 @@ typedef struct
      */
     engine_page_t (*page)(void *context, uint32_t linear, uint8_t **place_out);
     void *context;
+    /*
+     * With a size: this range is the host's own, where a guest has nothing, as in
+     * the pages before and behind it, and every other page has the guest's address
+     * in the host's memory too, with the guest's rights. The host's processor then
+     * refuses what a guest may not
+     * do (left()), so an engine need not ask before an access. It asks page() for
+     * the first instruction that it runs after changed(), to know a refusal from
+     * a page that has come meanwhile.
+     */
+    uint32_t own_from;
+    uint32_t own_size;
 } EngineHost;
 
 typedef enum

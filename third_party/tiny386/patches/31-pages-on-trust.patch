@@ -1,0 +1,353 @@
+Where a host has a program's memory at the program's own addresses and with
+its rights, the host's processor refuses what may not be done, and nothing need
+be asked before an access. W32HOST had only said yes to every question, which
+was believed: of two faults in one instruction the wrong one was named, and
+what nobody tried was never refused. Now the loop knows which pages it takes on
+trust. Behind a refusal it asks about that page, for one instruction, and about
+all of them where a fault is found on trust.
+
+Some instructions did less than a processor does, which shows only here. A
+shift by no places and a comparison before an exchange that fails store what
+was there. The end of ENTER's frame is touched. A jump that is not taken is
+read to its end. ARPL sets its flag and POP moves ESP behind the last thing
+that can be refused, no longer before it.
+
+And a segment of 4 GB has no end any more. What goes over the last of all
+addresses faults for its page, as on the processors that this is held to; Intel
+leaves it open. So an access is refused for the same reason in both ways.
+
+--- a/i386.c
++++ b/i386.c
+@@ -128,6 +128,12 @@ struct CPUI386 {
+ 	bool intr;
+ 	CPU_CB cb;
+ 
++	/* the next instruction goes by what the host says of these pages, where
++	   the others take all of them on trust (own_size) */
++	bool careful;
++	uword asks_from;
++	uword asks_size;
++
+ 	int gen;
+ 	struct {
+ 		uword cs, eip, esp;
+@@ -610,6 +616,22 @@ static int pte_lookup[2][4][2][2] = { //[wp != 0][(pte >> 1) & 3][cpl == 3][rwm
+ 	}
+ };
+ 
++static bool is_asked(CPUI386 *cpu, uword linear)
++{
++	return cpu->careful && linear - cpu->asks_from <= cpu->asks_size;
++}
++
++/* What the host says of a page, or, where its processor refuses what may not be
++   done, what is taken on trust: anything, but in the range that is the host's and
++   in a page on each side of that. */
++static int page_rights(CPUI386 *cpu, uword linear, uword *at)
++{
++	if (!cpu->cb.own_size || is_asked(cpu, linear))
++		return cpu->cb.page(cpu->cb.host, linear, at);
++	*at = linear;
++	return linear - (cpu->cb.own_from - 0x1000) < cpu->cb.own_size + 0x2000 ? 0 : 3;
++}
++
+ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgno)
+ {
+ 	if (unlikely(GET_LM_EFER(cpu) & 0x100)) {
+@@ -623,7 +645,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
+ 
+ 	if (cpu->cb.page) {
+ 		uword at = 0;
+-		int rights = cpu->cb.page(cpu->cb.host, lpgno << 12, &at);
++		int rights = page_rights(cpu, lpgno << 12, &at);
+ 		if (!rights)
+ 			return false;
+ 		tlb_forget(ent, lpgno);
+@@ -727,7 +749,7 @@ static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword
+ 		res->res = ADDR_OK1;
+ 		res->addr1 = paddr;
+ 		if ((laddr & 0xfff) > 0x1000 - size) {
+-			lpgno++;
++			lpgno = (lpgno + 1) & 0xfffff;
+ 			TRY(translate_lpgno(cpu, rwm, lpgno, lpgno << 12, cpl, &paddr));
+ 			res->res = ADDR_OK2;
+ 			res->addr2 = paddr;
+@@ -739,12 +761,15 @@ static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword
+ 	return true;
+ }
+ 
+-/* rwm is 0 for what is run */
++/* rwm is 0 for what is run. One of 4 GB has no end: what goes over the last of all
++   addresses goes on at 0, and faults for its page, as on today's processors. Intel
++   leaves it open. */
+ static bool IRAM_ATTR segcheck(CPUI386 *cpu, int rwm, int seg, uword addr, int size)
+ {
+ 	uword off = addr - cpu->seg[seg].low;
+ 	uword span = cpu->seg[seg].span;
+-	if (unlikely(off > span || (uword) (size - 1) > span - off || (rwm & cpu->seg[seg].deny)))
++	if (unlikely(off > span || ((uword) (size - 1) > span - off && span != 0xffffffff) ||
++		     (rwm & cpu->seg[seg].deny)))
+ 		THROW(seg == SEG_SS ? EX_SS : EX_GP, 0);
+ 	return true;
+ }
+@@ -2083,6 +2108,9 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define NEGw(...) NEG_helper(16, __VA_ARGS__)
+ #define NEGd(...) NEG_helper(32, __VA_ARGS__)
+ 
++/* a processor stores its result even where that is what was there: by no places,
++   and where a comparison before an exchange fails. A page that may not be written
++   is found out so */
+ #define SHL_helper(BIT, a, b, la, sa, lb, sb) \
+ 	uword x = la(a); \
+ 	uword y = (lb(b)) & 0x1f; \
+@@ -2095,6 +2123,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		cpu->cc.dst2 = last > BIT ? 0 : (x >> (BIT - last)) & 1; \
+ 		cpu->cc.op = CC_SHL; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++	} else { \
++		sa(a, x); \
+ 	}
+ 
+ #define SHLb(...) SHL_helper(8, __VA_ARGS__)
+@@ -2108,8 +2138,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	uword res = sext ## BIT(x); \
+ 	if (y) { \
+ 		res = sext ## BIT((x << y) | (x >> (BIT - y))); \
+-		sa(a, res); \
+ 	} \
++	sa(a, res); \
+ 	if (y0 & 0x1f) { \
+ 		int cf1 = res & 1; \
+ 		int of1 = (res >> (sizeof(uword) * 8 - 1)) ^ cf1; \
+@@ -2134,11 +2164,14 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		SET_BIT(cpu->flags, cf1, CF); \
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+-	} else if ((lb(b)) & 0x1f) { \
+-		/* once round and the carry: OF alone is new */ \
+-		int of1 = ((x >> (BIT - 1)) & 1) ^ get_CF(cpu); \
+-		SET_BIT(cpu->flags, of1, OF); \
+-		cpu->cc.mask &= ~OF; \
++	} else { \
++		sa(a, x); \
++		if ((lb(b)) & 0x1f) { \
++			/* once round and the carry: OF alone is new */ \
++			int of1 = ((x >> (BIT - 1)) & 1) ^ get_CF(cpu); \
++			SET_BIT(cpu->flags, of1, OF); \
++			cpu->cc.mask &= ~OF; \
++		} \
+ 	}
+ 
+ #define RCLb(...) RCL_helper(8, __VA_ARGS__)
+@@ -2157,10 +2190,13 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		SET_BIT(cpu->flags, cf1, CF); \
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+-	} else if ((lb(b)) & 0x1f) { \
+-		int of1 = ((x ^ (x << 1)) >> (BIT - 1)) & 1; \
+-		SET_BIT(cpu->flags, of1, OF); \
+-		cpu->cc.mask &= ~OF; \
++	} else { \
++		sa(a, x); \
++		if ((lb(b)) & 0x1f) { \
++			int of1 = ((x ^ (x << 1)) >> (BIT - 1)) & 1; \
++			SET_BIT(cpu->flags, of1, OF); \
++			cpu->cc.mask &= ~OF; \
++		} \
+ 	}
+ 
+ #define RCRb(...) RCR_helper(8, __VA_ARGS__)
+@@ -2174,8 +2210,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 	uword res = x; \
+ 	if (y) { \
+ 		res = sext ## BIT((x >> y) | (x << (BIT - y))); \
+-		sa(a, res); \
+ 	} \
++	sa(a, res); \
+ 	if (y0 & 0x1f) { \
+ 		int cf1 = (res >> (BIT - 1)) & 1; \
+ 		int of1 = ((res ^ (res << 1)) >> (BIT - 1)) & 1; \
+@@ -2201,6 +2237,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		cpu->cc.dst2 = (x >> (last - 1)) & 1; \
+ 		cpu->cc.op = CC_SHR; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++	} else { \
++		sa(a, x); \
+ 	}
+ 
+ #define SHRb(...) SHR_helper(8, __VA_ARGS__)
+@@ -2229,6 +2267,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHLD; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++	} else { \
++		sa(a, x); \
+ 	}
+ 
+ #define SHLDw(...) SHLD_helper(16, __VA_ARGS__)
+@@ -2254,6 +2294,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHRD; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++	} else { \
++		sa(a, x); \
+ 	}
+ 
+ #define SHRDw(...) SHRD_helper(16, __VA_ARGS__)
+@@ -2270,6 +2312,8 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		cpu->cc.dst2 = (x >> (y - 1)) & 1; \
+ 		cpu->cc.op = CC_SAR; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++	} else { \
++		sa(a, x); \
+ 	}
+ 
+ #define SARb(...) SAR_helper(8, __VA_ARGS__)
+@@ -2764,11 +2808,13 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	int mod = modrm >> 6; \
+ 	int rm = modrm & 7; \
+ 	uword sp = lreg32(4); \
+-	/* an address over ESP counts what is popped */ \
+-	set_sp(sp + BIT / 8, sp_mask); \
+-	bool there = mod == 3 || modsib(cpu, adsz16, mod, rm, &addr, &curr_seg); \
+-	set_sp(sp, sp_mask); \
+-	TRY(there); \
++	if (mod != 3) { \
++		u8 sib = 0; \
++		if (rm == 4 && !adsz16) TRY(peek8a(cpu, &sib)); \
++		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
++		/* an address over ESP counts what is popped */ \
++		if ((sib & 7) == 4) addr += (((sp + BIT / 8) & sp_mask) | (sp & ~sp_mask)) - sp; \
++	} \
+ 	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, sp & sp_mask)); \
+ 	u ## BIT src = laddr ## BIT(&meml1); \
+ 	if (mod != 3) TRY(translate ## BIT(cpu, &meml, 2, curr_seg, addr)); \
+@@ -3498,8 +3544,14 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
+ 			frame = lreg32(4) - size;
+ 	}
+ 	sp = (sp & ~sp_mask) | ((sp - allocsz) & sp_mask);
+-	/* where the stack ends up has to be there */
++	/* where the stack ends up has to be there: what is there is written once more
++	   where only the host's processor knows */
+ 	TRY(translate(cpu, &to, 2, SEG_SS, sp & sp_mask, size, cpu->cpl));
++	if (cpu->cb.own_size) {
++		volatile u8 *end = (u8 *) PHYS_MEM(cpu) + to.addr1;
++		end[0] = end[0];
++		end[size - 1] = end[size - 1];
++	}
+ 	sreg32(4, sp);
+ 	if (opsz16)
+ 		sreg16(5, frame);
+@@ -3992,8 +4044,8 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 	if ((dst & 3) < (src & 3)) { \
+ 		/* written only where it changes */ \
+ 		if (modrm < 0xc0) TRY(translate16(cpu, &meml, 2, curr_seg, addr)); \
+-		cpu->flags |= ZF; \
+ 		sa(a, ((dst & ~3) | (src & 3))); \
++		cpu->flags |= ZF; \
+ 	} else { \
+ 		cpu->flags &= ~ZF; \
+ 	} \
+@@ -4020,7 +4072,7 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 	uword src1 = sext ## BIT(lreg ## BIT(0)); \
+ 	uword src2 = sext ## BIT(la(a)); \
+ 	uword dst = sext ## BIT(src1 - src2); \
+-	if (dst == 0) sa(a, lb(b)); else sreg ## BIT(0, src2); \
++	if (dst == 0) sa(a, lb(b)); else { sa(a, src2); sreg ## BIT(0, src2); } \
+ 	SET_CC(CC_SUB, src1, src2, dst)
+ 
+ #define XADD_helper(BIT, a, b, la, sa, lb, sb) \
+@@ -4285,6 +4337,13 @@ static bool verbose;
+ #define C_16(_1, ...) CX(_1) C_15(__VA_ARGS__)
+ #define C(...) PASTE(C_, ARGCOUNT(__VA_ARGS__))(__VA_ARGS__)
+ 
++/* an instruction is read to its end, also what it turns out not to need, as a jump
++   that is not taken: where its page is not there, it faults */
++#define CODE(BIT, at) ({ \
++	u ## BIT code = pload ## BIT(cpu, at); \
++	__asm__ volatile("" : : "r"(code)); \
++	code; })
++
+ /* The place of the next byte of code, in the segment and in memory, is where the
+    main loop has it, in two registers: with both in the processor each byte
+    waited for the one before it to be stored. Whoever is called and reads code,
+@@ -4302,7 +4361,7 @@ static bool verbose;
+ #define FETCH(BIT, val) ({ \
+ 	bool there = true; \
+ 	if (likely(paddr)) { \
+-		*(val) = pload ## BIT(cpu, paddr); \
++		*(val) = CODE(BIT, paddr); \
+ 		paddr += BIT / 8; \
+ 		next_ip += BIT / 8; \
+ 	} else { \
+@@ -5900,6 +5959,9 @@ void cpui386_forget(CPUI386 *cpu, uword linear, uword size)
+ {
+ 	uword first = linear >> 12;
+ 	uword last = size ? (linear + (size - 1)) >> 12 : first;
++	cpu->careful = true;
++	cpu->asks_from = first << 12;
++	cpu->asks_size = (last - first) << 12 | 0xfff;
+ 	/* a page can be in one place alone, so none is looked at twice */
+ 	if (last < first || last - first >= tlb_size) {
+ 		tlb_clear(cpu);
+@@ -5978,9 +6040,41 @@ static void cpu_debug(CPUI386 *cpu)
+ 	nest--;
+ }
+ 
++/* A program in its host's own memory. An instruction goes by what the host says of
++   the page where one before has been refused something, and of all its pages where
++   a fault was found while they were taken on trust: of two faults the processor
++   names the one that it comes to first, which may be a page's. */
++static bool exec_on_trust(CPUI386 *cpu, int stepcount)
++{
++	bool endless = stepcount == 0x7fffffff;
++	for (;;) {
++		bool asks = cpu->careful;
++		int steps = asks ? 1 : stepcount;
++		bool ret = exec_traced(cpu, steps);
++		/* whether the fault would be the same if the host was asked everything:
++		   INT's is about no memory */
++		bool is_sure = asks && (cpu->asks_size == 0xffffffff ||
++					(cpu->excno == EX_PF && is_asked(cpu, cpu->cr2)));
++		cpu->careful = false;
++		if (ret) {
++			if (steps == stepcount)
++				return true;
++			if (!endless)
++				stepcount--;
++			continue;
++		}
++		if (is_sure || (cpu->excno == EX_GP && (cpu->excerr & 2)) ||
++		    (cpu->excno != EX_GP && cpu->excno != EX_SS && cpu->excno != EX_NP &&
++		     cpu->excno != EX_PF))
++			return false;
++		cpu->next_ip = cpu->ip;
++		cpui386_forget(cpu, 0, 0xffffffff);
++	}
++}
++
+ bool cpui386_exec(CPUI386 *cpu, int stepcount)
+ {
+-	bool ret = exec_traced(cpu, stepcount);
++	bool ret = cpu->cb.own_size ? exec_on_trust(cpu, stepcount) : exec_traced(cpu, stepcount);
+ 	if (ret)
+ 		cpu->ip = cpu->next_ip;
+ 	else
+--- a/i386.h
++++ b/i386.h
+@@ -57,6 +57,15 @@ typedef struct {
+ 	int (*page)(void *host, uword linear, uword *at);
+ 	u32 *tables[2];
+ 	uword table_limits[2];
++
++	/* With a size: the program's memory is the host's own, at the same
++	   addresses and with the program's rights, but for this range, which is
++	   the host's alone, with a page before and behind it that is nobody's.
++	   So pages are taken on trust, and the host's processor refuses what may
++	   not be done. page() is asked behind cpui386_forget(), for one
++	   instruction, and where one turns out to be wrong. */
++	uword own_from;
++	uword own_size;
+ } CPU_CB;
+ 
+ typedef struct {

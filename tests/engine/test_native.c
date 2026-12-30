@@ -883,7 +883,7 @@ void test_engine_native(uint32_t examples)
     set_page(DATA_READ_ONLY, EnginePageRead);
     set_page(DATA_CLOSED, EnginePageNone);
     set_page(STACK_CLOSED, EnginePageNone);
-    processor = engine->make(&(EngineHost) {engine_memory, engine_page, NULL});
+    processor = engine->make(&(EngineHost) {.base = engine_memory, .page = engine_page});
     host_expect("a processor", processor != NULL);
 
     for (uint32_t number = 0; number < CASES; number++) {

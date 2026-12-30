@@ -29,8 +29,9 @@ void test_engine_program(const char *path);
 /* With no @p path to the recorded cases it has nothing to do. */
 void test_engine_recorded(const char *path);
 
-/* Prints the first @p examples of what comes out otherwise. */
+/* Both print the first @p examples of what comes out otherwise. */
 void test_engine_native(uint32_t examples);
+void test_engine_trust(uint32_t examples);
 
 #ifdef __cplusplus
 }

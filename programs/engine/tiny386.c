@@ -104,6 +104,8 @@ static EngineProcessor *make(const EngineHost *host)
     cpui386_enable_fpu(processor->cpu);
     processor->calls->host = processor;
     processor->calls->page = page;
+    processor->calls->own_from = host->own_from;
+    processor->calls->own_size = host->own_size;
     processor->system = system_table;
     processor->is_flat = false;
     processor->calls->tables[0] = &system_table[0].low;

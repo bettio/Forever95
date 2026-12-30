@@ -489,7 +489,7 @@ void test_engine_flat(void)
     system_entries[6] = (CpuDescriptor) {(BLOCK_AT << 16) | (BLOCK_SIZE - 1U), 0x0040F200U};
     system_entries[8] = (CpuDescriptor) {0x040002FFU, 0x0000F300U};
     system_entries[SYSTEM_ENTRIES] = FLAT_DATA;
-    processor = engine->make(&(EngineHost) {memory, page, NULL});
+    processor = engine->make(&(EngineHost) {.base = memory, .page = page});
     host_expect("a processor", processor != NULL);
     engine->system(processor, system_entries, SYSTEM_ENTRIES);
     test_segments();

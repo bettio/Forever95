@@ -249,7 +249,7 @@ static void memory_shrink(Vm *vm, uint32_t linear, uint32_t size)
 bool emulated_start(Vm *vm, Emulated *own, const Engine *engine, const EngineHost *host,
                     uint32_t (*clock)(void))
 {
-    const EngineHost pages = {host->base, page, own};
+    const EngineHost pages = {.base = host->base, .page = page, .context = own};
     /* A Windows host's guest has no megabyte, and a level at a time runs of it. */
     bool is_task = vm->mode == CpuModeProtected && !vm->low;
 

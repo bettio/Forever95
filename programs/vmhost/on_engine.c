@@ -37,7 +37,7 @@ static uint32_t clock_now(void)
 bool __wrap_v86_start(Vm *vm)
 {
     /* The guest's places are this program's own addresses, of 32 bits. */
-    const EngineHost host = {NULL, plain_page, NULL};
+    const EngineHost host = {.page = plain_page};
 
     guest = vm;
 

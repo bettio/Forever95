@@ -73,7 +73,11 @@ static const Engine *const whole_engine = &tiny386_engine;
 static _Alignas(16) uint8_t areas[2][AREA_SIZE];
 static uint32_t thread_number;
 static uint8_t *memory;
-/* How often the kernel was asked about a page, and which one was the last. */
+/*
+ * How often the kernel was asked about a page, and which one was the last. The
+ * code's own is not counted: behind a fault that no page had a part in, an engine
+ * looks at that one again.
+ */
 static uint32_t asked;
 static uint32_t asked_at;
 /* Whether the page that goes is there, and whether the one to read can be written to. */
@@ -118,8 +122,10 @@ uint32_t w32host_call(uint32_t number, uint32_t argument)
 {
     if (number == W32HOST_CALL_PAGE) {
         host_expect("a page's first byte", argument % ENGINE_PAGE_SIZE == 0);
-        asked++;
-        asked_at = argument;
+        if (argument != CODE_AT) {
+            asked++;
+            asked_at = argument;
+        }
         if (argument == GOING_AT) {
             return is_gone ? W32HOST_PAGE_NONE : W32HOST_PAGE_WRITE;
         }
@@ -356,8 +362,8 @@ static void serve_emulators(W32HostBlock *block)
     host_expect_u32("the store, begun again, is done",
                     memory[READ_ONLY_AT - MEMORY + 8U] | memory[READ_ONLY_AT - MEMORY + 9U] << 8,
                     0x4321U);
-    /* The third asking was about the page that could be written to by then. */
     expect_refused(block, W32HOST_BASE + 0x10U, 4U, 3);
+    host_expect_u32("about that page", asked_at, W32HOST_BASE);
 }
 
 /*

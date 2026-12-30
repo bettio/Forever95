@@ -34,7 +34,7 @@ bool __wrap_pm16_start(Vm *vm, CpuSegments *segments)
 {
     static Emulated task;
     /* The guest's places are this program's own addresses, of 32 bits. */
-    const EngineHost host = {NULL, plain_page, NULL};
+    const EngineHost host = {.page = plain_page};
     CpuEntries back;
 
     plain_start_blocks(vm);

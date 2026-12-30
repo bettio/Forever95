@@ -764,7 +764,7 @@ void test_engine_interface(void)
     table[14] = descriptor(DATA_AT, 0x7FFFU, 0x93, false);
     table[15] = descriptor(CODE_AT, 0x6FFFU, 0x9F, false);
     table[CPU_SELECTORS - 1U] = table[3];
-    processor = engine->make(&(EngineHost) {memory, page, memory});
+    processor = engine->make(&(EngineHost) {.base = memory, .page = page, .context = memory});
     host_expect("a processor", processor != NULL);
     test_start();
     test_beginning();

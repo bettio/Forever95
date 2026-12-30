@@ -491,7 +491,7 @@ static const DpmiOs box_dpmi_os = {.take = host_take, .give = host_give};
 /* The layers, in DOSHOST's order (mainCRTStartup), and the program at its start. */
 static bool box_start(const DosProgram *program, DosLoaded *loaded)
 {
-    const EngineHost host = {(uint8_t *) &memory, page, NULL};
+    const EngineHost host = {.base = (uint8_t *) &memory, .page = page};
     const DpmiAmounts amounts = {KILOBYTES, DPMI_NO_LIMIT};
 
     memset(&memory.low[HIGH_AREA - HIGH_AREA_MOVED], HIGH_AREA_BYTE, HIGH_AREA_SIZE);

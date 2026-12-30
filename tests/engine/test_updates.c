@@ -215,7 +215,7 @@ void test_engine_updates(void)
     host_expect("the guest's memory", memory != MAP_FAILED);
     entries[3] = FLAT_CODE;
     entries[4] = FLAT_DATA;
-    processor = tiny386_engine.make(&(EngineHost) {memory, page, NULL});
+    processor = tiny386_engine.make(&(EngineHost) {.base = memory, .page = page});
     host_expect("a processor", processor != NULL);
     tiny386_engine.system(processor, entries, ENTRIES);
     sigaction(SIGALRM, &action, &before);

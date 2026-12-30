@@ -77,7 +77,7 @@ typedef struct
 {
     W32HostThread given;
     EngineProcessor *processor;
-    /* The page that the processor refused last; at first that at 0, where null pointers go. */
+    /* The page that the processor refused last. */
     uint32_t refused;
     /* Whether it is native code that the processor would refuse something now. */
     volatile bool is_native;
@@ -88,27 +88,21 @@ _Static_assert(sizeof(Thread) <= W32HOST_THREAD_SIZE, "memory begins behind it")
 
 /*
  * The program's addresses are this process's, so a page that it may use is where
- * it says. What is W32HOST's own the processor would let it have, and there is
- * nothing for a program.
+ * it says. The engine asks about one only after the processor has refused
+ * something, and of W32HOST's own memory the kernel says that nothing is there.
  */
 static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
 {
-    const Thread *own = context;
-
+    (void) context;
     *place_out = (uint8_t *) (uintptr_t) linear;
-    if (linear - W32HOST_BASE < W32HOST_END - W32HOST_BASE) {
-        return EnginePageNone;
-    }
-    if (linear != own->refused) {
-        return EnginePageWrite;
-    }
 
     return (engine_page_t) w32host_call(W32HOST_CALL_PAGE, linear);
 }
 
 static void make_processor(Thread *own)
 {
-    const EngineHost host = {NULL, page, own};
+    const EngineHost host = {
+        .page = page, .own_from = W32HOST_BASE, .own_size = W32HOST_END - W32HOST_BASE};
     uint32_t block = own->given.thread_block;
 
     own->system[ENTRY_CODE] = FLAT_CODE;

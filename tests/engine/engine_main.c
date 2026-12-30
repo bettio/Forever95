@@ -26,9 +26,19 @@ static void run_recorded(void)
     test_engine_recorded(suite_argument);
 }
 
+static uint32_t examples(void)
+{
+    return suite_argument != NULL ? (uint32_t) strtoul(suite_argument, NULL, 10) : 0;
+}
+
 static void run_native(void)
 {
-    test_engine_native(suite_argument != NULL ? (uint32_t) strtoul(suite_argument, NULL, 10) : 0);
+    test_engine_native(examples());
+}
+
+static void run_trust(void)
+{
+    test_engine_trust(examples());
 }
 
 static void run_program(void)
@@ -37,12 +47,19 @@ static void run_program(void)
 }
 
 static const Suite suites[] = {
-    {"tiny386", test_engine_tiny386}, {"interface", test_engine_interface},
-    {"real", test_engine_real},       {"protected", test_engine_protected},
-    {"libc", test_engine_libc},       {"plain", test_engine_plain},
-    {"flat", test_engine_flat},       {"updates", test_engine_updates},
-    {"x87", test_engine_x87},         {"w32host", test_engine_w32host},
-    {"recorded", run_recorded},       {"native", run_native},
+    {"tiny386", test_engine_tiny386},
+    {"interface", test_engine_interface},
+    {"real", test_engine_real},
+    {"protected", test_engine_protected},
+    {"libc", test_engine_libc},
+    {"plain", test_engine_plain},
+    {"flat", test_engine_flat},
+    {"updates", test_engine_updates},
+    {"x87", test_engine_x87},
+    {"w32host", test_engine_w32host},
+    {"recorded", run_recorded},
+    {"native", run_native},
+    {"trust", run_trust},
     {"program", run_program},
 };
 
