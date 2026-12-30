@@ -1668,6 +1668,7 @@ __declspec(dllimport) BOOL WINAPI EmptyClipboard(void);
 __declspec(dllimport) HANDLE WINAPI SetClipboardData(UINT uFormat, HANDLE hMem);
 __declspec(dllimport) HANDLE WINAPI GetClipboardData(UINT uFormat);
 __declspec(dllimport) UINT WINAPI EnumClipboardFormats(UINT format);
+__declspec(dllimport) int WINAPI CountClipboardFormats(void);
 __declspec(dllimport) BOOL WINAPI IsClipboardFormatAvailable(UINT format);
 __declspec(dllimport) UINT WINAPI RegisterClipboardFormatA(const char *lpszFormat);
 __declspec(dllimport) HWND WINAPI GetClipboardOwner(void);

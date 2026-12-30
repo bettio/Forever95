@@ -34338,6 +34338,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16MINUS SOURCES minusone.c OUT_VARIABLE w16_minus_program)
             forever95_build_ne_fixture(
                 NAME W16MONOB SOURCES monobmp.c monobmp.rc OUT_VARIABLE w16_monob_program)
+            forever95_build_ne_fixture(
+                NAME W16CLPEN SOURCES clipenum.c OUT_VARIABLE w16_clpen_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -37149,6 +37151,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MONOB.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What the clipboard holds, format by format, and whose it is.
+            forever95_add_runtime_test(
+                NAME run.w16_clipenum
+                APP "${w16_clpen_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLPEN.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

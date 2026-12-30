@@ -213,3 +213,6 @@ FindWindowExA@16
 EnumThreadWindows@12
 SetClassLongA@12
 GetIconInfo@8
+CountClipboardFormats@0
+EnumClipboardFormats@4
+GetClipboardOwner@0

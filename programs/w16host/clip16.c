@@ -234,6 +234,29 @@ cpu_next_t u16_RegisterClipboardFormat(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+cpu_next_t u16_CountClipboardFormats(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_ax(regs, (uint16_t) CountClipboardFormats());
+
+    return CpuGoOn;
+}
+
+/* EnumClipboardFormats(wFormat): the format after it, the first after 0. */
+cpu_next_t u16_EnumClipboardFormats(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) EnumClipboardFormats(w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetClipboardOwner(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) GetClipboardOwner()));
+
+    return CpuGoOn;
+}
+
 cpu_next_t u16_IsClipboardFormatAvailable(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs, IsClipboardFormatAvailable(w16_arg16(host, regs, 0)) ? 1U : 0U);

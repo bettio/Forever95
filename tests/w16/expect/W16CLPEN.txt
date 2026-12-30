@@ -1,0 +1,5 @@
+=W16CLPEN:empty|count=0|next=none|then=none|last=none|owner=window
+=W16CLPEN:two|count=2|next=first|then=second|last=none|owner=window
+=W16CLPEN:closed|count=2|next=none|then=none|last=none|owner=window
+=W16CLPEN:gone|count=2|next=first|then=second|last=none|owner=none
+=W16CLPEN:end|done=1

@@ -128,8 +128,11 @@
     X(137, OPENCLIPBOARD, W16Pascal, 2, u16_OpenClipboard)                                         \
     X(138, CLOSECLIPBOARD, W16Pascal, 0, u16_CloseClipboard)                                       \
     X(139, EMPTYCLIPBOARD, W16Pascal, 0, u16_EmptyClipboard)                                       \
+    X(140, GETCLIPBOARDOWNER, W16Pascal, 0, u16_GetClipboardOwner)                                 \
     X(141, SETCLIPBOARDDATA, W16Pascal, 4, u16_SetClipboardData)                                   \
     X(142, GETCLIPBOARDDATA, W16Pascal, 2, u16_GetClipboardData)                                   \
+    X(143, COUNTCLIPBOARDFORMATS, W16Pascal, 0, u16_CountClipboardFormats)                         \
+    X(144, ENUMCLIPBOARDFORMATS, W16Pascal, 2, u16_EnumClipboardFormats)                           \
     X(145, REGISTERCLIPBOARDFORMAT, W16Pascal, 4, u16_RegisterClipboardFormat)                     \
     X(146, GETCLIPBOARDFORMATNAME, W16Pascal, 8, u16_GetClipboardFormatName)                       \
     X(147, SETCLIPBOARDVIEWER, W16Pascal, 2, u16_SetClipboardViewer)                               \
