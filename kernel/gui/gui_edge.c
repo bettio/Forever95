@@ -476,7 +476,10 @@ static void draw_push(const GuiEdgePlace *place, RECT rect, uint32_t state)
  * in a 10 pixel one and three in a 15 pixel one (Q32SBAR, h_30, h_20, h_t10,
  * v_20). Those four cells hold the factor only between 28.6% and 30.7%; a
  * 12 pixel cell would tell 29% from 30% (PROVISIONAL). Across, it sits at the
- * cell's middle; along, it starts where its depth leaves equal room, a left
+ * middle of the square, which has what is left over of the cell on both sides
+ * and an odd pixel after it: in cells 17, 19 and up to 25 across, of 16 along,
+ * a pixel before the cell's own middle (asked of Windows 95, 2026-12-30).
+ * Along, it starts where its depth leaves equal room, a left
  * arrow three or more deep a pixel before that and a right arrow an odd number
  * deep a pixel after (Q32SBAR). An up arrow starts 34% of its cell's
  * square down that square, rounded up, the square at the cell's middle: 6
@@ -503,10 +506,11 @@ static void draw_arrow(const GuiEdgePlace *place, RECT rect, uint32_t kind, int3
     int32_t width = rect.right - rect.left;
     int32_t height = rect.bottom - rect.top;
     int32_t depth = arrow_depth(width, height);
-    int32_t middle_x = rect.left + (width - 1) / 2 + shift;
-    int32_t middle_y = rect.top + (height - 1) / 2 + shift;
     int32_t square = width < height ? width : height;
+    int32_t square_left = rect.left + (width - square) / 2;
     int32_t square_top = rect.top + (height - square) / 2;
+    int32_t middle_x = square_left + (square - 1) / 2 + shift;
+    int32_t middle_y = square_top + (square - 1) / 2 + shift;
     int32_t up_top = square_top + (34 * square + 99) / 100;
     int32_t top = (kind == GUI_DFCS_SCROLLDOWN || kind == GUI_DFCS_SCROLLCOMBOBOX
                        ? 2 * square_top + square - up_top - depth

@@ -316,6 +316,49 @@ static void test_arrow_depths(void)
     host_expect("10 pixels: two deep", left_arrow_depth(16, 10) == 2);
 }
 
+/*
+ * Where an arrow lies across a cell thicker than it is long: as in a square of
+ * 16 in the cell's middle, what is left over halved and rounded down. Windows
+ * 95's bars 16 to 25 thick had their arrows from these rows, or columns, on.
+ */
+static void test_arrow_places(void)
+{
+    static const int32_t first[] = {4, 4, 5, 5, 6, 6, 7, 7, 8, 8};
+    static const uint32_t kinds[] = {GUI_DFCS_SCROLLLEFT, GUI_DFCS_SCROLLRIGHT, GUI_DFCS_SCROLLUP,
+                                     GUI_DFCS_SCROLLDOWN};
+    uint32_t black;
+
+    for (int32_t thick = 16; thick <= 25; thick++) {
+        for (size_t kind = 0; kind < sizeof(kinds) / sizeof(kinds[0]); kind++) {
+            bool sideways = kind < 2;
+            int32_t width = sideways ? 16 : thick;
+            int32_t height = sideways ? thick : 16;
+            RECT rect = {0, 0, width, height};
+            int32_t from = thick;
+            int32_t to = -1;
+            char label[64];
+
+            gfx_surface_init(&surface, pixels, (uint32_t) width, (uint32_t) height,
+                             (uint32_t) width * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+            (void) gui_edge_frame_control(&surface, NULL, &rect, GUI_DFC_SCROLL, kinds[kind]);
+            black = gfx_surface_pack(&surface, GFX_RGB(0, 0, 0));
+            for (int32_t y = 2; y < height - 2; y++) {
+                for (int32_t x = 2; x < width - 2; x++) {
+                    int32_t across = sideways ? y : x;
+
+                    if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == black) {
+                        from = across < from ? across : from;
+                        to = across > to ? across : to;
+                    }
+                }
+            }
+            snprintf(label, sizeof(label), "arrow %u across a cell of %d", (unsigned) kind,
+                     (int) thick);
+            host_expect(label, from == first[thick - 16] && to == first[thick - 16] + 6);
+        }
+    }
+}
+
 /* A clip keeps the edge inside it, as the window system's drawing relies on. */
 static void test_clip(void)
 {
@@ -630,6 +673,7 @@ void test_gui_edge(void)
     test_figures();
     test_clip();
     test_arrow_depths();
+    test_arrow_places();
     free(trace);
     trace = NULL;
 
