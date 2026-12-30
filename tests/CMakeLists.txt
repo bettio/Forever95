@@ -604,6 +604,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/res16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/format16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/instance16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/float16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -34218,6 +34219,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16DLG SOURCES dlg.c dlgjunk.asm dlg.rc res.icon OUT_VARIABLE w16_dlg_program)
             forever95_build_ne_fixture(NAME W16MORE SOURCES more.c OUT_VARIABLE w16_more_program)
+            forever95_build_ne_fixture(
+                NAME W16FPM SOURCES fpmath.c fpcall.asm IMPORTS __FPMATH WIN87EM
+                OUT_VARIABLE w16_fpmath_program)
+            forever95_build_ne_fixture(
+                NAME W16FPL LIBRARY SOURCES fplib.c HEAP 1024 IMPORTS __FPMATH WIN87EM
+                OUT_VARIABLE w16_fpl_library)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36061,6 +36068,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # WIN87EM's one call: each of its numbers' answer, and what the
+            # coprocessor holds after it, as Windows 95 left it (ADR-890); then a
+            # library that wants it too, loaded while it holds a number.
+            forever95_add_runtime_test(
+                NAME run.w16_fpmath
+                APP "${w16_fpmath_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_fpl_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FPM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

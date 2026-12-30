@@ -163,6 +163,7 @@ static bool resolve(void *context, const char *module, uint32_t module_length, u
         return true;
     }
     out->constant = false;
+    host.float_wanted = host.float_wanted || which == W16ModuleWin87em;
 
     return w16_system_target(&host, which, ordinal, &out->selector, &out->offset);
 }
@@ -1052,13 +1053,21 @@ static const W16Os w16_os = {
     .flat_address = os_flat_address,
 };
 
-/* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
+/* An emulator's FWAIT, which a library may call even with a coprocessor in the PC. */
+#define FLOAT_WAIT_VECTOR 0x3DU
+
+/*
+ * INT 2Fh's functions Windows 95 answers a 16-bit program itself, and
+ * WIN87EM's INT 3Dh, which does nothing more where there is a coprocessor.
+ */
 static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
+    bool waits = vector == FLOAT_WAIT_VECTOR && host.float_block != 0;
+
     (void) context;
     (void) machine;
-    if (vector != 0x2F || !w16_int2f(regs)) {
+    if (!waits && (vector != 0x2F || !w16_int2f(regs))) {
         return false;
     }
     *next_out = CpuGoOn;
@@ -1205,6 +1214,9 @@ void WinMainCRTStartup(void)
 
     GuestRegs start = regs;
 
+    if (!w16_float_start(&host, &start)) {
+        ExitProcess(W16_EXIT_NOT_LOADED);
+    }
     /* The libraries the program imports start before it, the first loaded first, on its stack. */
     for (uint32_t order = 0; order < host.library_order; order++) {
         for (uint32_t at = 0; at < W16_LIBRARIES; at++) {

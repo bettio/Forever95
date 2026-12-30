@@ -205,6 +205,9 @@ bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
         return true;
     }
     library->started = true;
+    if (!w16_float_start(host, stack)) {
+        return false;
+    }
     if (ne->cs == 0 || ne->cs > ne->segment_count) {
         return true;
     }

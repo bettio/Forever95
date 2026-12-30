@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "fp16_registry.h"
 #include "g16_registry.h"
 #include "k16_registry.h"
 #include "kb16_registry.h"
@@ -30,6 +31,7 @@ static const W16Built sound_built[] = {W16_SOUND_ENTRIES(W16_BUILT)};
 static const W16Built mmsystem_built[] = {W16_MMSYSTEM_ENTRIES(W16_BUILT)};
 static const W16Built ver_built[] = {W16_VER_ENTRIES(W16_BUILT)};
 static const W16Built winsock_built[] = {W16_WINSOCK_ENTRIES(W16_BUILT)};
+static const W16Built win87em_built[] = {W16_WIN87EM_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
@@ -41,4 +43,5 @@ const W16Registry w16_registries[W16ModuleCount] = {
     {mmsystem_built, sizeof(mmsystem_built) / sizeof(mmsystem_built[0])},
     {ver_built, sizeof(ver_built) / sizeof(ver_built[0])},
     {winsock_built, sizeof(winsock_built) / sizeof(winsock_built[0])},
+    {win87em_built, sizeof(win87em_built) / sizeof(win87em_built[0])},
 };

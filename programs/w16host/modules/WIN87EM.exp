@@ -1,0 +1,8 @@
+# WIN87EM's exports, as Windows 95 has them: WIN87EM.DLL (OSR2), SHA-256
+# 7ca7a2a1f5735b12e6dd6e9e2d1c0f056b04a19f6556802f0e19fd111f8eaf7e. One line
+# each: the ordinal and the name (WIN87EM has no constant entry).
+1 __FPMATH
+2 WEP
+3 __WIN87EMRESTORE
+4 __WIN87EMSAVE
+5 __WIN87EMINFO

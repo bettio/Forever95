@@ -466,6 +466,7 @@ cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_VerLanguageName(W16Host *host, GuestRegs *regs);
+cpu_next_t fp16_FPMath(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16_accept(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16_bind(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16_closesocket(W16Host *host, GuestRegs *regs);
@@ -595,6 +596,13 @@ bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack);
 void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack);
 /** @brief The task's end: every library's WEP, the last loaded first. */
 void w16_libraries_end(W16Host *host, const GuestRegs *stack);
+
+/**
+ * @brief WIN87EM's own start, before a module that imports it runs: the
+ * task's coprocessor as the library leaves it. Nothing when no module wants
+ * it, and once a task: a library loaded later finds the coprocessor in use.
+ */
+bool w16_float_start(W16Host *host, const GuestRegs *stack);
 
 /*
  * What Windows 95 tells a 16-bit program (W1, Q101VERS): Windows 3.95 on DOS

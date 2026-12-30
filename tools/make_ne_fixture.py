@@ -44,7 +44,8 @@ import icon_gen  # noqa: E402
 
 # -fr: no error file beside wherever the build runs; -we: a warning fails it.
 C_FLAGS = ["-q", "-bt=windows", "-ms", "-zWs", "-zl", "-s", "-2", "-wx", "-we", "-d0", "-fr"]
-ASM_FLAGS = ["-q", "-2", "-fr"]
+# -fpi87: a coprocessor instruction stays itself, not an emulator's interrupt.
+ASM_FLAGS = ["-q", "-2", "-fpi87", "-fr"]
 # -k: the segments stay in wlink's order; -x: only the include paths given.
 RC_FLAGS = ["-q", "-bt=windows", "-x"]
 BIND_FLAGS = ["-q", "-bt=windows", "-k", "-x"]

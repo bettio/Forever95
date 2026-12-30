@@ -273,6 +273,13 @@ struct W16Host
     bool boxing;
     /* The next paragraph GlobalDOSAlloc hands out, 0 before the first (ADR-297). */
     uint16_t dos_paragraph;
+    /* WIN87EM (ADR-890): whether a module wants it, its routines' code block (0 until the first
+     * one starts it for the task), the control word as the program gave it, and where errors are
+     * to be told. */
+    bool float_wanted;
+    uint16_t float_block;
+    uint16_t float_control;
+    uint32_t float_handler;
 };
 
 /* The registries W16HOST.EXE answers with. */
