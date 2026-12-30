@@ -34258,6 +34258,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16SMODS SOURCES sysmods.c OUT_VARIABLE w16_smods_program)
             forever95_build_ne_fixture(NAME W16OWNDC SOURCES owndc.c OUT_VARIABLE w16_owndc_program)
+            forever95_build_ne_fixture(
+                NAME W16DRAGI SOURCES dragicon.c OUT_VARIABLE w16_dragi_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -35896,10 +35898,11 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
             # W1's Q101MS16 on Windows 95: a 16-bit window made and shown, the
             # messages its procedure gets in order and what their structures
-            # hold. Windows 95 sent this window three more: a second
-            # WM_WINDOWPOSCHANGING (flags 0003) and a WM_QUERYDRAGICON after each
-            # caption WM_GETTEXT; ours sends what it sends a 32-bit window
-            # (Q01CREAT), queued with the 3.10 look and asked of B8. W1's
+            # hold. Windows 95 sent this window one more: a second
+            # WM_WINDOWPOSCHANGING (flags 0003); ours sends what it sends a
+            # 32-bit window (Q01CREAT), queued with the 3.10 look and asked of
+            # B8. The WM_QUERYDRAGICON after each caption WM_GETTEXT is
+            # W16HOST's own, as USER32 sends none. W1's
             # MINMAXINFO also had 160,24 in ptReserved, a minimized window's
             # size, where USER32 leaves 0 (B8 asks what a 32-bit window gets).
             forever95_add_runtime_test(
@@ -36438,6 +36441,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16OWNDC.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A window asked for its icon when its class has none.
+            forever95_add_runtime_test(
+                NAME run.w16_dragicon
+                APP "${w16_dragi_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DRAGI.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

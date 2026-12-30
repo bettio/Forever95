@@ -8,10 +8,12 @@
 =W16WIN:seq|msg=001C
 =W16WIN:seq|msg=0086
 =W16WIN:seq|msg=000D
+=W16WIN:seq|msg=0037
 =W16WIN:seq|msg=0006
 =W16WIN:seq|msg=0007
 =W16WIN:seq|msg=0085
 =W16WIN:seq|msg=000D
+=W16WIN:seq|msg=0037
 =W16WIN:seq|msg=0014
 =W16WIN:seq|msg=0047
 =W16WIN:seq|msg=0005

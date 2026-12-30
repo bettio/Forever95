@@ -248,3 +248,34 @@ cpu_next_t sh16_ExtractIcon(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+#define WM_QUERYDRAGICON 0x0037U
+#define WM_GETICON 0x007FU
+#define WM_SETICON 0x0080U
+#define WM_NCPAINT 0x0085U
+#define WM_NCACTIVATE 0x0086U
+#define BIG_ICON 1U
+
+/*
+ * Programs for Windows 3.1 may have an icon for each window and none for its
+ * class: each time its caption is drawn, Windows 95 asks such a window for
+ * one, WM_QUERYDRAGICON, until it has an answer (run.w16_window), unless its
+ * frame is a dialog's or it has no system menu, for then no icon is drawn
+ * (run.w16_dragicon). STAND-IN: USER32 never asks, so what the window answers
+ * is given to it here, once the default procedure has drawn the caption.
+ */
+void w16_ask_icon(HWND hwnd, uint32_t message)
+{
+    LRESULT icon;
+
+    if ((message != WM_NCACTIVATE && message != WM_NCPAINT) ||
+        (GetWindowLongA(hwnd, GWL_STYLE) & WS_SYSMENU) == 0 ||
+        (GetWindowLongA(hwnd, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME) != 0 ||
+        GetClassLongA(hwnd, GCL_HICON) != 0 || DefWindowProcA(hwnd, WM_GETICON, BIG_ICON, 0) != 0) {
+        return;
+    }
+    icon = SendMessageA(hwnd, WM_QUERYDRAGICON, 0, 0);
+    if (icon != 0) {
+        (void) DefWindowProcA(hwnd, WM_SETICON, BIG_ICON, icon);
+    }
+}

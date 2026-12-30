@@ -1702,6 +1702,7 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
 #define ERROR_FILE_EXISTS 80UL
 #define GCL_MENUNAME (-8)
 #define GCL_STYLE (-26)
+#define WS_EX_DLGMODALFRAME 0x00000001UL
 #define GCL_HCURSOR (-12)
 #define GCL_HMODULE (-16)
 #define GCL_WNDPROC (-24)

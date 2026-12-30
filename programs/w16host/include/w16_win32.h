@@ -52,6 +52,10 @@ HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
  */
 HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor);
 
+/* What a default procedure does after USER32's for a message that draws the caption: a window with
+ * no icon is asked for one (icon16.c). */
+void w16_ask_icon(HWND hwnd, uint32_t message);
+
 /* MSG16 at @p far as MSG; false when its message cannot be converted (message16.c). */
 bool w16_read_msg(W16Host *host, uint32_t far, MSG *msg);
 

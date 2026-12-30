@@ -31,6 +31,7 @@ cpu_next_t u16_DefFrameProc(W16Host *host, GuestRegs *regs)
                               (uint32_t) DefFrameProcA((HWND) (uintptr_t) m->hwnd, client,
                                                        m->message, m->wparam, (LPARAM) m->lparam),
                               &converted));
+    w16_ask_icon((HWND) (uintptr_t) m->hwnd, m->message);
 
     return CpuGoOn;
 }
@@ -53,6 +54,7 @@ cpu_next_t u16_DefMDIChildProc(W16Host *host, GuestRegs *regs)
                               (uint32_t) DefMDIChildProcA((HWND) (uintptr_t) m->hwnd, m->message,
                                                           m->wparam, (LPARAM) m->lparam),
                               &converted));
+    w16_ask_icon((HWND) (uintptr_t) m->hwnd, m->message);
 
     return CpuGoOn;
 }

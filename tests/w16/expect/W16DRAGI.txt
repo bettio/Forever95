@@ -1,0 +1,7 @@
+=W16DRAGI:created|asked=0
+=W16DRAGI:asked|wparam=0|lparam=0
+=W16DRAGI:shown|asked=1|left=FFFFFF|right=FFFFFF|past=0
+=W16DRAGI:restored|asked=1|left=FFFFFF|right=FFFFFF|past=0
+=W16DRAGI:framed|asked=1|left=800000|right=800000|past=1
+=W16DRAGI:no_menu|asked=1|left=800000|right=800000|past=1
+=W16DRAGI:end|done=1
