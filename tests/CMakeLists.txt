@@ -22244,6 +22244,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window's DC that is held while the window is moved, sized, given a frame
+    # or carried along by its parent, before it is shown too, as a form's is; a
+    # region given to GetDCEx and a paint DC's, which stay where they are.
+    forever95_build_pe_fixture(
+        NAME app_gui_held_dc
+        SOURCE app_gui_held_dc.c
+        DEF kernel32_gui_held_dc.def
+        LIBRARIES
+            user32_gui_held_dc.def
+            gdi32_gui_held_dc.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_held_dc_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.held_dc
+        APP "${gui_held_dc_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.held_dc"
+            "CHECK: gui_held_dc_before_shown PASS"
+            "CHECK: gui_held_dc_moved PASS"
+            "CHECK: gui_held_dc_sized PASS"
+            "CHECK: gui_held_dc_framed PASS"
+            "CHECK: gui_held_dc_parent_moved PASS"
+            "CHECK: gui_held_dc_given PASS"
+            "CHECK: gui_held_dc_paint_moved PASS"
+            "CHECK: gui_held_dc_left_out PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

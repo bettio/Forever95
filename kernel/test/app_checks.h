@@ -4580,4 +4580,14 @@
 #define APP_GUI_BOX_INDIRECT_OWNER 0x0004
 #define APP_GUI_BOX_INDIRECT_REFUSED 0x0008
 
+/* gui.held_dc: a window's DC goes with the window that changes while it is held. */
+#define APP_GUI_HELD_DC_BEFORE_SHOWN 0x0001
+#define APP_GUI_HELD_DC_MOVED 0x0002
+#define APP_GUI_HELD_DC_SIZED 0x0004
+#define APP_GUI_HELD_DC_FRAMED 0x0008
+#define APP_GUI_HELD_DC_PARENT_MOVED 0x0010
+#define APP_GUI_HELD_DC_GIVEN 0x0020
+#define APP_GUI_HELD_DC_PAINT_MOVED 0x0040
+#define APP_GUI_HELD_DC_LEFT_OUT 0x0080
+
 #endif /* _APP_CHECKS_H_ */

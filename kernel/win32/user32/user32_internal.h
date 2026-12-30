@@ -1219,6 +1219,9 @@ void user32_frame_region_done(uint32_t region);
 /* gui_dcs_set_dropped's hook: a DC state's own regions are freed with it. */
 void user32_dc_dropped(void *context, const GuiDc *state);
 
+/* gui_dcs_set_place's hook: a window's DC goes with its window (paint.c). */
+void user32_dc_place(void *context, GuiDc *dc);
+
 /*
  * Drawing through a DC's clip (paint.c): the parts of a visible region the
  * clip allows, one rectangle of the clip and so many pieces of the region at

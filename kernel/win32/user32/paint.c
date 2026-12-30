@@ -1171,6 +1171,41 @@ void user32_paint_caption_buttons(uint32_t hwnd)
 }
 
 /*
+ * A window's DC goes with its window: (0, 0) is its client's corner, or with
+ * GetWindowDC its own, and the DC covers all of that, whatever moved, sized or
+ * framed the window since the DC was handed out. The program's clip region is
+ * kept from (0, 0) and so goes along. What the window system allows the DC, an
+ * update region or the one GetDCEx was given, stays where it is on the screen.
+ * A program may hold a DC as long as it likes: a form takes its own before it
+ * is moved to its place and shown, and draws with it from then on.
+ */
+void user32_dc_place(void *context, GuiDc *dc)
+{
+    const GuiWindow *window = user32_window(dc->hwnd);
+    const GuiWindow *parent = dc->visible_hwnd != 0 ? user32_window(dc->visible_hwnd) : NULL;
+    GfxSurface *surface = user32_surface();
+
+    (void) context;
+    if (window == NULL) {
+        return;
+    }
+
+    RECT whole = dc->covers == GuiDcWindow ? window->window : window->client;
+
+    if (dc->covers != GuiDcPart) {
+        dc->clip = parent != NULL ? parent->client : whole;
+        if (surface != NULL) {
+            dc->clip = gui_rect_intersect(dc->clip, screen_rect(surface));
+        }
+    }
+    if (dc->origin_x != whole.left || dc->origin_y != whole.top) {
+        user32_region_offset(dc->meta_region, dc->origin_x - whole.left, dc->origin_y - whole.top);
+        dc->origin_x = whole.left;
+        dc->origin_y = whole.top;
+    }
+}
+
+/*
  * A DC over the part of the client that needs painting, clipped to the
  * screen. What covers the window is taken out at each drawing call instead,
  * since anything may move between the two.
@@ -1184,8 +1219,34 @@ static GuiDc *paint_dc(const GuiCall *call, const GuiWindow *window, RECT client
         clip = gui_rect_intersect(clip, screen_rect(surface));
     }
 
-    return gui_dc_create(&user32_desktop()->dcs, call->context.pid, window->hwnd,
-                         window->client.left, window->client.top, clip);
+    GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call->context.pid, window->hwnd,
+                              window->client.left, window->client.top, clip);
+
+    if (dc != NULL) {
+        dc->covers = GuiDcPart;
+    }
+
+    return dc;
+}
+
+/*
+ * A DC over all of a window or of its client; @p visible_hwnd names the parent
+ * whose client it covers instead, or is 0.
+ */
+static GuiDc *whole_dc(const GuiCall *call, const GuiWindow *window, gui_dc_covers_t covers,
+                       uint32_t visible_hwnd)
+{
+    RECT nothing = {0, 0, 0, 0};
+    GuiDc *dc =
+        gui_dc_create(&user32_desktop()->dcs, call->context.pid, window->hwnd, 0, 0, nothing);
+
+    if (dc != NULL) {
+        dc->covers = covers;
+        dc->visible_hwnd = visible_hwnd;
+        user32_dc_place(NULL, dc);
+    }
+
+    return dc;
 }
 
 uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
@@ -1196,7 +1257,7 @@ uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
         return 0;
     }
 
-    GuiDc *dc = paint_dc(call, window, client_size(window));
+    GuiDc *dc = whole_dc(call, window, GuiDcClient, 0);
 
     return dc != NULL ? dc->hdc : 0;
 }
@@ -2830,19 +2891,11 @@ DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
     gui_gateway_enter(&call, GuiOpGetDC);
 
     const GuiWindow *window = user32_window(hWnd);
-    GfxSurface *surface = user32_surface();
 
     if (hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW) {
         hdc = user32_screen_dc(&call);
     } else if (window != NULL) {
-        RECT clip = window->window;
-
-        if (surface != NULL) {
-            clip = gui_rect_intersect(clip, screen_rect(surface));
-        }
-
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, window->hwnd,
-                                  window->window.left, window->window.top, clip);
+        const GuiDc *dc = whole_dc(&call, window, GuiDcWindow, 0);
 
         hdc = dc != NULL ? dc->hdc : 0;
     }
@@ -2864,18 +2917,21 @@ DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
 _Static_assert(DCX_CLIPCHILDREN == GUI_VISIBLE_CHILDREN && DCX_CLIPSIBLINGS == GUI_VISIBLE_SIBLINGS,
                "GetDCEx's clipping flags are the visible region's");
 
+/* Farther than any screen reaches, each way. */
+#define DC_EX_REACH 0x4000
+
 /*
  * The window system's clip of a GetDCEx DC: the region given, in screen
- * coordinates, moved into the DC's device coordinates, or what the DC
- * covers less it. The region is the system's from then on, as GetDCEx
- * takes it, and it goes at once (PROVISIONAL: when Windows 95 deletes it
- * was not measured).
+ * coordinates, moved into the DC's device coordinates, or everything less
+ * it, since what the DC covers may move and grow. The region is the system's
+ * from then on, as GetDCEx takes it, and it goes at once (PROVISIONAL: when
+ * Windows 95 deletes it was not measured).
  */
 static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnClip, bool exclude)
 {
     const GuiRgn *given = user32_region(user32_region_object(hrgnClip));
     uint32_t region = given != NULL ? user32_region_new() : 0U;
-    RECT whole = gui_rect_offset(dc->clip, -dc->origin_x, -dc->origin_y);
+    RECT everywhere = {-DC_EX_REACH, -DC_EX_REACH, DC_EX_REACH, DC_EX_REACH};
     bool made = false;
 
     if (region != 0 && user32_region_copy_rgn(region, given)) {
@@ -2884,7 +2940,7 @@ static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnCli
         if (exclude) {
             uint32_t cover = user32_region_new();
 
-            made = cover != 0 && user32_region_set_rect(cover, whole) &&
+            made = cover != 0 && user32_region_set_rect(cover, everywhere) &&
                    user32_region_combine(cover, cover, region, GUI_RGN_DIFF) &&
                    user32_region_combine(region, cover, cover, GUI_RGN_COPY);
             user32_region_free(cover);
@@ -2933,28 +2989,12 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
             hdc = dc->hdc;
         }
     } else if ((flags & DCX_CACHE) != 0 && window != NULL) {
-        bool whole = (flags & DCX_WINDOW) != 0;
-        RECT clip = whole ? window->window : window->client;
-        int32_t origin_x = whole ? window->window.left : window->client.left;
-        int32_t origin_y = whole ? window->window.top : window->client.top;
-        const GuiWindow *parent = (flags & DCX_PARENTCLIP) != 0 && window->parent != 0
-                                      ? user32_window(window->parent)
-                                      : NULL;
-
-        if (parent != NULL) {
-            clip = parent->client;
-        }
-        if (surface != NULL) {
-            clip = gui_rect_intersect(clip, screen_rect(surface));
-        }
-
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, window->hwnd, origin_x,
-                                  origin_y, clip);
+        GuiDc *dc = whole_dc(&call, window, (flags & DCX_WINDOW) != 0 ? GuiDcWindow : GuiDcClient,
+                             (flags & DCX_PARENTCLIP) != 0 ? window->parent : 0U);
 
         if (dc != NULL) {
             dc->visible_flags =
                 GUI_VISIBLE_EXPLICIT | (flags & (DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS));
-            dc->visible_hwnd = parent != NULL ? parent->hwnd : 0U;
             dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
             if ((flags & (DCX_INTERSECTRGN | DCX_EXCLUDERGN)) != 0 && hrgnClip != 0) {
                 dc->meta_region = dc_ex_region(&call, dc, hrgnClip, (flags & DCX_EXCLUDERGN) != 0);

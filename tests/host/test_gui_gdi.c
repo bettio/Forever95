@@ -355,6 +355,46 @@ static void test_dc_dropped(void)
                 dropped_clips == 17 + 7 + 8 && gui_dc_live(&dcs) == 0);
 }
 
+/* A window that is ten pixels further right each time it is asked where it is. */
+static void place_dc(void *context, GuiDc *dc)
+{
+    uint32_t *times = context;
+
+    (*times)++;
+    dc->origin_x += 10;
+}
+
+/*
+ * A window's DC is put where its window is each time it is looked up, one
+ * that goes with no window never is, and RestoreDC brings no older place back.
+ */
+static void test_dc_placed(void)
+{
+    static GuiDcs dcs;
+    RECT clip = {0, 0, 32, 32};
+    uint32_t times = 0;
+
+    gui_dcs_init(&dcs);
+
+    GuiDc *window = gui_dc_create(&dcs, PID, 0x282, 0, 0, clip);
+    GuiDc *screen = gui_dc_create(&dcs, PID, 0, 0, 0, clip);
+
+    host_expect("a DC goes with no window until it is told", window->covers == GuiDcStays);
+    window->covers = GuiDcClient;
+    host_expect("with no one to place it, a window's DC stays",
+                gui_dc_find(&dcs, window->hdc) == window && window->origin_x == 0);
+    gui_dcs_set_place(&dcs, place_dc, &times);
+    host_expect("the screen's DC stays",
+                gui_dc_find(&dcs, screen->hdc) == screen && times == 0 && screen->origin_x == 0);
+    host_expect("a window's is placed when it is looked up",
+                gui_dc_find(&dcs, window->hdc) == window && times == 1 && window->origin_x == 10);
+    (void) gui_dc_save(&dcs, window);
+    (void) gui_dc_find(&dcs, window->hdc);
+    host_expect("a restored DC is where it was before, not where it was saved",
+                gui_dc_restore(&dcs, window, 1) && times == 2 && window->origin_x == 20 &&
+                    window->covers == GuiDcClient);
+}
+
 /* Memory for the parts a table of DCs grows by, counted. */
 static uint32_t rooms_held;
 
@@ -865,6 +905,7 @@ void test_gui_gdi(void)
     test_region_objects();
     test_dc_saved();
     test_dc_dropped();
+    test_dc_placed();
     test_dc_many();
     test_dc_mapping();
     test_describe();

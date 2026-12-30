@@ -43,6 +43,8 @@ void gui_dcs_init(GuiDcs *dcs)
     object_pool_init(&dcs->pool, dcs->slots, dcs->storage, sizeof(GuiDc), GUI_DC_FIRST);
     dcs->dropped = NULL;
     dcs->dropped_context = NULL;
+    dcs->place = NULL;
+    dcs->place_context = NULL;
 }
 
 void gui_dcs_grow_by(GuiDcs *dcs, object_pool_room_fn room, void *room_context)
@@ -55,6 +57,12 @@ void gui_dcs_set_dropped(GuiDcs *dcs, GuiDcDropped dropped, void *context)
 {
     dcs->dropped = dropped;
     dcs->dropped_context = context;
+}
+
+void gui_dcs_set_place(GuiDcs *dcs, GuiDcPlace place, void *context)
+{
+    dcs->place = place;
+    dcs->place_context = context;
 }
 
 static void drop(GuiDcs *dcs, const GuiDc *state)
@@ -77,6 +85,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t ori
     dc->hdc = handle_of(ref);
     dc->owner_pid = owner_pid;
     dc->hwnd = hwnd;
+    dc->covers = GuiDcStays;
     dc->origin_x = origin_x;
     dc->origin_y = origin_y;
     dc->clip = clip;
@@ -128,7 +137,13 @@ GuiDc *gui_dc_find(GuiDcs *dcs, uint32_t hdc)
         return NULL;
     }
 
-    return object_pool_find(&dcs->pool, ref, GUI_OBJECT_DC, OBJECT_POOL_ANY);
+    GuiDc *dc = object_pool_find(&dcs->pool, ref, GUI_OBJECT_DC, OBJECT_POOL_ANY);
+
+    if (dc != NULL && dc->covers != GuiDcStays && dcs->place != NULL) {
+        dcs->place(dcs->place_context, dc);
+    }
+
+    return dc;
 }
 
 /* The state a name of SaveDC's own gives, one the table made and still holds. */

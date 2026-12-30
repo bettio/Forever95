@@ -1,0 +1,8 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateSolidBrush@4
+DeleteObject@4
+GetPixel@12
+GetClipBox@8
+CreateRectRgn@16
+SelectClipRgn@8

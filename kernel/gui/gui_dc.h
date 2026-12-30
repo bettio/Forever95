@@ -60,12 +60,26 @@ extern "C" {
 #define GUI_ICM_OFF 1U
 #define GUI_ICM_ON 2U
 
+/* What a DC covers of its window, and so how it goes with it. */
+typedef enum
+{
+    /* No window's, or a menu item's: it stays as it was made. */
+    GuiDcStays,
+    /* A part of its window's client, which stays where it is on the screen (BeginPaint's). */
+    GuiDcPart,
+    /* The whole client, or its parent's (visible_hwnd). */
+    GuiDcClient,
+    /* The whole window, from its own corner (GetWindowDC's). */
+    GuiDcWindow
+} gui_dc_covers_t;
+
 typedef struct GuiDc
 {
     uint32_t hdc;
     /* The program that got it, any of whose threads may use it. */
     uint32_t owner_pid;
     uint32_t hwnd;
+    gui_dc_covers_t covers;
     /* The client's top left, in screen coordinates: where (0, 0) draws. */
     int32_t origin_x;
     int32_t origin_y;
@@ -172,6 +186,11 @@ typedef struct GuiDc
  */
 typedef void (*GuiDcDropped)(void *context, const GuiDc *state);
 
+/**
+ * @brief Puts a window's DC where its window is now
+ */
+typedef void (*GuiDcPlace)(void *context, GuiDc *dc);
+
 typedef struct GuiDcs
 {
     ObjectPool pool;
@@ -180,6 +199,8 @@ typedef struct GuiDcs
     ObjectPoolPart parts[GUI_DC_PARTS];
     GuiDcDropped dropped;
     void *dropped_context;
+    GuiDcPlace place;
+    void *place_context;
 } GuiDcs;
 
 /**
@@ -212,6 +233,9 @@ GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid);
 
 /**
  * @brief The DC an HDC names, or NULL
+ *
+ * A window's DC is first put where its window is now (gui_dcs_set_place),
+ * which may have moved since the DC was made or last used.
  */
 GuiDc *gui_dc_find(GuiDcs *dcs, uint32_t hdc);
 
@@ -244,6 +268,11 @@ uint32_t gui_dc_live(const GuiDcs *dcs);
  * @brief Who is told of the states that go (gui_dcs_init tells no one)
  */
 void gui_dcs_set_dropped(GuiDcs *dcs, GuiDcDropped dropped, void *context);
+
+/**
+ * @brief Who puts a window's DC in its place each time it is looked up (gui_dcs_init: no one)
+ */
+void gui_dcs_set_place(GuiDcs *dcs, GuiDcPlace place, void *context);
 
 /**
  * @brief SaveDC: keep the DC's state as its next level
