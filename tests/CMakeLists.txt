@@ -11323,6 +11323,7 @@ if(FOREVER95_GUI)
         if(NOT FOREVER95_ENGINE)
             set(never_released --never "${FOREVER95_ENGINE_DOSHOST}"
                                --never "${FOREVER95_ENGINE_W16HOST}"
+                               --never "${FOREVER95_ENGINE_DDRAW}"
                                --never "${CMAKE_BINARY_DIR}/tests/engine/kernel/forever95.elf")
         endif()
         add_test(NAME tools.release

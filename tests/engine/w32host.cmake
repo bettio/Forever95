@@ -232,4 +232,23 @@ engine_w32_test(seh_continue app_seh_continue 4183425031)
 engine_w32_test(seh_unwind app_seh_unwind 4183426047)
 if(FOREVER95_GUI)
     engine_w32_test(windows app_user_windows 4183429119 REJECT "USER_EXCEPTION:")
+
+    # DirectDraw's blits with the DLL that a program on an engine has, whose
+    # pixels W32HOST moves: every check of ddraw.blit's, and how little a copy
+    # takes, which it does not where the program's own code moves them.
+    forever95_build_pe_fixture(
+        NAME app_ddraw_price
+        SOURCE app_ddraw_price.c
+        DEF kernel32_ddraw_price.def
+        LIBRARIES ddraw_ddraw_price.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+        OUT_VARIABLE program_file)
+    engine_w32_test(ddraw_blit app_ddraw_blit 4183427071
+        LIBRARIES "${engine_ddraw}" REJECT "USER_EXCEPTION:")
+    engine_w32_test(ddraw_price app_ddraw_price 1
+        GUEST_TIME
+        ARGS "400"
+        LIBRARIES "${engine_ddraw}"
+        EXPECT "APP_STDOUT: PRICE: pixels=" REJECT "USER_EXCEPTION:")
 endif()

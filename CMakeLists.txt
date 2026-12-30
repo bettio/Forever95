@@ -752,17 +752,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
 endif()
 
-# The DOSHOST.EXE and the W16HOST.EXE that tests/engine links from the first
-# ones' object files. In a tree that tries an engine they are the ones that every
-# disk, CD and boot has.
+# The DOSHOST.EXE, the W16HOST.EXE and the DDRAW.DLL that tests/engine links from
+# the first ones' object files. In a tree that tries an engine they are the ones
+# that every disk, CD and boot has.
 set(FOREVER95_ENGINE_DOSHOST "${CMAKE_BINARY_DIR}/tests/engine/doshost/DOSHOST.EXE")
 set(FOREVER95_ENGINE_W16HOST "${CMAKE_BINARY_DIR}/tests/engine/w16host/W16HOST.EXE")
+set(FOREVER95_ENGINE_DDRAW "${CMAKE_BINARY_DIR}/tests/engine/ddraw/DDRAW.DLL")
 set(FOREVER95_NATIVE_DOSHOST "${FOREVER95_DOSHOST_PROGRAM}")
 set(FOREVER95_NATIVE_W16HOST "${FOREVER95_W16HOST_PROGRAM}")
+set(FOREVER95_NATIVE_DDRAW "${FOREVER95_DDRAW_LIBRARY}")
 if(FOREVER95_ENGINE)
     set(FOREVER95_DOSHOST_PROGRAM "${FOREVER95_ENGINE_DOSHOST}")
     if(FOREVER95_GUI)
         set(FOREVER95_W16HOST_PROGRAM "${FOREVER95_ENGINE_W16HOST}")
+        set(FOREVER95_DDRAW_LIBRARY "${FOREVER95_ENGINE_DDRAW}")
     endif()
 endif()
 

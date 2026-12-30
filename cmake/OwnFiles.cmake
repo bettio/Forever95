@@ -126,7 +126,8 @@ function(forever95_own_files files_variable)
 
     set(named "${FOREVER95_INIT_PROGRAM}" "${FOREVER95_SHELL_PROGRAM}"
               "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_SETUP_PROGRAM}"
-              "${FOREVER95_NATIVE_DOSHOST}" "${FOREVER95_NATIVE_W16HOST}")
+              "${FOREVER95_NATIVE_DOSHOST}" "${FOREVER95_NATIVE_W16HOST}"
+              "${FOREVER95_NATIVE_DDRAW}")
     foreach(pair IN LISTS files)
         string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
         list(APPEND named "${file}")

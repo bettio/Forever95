@@ -8,6 +8,7 @@
 include("${CMAKE_SOURCE_DIR}/cmake/Engine.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/doshost.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/w16host.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/ddraw.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/w32host.cmake")
 if(NOT FOREVER95_HOST_CC)
     return()

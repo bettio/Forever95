@@ -355,8 +355,10 @@ forever95_build_program(
             ddraw_blit.c ddraw_caps.c ddraw_chain.c ddraw_refresh.c ddraw_format.c ddraw_layout.c
             ddraw_level.c ddraw_modes.c ddraw_palette.c ddraw_clip.c ddraw_rows.c
     IMPORTS kernel32.def user32.def gdi32.def
+    OUT_OBJECTS ddraw_objects
     OUT_VARIABLE ddraw_library)
 set(FOREVER95_DDRAW_LIBRARY "${ddraw_library}" PARENT_SCOPE)
+set(FOREVER95_DDRAW_OBJECTS "${ddraw_objects}" PARENT_SCOPE)
 
 # DSOUND.DLL, ours, in ring 3 (ADR-484, ADR-494): DirectX 3's DirectSound,
 # which Windows 95's reference has, at a base of our own beside DDRAW.DLL's, as
