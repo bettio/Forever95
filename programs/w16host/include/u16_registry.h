@@ -109,7 +109,9 @@
     X(118, REGISTERWINDOWMESSAGE, W16Pascal, 4, u16_RegisterWindowMessage)                         \
     X(119, GETMESSAGEPOS, W16Pascal, 0, u16_GetMessagePos)                                         \
     X(120, GETMESSAGETIME, W16Pascal, 0, u16_GetMessageTime)                                       \
+    X(121, SETWINDOWSHOOK, W16Pascal, 6, u16_SetWindowsHook)                                       \
     X(122, CALLWINDOWPROC, W16Pascal, 14, u16_CallWindowProc)                                      \
+    X(123, CALLMSGFILTER, W16Pascal, 6, u16_CallMsgFilter)                                         \
     X(124, UPDATEWINDOW, W16Pascal, 2, u16_UpdateWindow)                                           \
     X(125, INVALIDATERECT, W16Pascal, 8, u16_InvalidateRect)                                       \
     X(126, INVALIDATERGN, W16Pascal, 6, u16_InvalidateRgn)                                         \
@@ -176,6 +178,8 @@
     X(230, GETNEXTWINDOW, W16Pascal, 4, u16_GetNextWindow)                                         \
     X(232, SETWINDOWPOS, W16Pascal, 14, u16_SetWindowPos)                                          \
     X(233, SETPARENT, W16Pascal, 4, u16_SetParent)                                                 \
+    X(234, UNHOOKWINDOWSHOOK, W16Pascal, 6, u16_UnhookWindowsHook)                                 \
+    X(235, DEFHOOKPROC, W16Pascal, 12, u16_DefHookProc)                                            \
     X(236, GETCAPTURE, W16Pascal, 0, u16_GetCapture)                                               \
     X(237, GETUPDATERGN, W16Pascal, 6, u16_GetUpdateRgn)                                           \
     X(239, DIALOGBOXPARAM, W16Pascal, 16, u16_DialogBoxParam)                                      \
@@ -203,6 +207,9 @@
     X(286, GETDESKTOPWINDOW, W16Pascal, 0, u16_GetDesktopWindow)                                   \
     X(287, GETLASTACTIVEPOPUP, W16Pascal, 2, u16_GetLastActivePopup)                               \
     X(290, REDRAWWINDOW, W16Pascal, 10, u16_RedrawWindow)                                          \
+    X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
+    X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
+    X(293, CALLNEXTHOOKEX, W16Pascal, 12, u16_CallNextHookEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
     X(370, GETWINDOWPLACEMENT, W16Pascal, 6, u16_GetWindowPlacement)                               \
     X(373, SUBTRACTRECT, W16Pascal, 12, u16_SubtractRect)                                          \

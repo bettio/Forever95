@@ -492,6 +492,13 @@ cpu_next_t u16_IsClipboardFormatAvailable(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetClipboardFormatName(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetClipboardViewer(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ChangeClipboardChain(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetWindowsHook(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_UnhookWindowsHook(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DefHookProc(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetWindowsHookEx(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_UnhookWindowsHookEx(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CallNextHookEx(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CallMsgFilter(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
@@ -650,6 +657,22 @@ bool w16_queue_to16(W16Host *host, const W16QueueMessage *in, uint8_t *out);
 
 /** @brief MSG16 as a queue's message; false for one whose conversion is not built. */
 bool w16_queue_to32(W16Host *host, const uint8_t *in, W16QueueMessage *out);
+
+/**
+ * @brief The MSG at @p flat that a message hook is shown, as MSG16 below
+ * @p stack's SP; false for a message Win16 lacks.
+ */
+bool w16_filtered_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out);
+
+/** @brief What a hook left in that MSG16, back in the MSG at @p flat. */
+bool w16_filtered_back(W16Host *host, uint32_t far, uint32_t flat);
+
+/**
+ * @brief A WH_CBT hook's parameters for 16-bit code, their structures copied
+ * below @p stack's SP; false for a code whose own have no copy.
+ */
+bool w16_training_to16(W16Host *host, uint32_t code, uint32_t wparam, uint32_t lparam,
+                       GuestRegs *stack, uint16_t *wparam_out, uint32_t *lparam_out);
 
 /** @brief "USER!MSG_xxxx", the name an unconvertible 16-bit message ends its task with. */
 void w16_message_name(uint32_t message16, char *out, uint32_t size);

@@ -158,6 +158,10 @@
 #define WINDOWPOS16 14U
 #define MSG32 28U
 #define MSG16 18U
+#define CBT_CREATE32 8U
+#define CBT_CREATE16 6U
+#define CBT_ACTIVATE32 8U
+#define CBT_ACTIVATE16 4U
 #define DRAWITEM32 48U
 #define DRAWITEM16 26U
 #define MEASURE32 24U
@@ -1325,4 +1329,101 @@ bool w16_queue_to32(W16Host *host, const uint8_t *in, W16QueueMessage *out)
     out->y = (int32_t) signed16(get16(in + 16));
 
     return true;
+}
+
+bool w16_filtered_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t msg32[MSG32];
+    uint8_t msg16[MSG16];
+    W16QueueMessage queued;
+
+    if (!flat_get(host, flat, msg32, sizeof(msg32))) {
+        return false;
+    }
+    queued.message.hwnd = get32(msg32 + 0);
+    queued.message.message = get32(msg32 + 4);
+    queued.message.wparam = get32(msg32 + 8);
+    queued.message.lparam = get32(msg32 + 12);
+    queued.time = get32(msg32 + 16);
+    queued.x = (int32_t) get32(msg32 + 20);
+    queued.y = (int32_t) get32(msg32 + 24);
+
+    return w16_queue_to16(host, &queued, msg16) &&
+           below_stack(host, stack, msg16, sizeof(msg16), far_out);
+}
+
+bool w16_filtered_back(W16Host *host, uint32_t far, uint32_t flat)
+{
+    uint8_t msg16[MSG16];
+    uint8_t msg32[MSG32];
+    W16QueueMessage changed;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, msg16, sizeof(msg16)) ||
+        !w16_queue_to32(host, msg16, &changed)) {
+        return false;
+    }
+    put32(msg32 + 0, changed.message.hwnd);
+    put32(msg32 + 4, changed.message.message);
+    put32(msg32 + 8, changed.message.wparam);
+    put32(msg32 + 12, changed.message.lparam);
+    put32(msg32 + 16, changed.time);
+    put32(msg32 + 20, (uint32_t) changed.x);
+    put32(msg32 + 24, (uint32_t) changed.y);
+
+    return flat_put(host, flat, msg32, sizeof(msg32));
+}
+
+/* A CBT hook's codes, by what their parameters carry. */
+#define HCBT_MOVESIZE 0U
+#define HCBT_MINMAX 1U
+#define HCBT_CREATEWND 3U
+#define HCBT_DESTROYWND 4U
+#define HCBT_ACTIVATE 5U
+#define HCBT_CLICKSKIPPED 6U
+#define HCBT_SETFOCUS 9U
+
+bool w16_training_to16(W16Host *host, uint32_t code, uint32_t wparam, uint32_t lparam,
+                       GuestRegs *stack, uint16_t *wparam_out, uint32_t *lparam_out)
+{
+    uint8_t in[CBT_CREATE32];
+    uint8_t out[CBT_CREATE16];
+    uint32_t create = 0;
+
+    *wparam_out = (uint16_t) wparam;
+    *lparam_out = lparam;
+    switch (code) {
+    case HCBT_MOVESIZE:
+        *wparam_out = w16_window16(host, wparam);
+        return longs_below(host, stack, lparam, 4, lparam_out);
+    case HCBT_MINMAX:
+    case HCBT_DESTROYWND:
+        *wparam_out = w16_window16(host, wparam);
+        return true;
+    case HCBT_CREATEWND:
+        *wparam_out = w16_window16(host, wparam);
+        if (!flat_get(host, lparam, in, CBT_CREATE32) ||
+            !create_to16(host, get32(in + 0), stack, &create)) {
+            return false;
+        }
+        put32(out + 0, create);
+        put16(out + 4, after16(host, get32(in + 4)));
+        return below_stack(host, stack, out, CBT_CREATE16, lparam_out);
+    case HCBT_ACTIVATE:
+        *wparam_out = w16_window16(host, wparam);
+        if (!flat_get(host, lparam, in, CBT_ACTIVATE32)) {
+            return false;
+        }
+        put16(out + 0, get32(in + 0));
+        put16(out + 2, w16_window16(host, get32(in + 4)));
+        return below_stack(host, stack, out, CBT_ACTIVATE16, lparam_out);
+    case HCBT_SETFOCUS:
+        *wparam_out = w16_window16(host, wparam);
+        *lparam_out = w16_window16(host, lparam);
+        return true;
+    case HCBT_CLICKSKIPPED:
+        /* USER32 tells of no click yet (STAND-IN): its MOUSEHOOKSTRUCT has no copy here. */
+        return false;
+    default:
+        return true;
+    }
 }

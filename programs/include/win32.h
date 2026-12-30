@@ -1737,6 +1737,12 @@ __declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpsz
 __declspec(dllimport) HWND WINAPI SetClipboardViewer(HWND hWndNewViewer);
 __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWndNewNext);
 
+#define WH_MSGFILTER (-1)
+#define WH_GETMESSAGE 3
+#define WH_CBT 5
+#define WH_SYSMSGFILTER 6
+__declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
+
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 typedef HANDLE HMETAFILE;
 typedef struct tagHANDLETABLE

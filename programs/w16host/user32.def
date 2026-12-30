@@ -197,3 +197,7 @@ IsClipboardFormatAvailable@4
 GetClipboardFormatNameA@12
 SetClipboardViewer@4
 ChangeClipboardChain@8
+SetWindowsHookExA@16
+UnhookWindowsHookEx@4
+CallNextHookEx@16
+CallMsgFilterA@8
