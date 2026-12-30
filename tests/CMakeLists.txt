@@ -1479,6 +1479,8 @@ if(FOREVER95_DOS_EXTENDER)
     # The very bytes Windows 95 ran as D3LE32A.EXE.
     forever95_build_dos_fixture(NAME D3LE32A SOURCES d3le.c EXTENDER "${FOREVER95_DOS_EXTENDER}"
                                 OUT_VARIABLE dos_d3le_program)
+    forever95_build_dos_fixture(NAME D3PRICE SOURCES d3price.c EXTENDER "${FOREVER95_DOS_EXTENDER}"
+                                OUT_VARIABLE dos_price_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -37830,6 +37832,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:"
                     "PANIC:")
         endforeach()
+
+        # What such a program pays for an instruction and for one of the x87's
+        # where an engine runs it: the engine goes by the host's table of pages
+        # then, in a loop of its own (ADR-967), and would take twice as long the
+        # other way. In every tree, for a change that makes all of them slower.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/engine_price.txt"
+            CONTENT "dir DOS\nfile DOS\\D3PRICE.EXE ${dos_price_program}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME engine_price
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/engine_price.txt"
+            FILES "${dos_price_program}"
+            OUT_VARIABLE price_disk)
+        forever95_add_qemu_test(
+            NAME k32.engine_price
+            SUITE k32.dos_session
+            APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/PRICE.TXT"
+            SYSTEM c_drive
+            LIBRARIES "${price_disk}" "${FOREVER95_ENGINE_DOSHOST}"
+            LABELS "component;win32;process;engine"
+            TIMEOUT 60
+            GUEST_TIME
+            EXPECT
+                "PRICE:instruction="
+                "CHECK: dos_session_done PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # ADR-343: the console a DOS program shares takes the rows and columns of

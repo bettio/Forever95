@@ -1,0 +1,4 @@
+run C:\DOS\D3PRICE.EXE /I:52 /F:145
+wait x87=
+rows 2 2
+end 0

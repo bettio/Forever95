@@ -46,7 +46,7 @@ is a CD for PCs that run DOS already, and `make release-setup` refuses and says
 what to run.
 
 The same snapshot has DOS/32A, a free DOS extender, which goes into
-`opt/dos32a` with its licence: one test runs a 32-bit DOS program behind it,
+`opt/dos32a` with its licence: two tests run a 32-bit DOS program behind it,
 and nothing that is released holds it. As its licence asks: "This product uses
 DOS/32 Advanced DOS Extender technology."
 
