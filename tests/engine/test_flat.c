@@ -109,6 +109,8 @@ static void test_segments(void)
         0xCD, 0x30,                               /* int 30h */
     };
     static const uint8_t past[] = {0x64, 0xA1, 0x0D, 0x00, 0x00, 0x00}; /* mov eax, fs:[13] */
+    static const uint8_t code[] = {0xA2, 0x00, 0x20, 0x00, 0x00,        /* mov [2000h], al */
+                                   0x2E, 0xA2, 0x00, 0x20, 0x00, 0x00}; /* mov cs:[2000h], al */
     static const uint8_t own[] = {0x66, 0xB8, 0x0F, 0x00, 0x8E, 0xC0}; /* mov ax, 0Fh; mov es, ax */
     static const uint8_t bios[] = {0x66, 0xB8, 0x43, 0x00, 0x8E, 0xC0, /* mov ax, 43h; mov es, ax */
                                    0x26, 0xA0, 0x00, 0x00, 0x00, 0x00}; /* mov al, es:[0] */
@@ -128,6 +130,8 @@ static void test_segments(void)
 
     begin(past, sizeof(past));
     run_to_fault("a dword past the thread's block", GENERAL_PROTECTION, 0, 0);
+    begin(code, sizeof(code));
+    run_to_fault("a store through the code's segment", GENERAL_PROTECTION, 0, 5);
     begin(own, sizeof(own));
     run_to_fault("a table of its own, which it has not", GENERAL_PROTECTION, 0x0C, 4);
     begin(own, sizeof(own));
@@ -153,47 +157,115 @@ static void leave_run(int number)
     siglongjmp(outside, 1);
 }
 
-/* Each reads or writes the page that goes, at GOING_AT or on the stack there. */
+/* Each reads the page that goes, at GOING_AT or on the stack there, and some write it. */
 static const struct
 {
     const char *what;
+    bool stores;
     uint8_t code[8];
 } accesses[] = {
-    {"a load", {0xA1, 0x10, 0x30, 0x00, 0x00}},
-    {"a store", {0xA3, 0x10, 0x30, 0x00, 0x00}},
-    {"a load of a byte into a word", {0x0F, 0xB6, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"an addition to memory", {0x01, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"an addition from memory", {0x03, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"an increment", {0xFF, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"a shift", {0xD1, 0x25, 0x10, 0x30, 0x00, 0x00}},
-    {"an exchange", {0x87, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"a compare and exchange", {0x0F, 0xB1, 0x0D, 0x10, 0x30, 0x00, 0x00}},
-    {"a multiplication", {0xF7, 0x25, 0x10, 0x30, 0x00, 0x00}},
-    {"a push", {0x50}},
-    {"a push of 16 bits", {0x66, 0x50}},
-    {"a push of the flags", {0x9C}},
-    {"a push of a segment", {0x1E}},
-    {"a push of all", {0x60}},
-    {"a push from memory", {0xFF, 0x35, 0x10, 0x30, 0x00, 0x00}},
-    {"a pop", {0x58}},
-    {"a pop of the flags", {0x9D}},
-    {"a pop of all", {0x61}},
-    {"a pop into memory", {0x8F, 0x05, 0x10, 0x30, 0x00, 0x00}},
-    {"a call", {0xE8, 0x00, 0x00, 0x00, 0x00}},
-    {"a call through a register", {0xFF, 0xD0}},
-    {"a far call", {0x9A, 0x00, 0x10, 0x00, 0x00, USER_CODE, 0x00}},
-    {"a return", {0xC3}},
-    {"an ENTER", {0xC8, 0x08, 0x00, 0x00}},
-    {"a LEAVE", {0xC9}},
-    {"a string store", {0xAA}},
-    {"a string load", {0xAC}},
-    {"a string copy", {0xA5}},
-    {"a jump through memory", {0xFF, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"a load", false, {0xA1, 0x10, 0x30, 0x00, 0x00}},
+    {"a store", true, {0xA3, 0x10, 0x30, 0x00, 0x00}},
+    {"a load of a byte into a word", false, {0x0F, 0xB6, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an addition to memory", true, {0x01, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an addition from memory", false, {0x03, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an addition with carry to memory", true, {0x11, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an addition with carry from memory", false, {0x13, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a subtraction with borrow of a byte", true, {0x18, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a logical AND", true, {0x21, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a comparison", false, {0x3B, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a comparison of bits", false, {0x85, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an increment", true, {0xFF, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a negation", true, {0xF7, 0x1D, 0x10, 0x30, 0x00, 0x00}},
+    {"a shift", true, {0xD1, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"a shift to the right", true, {0xD1, 0x2D, 0x10, 0x30, 0x00, 0x00}},
+    {"a shift with the sign", true, {0xD1, 0x3D, 0x10, 0x30, 0x00, 0x00}},
+    {"a shift of two", true, {0x0F, 0xA5, 0x15, 0x10, 0x30, 0x00, 0x00}},
+    {"a shift of two to the right", true, {0x0F, 0xAD, 0x15, 0x10, 0x30, 0x00, 0x00}},
+    {"a rotation", true, {0xD1, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a rotation to the right", true, {0xD1, 0x0D, 0x10, 0x30, 0x00, 0x00}},
+    /* Out of these two comes no carry. */
+    {"a rotation through the carry", true, {0xD1, 0x15, 0x0D, 0x30, 0x00, 0x00}},
+    {"a rotation through it to the right", true, {0xD1, 0x1D, 0x11, 0x30, 0x00, 0x00}},
+    {"a bit's test and change", true, {0x0F, 0xBA, 0x3D, 0x10, 0x30, 0x00, 0x00, 0x05}},
+    {"an exchange", true, {0x87, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an exchange and addition", true, {0x0F, 0xC1, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    /* EAX is what is there, and the last is not. */
+    {"a compare and exchange", true, {0x0F, 0xB1, 0x0D, 0x20, 0x30, 0x00, 0x00}},
+    {"one that does not exchange", false, {0x0F, 0xB1, 0x0D, 0x10, 0x30, 0x00, 0x00}},
+    {"a multiplication", false, {0xF7, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"a multiplication of 16 bits", false, {0x66, 0xF7, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"a multiplication of a byte", false, {0xF6, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"one with a sign", false, {0xF7, 0x2D, 0x10, 0x30, 0x00, 0x00}},
+    {"one with a sign of 16 bits", false, {0x66, 0xF7, 0x2D, 0x10, 0x30, 0x00, 0x00}},
+    {"one with a sign of a byte", false, {0xF6, 0x2D, 0x10, 0x30, 0x00, 0x00}},
+    {"one into a register", false, {0x0F, 0xAF, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"one of 16 bits into one", false, {0x66, 0x0F, 0xAF, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a push", true, {0x50}},
+    {"a push of 16 bits", true, {0x66, 0x50}},
+    {"a push of the flags", true, {0x9C}},
+    {"a push of a segment", true, {0x1E}},
+    {"a push of all", true, {0x60}},
+    {"a push from memory", true, {0xFF, 0x35, 0x10, 0x30, 0x00, 0x00}},
+    {"a pop", false, {0x58}},
+    {"a pop of the flags", false, {0x9D}},
+    {"a pop of all", false, {0x61}},
+    {"a pop into memory", true, {0x8F, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"a call", true, {0xE8, 0x00, 0x00, 0x00, 0x00}},
+    {"a call through a register", true, {0xFF, 0xD0}},
+    {"a far call", true, {0x9A, 0x00, 0x10, 0x00, 0x00, USER_CODE, 0x00}},
+    {"a return", false, {0xC3}},
+    {"an ENTER", true, {0xC8, 0x08, 0x00, 0x00}},
+    {"a LEAVE", false, {0xC9}},
+    {"a string store", true, {0xAA}},
+    {"a string load", false, {0xAC}},
+    {"a string copy", true, {0xA5}},
+    {"a string comparison", false, {0xA7}},
+    {"a jump through memory", false, {0xFF, 0x25, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 load", false, {0xDD, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 addition", false, {0xD8, 0x05, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 store and pop", true, {0xDD, 0x1D, 0x10, 0x30, 0x00, 0x00}},
+    {"one of 80 bits", true, {0xDB, 0x3D, 0x10, 0x30, 0x00, 0x00}},
+    {"one of an integer", true, {0xDB, 0x1D, 0x10, 0x30, 0x00, 0x00}},
+    {"one of a decimal", true, {0xDF, 0x35, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 environment's store", true, {0xD9, 0x35, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 state's store", true, {0xDD, 0x35, 0x10, 0x30, 0x00, 0x00}},
+    {"an x87 state's load", false, {0xDD, 0x25, 0x10, 0x30, 0x00, 0x00}},
 };
 
+/* What an access finds and leaves. */
+typedef struct
+{
+    GuestRegs regs;
+    EngineX87 x87;
+    uint8_t page[ENGINE_PAGE_SIZE];
+} State;
+
+/* Two numbers, and rounding up. */
+static EngineX87 x87_before;
+
+static void make_x87(void)
+{
+    static const uint8_t code[] = {
+        0x9B, 0xDB, 0xE3,             /* finit */
+        0xD9, 0xEB, 0xD9, 0xE8,       /* fldpi; fld1 */
+        0x68, 0x7F, 0x0B, 0x00, 0x00, /* push 0B7Fh */
+        0xD9, 0x2C, 0x24,             /* fldcw [esp] */
+        0xCD, 0x30,                   /* int 30h */
+    };
+
+    begin(code, sizeof(code));
+    run_to_fault("the x87's start", GENERAL_PROTECTION, GATE_30, sizeof(code) - 2U);
+    engine->x87_give(processor, &x87_before);
+}
+
+/* An access, and before it an instruction whose flags nobody has asked for by then: a carry. */
 static void begin_access(size_t number)
 {
-    begin(accesses[number].code, sizeof(accesses[number].code));
+    uint8_t code[2U + sizeof(accesses[number].code)] = {0x38, 0xD9}; /* cmp cl, bl */
+
+    memcpy(&code[2], accesses[number].code, sizeof(accesses[number].code));
+    begin(code, sizeof(code));
     regs.eax = 0x01020304U;
     regs.ecx = 0x11121314U;
     regs.edx = 0x21222324U;
@@ -204,21 +276,36 @@ static void begin_access(size_t number)
     for (uint32_t at = 0; at < ENGINE_PAGE_SIZE; at++) {
         memory[GOING_AT + at] = (uint8_t) (at * 7U + 1U);
     }
+    memcpy(&memory[GOING_AT + 0x20U], &regs.eax, sizeof(regs.eax));
+    engine->x87_take(processor, &x87_before);
 }
 
-static bool is_same(const GuestRegs *left, const GuestRegs *right)
+static void keep(State *state_out)
 {
-    return memcmp(left, right, sizeof(*left)) == 0;
+    memset(state_out, 0, sizeof(*state_out));
+    state_out->regs = regs;
+    engine->x87_give(processor, &state_out->x87);
+    memcpy(state_out->page, &memory[GOING_AT], ENGINE_PAGE_SIZE);
 }
 
-/* The page is there, by all that the engine knows, and the host's own access to it faults. */
-static bool run_without_page(void)
+static void expect_state(const char *what, const State *expected)
+{
+    static State now;
+
+    keep(&now);
+    host_expect(what, memcmp(&now.regs, &expected->regs, sizeof(now.regs)) == 0);
+    host_expect(what, memcmp(&now.x87, &expected->x87, sizeof(now.x87)) == 0);
+    host_expect(what, memcmp(now.page, expected->page, sizeof(now.page)) == 0);
+}
+
+/* The page is as ever, by all that the engine knows, and the host's own access to it faults. */
+static bool run_without_page(int left_of_it)
 {
     volatile bool came_back = false;
 
-    (void) mprotect(&memory[GOING_AT], ENGINE_PAGE_SIZE, PROT_NONE);
+    (void) mprotect(&memory[GOING_AT], ENGINE_PAGE_SIZE, left_of_it);
     if (sigsetjmp(outside, 1) == 0) {
-        (void) engine->run(processor, NULL, &regs, 1, &event);
+        (void) engine->run(processor, NULL, &regs, 2, &event);
         came_back = true;
     }
     (void) mprotect(&memory[GOING_AT], ENGINE_PAGE_SIZE, PROT_READ | PROT_WRITE);
@@ -226,45 +313,50 @@ static bool run_without_page(void)
     return !came_back;
 }
 
+static void test_access_left(size_t number, int left_of_it, engine_page_t told)
+{
+    static State start;
+    static State after;
+    const char *what = accesses[number].what;
+
+    begin_access(number);
+    host_expect(what, engine->run(processor, NULL, &regs, 1, &event) == EngineRan);
+    keep(&start);
+    begin_access(number);
+    host_expect(what, engine->run(processor, NULL, &regs, 2, &event) == EngineRan);
+    keep(&after);
+
+    begin_access(number);
+    host_expect("its access faults in the host", run_without_page(left_of_it));
+    memset(&regs, 0xA5, sizeof(regs));
+    engine->left(processor, &regs);
+    expect_state(what, &start);
+    host_expect(what, engine->run(processor, NULL, &regs, 1, &event) == EngineRan);
+    expect_state("begun again it does the same", &after);
+
+    /* Once the engine hears of it, the fault is the guest's. */
+    begin_access(number);
+    going = told;
+    engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
+    host_expect(what, engine->run(processor, NULL, &regs, 2, &event) == EngineFaulted);
+    host_expect_u32(what, event.vector, PAGE_FAULT);
+    expect_state("with nothing done", &start);
+    going = EnginePageWrite;
+    engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
+}
+
 static void test_left(void)
 {
-    static uint8_t page_after[ENGINE_PAGE_SIZE];
     struct sigaction action = {.sa_handler = leave_run};
     struct sigaction before;
 
+    make_x87();
     sigaction(SIGSEGV, &action, &before);
     for (size_t number = 0; number < sizeof(accesses) / sizeof(accesses[0]); number++) {
-        const char *what = accesses[number].what;
-        GuestRegs start;
-        GuestRegs after;
-        GuestRegs left;
-
-        begin_access(number);
-        start = regs;
-        host_expect(what, engine->run(processor, NULL, &regs, 1, &event) == EngineRan);
-        after = regs;
-        memcpy(page_after, &memory[GOING_AT], ENGINE_PAGE_SIZE);
-
-        begin_access(number);
-        host_expect("its access faults in the host", run_without_page());
-        memset(&left, 0xA5, sizeof(left));
-        engine->left(processor, &left);
-        host_expect(what, is_same(&left, &start));
-
-        regs = left;
-        host_expect(what, engine->run(processor, NULL, &regs, 1, &event) == EngineRan);
-        host_expect("begun again it does the same", is_same(&regs, &after));
-        host_expect("in memory too", memcmp(page_after, &memory[GOING_AT], ENGINE_PAGE_SIZE) == 0);
-
-        /* Once the engine hears of it, the fault is the guest's. */
-        begin_access(number);
-        going = EnginePageNone;
-        engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
-        host_expect(what, engine->run(processor, NULL, &regs, 1, &event) == EngineFaulted);
-        host_expect_u32(what, event.vector, PAGE_FAULT);
-        host_expect("with nothing done", is_same(&regs, &start));
-        going = EnginePageWrite;
-        engine->changed(processor, GOING_AT, ENGINE_PAGE_SIZE);
+        test_access_left(number, PROT_NONE, EnginePageNone);
+        if (accesses[number].stores) {
+            test_access_left(number, PROT_READ, EnginePageRead);
+        }
     }
     sigaction(SIGSEGV, &before, NULL);
 }

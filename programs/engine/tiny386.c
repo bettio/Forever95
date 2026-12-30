@@ -250,9 +250,8 @@ static void x87_take(EngineProcessor *processor, const EngineX87 *state)
 }
 
 /*
- * He keeps the place of the instruction that he is at, and looks where all of
- * its memory is before he changes a register. The flags alone are an
- * instruction's own by the time that it stores what it has read and worked out.
+ * He keeps the place of the instruction that he is at, and does all that it
+ * does in memory before he changes a register or a flag.
  */
 static void left(EngineProcessor *processor, GuestRegs *regs)
 {

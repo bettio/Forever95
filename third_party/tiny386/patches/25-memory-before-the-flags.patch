@@ -1,0 +1,350 @@
+An access can fail for the host itself, when the page has gone since it was
+said to be there, and then the instruction is begun again. Some twenty kinds
+had changed something by then: additions, shifts and their like the flags,
+which the next try of an ADC then took its carry from, multiplications what an
+earlier instruction's flags are worked out from, XCHG and XADD a register, and
+a POP into memory the stack pointer. Now each loads, stores, and changes the
+processor last.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1923,49 +1923,53 @@ GEN___GE_helper(32)
+ /*
+  * instructions
+  */
+-#define ACOP_helper(NAME1, NAME2, BIT, OP, a, b, la, sa, lb, sb) \
+-	int cf = get_CF(cpu); \
+-	cpu->cc.src1 = sext ## BIT(la(a)); \
+-	cpu->cc.src2 = sext ## BIT(lb(b)); \
+-	cpu->cc.dst = sext ## BIT(cpu->cc.src1 OP cpu->cc.src2 OP cf); \
+-	cpu->cc.op = cf ? CC_ ## NAME1 : CC_ ## NAME2; \
+-	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-	sa(a, cpu->cc.dst);
+-
+-#define AOP0_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+-	cpu->cc.src1 = sext ## BIT(la(a)); \
+-	cpu->cc.src2 = sext ## BIT(lb(b)); \
+-	cpu->cc.dst = sext ## BIT(cpu->cc.src1 OP cpu->cc.src2); \
+-	cpu->cc.op = CC_ ## NAME; \
++/* An access to memory can fail for the host itself, which then has the
++   instruction begun again. So what an instruction loads and stores comes
++   first, and a register or a flag after. */
++#define SET_CC(OP, SRC1, SRC2, DST) \
++	cpu->cc.src1 = SRC1; \
++	cpu->cc.src2 = SRC2; \
++	cpu->cc.dst = DST; \
++	cpu->cc.op = OP; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF;
++#define no_store(a, v)
+ 
+-#define LOP0_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+-	cpu->cc.dst = sext ## BIT(la(a) OP lb(b)); \
++#define ACOP_helper(NAME1, NAME2, BIT, OP, a, b, la, sa, lb, sb) \
++	int cf = get_CF(cpu); \
++	uword src1 = sext ## BIT(la(a)); \
++	uword src2 = sext ## BIT(lb(b)); \
++	uword dst = sext ## BIT(src1 OP src2 OP cf); \
++	sa(a, dst); \
++	SET_CC(cf ? CC_ ## NAME1 : CC_ ## NAME2, src1, src2, dst)
++
++#define AOP_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
++	uword src1 = sext ## BIT(la(a)); \
++	uword src2 = sext ## BIT(lb(b)); \
++	uword dst = sext ## BIT(src1 OP src2); \
++	sa(a, dst); \
++	SET_CC(CC_ ## NAME, src1, src2, dst)
++
++#define LOP_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
++	uword dst = sext ## BIT(la(a) OP lb(b)); \
++	sa(a, dst); \
++	cpu->cc.dst = dst; \
+ 	cpu->cc.op = CC_ ## NAME; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF;
+ 
+-#define AOP_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
+-	AOP0_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
+-	sa(a, cpu->cc.dst);
+-
+-#define LOP_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
+-	LOP0_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
+-	sa(a, cpu->cc.dst);
+-
+ #define INCDEC_helper(NAME, BIT, OP, a, la, sa) \
+ 	int cf = get_CF(cpu); \
+-	cpu->cc.dst = sext ## BIT(sext ## BIT(la(a)) OP 1); \
++	uword dst = sext ## BIT(sext ## BIT(la(a)) OP 1); \
++	sa(a, dst); \
++	cpu->cc.dst = dst; \
+ 	cpu->cc.op = CC_ ## NAME ## BIT; \
+ 	SET_BIT(cpu->flags, cf, CF); \
+-	cpu->cc.mask = PF | AF | ZF | SF | OF; \
+-	sa(a, cpu->cc.dst);
++	cpu->cc.mask = PF | AF | ZF | SF | OF;
+ 
+ #define NEG_helper(BIT, a, la, sa) \
+-	cpu->cc.src1 = sext ## BIT(la(a)); \
+-	cpu->cc.dst = sext ## BIT(-cpu->cc.src1); \
+-	cpu->cc.op = CC_NEG ## BIT; \
+-	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-	sa(a, cpu->cc.dst);
++	uword src1 = sext ## BIT(la(a)); \
++	uword dst = sext ## BIT(-src1); \
++	sa(a, dst); \
++	SET_CC(CC_NEG ## BIT, src1, cpu->cc.src2, dst)
+ 
+ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ {
+@@ -1986,11 +1990,11 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ }
+ 
+ #define CMP_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+-	AOP0_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
++	AOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+ 	try_jcc8(cpu);
+ 
+ #define TEST_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+-	LOP0_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
++	LOP_helper(NAME, BIT, OP, a, b, la, no_store, lb, sb) \
+ 	try_jcc8(cpu);
+ 
+ #define ADCb(...) ACOP_helper(ADC, ADD,  8, +, __VA_ARGS__)
+@@ -2039,11 +2043,12 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	if (y) { \
+ 		/* the last bit out: of 8 bits, 16 and 24 places give what 8 do */ \
+ 		uword last = BIT == 8 && !(y & 7) ? 8 : y; \
+-		cpu->cc.dst = sext ## BIT(x << y); \
++		uword dst = sext ## BIT(x << y); \
++		sa(a, dst); \
++		cpu->cc.dst = dst; \
+ 		cpu->cc.dst2 = last > BIT ? 0 : (x >> (BIT - last)) & 1; \
+ 		cpu->cc.op = CC_SHL; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-		sa(a, cpu->cc.dst); \
+ 	}
+ 
+ #define SHLb(...) SHL_helper(8, __VA_ARGS__)
+@@ -2079,10 +2084,10 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		uword res = sext ## BIT((x << y) | (cf << (y - 1)) | (y != 1 ? (x >> (BIT + 1 - y)) : 0)); \
+ 		int cf1 = (x >> (BIT - y)) & 1; \
+ 		int of1 = (res >> (sizeof(uword) * 8 - 1)) ^ cf1; \
++		sa(a, res); \
+ 		SET_BIT(cpu->flags, cf1, CF); \
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+-		sa(a, res); \
+ 	} else if ((lb(b)) & 0x1f) { \
+ 		/* once round and the carry: OF alone is new */ \
+ 		int of1 = ((x >> (BIT - 1)) & 1) ^ get_CF(cpu); \
+@@ -2102,10 +2107,10 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		uword res = sext ## BIT((x >> y) | (cf << (BIT - y)) | (y != 1 ? (x << (BIT + 1 - y)) : 0)); \
+ 		int cf1 = (sext ## BIT(x << (BIT - y)) >> (BIT - 1)) & 1; \
+ 		int of1 = ((res ^ (res << 1)) >> (BIT - 1)) & 1; \
++		sa(a, res); \
+ 		SET_BIT(cpu->flags, cf1, CF); \
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+-		sa(a, res); \
+ 	} else if ((lb(b)) & 0x1f) { \
+ 		int of1 = ((x ^ (x << 1)) >> (BIT - 1)) & 1; \
+ 		SET_BIT(cpu->flags, of1, OF); \
+@@ -2142,13 +2147,14 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	uword y = (lb(b)) & 0x1f; \
+ 	if (y) { \
+ 		uword last = BIT == 8 && !(y & 7) ? 8 : y; \
++		uword dst = sext ## BIT(x >> y); \
++		sa(a, dst); \
+ 		/* what was there before the last place: past the first its sign is 0 */ \
+ 		cpu->cc.src1 = y == 1 ? sext ## BIT(x) : 0; \
+-		cpu->cc.dst = sext ## BIT(x >> y); \
++		cpu->cc.dst = dst; \
+ 		cpu->cc.dst2 = (x >> (last - 1)) & 1; \
+ 		cpu->cc.op = CC_SHR; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-		sa(a, cpu->cc.dst); \
+ 	}
+ 
+ #define SHRb(...) SHR_helper(8, __VA_ARGS__)
+@@ -2166,7 +2172,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 			x = y; \
+ 			count -= BIT; \
+ 		} \
+-		cpu->cc.dst = sext ## BIT((x << count) | (y >> (BIT - count))); \
++		uword dst = sext ## BIT((x << count) | (y >> (BIT - count))); \
++		sa(a, dst); \
++		cpu->cc.dst = dst; \
+ 		if (count == 1) { \
+ 			cpu->cc.dst2 = sext ## BIT(x); \
+ 		} else { \
+@@ -2175,7 +2183,6 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHLD; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-		sa(a, cpu->cc.dst); \
+ 	}
+ 
+ #define SHLDw(...) SHLD_helper(16, __VA_ARGS__)
+@@ -2190,7 +2197,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 			x = y; \
+ 			count -= BIT; \
+ 		} \
+-		cpu->cc.dst = sext ## BIT((x >> count) | (y << (BIT - count))); \
++		uword dst = sext ## BIT((x >> count) | (y << (BIT - count))); \
++		sa(a, dst); \
++		cpu->cc.dst = dst; \
+ 		if (count == 1) { \
+ 			cpu->cc.dst2 = sext ## BIT(x); \
+ 		} else { \
+@@ -2199,7 +2208,6 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHRD; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-		sa(a, cpu->cc.dst); \
+ 	}
+ 
+ #define SHRDw(...) SHRD_helper(16, __VA_ARGS__)
+@@ -2210,11 +2218,12 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	sword x = sext ## BIT(la(a)); \
+ 	sword y = (lb(b)) & 0x1f; \
+ 	if (y) { \
+-		cpu->cc.dst = x >> y; \
++		uword dst = x >> y; \
++		sa(a, dst); \
++		cpu->cc.dst = dst; \
+ 		cpu->cc.dst2 = (x >> (y - 1)) & 1; \
+ 		cpu->cc.op = CC_SAR; \
+ 		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-		sa(a, cpu->cc.dst); \
+ 	}
+ 
+ #define SARb(...) SAR_helper(8, __VA_ARGS__)
+@@ -2263,16 +2272,18 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define IMUL2dId(...) IMUL2dI_helper(32, 32, __VA_ARGS__)
+ 
+ #define IMULb(a, la, sa) \
++	uword src2 = sext8(la(a)); \
+ 	cpu->cc.src1 = sext8(lreg8(0)); \
+-	cpu->cc.src2 = sext8(la(a)); \
++	cpu->cc.src2 = src2; \
+ 	cpu->cc.dst = cpu->cc.src1 * cpu->cc.src2; \
+ 	cpu->cc.op = CC_IMUL8; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 	sreg16(0, cpu->cc.dst);
+ 
+ #define IMULw(a, la, sa) \
++	uword src2 = sext16(la(a)); \
+ 	cpu->cc.src1 = sext16(lreg16(0)); \
+-	cpu->cc.src2 = sext16(la(a)); \
++	cpu->cc.src2 = src2; \
+ 	cpu->cc.dst = cpu->cc.src1 * cpu->cc.src2; \
+ 	cpu->cc.op = CC_IMUL16; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+@@ -2280,8 +2291,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	sreg16(2, (cpu->cc.dst >> 16));
+ 
+ #define IMULd(a, la, sa) \
++	uword src2 = sext32(la(a)); \
+ 	cpu->cc.src1 = sext32(lreg32(0)); \
+-	cpu->cc.src2 = sext32(la(a)); \
++	cpu->cc.src2 = src2; \
+ 	int64_t res = (int64_t) (s32) cpu->cc.src1 * (int64_t) (s32) cpu->cc.src2; \
+ 	cpu->cc.dst = res; \
+ 	cpu->cc.dst2 = res >> 32; \
+@@ -2291,16 +2303,18 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	sreg32(2, cpu->cc.dst2);
+ 
+ #define MULb(a, la, sa) \
++	uword src2 = la(a); \
+ 	cpu->cc.src1 = lreg8(0); \
+-	cpu->cc.src2 = la(a); \
++	cpu->cc.src2 = src2; \
+ 	cpu->cc.dst = sext16(cpu->cc.src1 * cpu->cc.src2); \
+ 	cpu->cc.op = CC_MUL8; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 	sreg16(0, cpu->cc.dst);
+ 
+ #define MULw(a, la, sa) \
++	uword src2 = la(a); \
+ 	cpu->cc.src1 = lreg16(0); \
+-	cpu->cc.src2 = la(a); \
++	cpu->cc.src2 = src2; \
+ 	cpu->cc.dst = cpu->cc.src1 * cpu->cc.src2; \
+ 	cpu->cc.op = CC_MUL16; \
+ 	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+@@ -2308,8 +2322,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	sreg16(2, (cpu->cc.dst >> 16));
+ 
+ #define MULd(a, la, sa) \
++	uword src2 = la(a); \
+ 	cpu->cc.src1 = lreg32(0); \
+-	cpu->cc.src2 = la(a); \
++	cpu->cc.src2 = src2; \
+ 	uint64_t res = (uint64_t) cpu->cc.src1 * (uint64_t) cpu->cc.src2; \
+ 	cpu->cc.dst = res; \
+ 	cpu->cc.dst2 = res >> 32; \
+@@ -2457,9 +2472,9 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define MOVSXdw(a, b, la, sa, lb, sb) sa(a, sext16(lb(b)));
+ 
+ #define XCHG(a, b, la, sa, lb, sb) \
+-	uword tmp = lb(b); \
+-	sb(b, la(a)); \
+-	sa(a, tmp);
++	uword tmp = la(a); \
++	sa(a, lb(b)); \
++	sb(b, tmp);
+ #define XCHGb(...) XCHG(__VA_ARGS__)
+ #define XCHGw(...) XCHG(__VA_ARGS__)
+ #define XCHGd(...) XCHG(__VA_ARGS__)
+@@ -2710,11 +2725,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, sp & sp_mask)); \
+ 	u ## BIT src = laddr ## BIT(&meml1); \
+ 	if (mod != 3) TRY(translate ## BIT(cpu, &meml, 2, curr_seg, addr)); \
+-	set_sp(sp + BIT / 8, sp_mask); \
+ 	if (mod == 3) { \
++		set_sp(sp + BIT / 8, sp_mask); \
+ 		sreg ## BIT(rm, src); \
+ 	} else { \
+ 		saddr ## BIT(&meml, src); \
++		set_sp(sp + BIT / 8, sp_mask); \
+ 	}
+ 
+ #define POP() ALONE if (opsz16) { POP_helper(16) } else { POP_helper(32) }
+@@ -3963,22 +3979,25 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ /* the flags as CMP accumulator, destination sets them (the subtraction
+    was the other way round: CF, SF, OF, AF and PF wrong when they differ) */
+ #define CMPXCH_helper(BIT, a, b, la, sa, lb, sb) \
+-	cpu->cc.src1 = sext ## BIT(lreg ## BIT(0)); \
+-	cpu->cc.src2 = sext ## BIT(la(a)); \
+-	cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-	cpu->cc.op = CC_SUB; \
+-	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-	if (cpu->cc.dst == 0) sa(a, lb(b)); else sreg ## BIT(0, cpu->cc.src2); 
++	uword src1 = sext ## BIT(lreg ## BIT(0)); \
++	uword src2 = sext ## BIT(la(a)); \
++	uword dst = sext ## BIT(src1 - src2); \
++	if (dst == 0) sa(a, lb(b)); else sreg ## BIT(0, src2); \
++	SET_CC(CC_SUB, src1, src2, dst)
+ 
+ #define XADD_helper(BIT, a, b, la, sa, lb, sb) \
+-	u ## BIT dst = la(a); \
+-	cpu->cc.src1 = sext ## BIT(la(a)); \
+-	cpu->cc.src2 = sext ## BIT(lb(b)); \
+-	cpu->cc.dst = sext ## BIT(cpu->cc.src1 + cpu->cc.src2); \
+-	cpu->cc.op = CC_ADD; \
+-	cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-	sb(b, dst); \
+-	sa(a, cpu->cc.dst);
++	uword src1 = sext ## BIT(la(a)); \
++	uword src2 = sext ## BIT(lb(b)); \
++	uword dst = sext ## BIT(src1 + src2); \
++	if (modrm < 0xc0) { \
++		sa(a, dst); \
++		sb(b, src1); \
++	} else { \
++		/* both can be one register, which has the sum then */ \
++		sb(b, src1); \
++		sa(a, dst); \
++	} \
++	SET_CC(CC_ADD, src1, src2, dst)
+ 
+ #define CMPXCHb(...) CMPXCH_helper(8, __VA_ARGS__)
+ #define CMPXCHw(...) CMPXCH_helper(16, __VA_ARGS__)
