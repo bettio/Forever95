@@ -51,6 +51,8 @@ SetStretchBltMode@8
 SetTextAlign@8
 GetTextAlign@4
 GetNearestColor@8
+GetNearestPaletteIndex@8
+ExtFloodFill@20
 SetMapMode@8
 GetMapMode@4
 GetClipBox@8

@@ -1,0 +1,9 @@
+=W16FLOOD:extent|as_text=00010001|first=00010001|second=012C00C8|nought=00000000|cx=100|cy=-50|none=00000000
+=W16FLOOD:to_border|answer=1|filled=64
+=W16FLOOD:surface|answer=1|filled=300
+=W16FLOOD:on_border|answer=0|filled=0
+=W16FLOOD:other_surface|answer=0|filled=0
+=W16FLOOD:outside|answer=0|filled=0
+=W16FLOOD:all|answer=1|filled=400
+=W16FLOOD:nearest|red=2|green=3|dark=0|light=1
+=W16FLOOD:end|done=1

@@ -16,6 +16,7 @@
     X(7, SETSTRETCHBLTMODE, W16Pascal, 4, g16_SetStretchBltMode)                                   \
     X(9, SETTEXTCOLOR, W16Pascal, 6, g16_SetTextColor)                                             \
     X(11, SETWINDOWORG, W16Pascal, 6, g16_SetWindowOrg)                                            \
+    X(12, SETWINDOWEXT, W16Pascal, 6, g16_SetWindowExt)                                            \
     X(13, SETVIEWPORTORG, W16Pascal, 6, g16_SetViewportOrg)                                        \
     X(14, SETVIEWPORTEXT, W16Pascal, 6, g16_SetViewportExt)                                        \
     X(15, OFFSETWINDOWORG, W16Pascal, 6, g16_OffsetWindowOrg)                                      \
@@ -107,6 +108,8 @@
     X(351, EXTTEXTOUT, W16Pascal, 22, g16_ExtTextOut)                                              \
     X(360, CREATEPALETTE, W16Pascal, 4, g16_CreatePalette)                                         \
     X(363, GETPALETTEENTRIES, W16Pascal, 10, g16_GetPaletteEntries)                                \
+    X(370, GETNEARESTPALETTEINDEX, W16Pascal, 6, g16_GetNearestPaletteIndex)                       \
+    X(372, EXTFLOODFILL, W16Pascal, 12, g16_ExtFloodFill)                                          \
     X(375, GETSYSTEMPALETTEENTRIES, W16Pascal, 10, g16_GetSystemPaletteEntries)                    \
     X(376, RESETDC, W16Pascal, 6, g16_ResetDC)                                                     \
     X(377, STARTDOC, W16Pascal, 6, g16_StartDoc)                                                   \

@@ -490,6 +490,26 @@ cpu_next_t g16_GetNearestColor(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+cpu_next_t g16_GetNearestPaletteIndex(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetNearestPaletteIndex(
+                         (HANDLE) (uintptr_t) w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* ExtFloodFill(hdc, nXStart, nYStart, crColor, fuFillType). */
+cpu_next_t g16_ExtFloodFill(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, ExtFloodFill(w16_hdc_arg(host, regs, 10), int_at(host, regs, 8),
+                                  int_at(host, regs, 6), w16_arg32(host, regs, 2),
+                                  w16_arg16(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
 /* @p count words at @p far as USER32's INTs, to be freed; NULL for none or a bad pointer. */
 static int *stops_at(W16Host *host, uint32_t far, int count)
 {

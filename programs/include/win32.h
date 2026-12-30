@@ -1172,6 +1172,8 @@ __declspec(dllimport) int WINAPI SetStretchBltMode(HDC hdc, int mode);
 __declspec(dllimport) UINT WINAPI SetTextAlign(HDC hdc, UINT align);
 __declspec(dllimport) UINT WINAPI GetTextAlign(HDC hdc);
 __declspec(dllimport) COLORREF WINAPI GetNearestColor(HDC hdc, COLORREF color);
+__declspec(dllimport) BOOL WINAPI ExtFloodFill(HDC hdc, int nXStart, int nYStart, COLORREF crColor,
+                                               UINT fuFillType);
 __declspec(dllimport) int WINAPI SetMapMode(HDC hdc, int mode);
 __declspec(dllimport) int WINAPI GetMapMode(HDC hdc);
 __declspec(dllimport) int WINAPI GetClipBox(HDC hdc, RECT *lprect);
@@ -1656,6 +1658,7 @@ __declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT n
 __declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
                                                     void *pPalEntries);
 __declspec(dllimport) HANDLE WINAPI CreatePalette(const void *plpal);
+__declspec(dllimport) UINT WINAPI GetNearestPaletteIndex(HANDLE hpal, COLORREF color);
 __declspec(dllimport) UINT WINAPI GetSystemPaletteEntries(HDC hdc, UINT iStart, UINT cEntries,
                                                           void *pPalEntries);
 __declspec(dllimport) HANDLE WINAPI SelectPalette(HDC hdc, HANDLE hPal, BOOL bForceBkgd);

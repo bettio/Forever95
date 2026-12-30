@@ -161,6 +161,11 @@ cpu_next_t g16_SetViewportExt(W16Host *host, GuestRegs *regs)
     return old_form(host, regs, set_viewport_ext);
 }
 
+cpu_next_t g16_SetWindowExt(W16Host *host, GuestRegs *regs)
+{
+    return old_form(host, regs, set_window_ext);
+}
+
 cpu_next_t g16_OffsetWindowOrg(W16Host *host, GuestRegs *regs)
 {
     return old_form(host, regs, offset_window_org);

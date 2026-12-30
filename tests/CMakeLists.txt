@@ -34372,6 +34372,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16ORDST SOURCES orderst.c IMPORTS W16ORDTOLD W16ORDR W16ORDA W16ORDA
                 OUT_VARIABLE w16_ordst_program)
+            forever95_build_ne_fixture(NAME W16FLOOD SOURCES flood.c OUT_VARIABLE w16_flood_program)
             forever95_build_ne_fixture(
                 NAME W16MINUS SOURCES minusone.c OUT_VARIABLE w16_minus_program)
             forever95_build_ne_fixture(
@@ -37236,6 +37237,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                           "${w16_orda_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ORDST.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Areas filled up to a colour or as far as one goes, the palette's entry nearest to
+            # a colour, and a window's extent in its old form.
+            forever95_add_runtime_test(
+                NAME run.w16_flood
+                APP "${w16_flood_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLOOD.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
