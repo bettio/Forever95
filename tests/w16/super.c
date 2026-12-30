@@ -7,7 +7,8 @@
 /*
  * Controls under classes of the program's own, each with a procedure that
  * passes everything on to the system's: their messages keep Windows 3.1's
- * numbers and parameters on the way, whatever the class is called.
+ * numbers and parameters on the way, whatever the class is called. And lists
+ * of the system's classes with such a procedure put before theirs.
  */
 #include "kit.h"
 
@@ -120,6 +121,30 @@ static void list(HWND parent)
     DestroyWindow(hwnd);
 }
 
+static void before(const char *tag, HWND hwnd, UINT add, UINT set, UINT get)
+{
+    list_proc = (WNDPROC) SetWindowLong(hwnd, GWL_WNDPROC, (LONG) W16SuperList);
+    SendMessage(hwnd, add, 0, (LPARAM) (LPSTR) "one");
+    SendMessage(hwnd, add, 0, (LPARAM) (LPSTR) "two");
+    w16_line(tag);
+    sent(hwnd, set, 1, 0x12345678L);
+    w16_hex("is", SendMessage(hwnd, get, 1, 0L), 8);
+    w16_hex("first", SendMessage(hwnd, get, 0, 0L), 8);
+    w16_hex("none", SendMessage(hwnd, get, 9, 0L), 8);
+    w16_flush();
+    DestroyWindow(hwnd);
+}
+
+static void lists(HWND parent)
+{
+    before("list", CreateWindow("LISTBOX", "", WS_CHILD | WS_VISIBLE, 10, 40, 100, 80, parent, 7,
+                                (HINSTANCE) w16_init[5], NULL),
+           LB_ADDSTRING, LB_SETITEMDATA, LB_GETITEMDATA);
+    before("combo", CreateWindow("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 10, 40,
+                                 100, 80, parent, 8, (HINSTANCE) w16_init[5], NULL),
+           CB_ADDSTRING, CB_SETITEMDATA, CB_GETITEMDATA);
+}
+
 int w16_main(void)
 {
     WNDCLASS wc = {0};
@@ -135,6 +160,7 @@ int w16_main(void)
                           wc.hInstance, NULL);
     edit(parent);
     list(parent);
+    lists(parent);
     DestroyWindow(parent);
     w16_line("end");
     w16_dec("done", 1);

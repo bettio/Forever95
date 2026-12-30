@@ -130,6 +130,7 @@
 #define CB_FINDSTRING 0x014CU
 #define CB_SELECTSTRING 0x014DU
 #define CB_GETDROPPEDCONTROLRECT 0x0152U
+#define CB_GETITEMDATA 0x0150U
 #define CB_FINDSTRINGEXACT 0x0158U
 #define STM_SETICON 0x0170U
 #define STM_GETICON 0x0171U
@@ -143,6 +144,7 @@
 #define LB_SETTABSTOPS 0x0192U
 #define LB_ADDFILE 0x0196U
 #define LB_GETITEMRECT 0x0198U
+#define LB_GETITEMDATA 0x0199U
 #define LB_FINDSTRINGEXACT 0x01A2U
 
 #define PARENT_CREATE WM_CREATE
@@ -1386,6 +1388,10 @@ static answer_t answer_of(uint32_t message)
     }
     if (message == STM_SETICON || message == STM_GETICON) {
         return AnswerIcon;
+    }
+    /* An item's data is the program's, a far pointer more often than not. */
+    if (message == LB_GETITEMDATA || message == CB_GETITEMDATA) {
+        return AnswerLong;
     }
     /* A control's answers are ints, -1 for an error, but for the two selections' packed pair. */
     if ((message > EM_GETSEL && message <= EM_GETPASSWORDCHAR) ||

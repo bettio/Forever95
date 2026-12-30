@@ -348,6 +348,9 @@ static void test_answers(void)
     const W16Message hit = {0x00030286, 0x0084, 0, 0};
     const W16Message drag = {0x00030286, 0x0037, 0, 0};
     const W16Message menuchar = {0x00030286, 0x0120, 0, 0};
+    const W16Message list_data = {0x00030286, 0x0199, 1, 0};
+    const W16Message combo_data = {0x00030286, 0x0150, 1, 0};
+    const W16Message list_count = {0x00030286, 0x018B, 0, 0};
     const W16Message length16 = {0x0286, 0x000E, 0, 0};
     const W16Message create16 = {0x0286, 0x0001, 0, 0};
     char name[W16_MESSAGE_NAME_SIZE];
@@ -362,6 +365,12 @@ static void test_answers(void)
     host_expect_u32("an icon widened", w16_answer_to32(&host, &drag, 0x77771603, NULL), 0x00051603);
     host_expect_u32("a LONG whole", w16_answer_to32(&host, &menuchar, 0x00020001, NULL),
                     0x00020001);
+    host_expect_u32("a list's item's data whole",
+                    w16_answer_to32(&host, &list_data, 0x030F0266, NULL), 0x030F0266);
+    host_expect_u32("a combo box's too", w16_answer_to32(&host, &combo_data, 0x030F0266, NULL),
+                    0x030F0266);
+    host_expect_u32("a list's count signed", w16_answer_to32(&host, &list_count, 0x030FFFFF, NULL),
+                    0xFFFFFFFF);
     host_expect_u32("a length's word", w16_answer_to16(&host, &length16, 0x00000123, NULL), 0x0123);
     host_expect_u32("a signed answer whole in DX:AX",
                     w16_answer_to16(&host, &create16, 0xFFFFFFFF, NULL), 0xFFFFFFFF);
