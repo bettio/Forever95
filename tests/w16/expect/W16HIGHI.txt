@@ -1,0 +1,8 @@
+=W16HIGHI:windows|id=8000|found=1|told=8000|text=first|id=FFFF|found=1|told=FFFF|text=last
+=W16HIGHI:used|id=8000|int=1234|right=1|length=3|text=new
+=W16HIGHI:used|id=FFFF|int=1234|right=1|length=3|text=new
+=W16HIGHI:word|was=8000|is=9000|found=1
+=W16HIGHI:radio|is=0|is=1|is=0
+=W16HIGHI:dialog|id=8001|found=1|told=8001|text=one|id=FFFF|found=1|told=FFFF|text=two
+=W16HIGHI:checked|is=1
+=W16HIGHI:end|done=1

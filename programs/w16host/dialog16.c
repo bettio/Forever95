@@ -174,9 +174,11 @@ cpu_next_t u16_IsDialogMessage(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* A control's number is a word without a sign, as CreateWindow and the templates keep it, from
+ * 8000h up too (run.w16_highid). */
 static HWND item_of(W16Host *host, GuestRegs *regs, uint32_t at)
 {
-    return GetDlgItem(w16_hwnd_arg(host, regs, at + 2U), (int16_t) w16_arg16(host, regs, at));
+    return GetDlgItem(w16_hwnd_arg(host, regs, at + 2U), w16_arg16(host, regs, at));
 }
 
 /* GetDlgItem(hDlg, nIDDlgItem). */
@@ -206,7 +208,7 @@ cpu_next_t u16_SetDlgItemText(W16Host *host, GuestRegs *regs)
         far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length)
                  : NULL;
 
-    (void) SetDlgItemTextA(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4), text);
+    (void) SetDlgItemTextA(w16_hwnd_arg(host, regs, 6), w16_arg16(host, regs, 4), text);
 
     return CpuGoOn;
 }
@@ -220,10 +222,9 @@ cpu_next_t u16_GetDlgItemText(W16Host *host, GuestRegs *regs)
                                        (uint32_t) size, true)
                          : NULL;
 
-    w16_set_ax(regs, out != NULL
-                         ? (uint16_t) GetDlgItemTextA(w16_hwnd_arg(host, regs, 8),
-                                                      (int16_t) w16_arg16(host, regs, 6), out, size)
-                         : 0U);
+    w16_set_ax(regs, out != NULL ? (uint16_t) GetDlgItemTextA(w16_hwnd_arg(host, regs, 8),
+                                                              w16_arg16(host, regs, 6), out, size)
+                                 : 0U);
 
     return CpuGoOn;
 }
@@ -234,7 +235,7 @@ cpu_next_t u16_SetDlgItemInt(W16Host *host, GuestRegs *regs)
     bool is_signed = w16_arg16(host, regs, 0) != 0;
     uint32_t value = w16_arg16(host, regs, 2);
 
-    (void) SetDlgItemInt(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
+    (void) SetDlgItemInt(w16_hwnd_arg(host, regs, 6), w16_arg16(host, regs, 4),
                          is_signed ? (UINT) (int32_t) (int16_t) value : value, is_signed);
 
     return CpuGoOn;
@@ -250,8 +251,8 @@ cpu_next_t u16_GetDlgItemInt(W16Host *host, GuestRegs *regs)
     bool is_signed = w16_arg16(host, regs, 0) != 0;
     uint32_t far = w16_arg32(host, regs, 2);
     BOOL translated = FALSE;
-    UINT value = GetDlgItemInt(w16_hwnd_arg(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
-                               &translated, is_signed);
+    UINT value = GetDlgItemInt(w16_hwnd_arg(host, regs, 8), w16_arg16(host, regs, 6), &translated,
+                               is_signed);
     int32_t number = (int32_t) value;
 
     if (translated && (is_signed ? number < -32768 || number > 32767 : value > 0xFFFFU)) {
@@ -272,7 +273,7 @@ cpu_next_t u16_GetDlgItemInt(W16Host *host, GuestRegs *regs)
 /* CheckDlgButton(hDlg, nIDButton, uCheck). */
 cpu_next_t u16_CheckDlgButton(W16Host *host, GuestRegs *regs)
 {
-    (void) CheckDlgButton(w16_hwnd_arg(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+    (void) CheckDlgButton(w16_hwnd_arg(host, regs, 4), w16_arg16(host, regs, 2),
                           w16_arg16(host, regs, 0));
 
     return CpuGoOn;
@@ -281,8 +282,8 @@ cpu_next_t u16_CheckDlgButton(W16Host *host, GuestRegs *regs)
 /* IsDlgButtonChecked(hDlg, nIDButton). */
 cpu_next_t u16_IsDlgButtonChecked(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) IsDlgButtonChecked(w16_hwnd_arg(host, regs, 2),
-                                                   (int16_t) w16_arg16(host, regs, 0)));
+    w16_set_ax(
+        regs, (uint16_t) IsDlgButtonChecked(w16_hwnd_arg(host, regs, 2), w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
 }
@@ -290,8 +291,8 @@ cpu_next_t u16_IsDlgButtonChecked(W16Host *host, GuestRegs *regs)
 /* CheckRadioButton(hDlg, nIDFirstButton, nIDLastButton, nIDCheckButton). */
 cpu_next_t u16_CheckRadioButton(W16Host *host, GuestRegs *regs)
 {
-    (void) CheckRadioButton(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
-                            (int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+    (void) CheckRadioButton(w16_hwnd_arg(host, regs, 6), w16_arg16(host, regs, 4),
+                            w16_arg16(host, regs, 2), w16_arg16(host, regs, 0));
 
     return CpuGoOn;
 }
