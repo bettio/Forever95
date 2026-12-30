@@ -8366,6 +8366,44 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # Threads that wait for a section (ADR-160): let in in the order they came,
+    # one ended while it waits, a copy of the structure, and a second program
+    # that has it in shared memory.
+    forever95_build_pe_fixture(
+        NAME app_critsec_waits
+        SOURCE app_critsec_waits.c
+        DEF kernel32_critsec_waits.def
+        PROFILE minimal
+        OUT_VARIABLE critsec_waits_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.critsec_waits
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${critsec_waits_fixture}"
+        LABELS "thread;win32;process"
+        ALLOW_FAULTS "raised code=C0000005"
+        EXPECT
+            "APP_STDOUT: in the order they came, and who left it last: 3124"
+            "APP_STDOUT: one ended, alone: "
+            "APP_STDOUT: one ended, the first of three: 23"
+            "APP_STDOUT: one ended, the second of three: 13"
+            "APP_STDOUT: one ended, the last of three: 12"
+            "APP_STDOUT: by a copy of the structure: 1"
+            "APP_STDOUT: another program's Leave: returns"
+            "PROCESS_EXIT: pid=2 reason=exception code=C0000005"
+            "APP_STDOUT: another program, at its Enter, ends with FFFFFFFF"
+            "APP_STDOUT: held through all that, then: 1"
+            "CHECK: thread_destroyed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME thread.processes
         APP "${FOREVER95_APP_threads_spin_FIXTURE}"

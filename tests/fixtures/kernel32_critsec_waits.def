@@ -1,0 +1,17 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateFileMappingA@24
+CreateProcessA@40
+CreateThread@24
+EnterCriticalSection@4
+ExitProcess@4
+GetCommandLineA@0
+GetExitCodeProcess@8
+GetStdHandle@4
+InitializeCriticalSection@4
+LeaveCriticalSection@4
+MapViewOfFile@20
+TerminateThread@8
+WaitForSingleObject@8
+WriteFile@20
