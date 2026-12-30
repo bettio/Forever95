@@ -14301,13 +14301,13 @@ if(FOREVER95_GUI)
         LABELS "gui")
 
     # Pie's slices and what it leaves alone, one with no pen and one with no
-    # brush, and a bitmap's dimension (Q119GDI). Left out: SetPixelV, not built
-    # yet; the pictures of three slices of which a line ends a pixel off
-    # (ADR-812), and of two with a wide pen, which is a pixel too thin at places.
+    # brush, a bitmap's dimension, and SetPixelV (Q119GDI). Left out: the
+    # pictures of three slices of which a line ends a pixel off (ADR-812), and of
+    # two with a wide pen, which is a pixel too thin at places.
     # Masked: what a call that fails leaves, whatever the probe's stack held.
     forever95_add_w95t_test(Q119GDI
         "5e347bb76154c73931f44aad72179ea644aa19d6bb71aa8da5048fefb7917223"
-        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|" "\\|setv\\|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|"
              "\\|px\\|f=(thin|same|odd|wide2?)\\|"
         MASK "r=0\\|is=[-0-9,]+" "r=0|is=unwritten"
         LABELS "gui")
@@ -22417,6 +22417,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # Drawing calls that Visual Basic's runtimes import: a pixel set without
+    # its colour being answered.
+    forever95_build_pe_fixture(
+        NAME app_gui_runtime_draw
+        SOURCE app_gui_runtime_draw.c
+        DEF kernel32_gui_runtime_draw.def
+        LIBRARIES gdi32_gui_runtime_draw.def
+        PROFILE minimal
+        OUT_VARIABLE gui_runtime_draw_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.runtime_draw
+        APP "${gui_runtime_draw_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.runtime_draw"
+            "CHECK: gui_runtime_draw_pixel PASS"
+            "CHECK: gui_runtime_draw_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # Calls of USER32's that Visual Basic's runtimes import: a character that is
     # a letter, the one a key makes in a key state, an accelerator table

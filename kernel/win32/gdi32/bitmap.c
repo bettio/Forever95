@@ -1035,6 +1035,12 @@ DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
     return set;
 }
 
+/* TRUE where SetPixel sets a pixel, and FALSE where nothing can be set (Q119GDI setv). */
+BOOL WINAPI g32_SetPixelV(DWORD hdc, LONG X, LONG Y, DWORD crColor)
+{
+    return g32_SetPixel(hdc, X, Y, crColor) != CLR_INVALID ? TRUE : FALSE;
+}
+
 /* ---- memory DCs and bitmaps ------------------------------------------------------- */
 
 DWORD WINAPI g32_CreateCompatibleDC(DWORD hdc)

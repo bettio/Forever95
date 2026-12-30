@@ -353,7 +353,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetEnhMetaFileBits)                                                                          \
     X(GetWinMetaFileBits)                                                                          \
     X(SetEnhMetaFileBits)                                                                          \
-    X(PolyPolygon)
+    X(PolyPolygon)                                                                                 \
+    X(SetPixelV)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -527,6 +528,7 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
 LONG WINAPI g32_SetStretchBltMode(DWORD hdc, LONG iStretchMode);
 LONG WINAPI g32_GetStretchBltMode(DWORD hdc);
 DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor);
+BOOL WINAPI g32_SetPixelV(DWORD hdc, LONG X, LONG Y, DWORD crColor);
 DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp);
 DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref);
 DWORD WINAPI g32_CreateBrushIndirect(const void *lplb);

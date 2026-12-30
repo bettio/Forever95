@@ -678,6 +678,7 @@
 #define GUI_CLIP_CARRY_SUITE "gui.clip_carry"
 #define USER_CHAR_CLASS_SUITE "user.char_class"
 #define USER_RUNTIME_CALLS_SUITE "user.runtime_calls"
+#define GUI_RUNTIME_DRAW_SUITE "gui.runtime_draw"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13643,6 +13644,14 @@ static const StatusCheck gui_mdi_rules_checks[] = {
 
 #define GUI_MDI_RULES_CHECKS_LEN (sizeof(gui_mdi_rules_checks) / sizeof(gui_mdi_rules_checks[0]))
 
+static const StatusCheck gui_runtime_draw_checks[] = {
+    {"gui_runtime_draw_pixel", APP_GUI_RUNTIME_DRAW_PIXEL},
+    {"gui_runtime_draw_stack_balance", APP_GUI_RUNTIME_DRAW_STACK_BALANCE},
+};
+
+#define GUI_RUNTIME_DRAW_CHECKS_LEN                                                                \
+    (sizeof(gui_runtime_draw_checks) / sizeof(gui_runtime_draw_checks[0]))
+
 static const StatusCheck user_runtime_calls_checks[] = {
     {"user_runtime_alpha", APP_USER_RUNTIME_ALPHA},
     {"user_runtime_ascii", APP_USER_RUNTIME_ASCII},
@@ -17712,6 +17721,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, false);
     } else if (strcmp(name, GUI_MDI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, true);
+    } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {
+        run_gui_status_checks(context, gui_runtime_draw_checks, GUI_RUNTIME_DRAW_CHECKS_LEN);
     } else if (strcmp(name, USER_RUNTIME_CALLS_SUITE) == 0) {
         run_gui_status_checks(context, user_runtime_calls_checks, USER_RUNTIME_CALLS_CHECKS_LEN);
     } else if (strcmp(name, USER_CHAR_CLASS_SUITE) == 0) {
