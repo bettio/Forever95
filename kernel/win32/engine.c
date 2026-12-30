@@ -343,12 +343,18 @@ static void begin_emulator(TrapFrame *frame)
  * program's registers go to the emulator, and the frame starts that. What the
  * emulator had been doing, where this comes in the middle of a call of the
  * program's, is of no use any more: it has stopped, and begins anew after it.
+ *
+ * A frame for virtual-8086 code, or for a segment of the process's own table, is
+ * one that a VM host asks for (kernel/arch/i386/vm86/), and stays the
+ * processor's. The hosts are not emulated, but our tests of that monitor are
+ * plain programs.
  */
 void engine_enter(TrapFrame *frame)
 {
     const Thread *thread = thread_current();
 
-    if (!is_emulated(thread)) {
+    if (!is_emulated(thread) || trap_frame_from_v86(frame) ||
+        TRAP_FRAME_SELECTOR(frame->cs) != GDT_SELECTOR_USER_CODE) {
         return;
     }
 
