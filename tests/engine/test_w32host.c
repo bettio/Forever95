@@ -83,8 +83,12 @@ static uint32_t asked_at;
 /* Whether the page that goes is there, and whether the one to read can be written to. */
 static bool is_gone;
 static bool is_open;
-/* Whether another thread opens that one before the kernel is asked. */
+/*
+ * Whether another thread opens that one before the kernel is asked, and whether
+ * it is no page to read either until then.
+ */
 static bool is_opened_meanwhile;
+static bool is_shut;
 
 /* What the kernel does at each stop of the program's, one after the other, up to NULL. */
 typedef void (*Serve)(W32HostBlock *block);
@@ -132,6 +136,9 @@ uint32_t w32host_call(uint32_t number, uint32_t argument)
         if (argument == READ_ONLY_AT) {
             if (is_opened_meanwhile) {
                 open_page();
+            } else if (is_shut) {
+                close_page();
+                is_shut = false;
             }
             return is_open ? W32HOST_PAGE_WRITE : W32HOST_PAGE_READ;
         }
@@ -566,6 +573,11 @@ static const NativeCase native_cases[] = {
      {TO_AT + 32U, 4, 5, 1},
      {FROM_AT, 5, 6, 1},
      {VIEW_TO_AT, 3, 2, 11, 9, VIEW_FROM_AT, 0}},
+    {"piece of a copy with a key",
+     NATIVE_CALL_DDRAW_CLIP_COPY,
+     {TO_AT, 5, 8, 2},
+     {FROM_AT, 8, 10, 2},
+     {VIEW_TO_AT, 2, 1, 8, 10, VIEW_FROM_AT, KEY_AT}},
     {"rows that differ",
      NATIVE_CALL_DDRAW_ROWS_CHANGED,
      {0},
@@ -745,6 +757,13 @@ static void serve_all_done(W32HostBlock *block)
     host_expect("all of it is done", memory[READ_ONLY_AT - MEMORY + 2U * PITCH - 1U] == 0x5A);
 }
 
+static void serve_copied(W32HostBlock *block)
+{
+    expect_call(block, NATIVE_AFTER);
+    host_expect("the picture is copied, over the end of a page too",
+                memcmp(at(TO_AT), at(READ_ONLY_AT - 2U * PITCH), 4U * PITCH) == 0);
+}
+
 /* The view itself is nowhere. */
 static void serve_no_view(W32HostBlock *block)
 {
@@ -759,6 +778,9 @@ static void test_native_refusals(void)
     static const Serve mended[] = {serve_native_refused, serve_all_done, NULL};
     static const Serve meanwhile[] = {serve_all_done, NULL};
     static const Serve no_view[] = {serve_no_view, NULL};
+    static const Serve copied_all[] = {serve_copied, NULL};
+    static const uint32_t copied[4] = {TO_AT, 16, 4, 1};
+    static const uint32_t copy_arguments[ARGUMENTS_MOST] = {VIEW_TO_AT, VIEW_FROM_AT, 0};
     static const uint32_t nowhere[ARGUMENTS_MOST] = {NOWHERE + 0x20U, 0};
 
     for (uint32_t which = 0; which < 2; which++) {
@@ -776,6 +798,18 @@ static void test_native_refusals(void)
     (void) put_native_call(NATIVE_CALL_DDRAW_BLIT_FILL, NATIVE_CALL_MARK, nowhere);
     asked = 0;
     host_expect("all of it", run_program(no_view));
+
+    /* And a picture that is only to be read by then is no fault where it is only read. */
+    put_view(VIEW_FROM_AT, over_the_end);
+    put_view(VIEW_TO_AT, copied);
+    (void) put_native_call(NATIVE_CALL_DDRAW_BLIT_COPY, NATIVE_CALL_MARK, copy_arguments);
+    is_open = false;
+    is_shut = true;
+    (void) mprotect(at(READ_ONLY_AT), ENGINE_PAGE_SIZE, PROT_NONE);
+    asked = 0;
+    host_expect("all of it", run_program(copied_all));
+    host_expect_u32("the kernel was asked once", asked, 1);
+    open_page();
 }
 
 /* The x87's status word that each thread starts with: another top. */
