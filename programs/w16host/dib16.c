@@ -315,10 +315,55 @@ cpu_next_t g16_CreateDiscardableBitmap(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* Whether a DIB of one bit a pixel has black and white for its colours, in either order. */
+static bool is_black_and_white(const uint8_t *dib)
+{
+    bool core = get32(dib) == CORE_HEADER_BYTES;
+    const uint8_t *table = dib + get32(dib);
+    uint32_t step = core ? 3U : 4U;
+
+    if (get16(dib + (core ? 10U : 14U)) != 1U) {
+        return false;
+    }
+    for (uint32_t at = 1; at < 3U; at++) {
+        if (table[at] != table[0] || table[step + at] != table[step]) {
+            return false;
+        }
+    }
+
+    return (table[0] == 0 && table[step] == 0xFFU) || (table[0] == 0xFFU && table[step] == 0);
+}
+
+/*
+ * A resource's DIB as the bitmap that LoadBitmap makes of it: the screen's,
+ * but for one in black and white, which takes the colours of the DC that it is
+ * drawn on (run.w16_monobmp).
+ */
+static HGDIOBJ bitmap_of(HDC screen, const uint8_t *dib)
+{
+    const BITMAPINFO *info = (const BITMAPINFO *) dib;
+    const uint8_t *bits = dib + info_size(dib, DIB_RGB_COLORS);
+    bool core = get32(dib) == CORE_HEADER_BYTES;
+    int width = core ? (int) get16(dib + 4) : (int) get32(dib + 4);
+    int height = core ? (int) get16(dib + 6) : (int) get32(dib + 8);
+    HGDIOBJ bitmap;
+
+    if (!is_black_and_white(dib)) {
+        return CreateDIBitmap(screen, (const BITMAPINFOHEADER *) dib, CBM_INIT16, bits, info,
+                              DIB_RGB_COLORS);
+    }
+    height = height < 0 ? -height : height;
+    bitmap = CreateBitmap(width, height, 1, 1, NULL);
+    if (bitmap != NULL) {
+        (void) SetDIBits(screen, bitmap, 0, (UINT) height, bits, info, DIB_RGB_COLORS);
+    }
+
+    return bitmap;
+}
+
 /*
  * LoadBitmap(hInstance, lpBitmapName): a module's bitmap resource, a DIB
- * with no file header, made as the screen's; with no instance an OBM_
- * number, the system's own.
+ * with no file header; with no instance an OBM_ number, the system's own.
  */
 cpu_next_t u16_LoadBitmap(W16Host *host, GuestRegs *regs)
 {
@@ -340,9 +385,7 @@ cpu_next_t u16_LoadBitmap(W16Host *host, GuestRegs *regs)
             info_size(dib, DIB_RGB_COLORS) + bits_size(dib) <= length) {
             HDC screen = GetDC(NULL);
 
-            bitmap = CreateDIBitmap(screen, (const BITMAPINFOHEADER *) dib, CBM_INIT16,
-                                    dib + info_size(dib, DIB_RGB_COLORS), (const BITMAPINFO *) dib,
-                                    DIB_RGB_COLORS);
+            bitmap = bitmap_of(screen, dib);
             (void) ReleaseDC(NULL, screen);
         }
     }

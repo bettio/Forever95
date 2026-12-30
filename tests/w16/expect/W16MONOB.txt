@@ -1,0 +1,5 @@
+=W16MONOB:bitmap|id=1|loaded=1|mono=1|row=1|bits=0FF05AF0|p=C0C0C0|p=008000|p=008000
+=W16MONOB:bitmap|id=2|loaded=1|mono=1|row=1|bits=F00FA50F|p=008000|p=C0C0C0|p=C0C0C0
+=W16MONOB:bitmap|id=3|loaded=1|mono=0|row=0|p=FF0000|p=0000FF|p=0000FF
+=W16MONOB:bitmap|id=4|loaded=1|mono=1|row=1|bits=0FF05AF0|p=C0C0C0|p=008000|p=008000
+=W16MONOB:end|done=1
