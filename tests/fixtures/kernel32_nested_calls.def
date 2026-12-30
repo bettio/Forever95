@@ -1,4 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
+CloseHandle@4
+CreateThread@24
 EnumDateFormatsA@12
 ExitProcess@4
+WaitForSingleObject@8

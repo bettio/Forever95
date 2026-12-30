@@ -100,7 +100,7 @@ if(FOREVER95_ENGINE)
 endif()
 
 foreach(program IN ITEMS app_cpu32:kernel32 app_nested_calls:kernel32_nested_calls
-        app_nested_fault:kernel32_nested_calls app_page_taken:kernel32_page_taken
+        app_nested_fault:kernel32_nested_fault app_page_taken:kernel32_page_taken
         app_clocks:kernel32_clocks)
     string(REPLACE ":" ";" program "${program}")
     list(GET program 0 name)
@@ -156,7 +156,7 @@ if(NOT FOREVER95_ENGINE)
 endif()
 
 # Each program says at its head what the bits of its exit code are.
-engine_w32_pair(nested_calls app_nested_calls 31 REJECT "USER_EXCEPTION:")
+engine_w32_pair(nested_calls app_nested_calls 63 REJECT "USER_EXCEPTION:")
 engine_w32_pair(nested_fault app_nested_fault 63 ALLOW_FAULTS "vector=0E" "vector=0E")
 string(REPEAT "vector=0E;" 13 each_fault)
 engine_w32_pair(page_taken app_page_taken 255
@@ -170,7 +170,7 @@ engine_w32_pair(page_taken app_page_taken 255
 set(engine_clock_2)
 set(engine_clock_12 CPU "qemu32,-tsc")
 foreach(slower IN ITEMS 2 12)
-    engine_w32_test(clock_${slower} app_clocks 7 SLOW_CLOCK ${slower} ${engine_clock_${slower}}
+    engine_w32_test(clock_${slower} app_clocks 15 SLOW_CLOCK ${slower} ${engine_clock_${slower}}
         EXPECT "CLOCK: times slower=${slower}" REJECT "USER_EXCEPTION:")
 endforeach()
 

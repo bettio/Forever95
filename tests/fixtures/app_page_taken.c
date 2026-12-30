@@ -50,8 +50,9 @@
 /* Where an emulator is, in a kernel that has one (w32host_call.h), and where a thread's own is. */
 #define EMULATOR 0xA0000000UL
 #define EMULATOR_THREAD 0xA0405000UL
-/* Where the page is, and the machine's memory as the kernel has it. */
+/* Where the page is, one more, and the machine's memory as the kernel has it. */
 #define PAGE_AT 0x50000000UL
+#define READ_ONLY_AT 0x50010000UL
 #define KERNEL_MEMORY 0xC0000000UL
 /* mov al, [edx]. */
 #define LOAD_SIZE 2UL
@@ -140,7 +141,7 @@ static unsigned long __stdcall give_right(void *parameter)
 
     (void) parameter;
     Sleep(TICK);
-    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READWRITE, &before);
+    VirtualProtect((void *) READ_ONLY_AT, PAGE_SIZE, PAGE_READWRITE, &before);
     is_given = 1;
 
     return 0;
@@ -209,23 +210,27 @@ static int is_carry_kept(void)
     return page[1] == 0xFFFFFFF6UL;
 }
 
-/* Read over and over while it is only to be read, and written as soon as it may be. */
+/* A page that was never more than read is read over and over, and written as soon as it may be. */
 static int is_right_seen(void)
 {
+    volatile unsigned long *const fresh = (volatile unsigned long *) READ_ONLY_AT;
     unsigned long faults_before = faults;
-    unsigned long before;
     void *thread;
 
-    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READONLY, &before);
+    if (VirtualAlloc((void *) READ_ONLY_AT, PAGE_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READONLY) ==
+        0) {
+        return 0;
+    }
+    (void) fresh[0];
     thread = CreateThread(0, 0, give_right, 0, 0, 0);
     while (!is_given) {
-        (void) page[0];
+        (void) fresh[0];
     }
-    page[2] = 7;
+    fresh[2] = 7;
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
 
-    return page[2] == 7 && faults == faults_before;
+    return fresh[2] == 7 && faults == faults_before;
 }
 
 static int __cdecl on_nothing(const Record *record, void *frame, void *context, void *dispatcher)

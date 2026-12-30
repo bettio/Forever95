@@ -12,9 +12,9 @@
  * Calls that the kernel makes into a program, with no window system: each of
  * EnumDateFormatsA's asks for them once more, as deep as such calls go, and the
  * text that each was given has to be the same when all below it are over. The
- * x87's control word goes through them all as the program set it. Then so many
- * calls one after another that whatever one left behind would show. A bit of
- * the exit code each.
+ * x87's control word goes through them all as the program set it, in a thread
+ * whose very first call is such a one too. Then so many calls one after another
+ * that whatever one left behind would show. A bit of the exit code each.
  */
 
 #define NESTED_AS_DEEP 0x01U
@@ -22,6 +22,7 @@
 #define NESTED_LEVELS_LEFT 0x04U
 #define NESTED_MANY 0x08U
 #define NESTED_CONTROL_KEPT 0x10U
+#define NESTED_FIRST_CALL 0x20U
 
 /* THREAD_USER_CALL_DEPTH. */
 #define DEEPEST 24
@@ -30,11 +31,20 @@
 /* To 24 bits, and up: no thread starts so. */
 #define CONTROL_WORD 0x087FU
 
+#define INFINITE 0xFFFFFFFFUL
 #define LOCALE_ENGLISH 0x0409UL
 #define DATE_SHORTDATE 1UL
 
 typedef int(__stdcall *FormatProc)(char *format);
 
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize,
+                                                   unsigned long(__stdcall *lpStartAddress)(void *),
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall EnumDateFormatsA(FormatProc lpDateFmtEnumProc,
                                                      unsigned long Locale, unsigned long dwFlags);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
@@ -107,15 +117,37 @@ static int __stdcall count(char *format)
     return 1;
 }
 
+static int is_control_kept(void)
+{
+    unsigned short control = CONTROL_WORD;
+
+    control_lost = 0;
+    __asm__ __volatile__("fldcw %0" : : "m"(control));
+    EnumDateFormatsA(deeper, LOCALE_ENGLISH, DATE_SHORTDATE);
+
+    return !control_lost && control_word() == CONTROL_WORD;
+}
+
+static unsigned long __stdcall call_first(void *is_kept)
+{
+    *(int *) is_kept = is_control_kept();
+
+    return 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned int bits = 0;
     unsigned int formats;
-    unsigned short control = CONTROL_WORD;
+    int is_kept = 0;
+    void *thread = CreateThread(0, 0, call_first, &is_kept, 0, 0);
 
-    __asm__ __volatile__("fldcw %0" : : "m"(control));
-    EnumDateFormatsA(deeper, LOCALE_ENGLISH, DATE_SHORTDATE);
-    if (!control_lost && control_word() == CONTROL_WORD) {
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    if (is_kept) {
+        bits |= NESTED_FIRST_CALL;
+    }
+    if (is_control_kept()) {
         bits |= NESTED_CONTROL_KEPT;
     }
     if (deepest == DEEPEST) {
