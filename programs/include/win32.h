@@ -1389,6 +1389,8 @@ __declspec(dllimport) BOOL WINAPI SubtractRect(RECT *lprcDst, const RECT *lprcSr
                                                const RECT *lprcSrc2);
 __declspec(dllimport) BOOL WINAPI EqualRect(const RECT *lprc1, const RECT *lprc2);
 __declspec(dllimport) HWND WINAPI FindWindowA(const char *lpClassName, const char *lpWindowName);
+__declspec(dllimport) HWND WINAPI FindWindowExA(HWND hwndParent, HWND hwndChildAfter,
+                                                const char *lpszClass, const char *lpszWindow);
 __declspec(dllimport) HWND WINAPI SetParent(HWND hWndChild, HWND hWndNewParent);
 __declspec(dllimport) BOOL WINAPI IsZoomed(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsChild(HWND hWndParent, HWND hWnd);

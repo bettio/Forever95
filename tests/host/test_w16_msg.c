@@ -102,14 +102,24 @@ static w16_control_t control_of(void *context, uint32_t hwnd)
         return W16ControlStatic;
     case 0x0405:
         return W16ControlButton;
+    case 0x0406:
+        return W16ControlComboBox;
     default:
         return W16ControlNone;
     }
 }
 
+/* 0x0403 is an edit box inside a combo box of the window 0x0286. */
+static bool combo_hands_on(void *context, uint32_t hwnd, uint32_t asker)
+{
+    (void) context;
+    return (hwnd & 0xFFFFU) == 0x0286 && (asker & 0xFFFFU) == 0x0403;
+}
+
 static const W16Os os = {.is_window = is_window,
                          .find_window = find_window,
                          .control_of = control_of,
+                         .combo_hands_on = combo_hands_on,
                          .flat_read = flat_read,
                          .flat_write = flat_write,
                          .flat_address = flat_address};
@@ -234,6 +244,20 @@ static void test_packed(void)
     host_expect_u32("the control widened", m.lparam, 0x000201E4);
     m = to32(0x0286, 0x0019, 0x0405, 0x000701E4, &how);
     host_expect("a type past STATIC is not built", how == W16MessageUnbuilt);
+
+    /* The kind is the control's class (run.w16_ctlcolor). */
+    m = to16(0x00030286, 0x0138, 0x00070405, 0x00020405, &how);
+    host_expect_u32("a check box asks as a button", m.lparam, 0x00030405);
+    m = to16(0x00030287, 0x0138, 0x00070405, 0x00020403, &how);
+    host_expect_u32("a disabled edit box as an edit box", m.lparam, 0x00010403);
+    host_expect("and is heard", how == W16MessageConverted);
+    m = to16(0x00030286, 0x0133, 0x00070405, 0x00020406, &how);
+    host_expect_u32("a combo box as a list", m.lparam, 0x00020406);
+    (void) to16(0x00030286, 0x0133, 0x00070405, 0x00020403, &how);
+    host_expect("what is inside one is not heard", how == W16MessageLacking);
+    host.color_passed = 0x00020403;
+    (void) to16(0x00030286, 0x0133, 0x00070405, 0x00020403, &how);
+    host_expect("unless 16-bit code hands it on", how == W16MessageConverted);
 
     m = to16(0x00030286, 0x0114, 0x004D0004, 0x000201E4, &how);
     host_expect_u32("WM_HSCROLL's code in wParam", m.wparam, 0x0004);

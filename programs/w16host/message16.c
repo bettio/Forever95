@@ -20,6 +20,8 @@
 
 /* MDICREATESTRUCT's hOwner, after its class's and its title's addresses. */
 #define MDI_OWNER 8U
+/* Win16's one message for the colours of controls (msg16.c). */
+#define WM_CTLCOLOR 0x0019U
 
 #define BROADCAST16 0xFFFFU
 #define PM_REMOVE16 0x0001U
@@ -236,15 +238,18 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
                       PostMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam) ? 1U : 0U);
     } else {
         uint16_t outer = host->creating_instance;
+        uint32_t color_outer = host->color_passed;
 
         if (message16.message == WM_MDICREATE) {
             host->creating_instance = child_owner(host, message16.lparam);
         }
+        host->color_passed = message16.message == WM_CTLCOLOR ? m->lparam : 0;
         w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
                                             (uint32_t) SendMessageA(hwnd, m->message, m->wparam,
                                                                     (LPARAM) m->lparam),
                                             &converted));
         host->creating_instance = outer;
+        host->color_passed = color_outer;
     }
 
     return CpuGoOn;

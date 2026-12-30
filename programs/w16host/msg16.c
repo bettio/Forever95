@@ -58,6 +58,10 @@
 #define WM_MENUCHAR 0x0120U
 #define WM_CTLCOLORMSGBOX 0x0132U
 #define WM_CTLCOLORSTATIC 0x0138U
+/* WM_CTLCOLOR's kinds, the others in the order of Win32's messages too. */
+#define CTLCOLOR_EDIT 1U
+#define CTLCOLOR_LISTBOX 2U
+#define CTLCOLOR_BTN 3U
 /* Introduced in Windows NT 4.0; not in Windows 95. */
 #define WM_MOUSEWHEEL 0x020AU
 #define WM_PARENTNOTIFY 0x0210U
@@ -881,6 +885,38 @@ static bool win16_lacks(uint32_t message)
     }
 }
 
+/*
+ * WM_CTLCOLOR's kind is the control's class to a 16-bit program: a check box
+ * and a group box ask as any button, and an edit box that takes no typing as
+ * any other, where a 32-bit program hears both ask as a static; and a combo
+ * box asks as a list (run.w16_ctlcolor).
+ */
+static uint32_t color_kind(W16Host *host, const W16Message *in)
+{
+    switch (control_of(host, in->lparam)) {
+    case W16ControlButton:
+        return CTLCOLOR_BTN;
+    case W16ControlEdit:
+        return CTLCOLOR_EDIT;
+    case W16ControlComboBox:
+    case W16ControlComboBoxData:
+        return CTLCOLOR_LISTBOX;
+    default:
+        return in->message - WM_CTLCOLORMSGBOX;
+    }
+}
+
+/*
+ * A combo box keeps what its own edit box and list ask it from a 16-bit
+ * parent, where USER32's hands it on; what 16-bit code hands on itself
+ * arrives (run.w16_ctlcolor).
+ */
+static bool asked_inside_combo(W16Host *host, const W16Message *in)
+{
+    return in->lparam != host->color_passed && host->os->combo_hands_on != NULL &&
+           host->os->combo_hands_on(host->os_context, in->hwnd, in->lparam);
+}
+
 w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
                                GuestRegs *stack)
 {
@@ -898,8 +934,8 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
     if (in->message >= WM_CTLCOLORMSGBOX && in->message <= WM_CTLCOLORSTATIC) {
         message->message = WM_CTLCOLOR;
         message->wparam = w16_object16(host, W16HandleDc, wparam);
-        message->lparam = pack(w16_window16(host, lparam), in->message - WM_CTLCOLORMSGBOX);
-        return W16MessageConverted;
+        message->lparam = pack(w16_window16(host, lparam), color_kind(host, in));
+        return asked_inside_combo(host, in) ? W16MessageLacking : W16MessageConverted;
     }
     if (in->message >= REGISTERED_FIRST && host->shown_structure != NULL) {
         message->lparam = host->shown_structure(host, lparam);

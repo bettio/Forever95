@@ -202,6 +202,8 @@ typedef struct
     bool (*find_window)(void *context, uint16_t low, uint32_t *hwnd_out);
     /* The control a window is; W16ControlNone for any other. */
     w16_control_t (*control_of)(void *context, uint32_t hwnd);
+    /* Whether @p asker is part of a combo box in @p hwnd, which hands on what its parts ask. */
+    bool (*combo_hands_on)(void *context, uint32_t hwnd, uint32_t asker);
     /* The 32-bit thunk of 16-bit procedure @p slot; and the slot a 32-bit address is a thunk of. */
     uint32_t (*proc32)(void *context, uint32_t slot);
     bool (*proc32_slot)(void *context, uint32_t address, uint32_t *slot_out);
@@ -270,6 +272,8 @@ struct W16Host
     uint32_t live_entries;
     /* The 16-bit instance a CreateWindow in progress names, for its CREATESTRUCT; 0 for none. */
     uint16_t creating_instance;
+    /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */
+    uint32_t color_passed;
     /* The icons and cursors loaded from the modules' resources, one a resource, as Win16 shares
      * them. */
     W16LoadedIcon icons[W16_ICONS];

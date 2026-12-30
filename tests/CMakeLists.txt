@@ -34274,6 +34274,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16COPY LIBRARY MODULE W16REAL SOURCES library.c HEAP 1024
                 OUT_VARIABLE w16_copy_library)
+            forever95_build_ne_fixture(
+                NAME W16CTLCO SOURCES ctlcolor.c OUT_VARIABLE w16_ctlco_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36514,6 +36516,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                           "${w16_other_library}" "${w16_copy_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NAMES.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What each control asks its parent for its colours as, and a combo box
+            # whose parts are heard only when its procedure hands them on.
+            forever95_add_runtime_test(
+                NAME run.w16_ctlcolor
+                APP "${w16_ctlco_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CTLCO.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

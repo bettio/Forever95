@@ -972,6 +972,32 @@ static w16_control_t os_control_of(void *context, uint32_t hwnd)
     return W16ControlNone;
 }
 
+/*
+ * An edit box inside a combo box is its child. A list that drops down is the
+ * desktop's, and nothing says whose it is: any combo box in @p hwnd is taken
+ * for the one that hands on.
+ */
+static bool os_combo_hands_on(void *context, uint32_t hwnd, uint32_t asker)
+{
+    HWND receiver = (HWND) (uintptr_t) hwnd;
+    HWND parent = GetParent((HWND) (uintptr_t) asker);
+    char name[16];
+
+    if (parent == receiver || GetClassNameA((HWND) (uintptr_t) asker, name, sizeof(name)) == 0) {
+        return false;
+    }
+    if (lstrcmpiA(name, "ComboLBox") == 0) {
+        return FindWindowExA(receiver, NULL, "ComboBox", NULL) != NULL;
+    }
+    switch (os_control_of(context, (uint32_t) (uintptr_t) parent)) {
+    case W16ControlComboBox:
+    case W16ControlComboBoxData:
+        return true;
+    default:
+        return false;
+    }
+}
+
 typedef struct
 {
     uint16_t low;
@@ -1043,6 +1069,7 @@ static const W16Os w16_os = {
     .is_window = os_is_window,
     .find_window = os_find_window,
     .control_of = os_control_of,
+    .combo_hands_on = os_combo_hands_on,
     .proc32 = os_proc32,
     .proc32_slot = os_proc32_slot,
     .call_proc = os_call_proc,
