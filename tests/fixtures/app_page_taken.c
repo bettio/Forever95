@@ -16,9 +16,9 @@
  * closing is a fault, one and no more, and once the page is open again it is
  * done, once. An addition with a carry whose store is refused has that carry
  * again when it is done anew; a right that another thread has given counts at
- * once; and past the program's own memory there is nothing for it, neither where
- * an emulator is nor where the kernel has its own, of which the fault says that
- * it is there. A bit of the exit code each.
+ * once; and there is nothing for it in a closed page, nor past the program's own
+ * memory, neither where an emulator is nor where the kernel has its own, of
+ * which alone the fault says that it is there. A bit of the exit code each.
  */
 
 #define THREADS_FIRST_CONTROL 0x01U
@@ -37,6 +37,7 @@
 #define PAGE_READONLY 0x02UL
 #define PAGE_READWRITE 0x04UL
 #define MEM_COMMIT 0x1000UL
+#define MEM_RESERVE 0x2000UL
 #define INFINITE 0xFFFFFFFFUL
 #define EXCEPTION_ACCESS_VIOLATION 0xC0000005UL
 #define CONTINUE_EXECUTION 0
@@ -48,8 +49,9 @@
 #define FRAMES 40
 /* Where an emulator is, in a kernel that has one (w32host_call.h), and where a thread's own is. */
 #define EMULATOR 0xA0000000UL
-#define EMULATOR_THREAD 0xA0411000UL
-/* The machine's memory as the kernel has it. */
+#define EMULATOR_THREAD 0xA0405000UL
+/* Where the page is, and the machine's memory as the kernel has it. */
+#define PAGE_AT 0x50000000UL
 #define KERNEL_MEMORY 0xC0000000UL
 /* mov al, [edx]. */
 #define LOAD_SIZE 2UL
@@ -256,6 +258,19 @@ static int is_nothing_at(unsigned long address)
     return faults == faults_before + 1;
 }
 
+static int is_closed_page_nothing(void)
+{
+    unsigned long faults_before = faults;
+    unsigned long before;
+    int is_nothing;
+
+    VirtualProtect((void *) page, PAGE_SIZE, PAGE_NOACCESS, &before);
+    is_nothing = is_nothing_at(PAGE_AT);
+    VirtualProtect((void *) page, PAGE_SIZE, PAGE_READWRITE, &before);
+
+    return is_nothing && page[0] != 0 && faults == faults_before + 1;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long added = 0;
@@ -268,7 +283,7 @@ void mainCRTStartup(void)
     for (int frame = 1; frame <= FRAMES; frame++) {
         wanted += (unsigned long) frame;
     }
-    page = VirtualAlloc(0, PAGE_SIZE, MEM_COMMIT, PAGE_READWRITE);
+    page = VirtualAlloc((void *) PAGE_AT, PAGE_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     thread = CreateThread(0, 0, take_page, 0, 0, 0);
     if (page != 0 && thread != 0) {
         while (!is_over) {
@@ -290,7 +305,7 @@ void mainCRTStartup(void)
     if (page != 0 && is_right_seen()) {
         bits |= THREADS_RIGHT_GIVEN;
     }
-    if (is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD) && is_nothing_at(KERNEL_MEMORY)) {
+    if (page != 0 && is_closed_page_nothing() && is_nothing_at(EMULATOR) && is_nothing_at(EMULATOR_THREAD) && is_nothing_at(KERNEL_MEMORY)) {
         bits |= THREADS_NOTHING_BEYOND;
     }
     if (reach_down(FRAMES) == wanted) {

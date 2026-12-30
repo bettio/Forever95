@@ -158,17 +158,37 @@ endif()
 # Each program says at its head what the bits of its exit code are.
 engine_w32_pair(nested_calls app_nested_calls 31 REJECT "USER_EXCEPTION:")
 engine_w32_pair(nested_fault app_nested_fault 63 ALLOW_FAULTS "vector=0E" "vector=0E")
-string(REPEAT "vector=0E;" 15 each_fault)
+string(REPEAT "vector=0E;" 13 each_fault)
 engine_w32_pair(page_taken app_page_taken 255
-    ALLOW_FAULTS "error=00000005 cr2=C0000000" ${each_fault})
+    ALLOW_FAULTS "error=00000005 cr2=C0000000" "error=00000004 cr2=50000000"
+        "error=00000004 cr2=A0000000" "error=00000004 cr2=A0405000" ${each_fault})
 
 # Clocks slower than a PC's (ADR-962), and so slow that a tick has more than one
 # interrupt: all of them have to agree. That they are slower, the tests show that
-# need it, in a tree with an engine.
+# need it, in a tree with an engine. Without a timestamp counter the kernel asks
+# the timer itself.
+set(engine_clock_2)
+set(engine_clock_12 CPU "qemu32,-tsc")
 foreach(slower IN ITEMS 2 12)
-    engine_w32_test(clock_${slower} app_clocks 3 SLOW_CLOCK ${slower}
+    engine_w32_test(clock_${slower} app_clocks 7 SLOW_CLOCK ${slower} ${engine_clock_${slower}}
         EXPECT "CLOCK: times slower=${slower}" REJECT "USER_EXCEPTION:")
 endforeach()
+
+# The drivers and servers that a drive needs stay the processor's: they are the
+# first two processes, and the program the third.
+forever95_build_disk(NAME engine_drive MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/empty.txt"
+    OUT_VARIABLE engine_drive)
+forever95_add_runtime_test(
+    NAME run.engine_w32_drive
+    ENGINE
+    APP "${CMAKE_BINARY_DIR}/tests/fixtures/app_cpu32.exe"
+    SYSTEM c_drive
+    LIBRARIES "${engine_drive}"
+    LABELS "runtime;engine;process;win32;component"
+    EXPECT "COMPONENT: fat ready" "W32HOST: pid=3" "APP_EXIT: 0" "RUN: done"
+        "APP_STDOUT: This processor has no CPUID, as a 486."
+    REJECT ${engine_w32_wrong} "W32HOST: fault" "W32HOST: pid=1" "W32HOST: pid=2"
+        "USER_EXCEPTION:")
 
 # Programs that the test kernel has too (tests/CMakeLists.txt), where each bit
 # is a check of its own; here the whole code is what the PC's processor gives.

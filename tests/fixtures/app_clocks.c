@@ -8,7 +8,8 @@
  * The clocks that a program can read, for a PC on which a test has them slower
  * (tests/engine/slow_clock.c): over some seconds of the date's, the ticks and
  * the performance counter, which counts between two ticks as well, have to say
- * the same. A bit of the exit code each.
+ * the same. The date is in whole hundredths, as Windows 95 tells it. A bit of
+ * the exit code each.
  */
 
 typedef struct
@@ -35,10 +36,13 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int exit_code);
 
 #define CLOCKS_DATE 0x01U
 #define CLOCKS_COUNTER 0x02U
+#define CLOCKS_HUNDREDTHS 0x04U
 
 #define SECONDS 10
 /* How far a tick and the waiting may put two readings apart, in milliseconds. */
 #define TOLERANCE 70UL
+
+static int are_hundredths = 1;
 
 static void wait_for_second(void)
 {
@@ -49,6 +53,7 @@ static void wait_for_second(void)
     do {
         Sleep(1);
         GetLocalTime(&now);
+        are_hundredths &= now.milliseconds % 10 == 0;
     } while (now.second == before.second);
 }
 
@@ -82,6 +87,9 @@ void mainCRTStartup(void)
     }
     if (is_near(counted, ticks)) {
         bits |= CLOCKS_COUNTER;
+    }
+    if (are_hundredths) {
+        bits |= CLOCKS_HUNDREDTHS;
     }
     ExitProcess(bits);
 }
