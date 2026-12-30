@@ -58,6 +58,20 @@ cpu_next_t k16_GlobalUnlock(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+cpu_next_t k16_GlobalFix(W16Host *host, GuestRegs *regs)
+{
+    w16_global_fix(host->global, w16_arg16(host, regs, 0), true);
+
+    return CpuGoOn;
+}
+
+cpu_next_t k16_GlobalUnfix(W16Host *host, GuestRegs *regs)
+{
+    w16_global_fix(host->global, w16_arg16(host, regs, 0), false);
+
+    return CpuGoOn;
+}
+
 /* GlobalSize(hMem): its bytes, rounded as the heap rounds them. */
 cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs)
 {

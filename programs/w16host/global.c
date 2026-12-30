@@ -10,6 +10,8 @@
 
 #include "segments.h"
 
+/* As much of a lock count as GlobalFlags has room for. */
+#define LOCKS_SHOWN 0xFFU
 #define PAGE_SIZE 0x1000U
 #define COPY_PIECE 256U
 
@@ -279,17 +281,29 @@ uint32_t w16_global_size(W16Global *global, uint16_t handle)
     return block != NULL ? block->size : 0;
 }
 
+void w16_global_fix(W16Global *global, uint16_t handle, bool fixed)
+{
+    W16GlobalBlock *block = w16_global_block(global, handle);
+
+    if (block == NULL) {
+        return;
+    }
+    if (fixed && block->locks < LOCKS_SHOWN) {
+        block->locks++;
+    } else if (!fixed && block->locks != 0) {
+        block->locks--;
+    }
+}
+
 uint16_t w16_global_flags(W16Global *global, uint16_t handle)
 {
     W16GlobalBlock *block = w16_global_block(global, handle);
-    uint16_t flags = 0;
+    uint16_t flags;
 
     if (block == NULL) {
         return 0;
     }
-    if ((block->flags & W16_GMEM_DISCARDABLE) != 0) {
-        flags = (uint16_t) (W16_GMEM_DISCARDABLE | (block->locks & 0xFFU));
-    }
+    flags = (uint16_t) ((block->flags & W16_GMEM_DISCARDABLE) | (block->locks & LOCKS_SHOWN));
     if (block->base == 0) {
         flags |= W16_GMEM_DISCARDED;
     }

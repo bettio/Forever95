@@ -97,6 +97,8 @@
     X(187, SETSELECTORBASE, W16Pascal, 6, k16_SetSelectorBase)                                     \
     X(188, GETSELECTORLIMIT, W16Pascal, 2, k16_GetSelectorLimit)                                   \
     X(189, SETSELECTORLIMIT, W16Pascal, 6, k16_SetSelectorLimit)                                   \
+    X(197, GLOBALFIX, W16Pascal, 2, k16_GlobalFix)                                                 \
+    X(198, GLOBALUNFIX, W16Pascal, 2, k16_GlobalUnfix)                                             \
     X(199, SETHANDLECOUNT, W16Pascal, 2, k16_SetHandleCount)                                       \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
     X(216, REGENUMKEY, W16Pascal, 16, k16_RegEnumKey)                                              \

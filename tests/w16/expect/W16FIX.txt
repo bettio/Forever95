@@ -1,0 +1,9 @@
+=W16FIX:made|flags=0000
+=W16FIX:fixed|flags=0001
+=W16FIX:twice|flags=0002
+=W16FIX:locked|flags=0002
+=W16FIX:once|flags=0001
+=W16FIX:free|flags=0000
+=W16FIX:too_often|flags=0000
+=W16FIX:kept|byte=7|size=128
+=W16FIX:end|freed=1

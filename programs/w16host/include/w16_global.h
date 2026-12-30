@@ -11,7 +11,7 @@
  * selectors 8 apart, each reaching the rest of the block, as huge pointers
  * expect; and a reallocation keeps the handle while the block keeps its count
  * of selectors. Nothing moves in memory behind a selector, so a lock is a
- * count, kept only for discardable blocks, which GlobalFlags shows. Pure:
+ * count, kept for discardable blocks and for GlobalFix alone, which GlobalFlags shows. Pure:
  * guest memory and selectors come from the CPU interface.
  */
 #ifndef _W16HOST_W16_GLOBAL_H_
@@ -88,6 +88,10 @@ uint32_t w16_global_lock(W16Global *global, uint16_t handle);
 bool w16_global_unlock(W16Global *global, uint16_t handle);
 
 uint32_t w16_global_size(W16Global *global, uint16_t handle);
+
+/** @brief GlobalFix and GlobalUnfix: a count alone, on any block, for none moves here
+ * (run.w16_fix). */
+void w16_global_fix(W16Global *global, uint16_t handle, bool fixed);
 
 /** @brief GlobalFlags: discardable and its lock count, or discarded. */
 uint16_t w16_global_flags(W16Global *global, uint16_t handle);
