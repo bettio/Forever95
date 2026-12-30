@@ -36,12 +36,15 @@ static uint32_t clock_now(void)
 
 bool __wrap_v86_start(Vm *vm)
 {
-    /* The guest's places are this program's own addresses, of 32 bits. */
-    const EngineHost host = {.page = plain_page};
-
     guest = vm;
+    if (!plain_start(vm)) {
+        return false;
+    }
 
-    return plain_start(vm) && emulated_start(vm, &emulated, &tiny386_engine, &host, clock_now);
+    /* The guest's places are this program's own addresses, of 32 bits. */
+    const EngineHost host = {.page = plain_page, .pages = plain_pages()};
+
+    return emulated_start(vm, &emulated, &tiny386_engine, &host, clock_now);
 }
 
 /*

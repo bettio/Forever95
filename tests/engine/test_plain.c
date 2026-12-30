@@ -177,6 +177,7 @@ static EngineProcessor *recorder_make(const EngineHost *host)
     uint8_t *place = NULL;
 
     host_expect("addresses are the host's own", host->base == NULL);
+    host_expect("a DOS program's pages in a table", host->pages == plain_pages());
     host_expect("a page through the backend",
                 host->page(host->context, 0, &place) ==
                         (has_megabyte ? EnginePageWrite : EnginePageNone) &&
@@ -230,6 +231,23 @@ static uint8_t *page_at(uint32_t linear)
     return place;
 }
 
+/*
+ * What the table for an engine says of the page at @p linear, which has to be so:
+ * of the guest's own, past its megabyte, and of the one before it.
+ */
+static uint32_t entry_at(uint32_t linear)
+{
+    uint8_t entry = plain_pages()[linear / PLACE_PAGE];
+    bool is_there = page_at(linear) == (uint8_t *) (uintptr_t) linear;
+    bool is_first = page_at(linear - PLACE_PAGE) != (uint8_t *) (uintptr_t) (linear - PLACE_PAGE);
+
+    host_expect("the table says what is there", entry == (!is_there  ? EngineTableNone
+                                                          : is_first ? EngineTableFirst
+                                                                     : EngineTableHere));
+
+    return entry;
+}
+
 /* Whether @p size bytes from @p linear on are written and read; if not, none is touched. */
 static bool copies(uint32_t linear, uint32_t size)
 {
@@ -275,6 +293,10 @@ static void test_megabyte(void)
     }
     host_expect("and no further", page_at(LOW_END) == NULL);
     host_expect("nor at the host's own", page_at((uint32_t) (uintptr_t) low_at) == NULL);
+    host_expect("a table for an engine", plain_pages() != NULL);
+    for (uint32_t linear = PLACE_PAGE; linear < LOW_END + PLACE_PAGE; linear += PLACE_PAGE) {
+        host_expect_u32("none of it at the guest's address", entry_at(linear), EngineTableNone);
+    }
     (void) vm.backend->read(&vm, HIGH_AREA - 1U, found, 2);
     host_expect("empty, and FFh behind it", found[0] == 0 && found[1] == 0xFF);
     (void) vm.backend->read(&vm, LOW_END - 1U, found, 1);
@@ -327,6 +349,48 @@ static void test_window(void)
     host_expect("the megabyte's own page", page_at(PLAIN_WINDOW) == low_at + PLAIN_WINDOW);
     (void) vm.backend->read(&vm, PLAIN_WINDOW, &found, 1);
     host_expect_u32("with what it had", found, 0xA9);
+}
+
+/* The table as blocks come, grow, shrink and go, one of them right behind another. */
+static void test_table(void)
+{
+    const CpuBackend *backend = vm.backend;
+    uint32_t first = 0;
+    uint32_t second = 0;
+
+    host_expect("two blocks", backend->memory_reserve(&vm, 0x3000, &first) &&
+                                  backend->memory_reserve(&vm, 0x4000, &second));
+    host_expect_u32("reserved, nothing yet", entry_at(first), EngineTableNone);
+    host_expect("one page of it", backend->memory_commit(&vm, first, 1));
+    host_expect_u32("the first of them", entry_at(first), EngineTableFirst);
+    host_expect_u32("and no more", entry_at(first + 0x1000U), EngineTableNone);
+    host_expect("all of it", backend->memory_commit(&vm, first, 0x3000));
+    host_expect_u32("its first page still", entry_at(first), EngineTableFirst);
+    host_expect_u32("the next one", entry_at(first + 0x1000U), EngineTableHere);
+    host_expect_u32("the last one", entry_at(first + 0x2000U), EngineTableHere);
+    host_expect_u32("none behind it", entry_at(first + 0x3000U), EngineTableNone);
+
+    /* The place of the page between them is a block's too, as a kernel may give it. */
+    host_expect_u32("a page between them", second - first, 0x4000);
+    host_expect("the other one", backend->memory_commit(&vm, second, 0x4000));
+    host_expect_u32("begins anew", entry_at(second), EngineTableFirst);
+    note_pages(first + 0x3000U, PLACE_PAGE, true);
+    host_expect_u32("joined to the first", plain_pages()[(first + 0x3000U) / PLACE_PAGE],
+                    EngineTableHere);
+    host_expect_u32("and the second to that", plain_pages()[second / PLACE_PAGE], EngineTableHere);
+    note_pages(first + 0x3000U, PLACE_PAGE, false);
+    host_expect_u32("alone again", entry_at(second), EngineTableFirst);
+
+    backend->memory_shrink(&vm, second, 0x1000);
+    host_expect_u32("what is left", entry_at(second), EngineTableFirst);
+    host_expect_u32("what is given back", entry_at(second + 0x1000U), EngineTableNone);
+    host_expect_u32("to its end", entry_at(second + 0x3000U), EngineTableNone);
+    backend->memory_release(&vm, first);
+    host_expect_u32("gone", entry_at(first), EngineTableNone);
+    host_expect_u32("all of it", entry_at(first + 0x2000U), EngineTableNone);
+    host_expect_u32("the other one stays", entry_at(second), EngineTableFirst);
+    backend->memory_release(&vm, second);
+    host_expect_u32("and goes", entry_at(second), EngineTableNone);
 }
 
 static void test_blocks(void)
@@ -421,6 +485,8 @@ static void test_card(void)
     host_expect("the card's first part", __wrap_viewer_window(&viewer, 0));
     host_expect("in the window", page_at(PLAIN_WINDOW) == card);
     host_expect("its memory whole", page_at(card_at) == card);
+    host_expect_u32("in the table too", entry_at(card_at), EngineTableFirst);
+    host_expect_u32("all of it", entry_at(card_at + CARD_SIZE - PLACE_PAGE), EngineTableHere);
     host_expect("to its end", page_at(card_at + CARD_SIZE - PLACE_PAGE) != NULL &&
                                   page_at(card_at + CARD_SIZE) == NULL);
     host_expect("the block is still there", page_at(block) != NULL);
@@ -463,6 +529,7 @@ static void test_task(void)
 
     low = NULL;
     blocks = NULL;
+    table = NULL;
     vm = (Vm) {.mode = CpuModeReal};
     has_megabyte = false;
     host_expect("a task on an engine", __wrap_pm16_start(&vm, &segments));
@@ -475,6 +542,7 @@ static void test_task(void)
     host_expect("a place that calls into it come back to",
                 cpu_read(&vm, vm.return_cs, vm.return_ip, &stub, 1) && stub == 0xF4);
     host_expect("no megabyte", page_at(0) == NULL && page_at(LOW_END - PLACE_PAGE) == NULL);
+    host_expect("nor a table, which nothing of 16 bits is looked up in", plain_pages() == NULL);
     host_expect("nor anything to copy there", !copies(0x1000, 16));
 
     /* Two selectors' worth of addresses, and as much memory as was asked for. */
@@ -525,6 +593,7 @@ void test_engine_plain(void)
     }
     test_megabyte();
     test_window();
+    test_table();
     test_blocks();
     test_card();
     test_task();

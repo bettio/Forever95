@@ -48,7 +48,7 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_w32host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_x87.c")
 set(engine_test_suites tiny386 interface real protected libc plain flat updates x87 w32host native
-    trust)
+    trust table)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS
@@ -66,7 +66,7 @@ file(GLOB engine_test_headers CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 add_custom_command(
     OUTPUT "${engine_test_binary}"
-    COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -O2 -g
+    COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -O2 -g ${tiny386_table}
             -I "${tiny386_dir}"
             -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
@@ -132,7 +132,7 @@ endforeach()
 file(GLOB engine_box_headers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/programs/vmhost/*.h")
 add_custom_command(
     OUTPUT "${engine_box}"
-    COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -O2 -g
+    COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -O2 -g ${tiny386_table}
             -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost" -I "${tiny386_dir}"

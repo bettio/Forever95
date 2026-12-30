@@ -42,6 +42,15 @@ void plain_start_blocks(Vm *vm);
 engine_page_t plain_page(void *context, uint32_t linear, uint8_t **place_out);
 
 /**
+ * @brief An EngineHost's table of pages: what a DOS program has past its
+ * megabyte, kept up as that comes and goes
+ *
+ * @return NULL for a Windows program, whose segments of 16 bits no engine looks
+ *         up there, and where there was no memory for it
+ */
+const uint8_t *plain_pages(void);
+
+/**
  * @brief Let the guest reach a card's memory whole as well, at the host's own
  * address of it, which is the one that DPMI names to a client
  *

@@ -77,10 +77,13 @@ typedef enum
 typedef struct
 {
     uint8_t low[CPU_MEMORY_SIZE];
+    /* So that the high memory is where its addresses say, from the megabyte's start on. */
+    uint8_t between[HIGH_BASE - CPU_MEMORY_SIZE];
     uint8_t high[HIGH_SIZE];
     uint8_t states[HIGH_PAGES];
     /* At a block's first page, how many it has. */
     uint32_t spans[HIGH_PAGES];
+    uint8_t table[ENGINE_PAGES];
 } Memory;
 
 static Memory memory;
@@ -124,6 +127,18 @@ static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
                                   memory.states[(linear - HIGH_BASE) / PAGE] == PageCommitted)
                ? EnginePageWrite
                : EnginePageNone;
+}
+
+/* The table says what the @p count high pages from @p first on are now, and the one behind them. */
+static void pages_note(uint32_t first, uint32_t count)
+{
+    for (uint32_t at = first; at <= first + count && at < HIGH_PAGES; at++) {
+        bool is_first = at == 0 || memory.states[at - 1U] != PageCommitted;
+
+        memory.table[HIGH_BASE / PAGE + at] = memory.states[at] != PageCommitted ? EngineTableNone
+                                              : is_first                         ? EngineTableFirst
+                                                                                 : EngineTableHere;
+    }
 }
 
 static bool memory_read(Vm *guest, uint32_t linear, void *out, uint32_t size)
@@ -184,6 +199,7 @@ static bool memory_commit(Vm *guest, uint32_t linear, uint32_t size)
         if (memory.states[at] != PageCommitted) {
             memory.states[at] = PageCommitted;
             memset(&memory.high[at * PAGE], 0, PAGE);
+            pages_note(at, 1);
         }
     }
 
@@ -193,6 +209,7 @@ static bool memory_commit(Vm *guest, uint32_t linear, uint32_t size)
 static void pages_free(uint32_t first, uint32_t count)
 {
     memset(&memory.states[first], PageFree, count);
+    pages_note(first, count);
 }
 
 static void memory_release(Vm *guest, uint32_t linear)
@@ -491,7 +508,7 @@ static const DpmiOs box_dpmi_os = {.take = host_take, .give = host_give};
 /* The layers, in DOSHOST's order (mainCRTStartup), and the program at its start. */
 static bool box_start(const DosProgram *program, DosLoaded *loaded)
 {
-    const EngineHost host = {.base = (uint8_t *) &memory, .page = page};
+    const EngineHost host = {.base = (uint8_t *) &memory, .page = page, .pages = memory.table};
     const DpmiAmounts amounts = {KILOBYTES, DPMI_NO_LIMIT};
 
     memset(&memory.low[HIGH_AREA - HIGH_AREA_MOVED], HIGH_AREA_BYTE, HIGH_AREA_SIZE);

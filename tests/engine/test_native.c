@@ -46,6 +46,13 @@
 #define FLAG_FIXED 0x2U
 #define FLAG_RESUME 0x10000U
 #define ALIGNMENT_CHECK 17U
+#define STACK_FAULT 12U
+#define PROTECTION_FAULT 13U
+#define PAGE_FAULT 14U
+/* What a processor of today says of a page that it was refused code from, and a 486 does not. */
+#define PAGE_FAULT_FETCH 0x10U
+/* What begins from here on may go past the last of the 4 GB's bytes: no operand is longer. */
+#define NEAR_THE_END 0xFFFFFF00U
 #define CACHE_LINE 64U
 
 /* A descriptor's type: accessed always, as Linux makes it. */
@@ -86,6 +93,8 @@ typedef enum
     SegmentCodeData,
     SegmentEmpty,
     SegmentDownRead,
+    SegmentCodeFlat,
+    SegmentDataFlat,
     SEGMENTS
 } segment_t;
 
@@ -123,6 +132,8 @@ static const SegmentShape shapes[SEGMENTS] = {
     [SegmentDataPages] = {DATA_BASE + 0x1000U, 2, TYPE_WRITE, HIGH_PRESENT | HIGH_PAGES},
     [SegmentCodeData] = {DATA_BASE, 0x0FFFU, TYPE_CODE_READ, HIGH_PRESENT},
     [SegmentDownRead] = {DATA_BASE, 0x0FFFU, TYPE_DOWN_READ, HIGH_PRESENT},
+    [SegmentCodeFlat] = {0, 0xFFFFFU, TYPE_CODE_READ, HIGH_PRESENT | HIGH_BIG | HIGH_PAGES},
+    [SegmentDataFlat] = {0, 0xFFFFFU, TYPE_WRITE, HIGH_PRESENT | HIGH_BIG | HIGH_PAGES},
 };
 
 static CpuDescriptor table[CPU_SELECTORS];
@@ -131,6 +142,8 @@ static uint8_t *native_memory;
 /* The engine's side: the same linear addresses over memory of its own, a page's rights with it. */
 static uint8_t engine_memory[NATIVE_SIZE];
 static engine_page_t engine_pages[NATIVE_SIZE / NATIVE_PAGE];
+/* Those that may be written, for the way that a flat program goes (EngineHost.pages). */
+static uint8_t engine_table[ENGINE_PAGES];
 static const Engine *const engine = &tiny386_engine;
 static EngineProcessor *processor;
 #define STEPS_MOST 300000U
@@ -153,6 +166,17 @@ static void set_page(uint32_t linear, engine_page_t page)
 {
     native_page(linear, page != EnginePageNone, page == EnginePageWrite);
     engine_pages[(linear - NATIVE_BASE) / NATIVE_PAGE] = page;
+}
+
+static void fill_table(void)
+{
+    for (uint32_t at = 0; at < NATIVE_SIZE; at += NATIVE_PAGE) {
+        uint8_t *entry = &engine_table[(NATIVE_BASE + at) / ENGINE_PAGE_SIZE];
+
+        if (engine_pages[at / NATIVE_PAGE] == EnginePageWrite) {
+            entry[0] = entry[-1] != EngineTableNone ? EngineTableHere : EngineTableFirst;
+        }
+    }
 }
 
 static void engine_run(GuestRegs *regs, CpuEvent *event)
@@ -397,7 +421,61 @@ static bool is_big(uint16_t selected)
 /* Where a code segment ends. */
 static uint32_t code_end(uint16_t selected)
 {
-    return shapes[CPU_SELECTOR_INDEX(selected)].limit;
+    const SegmentShape *shape = &shapes[CPU_SELECTOR_INDEX(selected)];
+
+    return (shape->high & HIGH_PAGES) != 0 ? shape->limit << 12 | 0xFFFU : shape->limit;
+}
+
+static bool is_flat(const GuestRegs *regs)
+{
+    return CPU_SELECTOR_INDEX(regs->cs) == SegmentCodeFlat;
+}
+
+/*
+ * A flat program, as one for Windows or behind a DOS extender is: its addresses
+ * are whole, and those that it has in registers lead into its data mostly.
+ */
+static void draw_flat(GuestRegs *regs)
+{
+    uint32_t *const pointers[] = {&regs->eax, &regs->ebx, &regs->edx,
+                                  &regs->esi, &regs->edi, &regs->ebp};
+
+    for (uint32_t at = 0; at < sizeof(pointers) / sizeof(pointers[0]); at++) {
+        if (chance(80)) {
+            *pointers[at] = DATA_BASE + (*pointers[at] & (AREA_SIZE - 1U));
+        }
+    }
+    regs->cs = CPU_SELECTOR(SegmentCodeFlat);
+    regs->ss = CPU_SELECTOR(SegmentDataFlat);
+    regs->ds = CPU_SELECTOR(SegmentDataFlat);
+    regs->es = CPU_SELECTOR(SegmentDataFlat);
+    regs->eip = CODE_BASE + 0x100U + below(AREA_SIZE - 0x200U);
+    regs->esp = STACK_BASE + 0xC000U + (below(0x3000) & ~3U);
+}
+
+/*
+ * Whether it goes nowhere but in its code: data is run by nobody here, for there
+ * may be a system call in it.
+ */
+static bool stays_in_code(const Case *drawn, uint32_t distance)
+{
+    uint32_t to = drawn->regs.eip + drawn->length + distance - CODE_BASE;
+    uint32_t group = drawn->modrm >> 3 & 7U;
+
+    switch (drawn->opcode) {
+    case 0x9A:
+    case 0xC2:
+    case 0xC3:
+    case 0xCA:
+    case 0xCB:
+    case 0xCF:
+    case 0xEA:
+        return false;
+    case 0xFF:
+        return group < 2U || group > 5U;
+    default:
+        return drawn->row->shape != ShapeRelative || to < AREA_SIZE - CODE_MOST;
+    }
 }
 
 static void draw_registers(GuestRegs *regs)
@@ -439,6 +517,9 @@ static void draw_registers(GuestRegs *regs)
         stack |= 0xFFFF0000U;
     }
     regs->esp = is_big(regs->ss) ? stack : NATIVE_ESP_HIGH | (stack & 0xFFFFU);
+    if (chance(20)) {
+        draw_flat(regs);
+    }
 }
 
 /*
@@ -467,6 +548,7 @@ static bool settle(Case *drawn)
 {
     Decode16Instruction *decoded = &drawn->decoded;
     const uint8_t *code = drawn->code;
+    uint32_t distance = 0;
 
     if (!decode_instruction(code, DECODE16_INSTRUCTION_MAX, is_big(drawn->regs.cs), &drawn->regs,
                             decoded)) {
@@ -489,7 +571,6 @@ static bool settle(Case *drawn)
         uint32_t size = drawn->opcode < 0x100U && drawn->opcode != 0xE8U && drawn->opcode != 0xE9U
                             ? 1U
                             : (decoded->operand32 ? 4U : 2U);
-        uint32_t distance = 0;
 
         memcpy(&distance, &code[drawn->length - size], size);
         distance = size == 1U   ? (uint32_t) (int8_t) distance
@@ -498,6 +579,9 @@ static bool settle(Case *drawn)
         if (distance > 0xFFFFFFFFU - drawn->length) {
             return false;
         }
+    }
+    if (is_flat(&drawn->regs) && !stays_in_code(drawn, distance)) {
+        return false;
     }
     /*
      * A locked access over two cache lines: the processor stops every other
@@ -706,11 +790,32 @@ static unsigned compare(const Case *drawn, const GuestRegs *native, const CpuEve
 }
 
 /*
+ * What this PC says in an engine's words: of a page only what a 486 says of it.
+ * And what goes past the last of the 4 GB's bytes has left a flat segment and
+ * its pages at once; a processor may refuse it by either, one PC's cores do not
+ * always agree, and an engine has the pages.
+ */
+static void settle_event(const GuestRegs *regs, CpuEvent *native, const CpuEvent *event)
+{
+    if (native->vector == PAGE_FAULT) {
+        native->error &= ~PAGE_FAULT_FETCH;
+    }
+    if (is_flat(regs) && event->vector == PAGE_FAULT && event->address >= NEAR_THE_END &&
+        (native->vector == PROTECTION_FAULT || native->vector == STACK_FAULT) &&
+        native->error == 0) {
+        *native = *event;
+    }
+}
+
+/*
  * Whether the case is none to compare: it loads, or asks about, a segment of
  * Linux's, or an entry of ours where Linux has one of its own; it goes to run
  * data; Linux has taken an instruction on itself that it read past the
  * segment's end, and may have made a fault of its own of it; or it is a CALL
- * into itself, which may fault with its address already pushed.
+ * into itself, which may fault with its address already pushed. Nor a repeated
+ * one that has written over itself, which is read again behind any interrupt
+ * that comes, and by the engine is not; nor a port's of no rounds under the trap
+ * flag, which this PC refuses and the engine passes over.
  */
 static bool is_nothing_to_compare(const Case *drawn, const GuestRegs *native,
                                   const CpuEvent *native_event, const CpuEvent *event)
@@ -722,14 +827,24 @@ static bool is_nothing_to_compare(const Case *drawn, const GuestRegs *native,
                                   drawn->regs.ebx, drawn->regs.esp, drawn->regs.ebp,
                                   drawn->regs.esi, drawn->regs.edi};
     uint16_t asked = 0;
+    uint32_t code_at = segment_base(drawn->regs.cs) + drawn->regs.eip - NATIVE_BASE;
 
+    if (drawn->repeat && is_flat(&drawn->regs) &&
+        memcmp(&native_memory[code_at], drawn->code, drawn->length) != 0) {
+        return true;
+    }
+    if (drawn->repeat && (drawn->opcode & ~3U) == 0x6CU &&
+        (drawn->regs.eflags & CPU_FLAG_TRAP) != 0 &&
+        (drawn->decoded.address32 ? drawn->regs.ecx : drawn->regs.ecx & 0xFFFFU) == 0) {
+        return true;
+    }
     if (is_linux_selector(native->cs) || is_linux_selector(native->ss) ||
         is_linux_selector(native->ds) || is_linux_selector(native->es) ||
         is_linux_selector(native->fs) || is_linux_selector(native->gs) ||
         CPU_SELECTOR_INDEX(native->cs) == SegmentCodeData ||
         (event->vector == 13U && is_linux_selector((uint16_t) event->error)) ||
         (native_event->vector == 13U && is_linux_selector((uint16_t) native_event->error)) ||
-        native->eip > code_end(native->cs) + 1U ||
+        (native->eip != 0 && native->eip - 1U > code_end(native->cs)) ||
         (native_event->vector == 14U && event->vector == 13U &&
          drawn->regs.eip + drawn->length > code_end(drawn->regs.cs)) ||
         (native->eip - drawn->regs.eip < drawn->length &&
@@ -883,7 +998,12 @@ void test_engine_native(uint32_t examples)
     set_page(DATA_READ_ONLY, EnginePageRead);
     set_page(DATA_CLOSED, EnginePageNone);
     set_page(STACK_CLOSED, EnginePageNone);
-    processor = engine->make(&(EngineHost) {.base = engine_memory, .page = engine_page});
+    fill_table();
+    /* So that a page is behind the base at its own address, as the table has it. */
+    processor =
+        engine->make(&(EngineHost) {.base = (uint8_t *) ((uintptr_t) engine_memory - NATIVE_BASE),
+                                    .page = engine_page,
+                                    .pages = engine_table});
     host_expect("a processor", processor != NULL);
 
     for (uint32_t number = 0; number < CASES; number++) {
@@ -893,7 +1013,7 @@ void test_engine_native(uint32_t examples)
 
         draw(&drawn);
 
-        uint32_t at = drawn.regs.eip;
+        uint32_t at = segment_base(drawn.regs.cs) + drawn.regs.eip - NATIVE_BASE;
         uint32_t size = at + CODE_MOST > AREA_SIZE ? AREA_SIZE - at : CODE_MOST;
         GuestRegs native = drawn.regs;
         GuestRegs ours = drawn.regs;
@@ -906,6 +1026,7 @@ void test_engine_native(uint32_t examples)
         put_back(&drawn, &native, kept);
         engine_run(&ours, &event);
         native.eflags &= ~FLAG_RESUME;
+        settle_event(&drawn.regs, &native_event, &event);
 
         unsigned differs = compare(&drawn, &native, &native_event, &ours, &event);
 
@@ -927,6 +1048,11 @@ void test_engine_native(uint32_t examples)
         }
         memset(&native_memory[at], HALT, size);
         memset(&engine_memory[at], HALT, size);
+        if (is_flat(&drawn.regs)) {
+            /* It can have written into its code, wherever that is. */
+            memset(native_memory, HALT, AREA_SIZE);
+            memset(engine_memory, HALT, AREA_SIZE);
+        }
     }
     native_end();
     engine->end(processor);

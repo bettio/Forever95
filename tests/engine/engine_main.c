@@ -41,6 +41,11 @@ static void run_trust(void)
     test_engine_trust(examples());
 }
 
+static void run_table(void)
+{
+    test_engine_table(examples());
+}
+
 static void run_program(void)
 {
     test_engine_program(suite_argument != NULL ? suite_argument : "sums.bin");
@@ -60,6 +65,7 @@ static const Suite suites[] = {
     {"recorded", run_recorded},
     {"native", run_native},
     {"trust", run_trust},
+    {"table", run_table},
     {"program", run_program},
 };
 

@@ -32,6 +32,8 @@ extern "C" {
 #endif
 
 #define ENGINE_PAGE_SIZE 0x1000U
+/* How many there are in a guest's 4 GB, each with a byte in EngineHost.pages. */
+#define ENGINE_PAGES 0x100000U
 
 /* What guest code may do with a page of its memory. */
 typedef enum
@@ -41,6 +43,17 @@ typedef enum
     EnginePageRead,
     EnginePageWrite
 } engine_page_t;
+
+/* What EngineHost.pages says of a page. */
+enum
+{
+    /* Nothing: page() is asked about it. */
+    EngineTableNone,
+    /* The guest's, to read and to write, at the guest's address, and the one before it too. */
+    EngineTableHere,
+    /* As that, but not the one before. */
+    EngineTableFirst
+};
 
 /* What a host lends its engine. */
 typedef struct
@@ -69,6 +82,15 @@ typedef struct
      */
     uint32_t own_from;
     uint32_t own_size;
+    /*
+     * With a table, a byte a page, or NULL: which pages have the guest's address
+     * in the host's memory, behind @p base, and are the guest's alone. An engine
+     * that runs a flat program can go to those without asking, and to nothing
+     * else, so that the host's own memory may lie between them and no processor
+     * has to refuse anything. The host changes the table before it says so by
+     * changed(). It goes with a size of 0 above.
+     */
+    const uint8_t *pages;
 } EngineHost;
 
 typedef enum
@@ -114,7 +136,11 @@ typedef struct
      *
      * An instruction that changes memory is one step for the guest's other
      * threads, as on a PC, where all of them run on one processor of the
-     * host's, each with a processor of the engine's.
+     * host's, each with a processor of the engine's. The guest of a host with a
+     * table of its pages has no other thread.
+     *
+     * With such a table, 64 instructions and more are not counted one by one: it
+     * runs about so many.
      *
      * @param table The guest's descriptor table, CPU_SELECTORS entries that are
      *              read where they are. One that is loaded has its accessed bit

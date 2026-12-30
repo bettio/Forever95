@@ -5,7 +5,7 @@
  */
 
 /*
- * An engine's two ways through a flat program, held to each other. Where the
+ * An engine's ways through a flat program, held to each other. Where the
  * host keeps the program's memory at the program's own addresses
  * (EngineHost.own_size), Tiny386 has a loop of its own for it, which looks
  * nothing up before an access and leaves what it does not know to the whole one.
@@ -16,6 +16,10 @@
  *
  * What the host's processor refuses is a signal here, and handled as W32HOST
  * handles it: the engine is left, hears of the page, and begins again.
+ *
+ * The table (EngineHost.pages) gives the same loop to a host whose own memory
+ * lies between the program's. It is held to the whole loop in the same way, and
+ * to more: nothing is ever refused, and it comes back in time.
  */
 
 /* The signals and the memory calls are not in standard C. */
@@ -40,6 +44,8 @@
 #define SEED 0x20261230U
 /* No program goes on for longer; one that does is left out. */
 #define STEPS_MOST 300U
+/* What a host with a table asks for at a time, at the least, and then not to the last one. */
+#define STRETCH_LEAST 64U
 #define EVERY_STEP 0x7FFFFFFFU
 /* Nor on the quick way, where it would run for as long as it likes: seconds. */
 #define PROGRAM_SECONDS 3U
@@ -100,6 +106,9 @@ typedef struct
 
 static Way whole;
 static Way quick;
+/* Which way the quick one is, and its table. */
+static bool is_by_table;
+static uint8_t table[ENGINE_PAGES];
 static sigjmp_buf outside;
 static volatile uint32_t outside_at;
 static uint32_t random_state;
@@ -143,6 +152,7 @@ static engine_page_t page(void *context, uint32_t linear, uint8_t **place_out)
 static void leave(int number, siginfo_t *information, void *context)
 {
     (void) number;
+    host_expect("no page is touched that is not in the table", !is_by_table);
     keep_what_was_raised(context);
     outside_at = (uint32_t) ((uint8_t *) information->si_addr - quick.memory);
     siglongjmp(outside, 1);
@@ -154,6 +164,20 @@ static void leave_endless(int number)
     siglongjmp(outside, 2);
 }
 
+/* By the pages that may be written, for the table has no word for one that is only to be read. */
+static void fill_table(void)
+{
+    memset(table, EngineTableNone, sizeof(table));
+    for (uint32_t number = 0; number < AREA_PAGES; number++) {
+        uint32_t linear = AREA_AT + number * ENGINE_PAGE_SIZE;
+        uint8_t *entry = &table[linear / ENGINE_PAGE_SIZE];
+
+        if (page_of(linear) == EnginePageWrite) {
+            entry[0] = entry[-1] != EngineTableNone ? EngineTableHere : EngineTableFirst;
+        }
+    }
+}
+
 static void make_way(Way *way, bool is_quick)
 {
     EngineHost host = {.page = page, .context = way};
@@ -162,7 +186,10 @@ static void make_way(Way *way, bool is_quick)
         mmap(NULL, WHOLE_SIZE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     host_expect("the guest's 4 GB", way->memory != MAP_FAILED);
     host.base = way->memory;
-    if (is_quick) {
+    if (is_quick && is_by_table) {
+        fill_table();
+        host.pages = table;
+    } else if (is_quick) {
         host.own_from = OWN_AT;
         host.own_size = ENGINE_PAGE_SIZE;
     }
@@ -502,7 +529,8 @@ static engine_end_t run_quick(GuestRegs *regs, CpuEvent *event)
         if (left == 0) {
             /* It may rest in between, and a host has it go on. */
             do {
-                end = tiny386_engine.run(quick.processor, NULL, regs, EVERY_STEP, event);
+                end = tiny386_engine.run(quick.processor, NULL, regs,
+                                         is_by_table ? STRETCH_LEAST : EVERY_STEP, event);
             } while (end == EngineRan);
             break;
         }
@@ -677,7 +705,9 @@ static const char *run_both(Seen *seen, bool *is_left_out)
     }
     is_other_code = is_overwritten(seen);
     (void) run_quick(&seen->quick_regs, &seen->quick_event);
-    drop_pushed(seen);
+    if (!is_by_table) {
+        drop_pushed(seen);
+    }
     if (memcmp(&seen->whole_event, &seen->quick_event, sizeof(seen->whole_event)) != 0) {
         differs = "the fault";
     } else if (memcmp(&seen->whole_regs, &seen->quick_regs, sizeof(seen->whole_regs)) != 0) {
@@ -687,7 +717,7 @@ static const char *run_both(Seen *seen, bool *is_left_out)
     } else if (!is_x87_same()) {
         differs = "the x87";
     }
-    *is_left_out = differs != NULL && (is_other_code || is_other_page(seen));
+    *is_left_out = differs != NULL && (is_other_code || (!is_by_table && is_other_page(seen)));
 
     return *is_left_out ? NULL : differs;
 }
@@ -815,7 +845,86 @@ static void test_stores(void)
     }
 }
 
-void test_engine_trust(uint32_t examples)
+/* A processor that is asked for a stretch comes back from what never ends, of every kind. */
+static const struct
+{
+    const char *what;
+    uint8_t code[12];
+} endless[] = {
+    {"a short jump to itself", {0xEB, 0xFE}},
+    {"a near one", {0xE9, 0xFB, 0xFF, 0xFF, 0xFF}},
+    {"one through a register", {0xFF, 0xE3}},
+    {"a comparison and its jump", {0x39, 0xC0, 0x74, 0xFC}},
+    {"the same with a near jump", {0x39, 0xC0, 0x0F, 0x84, 0xF8, 0xFF, 0xFF, 0xFF}},
+    {"LOOP", {0x31, 0xC9, 0xE2, 0xFE}},
+    {"JECXZ", {0x31, 0xC9, 0xE3, 0xFE}},
+    {"a PUSH and a RET", {0x53, 0xC3}},
+    {"a CALL that throws its return away", {0xE8, 0x00, 0x00, 0x00, 0x00, 0x58, 0xFF, 0xE3}},
+    /* Of these the quick loop does nothing at all. */
+    {"what is left each time", {0xF0, 0xFF, 0x02, 0xEB, 0xFB}},
+    {"two of those", {0xF0, 0xFF, 0x02, 0xF0, 0xFF, 0x0A, 0xFF, 0xE3}},
+};
+
+static void test_endless(void)
+{
+    for (size_t number = 0; number < sizeof(endless) / sizeof(endless[0]); number++) {
+        GuestRegs regs = {.ebx = CODE_AT,
+                          .edx = BLOCK_AT,
+                          .esp = SOME_STACK,
+                          .eip = CODE_AT,
+                          .eflags = FLAG_FIXED,
+                          .cs = USER_CODE,
+                          .ss = USER_DATA,
+                          .ds = USER_DATA,
+                          .es = USER_DATA};
+        CpuEvent event;
+
+        memset(&quick.memory[CODE_AT], HALT, INSTRUCTION_MOST);
+        memcpy(&quick.memory[CODE_AT], endless[number].code, sizeof(endless[number].code));
+        (void) alarm(PROGRAM_SECONDS);
+        if (sigsetjmp(outside, 0) == 0) {
+            host_expect(endless[number].what,
+                        tiny386_engine.run(quick.processor, NULL, &regs, STRETCH_LEAST, &event) ==
+                            EngineRan);
+            host_expect("somewhere in it", regs.eip - CODE_AT < sizeof(endless[number].code));
+        } else {
+            host_expect(endless[number].what, false);
+        }
+        (void) alarm(0);
+    }
+}
+
+/* Code runs in a page, and then the page is no more the program's: it is not run again. */
+static void test_page_goes(void)
+{
+    uint8_t *entry = &table[CODE_AT / ENGINE_PAGE_SIZE];
+    uint8_t entry_before = entry[0];
+    const GuestRegs before = {.eip = CODE_AT,
+                              .esp = SOME_STACK,
+                              .eflags = FLAG_FIXED | CPU_FLAG_INTERRUPT,
+                              .cs = USER_CODE,
+                              .ss = USER_DATA,
+                              .ds = USER_DATA,
+                              .es = USER_DATA};
+    GuestRegs regs = before;
+    CpuEvent event;
+
+    memset(&quick.memory[CODE_AT], HALT, INSTRUCTION_MOST);
+    (void) run_quick(&regs, &event);
+    host_expect_u32("it runs", event.vector, 13);
+    entry[0] = EngineTableNone;
+    entry[1] = EngineTableFirst;
+    /* The host has another page there by now, with code of its own. */
+    quick.asked = 0;
+    tiny386_engine.changed(quick.processor, CODE_AT, 1);
+    (void) run_quick(&regs, &event);
+    host_expect("the host is asked now", quick.asked != 0);
+    entry[0] = entry_before;
+    entry[1] = EngineTableHere;
+    tiny386_engine.changed(quick.processor, CODE_AT, 1);
+}
+
+static void test_quick_way(uint32_t examples)
 {
     struct sigaction action = {.sa_sigaction = leave, .sa_flags = SA_SIGINFO | SA_NODEFER};
     struct sigaction endless = {.sa_handler = leave_endless, .sa_flags = SA_NODEFER};
@@ -839,6 +948,10 @@ void test_engine_trust(uint32_t examples)
     test_asks_nothing();
     test_stores();
     test_programs();
+    if (is_by_table) {
+        test_endless();
+        test_page_goes();
+    }
     make_same();
 
     for (uint32_t number = 0; number < PROGRAMS; number++) {
@@ -870,4 +983,16 @@ void test_engine_trust(uint32_t examples)
     tiny386_engine.end(quick.processor);
     (void) munmap(whole.memory, WHOLE_SIZE);
     (void) munmap(quick.memory, WHOLE_SIZE);
+}
+
+void test_engine_trust(uint32_t examples)
+{
+    is_by_table = false;
+    test_quick_way(examples);
+}
+
+void test_engine_table(uint32_t examples)
+{
+    is_by_table = true;
+    test_quick_way(examples);
 }

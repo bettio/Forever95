@@ -45,7 +45,7 @@ function(w32host_object source)
 endfunction()
 
 foreach(file i386.c fpu.c)
-    w32host_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
+    w32host_object("${tiny386_dir}/${file}" ${tiny386_program_flags} ${tiny386_trust})
 endforeach()
 foreach(file engine/tiny386.c engine/libc/math.c engine/libc/divide.c wsock32/memory.c
         w32host/memory.c w32host/w32host.c w32host/i386.S w32host/native.c

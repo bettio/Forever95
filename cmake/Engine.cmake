@@ -38,10 +38,15 @@ add_custom_command(
 # goes wrong in a calculation is read from the processor behind it, so none may be
 # made that the source does not have, or be left out for want of a use
 # (-ftrapping-math).
-# With the loop of its own for a flat program that is in its host's own memory
-# (EngineHost.own_size).
 set(tiny386_flags -std=gnu11 -g -w -fno-strict-aliasing -ffp-contract=off -ftrapping-math
-    -fno-builtin-malloc -fno-builtin-pow -DI386_ENABLE_FPU -DI386_FLAT_PROGRAM)
+    -fno-builtin-malloc -fno-builtin-pow -DI386_ENABLE_FPU)
+
+# A flat program has a loop of its own there, and each host the one that suits it:
+# where the host's processor refuses what the program may not do (W32HOST, by
+# EngineHost.own_size), or by the host's table of the program's pages (DOSHOST's,
+# EngineHost.pages). Whoever is compiled with i386.h has to be told the same.
+set(tiny386_trust -DI386_FLAT_PROGRAM)
+set(tiny386_table -DI386_PAGE_TABLE)
 
 # A host with addresses of 32 bits has its guest's memory from address 0 on
 # (EngineHost.base), and an engine that knows it has less to do at each access.
@@ -59,7 +64,8 @@ if(FOREVER95_HOST_CC)
     endif()
     add_custom_command(
         OUTPUT "${tiny386_host_object}"
-        COMMAND "${tiny386_host_cc}" ${tiny386_flags} -O1 -r -nostdlib -o "${tiny386_host_object}"
+        COMMAND "${tiny386_host_cc}" ${tiny386_flags} ${tiny386_trust} ${tiny386_table} -O1 -r
+                -nostdlib -o "${tiny386_host_object}"
                 "${tiny386_dir}/i386.c" "${tiny386_dir}/fpu.c"
         DEPENDS ${tiny386_outputs}
         COMMENT "Building Tiny386's processor for this machine's tests"
@@ -104,11 +110,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     set(tiny386_program_flags ${tiny386_flags} ${tiny386_32_bits} -O2 -fomit-frame-pointer)
     list(REMOVE_ITEM tiny386_program_flags -g)
     foreach(file i386.c fpu.c)
-        tiny386_program_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
+        tiny386_program_object("${tiny386_dir}/${file}" ${tiny386_program_flags} ${tiny386_table})
     endforeach()
     foreach(file tiny386.c libc/math.c libc/divide.c libc/heap.c)
         tiny386_program_object("${CMAKE_SOURCE_DIR}/programs/engine/${file}" -std=c11 -O2
-                               -fno-strict-aliasing -Wall -Wextra -Werror ${tiny386_32_bits})
+                               -fno-strict-aliasing -Wall -Wextra -Werror ${tiny386_32_bits}
+                               ${tiny386_table})
     endforeach()
 endif()
 
@@ -148,11 +155,12 @@ endfunction()
 
 if(FOREVER95_FIXTURE_CLANG)
     foreach(file i386.c fpu.c)
-        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags} ${tiny386_32_bits} -O2)
+        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags} ${tiny386_32_bits}
+                              ${tiny386_trust} ${tiny386_table} -O2)
     endforeach()
     foreach(file engine/tiny386.c vmhost/emulated.c vmhost/real.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
-                              -Werror ${tiny386_32_bits})
+                              -Werror ${tiny386_32_bits} ${tiny386_table})
     endforeach()
     # What asks something of Windows: how a PC's program imports a call and makes
     # it, which win32.h says, is nothing to these.

@@ -120,6 +120,9 @@ static EngineProcessor *make(const EngineHost *host)
     processor->calls->page = page;
     processor->calls->own_from = host->own_from;
     processor->calls->own_size = host->own_size;
+#ifdef I386_PAGE_TABLE
+    processor->calls->pages = host->pages;
+#endif
     processor->system = system_table;
     processor->is_flat = false;
     processor->has_loaded = false;

@@ -39,9 +39,40 @@ struct Block
 /* NULL to a Windows program, as is the window below. */
 static uint8_t *low;
 static Block *blocks;
+/* A byte for each of the 4 GB's pages (plain_pages()). */
+static uint8_t *table;
 /* What is in the card's window; NULL while it is the megabyte's own memory. */
 static uint8_t *window;
 static uint32_t window_size;
+
+const uint8_t *plain_pages(void)
+{
+    return table;
+}
+
+/* What the table says of a page of the guest's. */
+static uint8_t entry_of(uint32_t page)
+{
+    return page != 0 && table[page - 1U] != EngineTableNone ? EngineTableHere : EngineTableFirst;
+}
+
+/* The whole pages from @p linear on to @p size bytes behind it are the guest's now, or are not. */
+static void note_pages(uint32_t linear, uint32_t size, bool is_there)
+{
+    uint32_t page = (linear + (ENGINE_PAGE_SIZE - 1U)) / ENGINE_PAGE_SIZE;
+    uint32_t end = (linear + size + (ENGINE_PAGE_SIZE - 1U)) / ENGINE_PAGE_SIZE;
+
+    if (table == NULL) {
+        return;
+    }
+    for (; page < end; page++) {
+        table[page] = is_there ? entry_of(page) : EngineTableNone;
+    }
+    /* The page behind them has another one before it. */
+    if (table[end] != EngineTableNone) {
+        table[end] = entry_of(end);
+    }
+}
 
 /* Where the guest's byte at @p linear is, and how many go on from it; NULL where it has none. */
 static uint8_t *place_of(uint32_t linear, uint32_t *length_out)
@@ -170,6 +201,7 @@ static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
                 return false;
             }
             block->size = size > block->size ? size : block->size;
+            note_pages(linear, block->size, true);
             return true;
         }
     }
@@ -185,6 +217,7 @@ static void memory_release(Vm *vm, uint32_t linear)
 
         if (block->linear == linear) {
             *link = block->next;
+            note_pages(linear, block->size, false);
             (void) VirtualFree((void *) (uintptr_t) linear, 0, MEM_RELEASE);
             HeapFree(GetProcessHeap(), 0, block);
             return;
@@ -198,6 +231,7 @@ static void memory_shrink(Vm *vm, uint32_t linear, uint32_t size)
     (void) vm;
     for (Block *block = blocks; block != NULL; block = block->next) {
         if (block->linear == linear && size < block->size) {
+            note_pages(linear + size, block->size - size, false);
             (void) VirtualFree((void *) (uintptr_t) (linear + size), block->size - size,
                                MEM_DECOMMIT);
             block->size = size;
@@ -236,6 +270,7 @@ bool plain_card(uint8_t *memory, uint32_t size)
     }
     card = (Block) {blocks, (uint32_t) (uintptr_t) memory, size};
     blocks = &card;
+    note_pages(card.linear, size, true);
 
     return true;
 }
@@ -264,6 +299,8 @@ bool plain_start(Vm *vm)
         return false;
     }
     memset(&low[CPU_MEMORY_SIZE], HIGH_AREA_BYTE, LOW_SIZE - CPU_MEMORY_SIZE);
+    /* Without it an engine asks about each page, and is as right. */
+    table = VirtualAlloc(0, ENGINE_PAGES, MEM_COMMIT, PAGE_READWRITE);
     plain_start_blocks(vm);
     vm->low = true;
 
