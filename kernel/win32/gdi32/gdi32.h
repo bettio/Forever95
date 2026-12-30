@@ -354,7 +354,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetWinMetaFileBits)                                                                          \
     X(SetEnhMetaFileBits)                                                                          \
     X(PolyPolygon)                                                                                 \
-    X(SetPixelV)
+    X(SetPixelV)                                                                                   \
+    X(ExtCreateRegion)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -570,6 +571,7 @@ DWORD WINAPI g32_CreateRoundRectRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRe
 LONG WINAPI g32_CombineRgn(DWORD hrgnDest, DWORD hrgnSrc1, DWORD hrgnSrc2, LONG fnCombineMode);
 LONG WINAPI g32_GetRgnBox(DWORD hrgn, RECT *lprc);
 DWORD WINAPI g32_GetRegionData(DWORD hrgn, DWORD dwCount, void *lpRgnData);
+DWORD WINAPI g32_ExtCreateRegion(const void *lpXform, DWORD nCount, const void *lpRgnData);
 BOOL WINAPI g32_PtInRegion(DWORD hrgn, LONG X, LONG Y);
 BOOL WINAPI g32_RectInRegion(DWORD hrgn, const RECT *lprc);
 BOOL WINAPI g32_EqualRgn(DWORD hSrcRgn1, DWORD hSrcRgn2);

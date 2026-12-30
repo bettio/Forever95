@@ -4509,5 +4509,6 @@
 /* gui.runtime_draw: GDI32's calls that Visual Basic's runtimes import. */
 #define APP_GUI_RUNTIME_DRAW_PIXEL 0x0001
 #define APP_GUI_RUNTIME_DRAW_STACK_BALANCE 0x0002
+#define APP_GUI_RUNTIME_DRAW_REGION 0x0004
 
 #endif /* _APP_CHECKS_H_ */

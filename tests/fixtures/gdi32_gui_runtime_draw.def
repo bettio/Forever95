@@ -11,3 +11,6 @@ SetPixelV@16
 CreateRectRgn@16
 SelectClipRgn@8
 SetViewportOrgEx@16
+ExtCreateRegion@12
+GetRgnBox@8
+PtInRegion@12

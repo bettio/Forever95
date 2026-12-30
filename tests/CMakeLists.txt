@@ -22419,7 +22419,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
     # Drawing calls that Visual Basic's runtimes import: a pixel set without
-    # its colour being answered.
+    # its colour being answered, and regions made of data.
     forever95_build_pe_fixture(
         NAME app_gui_runtime_draw
         SOURCE app_gui_runtime_draw.c
@@ -22435,6 +22435,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "TEST_BEGIN: gui.runtime_draw"
             "CHECK: gui_runtime_draw_pixel PASS"
+            "CHECK: gui_runtime_draw_region PASS"
             "CHECK: gui_runtime_draw_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

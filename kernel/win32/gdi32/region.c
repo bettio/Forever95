@@ -452,6 +452,130 @@ DWORD WINAPI g32_GetRegionData(DWORD hrgn, DWORD dwCount, void *lpRgnData)
     return answer;
 }
 
+/* An XFORM's numbers, by the names of its fields. */
+typedef enum
+{
+    TransformM11,
+    TransformM12,
+    TransformM21,
+    TransformM22,
+    TransformDx,
+    TransformDy,
+    TransformCount
+} transform_t;
+
+/* The bits after the point of a transform's numbers here, where nothing may use the x87. */
+#define TRANSFORM_FRACTION 16
+
+/*
+ * A float's bits as a number with TRANSFORM_FRACTION bits after the point. One
+ * too large for the sums of transformed is made one they still hold.
+ */
+static int64_t fixed_of(uint32_t bits)
+{
+    int32_t exponent = (int32_t) ((bits >> 23) & 0xFFU);
+    int64_t value = (int64_t) ((bits & 0x007FFFFFU) | 0x00800000U);
+    int32_t shift = exponent - 150 + TRANSFORM_FRACTION;
+
+    if (exponent == 0 || shift <= -24) {
+        return 0;
+    }
+    if (shift > 22) {
+        shift = 22;
+    }
+    value = shift >= 0 ? value << shift : value >> -shift;
+
+    return (bits & 0x80000000U) != 0 ? -value : value;
+}
+
+/* A coordinate of a transformed point, to the nearest whole one, inside what a region holds. */
+static int32_t transformed(int64_t of_x, int64_t of_y, int64_t moved, POINT point)
+{
+    int64_t half = (int64_t) 1 << (TRANSFORM_FRACTION - 1);
+    /* 16 bits each, as every coordinate of GDI's on Windows 95, so that no sum overflows. */
+    int64_t sum = of_x * (int16_t) point.x + of_y * (int16_t) point.y + moved + half;
+    int64_t whole = sum >> TRANSFORM_FRACTION;
+
+    return whole > INT16_MAX ? INT16_MAX : whole < INT16_MIN ? INT16_MIN : (int32_t) whole;
+}
+
+/*
+ * One rectangle of the data added to the region. One that a transform turns
+ * over, or that has no inside, adds nothing (Q119PTH mirrored). One that it
+ * leans is the four-sided figure it becomes (PROVISIONAL).
+ */
+static bool add_transformed(PolygonRegion *building, const int64_t *transform, RECT rect)
+{
+    POINT corners[4] = {{rect.left, rect.top},
+                        {rect.right, rect.top},
+                        {rect.right, rect.bottom},
+                        {rect.left, rect.bottom}};
+    GfxPoint points[4];
+
+    if (transform == NULL) {
+        return rect.left >= rect.right || rect.top >= rect.bottom ||
+               user32_region_combine_rect(building->region, rect, GUI_RGN_OR);
+    }
+    for (uint32_t index = 0; index < 4; index++) {
+        points[index].x = transformed(transform[TransformM11], transform[TransformM21],
+                                      transform[TransformDx], corners[index]);
+        points[index].y = transformed(transform[TransformM12], transform[TransformM22],
+                                      transform[TransformDy], corners[index]);
+    }
+    if (transform[TransformM12] == 0 && transform[TransformM21] == 0) {
+        return add_transformed(building, NULL,
+                               (RECT) {points[0].x, points[0].y, points[2].x, points[2].y});
+    }
+    gfx_polygon_runs(points, 4, false, add_run, building);
+
+    return building->held;
+}
+
+/*
+ * A region of the rectangles RGNDATA holds, as GetRegionData writes them,
+ * each through the transform where there is one. Only the header's kind and
+ * its count are looked at: its own size, that of the rectangles and the one
+ * the call is given may say anything (Q119PTH size 0 to header 28). Data of
+ * another kind, or that cannot be read, makes none.
+ */
+DWORD WINAPI g32_ExtCreateRegion(const void *lpXform, DWORD nCount, const void *lpRgnData)
+{
+    GuiCall call;
+    uint32_t header[RGNDATA_HEADER_SIZE / sizeof(uint32_t)];
+    uint32_t bits[TransformCount];
+    int64_t transform[TransformCount];
+    const uint8_t *rects = (const uint8_t *) lpRgnData + RGNDATA_HEADER_SIZE;
+    PolygonRegion building = {0, true};
+
+    (void) nCount;
+
+    if (!process_copy_in(header, lpRgnData, sizeof(header)) || header[1] != RDH_RECTANGLES ||
+        (lpXform != NULL && !process_copy_in(bits, lpXform, sizeof(bits)))) {
+        return 0;
+    }
+    for (uint32_t index = 0; lpXform != NULL && index < TransformCount; index++) {
+        transform[index] = fixed_of(bits[index]);
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD handle = new_region(call.context.pid, &building.region);
+
+    for (uint32_t index = 0; handle != 0 && index < header[2]; index++) {
+        RECT rect;
+
+        if (!process_copy_in(&rect, rects + index * sizeof(rect), sizeof(rect)) ||
+            !add_transformed(&building, lpXform != NULL ? transform : NULL, rect)) {
+            drop_region(call.context.pid, handle);
+            handle = 0;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
 BOOL WINAPI g32_PtInRegion(DWORD hrgn, LONG X, LONG Y)
 {
     GuiCall call;

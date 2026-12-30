@@ -13646,6 +13646,7 @@ static const StatusCheck gui_mdi_rules_checks[] = {
 
 static const StatusCheck gui_runtime_draw_checks[] = {
     {"gui_runtime_draw_pixel", APP_GUI_RUNTIME_DRAW_PIXEL},
+    {"gui_runtime_draw_region", APP_GUI_RUNTIME_DRAW_REGION},
     {"gui_runtime_draw_stack_balance", APP_GUI_RUNTIME_DRAW_STACK_BALANCE},
 };
 
