@@ -11,6 +11,8 @@
 #define W16_KEYBOARD_ENTRIES(X)                                                                    \
     X(5, ANSITOOEM, W16Pascal, 8, kb16_AnsiToOem)                                                  \
     X(6, OEMTOANSI, W16Pascal, 8, kb16_OemToAnsi)                                                  \
+    X(129, VKKEYSCAN, W16Pascal, 2, kb16_VkKeyScan)                                                \
+    X(132, GETKBCODEPAGE, W16Pascal, 0, kb16_GetKBCodePage)                                        \
     X(134, ANSITOOEMBUFF, W16Pascal, 10, kb16_AnsiToOemBuff)                                       \
     X(135, OEMTOANSIBUFF, W16Pascal, 10, kb16_OemToAnsiBuff)
 

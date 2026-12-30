@@ -163,6 +163,16 @@ cpu_next_t u16_GetUpdateRect(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetUpdateRgn(hWnd, hRgn, bErase): the kind of region it is. */
+cpu_next_t u16_GetUpdateRgn(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetUpdateRgn(w16_hwnd_arg(host, regs, 4),
+                                             (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 2),
+                                             w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
 /* FillRect and FrameRect (hDC, lprc, hbr). */
 static cpu_next_t brush_rect(W16Host *host, GuestRegs *regs, bool frame)
 {

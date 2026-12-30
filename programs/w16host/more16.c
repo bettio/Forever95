@@ -474,3 +474,10 @@ cpu_next_t u16_ChildWindowFromPoint(W16Host *host, GuestRegs *regs)
 
     return answer_window(host, regs, ChildWindowFromPoint(w16_hwnd_arg(host, regs, 4), point));
 }
+
+/* IsCharAlphaNumeric(ch): a letter or a digit of the ANSI set. */
+cpu_next_t u16_IsCharAlphaNumeric(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs,
+                       IsCharAlphaNumericA((char) (w16_arg16(host, regs, 0) & 0xFFU)) ? 1U : 0U);
+}

@@ -123,6 +123,31 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
     return proc->kind == W16ProcDialog ? regs.eax & WORD_MASK : answer;
 }
 
+W16Callback w16_callback(W16Host *host, const GuestRegs *regs, uint32_t proc, uint32_t data)
+{
+    W16Callback callback = {host, *regs, proc, data};
+    uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+
+    callback.regs.eax = dgroup;
+    callback.regs.ds = dgroup;
+    callback.regs.es = 0;
+
+    return callback;
+}
+
+uint32_t w16_call_back(const W16Callback *callback, const uint16_t *words, uint32_t count)
+{
+    GuestRegs regs = callback->regs;
+
+    if (callback->proc == 0 ||
+        w16_call_far(callback->host, &regs, (uint16_t) (callback->proc >> 16),
+                     (uint16_t) callback->proc, words, count) != CpuRunReturned) {
+        return 0;
+    }
+
+    return (regs.eax & WORD_MASK) | (regs.edx & WORD_MASK) << 16;
+}
+
 /* An entry of the THUNK block: a 32-bit procedure called as a Pascal (hWnd, msg, wParam, lParam).
  */
 cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs)

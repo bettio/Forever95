@@ -62,16 +62,13 @@ static BOOL WINAPI start_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM
 }
 
 /*
- * The dialog the DIALOG resource @p name_far of @p instance names, with the
- * 16-bit procedure @p proc16: made, or run to its end with @p modal.
+ * The dialog of the 16-bit template @p template16, @p length bytes at most,
+ * with the 16-bit procedure @p proc16: made, or run to its end with @p modal.
  */
-static int32_t make_dialog(W16Host *host, uint16_t instance, uint32_t name_far, HWND parent,
-                           uint32_t proc16, LPARAM param, bool modal)
+static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *template16,
+                           uint32_t length, HWND parent, uint32_t proc16, LPARAM param, bool modal)
 {
     static uint8_t rewritten[DIALOG_TEMPLATE_MAX];
-    uint32_t length = 0;
-    const uint8_t *template16 =
-        w16_resource_bytes(host, instance, RT_DIALOG16, name_far, &length, NULL);
     DialogStart start = {host, instance, {{{0, 0}}, 0}, NULL, starting};
     uint16_t outer_instance = host->creating_instance;
     int32_t answer;
@@ -104,7 +101,11 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, uint32_t name_far, 
 static cpu_next_t dialog(W16Host *host, GuestRegs *regs, uint32_t at, bool param, bool modal)
 {
     uint32_t base = param ? 4U : 0U;
-    int32_t answer = make_dialog(host, w16_arg16(host, regs, at), w16_arg32(host, regs, base + 6U),
+    uint16_t instance = w16_arg16(host, regs, at);
+    uint32_t length = 0;
+    const uint8_t *template16 = w16_resource_bytes(host, instance, RT_DIALOG16,
+                                                   w16_arg32(host, regs, base + 6U), &length, NULL);
+    int32_t answer = make_dialog(host, instance, template16, length,
                                  w16_hwnd_arg(host, regs, base + 4U), w16_arg32(host, regs, base),
                                  param ? (LPARAM) w16_arg32(host, regs, 0) : 0, modal);
 
@@ -131,6 +132,24 @@ cpu_next_t u16_DialogBox(W16Host *host, GuestRegs *regs)
 cpu_next_t u16_DialogBoxParam(W16Host *host, GuestRegs *regs)
 {
     return dialog(host, regs, 14, true, true);
+}
+
+/*
+ * DialogBoxIndirectParam(hInstance, hDialogTemplate, hWndOwner, lpDialogFunc,
+ * dwInitParam): the template in a block of global memory.
+ */
+cpu_next_t u16_DialogBoxIndirectParam(W16Host *host, GuestRegs *regs)
+{
+    uint16_t block = w16_arg16(host, regs, 10);
+    uint32_t length = w16_global_size(host->global, block);
+    const uint8_t *template16 =
+        length != 0 ? cpu_host_at(host->vm, w16_global_selector(block), 0, length, false) : NULL;
+
+    w16_set_ax(regs, (uint16_t) make_dialog(host, w16_arg16(host, regs, 12), template16, length,
+                                            w16_hwnd_arg(host, regs, 8), w16_arg32(host, regs, 4),
+                                            (LPARAM) w16_arg32(host, regs, 0), true));
+
+    return CpuGoOn;
 }
 
 /* EndDialog(hDlg, nResult). */

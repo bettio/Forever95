@@ -369,3 +369,29 @@ cpu_next_t u16_EqualRect(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/*
+ * MapWindowPoints(hWndFrom, hWndTo, lpPoints, cPoints): how far each moved,
+ * x in AX and y in DX, as Windows 95 answers, where Windows 3.1 said nothing.
+ */
+cpu_next_t u16_MapWindowPoints(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 2);
+    uint32_t count = w16_arg16(host, regs, 0);
+    POINT from = {0, 0};
+    int moved = MapWindowPoints(w16_hwnd_arg(host, regs, 8), w16_hwnd_arg(host, regs, 6), &from, 1);
+
+    for (uint32_t index = 0; index < count; index++) {
+        POINT point;
+
+        if (!read_point(host, far + index * POINT16_BYTES, &point)) {
+            break;
+        }
+        point.x += from.x;
+        point.y += from.y;
+        write_point(host, far + index * POINT16_BYTES, &point);
+    }
+    w16_set_dx_ax(regs, (uint32_t) moved);
+
+    return CpuGoOn;
+}

@@ -45,6 +45,10 @@ W16_WEAK_HANDLER(mm16_timeGetDevCaps)
 W16_WEAK_HANDLER(mm16_timePeriod)
 W16_WEAK_HANDLER(mm16_timeGetTime)
 
+/* KEYBOARD's that ask USER32 and KERNEL32 (input16.c). */
+W16_WEAK_HANDLER(kb16_VkKeyScan)
+W16_WEAK_HANDLER(kb16_GetKBCodePage)
+
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)

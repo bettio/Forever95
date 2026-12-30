@@ -279,6 +279,9 @@ cpu_next_t k16_RegQueryValue(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegQueryValueEx(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegSetValueEx(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_RegFlushKey(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_IsBadReadPtr(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_IsBadWritePtr(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_IsBadCodePtr(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs);
@@ -406,10 +409,37 @@ cpu_next_t u16_GetCurrentTime(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_PostMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetDoubleClickTime(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetClassWord(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetClassLong(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetCaretPos(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetKeyboardState(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetKeyboardState(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetWindowTask(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetUpdateRgn(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CreateIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_IsCharAlphaNumeric(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_TrackPopupMenu(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_TabbedTextOut(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetTabbedTextExtent(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetMessagePos(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetMessageTime(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetCursor(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetAsyncKeyState(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_MapWindowPoints(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DialogBoxIndirectParam(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_EnumChildWindows(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GrayString(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetCaretBlinkTime(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetCaretBlinkTime(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ClipCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsiBuff(W16Host *host, GuestRegs *regs);
+cpu_next_t kb16_VkKeyScan(W16Host *host, GuestRegs *regs);
+cpu_next_t kb16_GetKBCodePage(W16Host *host, GuestRegs *regs);
 
 /* SHELL (shell16.c). */
 cpu_next_t sh16_ShellAbout(W16Host *host, GuestRegs *regs);
@@ -569,6 +599,29 @@ void w16_message_name(uint32_t message16, char *out, uint32_t size);
 /** @brief A 32-bit thunk's call: its 16-bit procedure called on the task's stack. */
 uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t message,
                        uint32_t wparam, uint32_t lparam);
+
+/*
+ * A 16-bit procedure that an entry calls while it serves its caller, once for
+ * each thing of a walk: EnumChildWindows' and its like.
+ */
+typedef struct
+{
+    W16Host *host;
+    /* The task's registers as each call begins: the entry's, AX and DS its DGROUP. */
+    GuestRegs regs;
+    uint32_t proc;
+    /* What the program asked to be handed with each call. */
+    uint32_t data;
+} W16Callback;
+
+/** @brief A callback to @p proc for the entry @p regs called. */
+W16Callback w16_callback(W16Host *host, const GuestRegs *regs, uint32_t proc, uint32_t data);
+
+/**
+ * @brief One call of it, @p count words pushed in order: its answer, DX:AX;
+ * 0 where there is no procedure, or the call did not come back.
+ */
+uint32_t w16_call_back(const W16Callback *callback, const uint16_t *words, uint32_t count);
 
 /** @brief The THUNK block's entry @p index, called from 16-bit code. */
 cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs);

@@ -202,3 +202,18 @@ cpu_next_t u16_TranslateAccelerator(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* TrackPopupMenu(hMenu, uFlags, x, y, nReserved, hWnd, lprc). */
+cpu_next_t u16_TrackPopupMenu(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    RECT rect;
+    bool inside = far != 0 && w16_read_rect(host, far, &rect);
+
+    w16_set_ax(regs, (uint16_t) TrackPopupMenu(menu_arg(host, regs, 14), w16_arg16(host, regs, 12),
+                                               (int16_t) w16_arg16(host, regs, 10),
+                                               (int16_t) w16_arg16(host, regs, 8), 0,
+                                               w16_hwnd_arg(host, regs, 4), inside ? &rect : NULL));
+
+    return CpuGoOn;
+}

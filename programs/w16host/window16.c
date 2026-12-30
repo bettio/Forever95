@@ -457,6 +457,92 @@ cpu_next_t u16_SetWindowWord(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* A class's module, menu name and handles as 16-bit code knows them; a word or more of its extra
+ * bytes as it is. */
+static uint32_t class_value(W16Host *host, HWND hwnd, int16_t index)
+{
+    uint32_t value = GetClassLongA(hwnd, index);
+
+    switch (index) {
+    case GCL_HMODULE:
+        return own_window(hwnd) ? host->module : 0U;
+    case GCL_HCURSOR:
+    case GCL_HICON:
+        return w16_object16(host, W16HandleIcon, value);
+    case GCL_WNDPROC:
+        return w16_proc16(host, value);
+    case GCL_MENUNAME: {
+        const W16ClassMenu *menu = class_menu(host, (uint16_t) GetClassLongA(hwnd, GCW_ATOM));
+
+        return menu != NULL ? menu->menu : 0U;
+    }
+    default:
+        return value;
+    }
+}
+
+/*
+ * GetClassWord(hWnd, nIndex). USER32 reads a class's extra bytes by longs: a
+ * word is read as the end of the long that ends with it.
+ */
+cpu_next_t u16_GetClassWord(W16Host *host, GuestRegs *regs)
+{
+    int16_t index = (int16_t) w16_arg16(host, regs, 0);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 2));
+
+    w16_set_ax(regs, (uint16_t) (index >= 2 ? GetClassLongA(hwnd, index - 2) >> 16
+                                            : class_value(host, hwnd, index)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetClassLong(W16Host *host, GuestRegs *regs)
+{
+    int16_t index = (int16_t) w16_arg16(host, regs, 0);
+
+    w16_set_dx_ax(regs, class_value(host, window_of(host, w16_arg16(host, regs, 2)), index));
+
+    return CpuGoOn;
+}
+
+/*
+ * GetWindowTask(hWnd): the task whose window it is. Another process's has no
+ * task database here: its thread's number stands for it (PROVISIONAL).
+ */
+cpu_next_t u16_GetWindowTask(W16Host *host, GuestRegs *regs)
+{
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 0));
+
+    w16_set_ax(regs, own_window(hwnd) ? host->task.htask
+                                      : (uint16_t) GetWindowThreadProcessId(hwnd, NULL));
+
+    return CpuGoOn;
+}
+
+static BOOL WINAPI each_child(HWND hwnd, LPARAM data)
+{
+    const W16Callback *callback = (const W16Callback *) data;
+    const uint16_t words[3] = {w16_window16(callback->host, (uint32_t) (uintptr_t) hwnd),
+                               (uint16_t) (callback->data >> 16), (uint16_t) callback->data};
+
+    return (w16_call_back(callback, words, 3) & 0xFFFFU) != 0;
+}
+
+/* EnumChildWindows(hWndParent, lpEnumFunc, lParam). */
+cpu_next_t u16_EnumChildWindows(W16Host *host, GuestRegs *regs)
+{
+    W16Callback callback =
+        w16_callback(host, regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0));
+
+    w16_set_ax(regs,
+               callback.proc != 0 && EnumChildWindows(window_of(host, w16_arg16(host, regs, 8)),
+                                                      each_child, (LPARAM) &callback)
+                   ? 1U
+                   : 0U);
+
+    return CpuGoOn;
+}
+
 cpu_next_t u16_GetSysColor(W16Host *host, GuestRegs *regs)
 {
     w16_set_dx_ax(regs, GetSysColor((int16_t) w16_arg16(host, regs, 0)));

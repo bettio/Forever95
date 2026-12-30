@@ -292,3 +292,43 @@ cpu_next_t u16_KillTimer(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+cpu_next_t u16_GetMessagePos(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, GetMessagePos());
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetMessageTime(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, (uint32_t) GetMessageTime());
+
+    return CpuGoOn;
+}
+
+/*
+ * PostAppMessage(hTask, uMsg, wParam, lParam): to the task's queue, for no
+ * window. Any task but this one is a thread's number, as GetWindowTask gives it.
+ */
+cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs)
+{
+    uint16_t task = w16_arg16(host, regs, 8);
+    const W16Message message16 = {0, w16_arg16(host, regs, 6), w16_arg16(host, regs, 4),
+                                  w16_arg32(host, regs, 0)};
+    W16Converted converted;
+
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    w16_set_ax(regs, PostThreadMessageA(task == host->task.htask ? GetCurrentThreadId() : task,
+                                        converted.message.message, converted.message.wparam,
+                                        (LPARAM) converted.message.lparam)
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}

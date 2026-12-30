@@ -1,0 +1,3 @@
+# W16SMALL waits once: in the menu it tracks. Its first item is chosen by keys.
+tap down
+tap ret

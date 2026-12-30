@@ -1698,4 +1698,39 @@ __declspec(dllimport) void *WINAPI MapViewOfFile(HANDLE hFileMappingObject, DWOR
 __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle,
                                                 DWORD dwProcessId);
 
+/* What the 16-bit host takes besides: the calls behind a 16-bit program's own (programs/w16host/). */
+#define GCL_MENUNAME (-8)
+#define GCL_HCURSOR (-12)
+#define GCL_HMODULE (-16)
+#define GCL_WNDPROC (-24)
+#define GCW_ATOM (-32)
+typedef BOOL(WINAPI *GRAYSTRINGPROC)(HDC hdc, LPARAM lpData, int cchData);
+__declspec(dllimport) UINT WINAPI GetOEMCP(void);
+__declspec(dllimport) BOOL WINAPI GetCaretPos(POINT *lpPoint);
+__declspec(dllimport) UINT WINAPI GetCaretBlinkTime(void);
+__declspec(dllimport) BOOL WINAPI SetCaretBlinkTime(UINT uMSeconds);
+__declspec(dllimport) BOOL WINAPI ClipCursor(const RECT *lpRect);
+__declspec(dllimport) short WINAPI GetAsyncKeyState(int vKey);
+__declspec(dllimport) BOOL WINAPI GetKeyboardState(BYTE *lpKeyState);
+__declspec(dllimport) BOOL WINAPI SetKeyboardState(const BYTE *lpKeyState);
+__declspec(dllimport) short WINAPI VkKeyScanA(char ch);
+__declspec(dllimport) BOOL WINAPI IsCharAlphaNumericA(char ch);
+__declspec(dllimport) DWORD WINAPI GetMessagePos(void);
+__declspec(dllimport) LONG WINAPI GetMessageTime(void);
+__declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, WPARAM wParam,
+                                                     LPARAM lParam);
+__declspec(dllimport) int WINAPI GetUpdateRgn(HWND hWnd, HGDIOBJ hRgn, BOOL bErase);
+__declspec(dllimport) HICON WINAPI CreateIcon(HINSTANCE hInstance, int nWidth, int nHeight,
+                                              BYTE cPlanes, BYTE cBitsPixel, const BYTE *lpbANDbits,
+                                              const BYTE *lpbXORbits);
+__declspec(dllimport) LONG WINAPI TabbedTextOutA(HDC hdc, int x, int y, const char *lpString,
+                                                 int chCount, int nTabPositions,
+                                                 const int *lpnTabStopPositions, int nTabOrigin);
+__declspec(dllimport) DWORD WINAPI GetTabbedTextExtentA(HDC hdc, const char *lpString, int chCount,
+                                                        int nTabPositions,
+                                                        const int *lpnTabStopPositions);
+__declspec(dllimport) BOOL WINAPI GrayStringA(HDC hDC, HBRUSH hBrush, GRAYSTRINGPROC lpOutputFunc,
+                                              LPARAM lpData, int nCount, int X, int Y, int nWidth,
+                                              int nHeight);
+
 #endif /* _WIN32_H_ */

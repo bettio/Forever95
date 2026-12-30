@@ -8,6 +8,9 @@
 
 #include "w16_handlers.h"
 
+#include "dos_calls.h"
+#include "segments.h"
+
 #define RETURN_ADDRESS 4U
 
 uint16_t w16_arg16(W16Host *host, const GuestRegs *regs, uint32_t at)
@@ -262,3 +265,43 @@ cpu_next_t k16_FatalAppExit(W16Host *host, GuestRegs *regs)
 
     return w16_end(host, W16_EXIT_FATAL);
 }
+
+/* A descriptor's high doubleword: present, a segment of the program's, code. */
+#define CODE_DESCRIPTOR 0x00009800UL
+
+/* Whether @p far's segment lacks some of the @p size bytes there, to be read or written. No bytes
+ * are always there, even at NULL. */
+static bool is_bad(W16Host *host, uint32_t far, uint32_t size, bool write)
+{
+    return size != 0 && cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, size,
+                                    write) == NULL;
+}
+
+/* IsBadReadPtr and IsBadWritePtr (lp, cb). */
+cpu_next_t k16_IsBadReadPtr(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, is_bad(host, w16_arg32(host, regs, 2), w16_arg16(host, regs, 0), false));
+
+    return CpuGoOn;
+}
+
+cpu_next_t k16_IsBadWritePtr(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, is_bad(host, w16_arg32(host, regs, 2), w16_arg16(host, regs, 0), true));
+
+    return CpuGoOn;
+}
+
+/* IsBadCodePtr(lpfn): whether it is anything but a place in a code segment. */
+cpu_next_t k16_IsBadCodePtr(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    CpuDescriptor descriptor;
+
+    w16_set_ax(regs, is_bad(host, far, 1, false) ||
+                         !cpu_segment_get(host->vm, (uint16_t) (far >> 16), &descriptor) ||
+                         (descriptor.high & CODE_DESCRIPTOR) != CODE_DESCRIPTOR);
+
+    return CpuGoOn;
+}
+

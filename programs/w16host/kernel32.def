@@ -74,3 +74,5 @@ GetProcessHeap@0
 HeapAlloc@12
 HeapReAlloc@16
 HeapFree@12
+GetOEMCP@0
+GetCurrentThreadId@0

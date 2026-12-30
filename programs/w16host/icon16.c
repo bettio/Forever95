@@ -17,6 +17,8 @@
 #include "w16_icon.h"
 #include "w16_win32.h"
 
+#include "dos_calls.h"
+
 #define RT_CURSOR16 1U
 #define RT_ICON16 3U
 #define RT_GROUP_CURSOR16 12U
@@ -174,6 +176,40 @@ cpu_next_t u16_DrawIcon(W16Host *host, GuestRegs *regs)
                                                                w16_arg16(host, regs, 0)))
                          ? 1U
                          : 0U);
+
+    return CpuGoOn;
+}
+
+/* What a DDB of @p width by @p height holds: rows of whole words. */
+static uint32_t bitmap_bytes(uint32_t width, uint32_t height, uint32_t bits)
+{
+    return (width * bits + 15U) / 16U * 2U * height;
+}
+
+/*
+ * CreateIcon(hInst, nWidth, nHeight, nPlanes, nBitsPixel, lpANDbits,
+ * lpXORbits): the bits as a bitmap of the device has them.
+ */
+cpu_next_t u16_CreateIcon(W16Host *host, GuestRegs *regs)
+{
+    uint32_t xor_far = w16_arg32(host, regs, 0);
+    uint32_t and_far = w16_arg32(host, regs, 4);
+    uint32_t bits = w16_arg16(host, regs, 8) & 0xFFU;
+    uint32_t planes = w16_arg16(host, regs, 10) & 0xFFU;
+    uint32_t height = w16_arg16(host, regs, 12);
+    uint32_t width = w16_arg16(host, regs, 14);
+    const BYTE *and_bits =
+        cpu_host_at(host->vm, (uint16_t) (and_far >> 16), and_far & DOS_OFFSET_MASK,
+                    bitmap_bytes(width, height, 1), false);
+    const BYTE *xor_bits =
+        cpu_host_at(host->vm, (uint16_t) (xor_far >> 16), xor_far & DOS_OFFSET_MASK,
+                    bitmap_bytes(width, height, bits) * planes, false);
+    HICON icon = and_bits != NULL && xor_bits != NULL
+                     ? CreateIcon(GetModuleHandleA(NULL), (int) width, (int) height, (BYTE) planes,
+                                  (BYTE) bits, and_bits, xor_bits)
+                     : NULL;
+
+    w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) icon));
 
     return CpuGoOn;
 }

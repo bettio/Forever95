@@ -99,24 +99,13 @@ cpu_next_t g16_SetBrushOrg(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* A line's walk handed to 16-bit code: its procedure, its data, the task's registers. */
-typedef struct
-{
-    W16Host *host;
-    GuestRegs call;
-    uint32_t proc;
-    uint32_t data;
-} LineWalk;
-
 static void WINAPI line_point(int x, int y, LPARAM data)
 {
-    LineWalk *walk = (LineWalk *) data;
-    GuestRegs call = walk->call;
-    const uint16_t words[4] = {(uint16_t) x, (uint16_t) y, (uint16_t) (walk->data >> 16),
-                               (uint16_t) walk->data};
+    const W16Callback *callback = (const W16Callback *) data;
+    const uint16_t words[4] = {(uint16_t) x, (uint16_t) y, (uint16_t) (callback->data >> 16),
+                               (uint16_t) callback->data};
 
-    (void) w16_call_far(walk->host, &call, (uint16_t) (walk->proc >> 16), (uint16_t) walk->proc,
-                        words, 4);
+    (void) w16_call_back(callback, words, 4);
 }
 
 /*
@@ -125,15 +114,12 @@ static void WINAPI line_point(int x, int y, LPARAM data)
  */
 cpu_next_t g16_LineDDA(W16Host *host, GuestRegs *regs)
 {
-    LineWalk walk = {host, *regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0)};
-    uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+    W16Callback callback =
+        w16_callback(host, regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0));
 
-    walk.call.eax = dgroup;
-    walk.call.ds = dgroup;
-    walk.call.es = 0;
-    if (walk.proc != 0) {
+    if (callback.proc != 0) {
         (void) LineDDA(int_at(host, regs, 14), int_at(host, regs, 12), int_at(host, regs, 10),
-                       int_at(host, regs, 8), line_point, (LPARAM) &walk);
+                       int_at(host, regs, 8), line_point, (LPARAM) &callback);
     }
 
     return CpuGoOn;
@@ -462,6 +448,102 @@ cpu_next_t g16_GetTextAlign(W16Host *host, GuestRegs *regs)
 cpu_next_t g16_GetNearestColor(W16Host *host, GuestRegs *regs)
 {
     w16_set_dx_ax(regs, GetNearestColor(w16_hdc_arg(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* @p count words at @p far as USER32's INTs, to be freed; NULL for none or a bad pointer. */
+static int *stops_at(W16Host *host, uint32_t far, int count)
+{
+    const uint8_t *words = count > 0
+                               ? cpu_host_at(host->vm, (uint16_t) (far >> 16),
+                                             far & DOS_OFFSET_MASK, (uint32_t) count * 2U, false)
+                               : NULL;
+    int *stops = words != NULL
+                     ? HeapAlloc(GetProcessHeap(), 0, (DWORD) count * (DWORD) sizeof(*stops))
+                     : NULL;
+
+    for (int index = 0; stops != NULL && index < count; index++) {
+        stops[index] = word_at(words + index * 2);
+    }
+
+    return stops;
+}
+
+/* TabbedTextOut(hDC, x, y, lpString, nCount, nTabs, lpTabs, nOrigin): the text's extent. */
+cpu_next_t u16_TabbedTextOut(W16Host *host, GuestRegs *regs)
+{
+    int count = int_at(host, regs, 8);
+    int tabs = int_at(host, regs, 6);
+    const char *text = text_at(host, w16_arg32(host, regs, 10), count);
+    int *stops = stops_at(host, w16_arg32(host, regs, 2), tabs);
+
+    w16_set_dx_ax(regs, text != NULL ? (uint32_t) TabbedTextOutA(
+                                           w16_hdc_arg(host, regs, 18), int_at(host, regs, 16),
+                                           int_at(host, regs, 14), text, count,
+                                           stops != NULL ? tabs : 0, stops, int_at(host, regs, 0))
+                                     : 0U);
+    if (stops != NULL) {
+        (void) HeapFree(GetProcessHeap(), 0, stops);
+    }
+
+    return CpuGoOn;
+}
+
+/* GetTabbedTextExtent(hDC, lpString, nCount, nTabs, lpTabs). */
+cpu_next_t u16_GetTabbedTextExtent(W16Host *host, GuestRegs *regs)
+{
+    int count = int_at(host, regs, 6);
+    int tabs = int_at(host, regs, 4);
+    const char *text = text_at(host, w16_arg32(host, regs, 8), count);
+    int *stops = stops_at(host, w16_arg32(host, regs, 0), tabs);
+
+    w16_set_dx_ax(
+        regs, text != NULL ? (uint32_t) GetTabbedTextExtentA(w16_hdc_arg(host, regs, 12), text,
+                                                             count, stops != NULL ? tabs : 0, stops)
+                           : 0U);
+    if (stops != NULL) {
+        (void) HeapFree(GetProcessHeap(), 0, stops);
+    }
+
+    return CpuGoOn;
+}
+
+static BOOL WINAPI gray_output(HDC hdc, LPARAM data, int count)
+{
+    const W16Callback *callback = (const W16Callback *) data;
+    const uint16_t words[4] = {
+        w16_object16(callback->host, W16HandleDc, (uint32_t) (uintptr_t) hdc),
+        (uint16_t) (callback->data >> 16), (uint16_t) callback->data, (uint16_t) count};
+
+    return (w16_call_back(callback, words, 4) & DOS_OFFSET_MASK) != 0;
+}
+
+/*
+ * GrayString(hDC, hBrush, lpOutputFunc, lpData, nCount, X, Y, nWidth,
+ * nHeight): drawn by the program's procedure, or with none TextOut's own, of
+ * the text @p lpData then is.
+ */
+cpu_next_t u16_GrayString(W16Host *host, GuestRegs *regs)
+{
+    uint32_t data = w16_arg32(host, regs, 10);
+    int count = int_at(host, regs, 8);
+    W16Callback callback = w16_callback(host, regs, w16_arg32(host, regs, 14), data);
+    uint32_t length = 0;
+    LPARAM given = (LPARAM) &callback;
+
+    if (callback.proc == 0) {
+        given = (LPARAM) (count != 0 ? text_at(host, data, count)
+                                     : cpu_string_at(host->vm, (uint16_t) (data >> 16),
+                                                     data & DOS_OFFSET_MASK, &length));
+    }
+    w16_set_ax(regs, given != 0 && GrayStringA(w16_hdc_arg(host, regs, 20),
+                                               (HBRUSH) (uintptr_t) w16_arg16(host, regs, 18),
+                                               callback.proc != 0 ? gray_output : NULL, given,
+                                               count, int_at(host, regs, 6), int_at(host, regs, 4),
+                                               int_at(host, regs, 2), int_at(host, regs, 0))
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }
