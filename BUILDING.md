@@ -474,9 +474,11 @@ python3 tools/real386_cases.py local/real386/cases.bin
 
 A third tree runs those programs on that processor, inside Forever95: the DOSHOST.EXE and W16HOST.EXE
 on its disks and CDs are the second ones, which go on an engine instead of the PC's own processor, and its
-tests boot second kernels, which have one for the code of every Win32 program. So the same tests say there
-whether the two processors agree: DOS's, 16-bit Windows', Notepad's and the W95T programs', some 600 in all,
-in about ten minutes. The tree is for tests alone and makes no release; in the others only the
+tests boot second kernels, which have one for the code of every Win32 program. Its DDRAW.DLL is a second
+one too, which has the pixels moved by the PC. So the same tests say there whether the two processors
+agree: DOS's, 16-bit Windows', Notepad's and the W95T programs', some 600 in all, in about ten minutes.
+Without the `-R` below every other test runs as well, but for the seven that `tests/engine/left_out.cmake`
+names, each with its reason. The tree is for tests alone and makes no release; in the others only the
 `run.engine_*` tests have those programs and that kernel.
 
 ```sh
