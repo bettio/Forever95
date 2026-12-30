@@ -1,0 +1,5 @@
+=W16MICON:colors|on=white|r=827F|r=05FF|r=0AFF|r=14EF|r=28DF|r=50AF|r=A05F|r=41BF
+=W16MICON:colors|on=black|r=0000|r=0000|r=1050|r=00A0|r=0140|r=0282|r=0504|r=0A0A
+=W16MICON:two|on=white|r=5A7E|r=5A7E|r=5A7E|r=5A7E|r=5A7E|r=5A7E|r=5A7E|r=5A7E
+=W16MICON:two|on=black|r=0000|r=0000|r=0B50|r=0B50|r=0B50|r=0B50|r=0B50|r=0B50
+=W16MICON:end|done=1

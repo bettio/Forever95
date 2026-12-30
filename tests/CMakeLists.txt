@@ -34318,6 +34318,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 OUT_VARIABLE w16_clsm_program)
             forever95_build_ne_fixture(
                 NAME W16FREEM SOURCES freemod.c OUT_VARIABLE w16_freem_program)
+            forever95_build_ne_fixture(
+                NAME W16MICON SOURCES monoicon.c OUT_VARIABLE w16_micon_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -36930,6 +36932,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_clsd_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FREEM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A coloured icon and one of two colours on a black-and-white bitmap.
+            forever95_add_runtime_test(
+                NAME run.w16_monoicon
+                APP "${w16_micon_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MICON.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

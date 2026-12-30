@@ -168,15 +168,62 @@ cpu_next_t u16_DestroyCursor(W16Host *host, GuestRegs *regs)
     return destroy(host, regs);
 }
 
+static bool is_monochrome(HDC dc)
+{
+    BITMAP bitmap;
+
+    return GetObjectA(GetCurrentObject(dc, OBJ_BITMAP), sizeof(bitmap), &bitmap) != 0 &&
+           bitmap.bmPlanes == 1 && bitmap.bmBitsPixel == 1;
+}
+
+/*
+ * A coloured icon on a black-and-white bitmap: the mask by AND, then the
+ * colours by XOR, of which GDI makes white the ground's alone and every other
+ * black (run.w16_monoicon). STAND-IN: USER32 takes the nearer of the two for
+ * each colour. False for an icon of two colours, which it draws right.
+ */
+static bool draw_on_monochrome(HDC dc, int x, int y, HICON icon)
+{
+    const DWORD rops[2] = {SRCAND, SRCINVERT};
+    ICONINFO info;
+    BITMAP bitmap;
+    HDC memory;
+
+    if (!GetIconInfo(icon, &info)) {
+        return false;
+    }
+
+    const HGDIOBJ parts[2] = {info.hbmMask, info.hbmColor};
+    bool colored = info.hbmColor != NULL &&
+                   GetObjectA(info.hbmColor, sizeof(bitmap), &bitmap) != 0 &&
+                   bitmap.bmBitsPixel != 1;
+
+    memory = colored ? CreateCompatibleDC(NULL) : NULL;
+    for (uint32_t part = 0; memory != NULL && part < 2U; part++) {
+        HGDIOBJ old = SelectObject(memory, parts[part]);
+
+        (void) BitBlt(dc, x, y, bitmap.bmWidth, bitmap.bmHeight, memory, 0, 0, rops[part]);
+        (void) SelectObject(memory, old);
+    }
+    (void) (memory != NULL && DeleteDC(memory));
+    (void) DeleteObject(info.hbmMask);
+    (void) (info.hbmColor != NULL && DeleteObject(info.hbmColor));
+
+    return memory != NULL;
+}
+
 /* DrawIcon(hDC, x, y, hIcon). */
 cpu_next_t u16_DrawIcon(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, DrawIcon(w16_hdc_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
-                              (int16_t) w16_arg16(host, regs, 2),
-                              (HICON) (uintptr_t) w16_object32(host, W16HandleIcon,
-                                                               w16_arg16(host, regs, 0)))
-                         ? 1U
-                         : 0U);
+    HDC dc = w16_hdc_arg(host, regs, 6);
+    int x = (int16_t) w16_arg16(host, regs, 4);
+    int y = (int16_t) w16_arg16(host, regs, 2);
+    HICON icon = (HICON) (uintptr_t) w16_object32(host, W16HandleIcon, w16_arg16(host, regs, 0));
+
+    w16_set_ax(regs,
+               (is_monochrome(dc) && draw_on_monochrome(dc, x, y, icon)) || DrawIcon(dc, x, y, icon)
+                   ? 1U
+                   : 0U);
 
     return CpuGoOn;
 }

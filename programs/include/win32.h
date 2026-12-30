@@ -1637,6 +1637,8 @@ __declspec(dllimport) HANDLE WINAPI GlobalFree(HANDLE hMem);
 #define CF_ENHMETAFILE 14U
 #define WM_DESTROYCLIPBOARD 0x0307U
 #define SRCCOPY 0x00CC0020UL
+#define SRCAND 0x008800C6UL
+#define SRCINVERT 0x00660046UL
 __declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT nPlanes,
                                                  UINT nBitCount, const void *lpBits);
 __declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
