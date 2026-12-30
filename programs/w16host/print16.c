@@ -150,6 +150,70 @@ static int WINAPI each_font(const LOGFONTA *font, const TEXTMETRICA *metrics, DW
     return (int16_t) w16_call_back(&walk->callback, words, 7);
 }
 
+/* What EnumFontFamilies shows past a LOGFONT and a TEXTMETRIC, in bytes: the full name and the
+ * style, and a TrueType font's four numbers. */
+#define NAMES_BYTES (64U + 32U)
+#define NEWTEXT16_BYTES 10U
+#define FAMILY_FONT_BYTES (W16_LOGFONT_BYTES + NAMES_BYTES)
+#define FAMILY_METRIC_BYTES (W16_TEXTMETRIC_BYTES + NEWTEXT16_BYTES)
+
+static int WINAPI each_family(const LOGFONTA *font, const TEXTMETRICA *metrics, DWORD type,
+                              LPARAM data)
+{
+    const FontWalk *walk = (const FontWalk *) data;
+    uint16_t selector = w16_global_selector(walk->block);
+    const uint8_t *names = (const uint8_t *) (font + 1);
+    const uint8_t *numbers = (const uint8_t *) (metrics + 1);
+    uint8_t bytes[FAMILY_FONT_BYTES + FAMILY_METRIC_BYTES];
+    uint8_t *to = bytes + FAMILY_FONT_BYTES + W16_TEXTMETRIC_BYTES;
+
+    w16_logfont_to16(font, bytes);
+    /* A raster font has neither name to 16-bit code (run.w16_families). */
+    for (uint32_t at = 0; at < NAMES_BYTES; at++) {
+        bytes[W16_LOGFONT_BYTES + at] = (type & TRUETYPE_FONTTYPE) != 0 ? names[at] : 0U;
+    }
+    w16_metrics_to16(metrics, bytes + FAMILY_FONT_BYTES);
+    /* The flags are a long in both, the three sizes after it words here. */
+    for (uint32_t at = 0; at < NEWTEXT16_BYTES; at++) {
+        to[at] = (type & TRUETYPE_FONTTYPE) == 0 ? 0U
+                 : at < 4U                       ? numbers[at]
+                                                 : numbers[4U + (at - 4U) / 2U * 4U + at % 2U];
+    }
+    if (!cpu_write(walk->callback.host->vm, selector, 0, bytes, sizeof(bytes))) {
+        return 0;
+    }
+
+    const uint16_t words[7] = {selector,
+                               0,
+                               selector,
+                               FAMILY_FONT_BYTES,
+                               (uint16_t) type,
+                               (uint16_t) (walk->callback.data >> 16),
+                               (uint16_t) walk->callback.data};
+
+    return (int16_t) w16_call_back(&walk->callback, words, 7);
+}
+
+/* EnumFontFamilies(hdc, lpszFamily, lpEnumFontProc, lParam): EnumFonts', each family once, with its
+ * full name and its style. */
+cpu_next_t g16_EnumFontFamilies(W16Host *host, GuestRegs *regs)
+{
+    FontWalk walk = {
+        w16_callback(host, regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0)),
+        w16_global_alloc(host->global, W16_GMEM_MOVEABLE, FAMILY_FONT_BYTES + FAMILY_METRIC_BYTES)};
+    int answer = 0;
+
+    if (walk.block != 0) {
+        answer =
+            EnumFontFamiliesA(w16_hdc_arg(host, regs, 12), text_of(host, w16_arg32(host, regs, 8)),
+                              each_family, (LPARAM) &walk);
+        (void) w16_global_free(host->global, walk.block);
+    }
+    w16_set_ax(regs, (uint16_t) answer);
+
+    return CpuGoOn;
+}
+
 /* EnumFonts(hdc, lpszFace, lpFontFunc, lParam): the callback's last answer. */
 cpu_next_t g16_EnumFonts(W16Host *host, GuestRegs *regs)
 {

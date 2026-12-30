@@ -157,6 +157,21 @@ cpu_next_t g16_FillRgn(W16Host *host, GuestRegs *regs)
                                      (HBRUSH) object_at(host, regs, 0)));
 }
 
+/* RectInRegion(hrgn, lprc): whether any of the rectangle is in the region; an empty one has
+ * nothing to be there (run.w16_asks). */
+cpu_next_t g16_RectInRegion(W16Host *host, GuestRegs *regs)
+{
+    RECT rect;
+
+    w16_set_ax(regs, w16_read_rect(host, w16_arg32(host, regs, 0), &rect) &&
+                             rect.left != rect.right && rect.top != rect.bottom &&
+                             RectInRegion((HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 4), &rect)
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
 /* CombineRgn(hrgnDest, hrgnSrc1, hrgnSrc2, fnCombineMode): the result's kind. */
 cpu_next_t g16_CombineRgn(W16Host *host, GuestRegs *regs)
 {

@@ -99,6 +99,8 @@
     X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
     X(175, ENUMMETAFILE, W16Pascal, 12, g16_EnumMetaFile)                                          \
     X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
+    X(181, RECTINREGION, W16Pascal, 6, g16_RectInRegion)                                           \
+    X(330, ENUMFONTFAMILIES, W16Pascal, 14, g16_EnumFontFamilies)                                  \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
     X(349, SETMAPPERFLAGS, W16Pascal, 6, g16_SetMapperFlags)                                       \
@@ -119,6 +121,7 @@
     X(442, CREATEDIBITMAP, W16Pascal, 20, g16_CreateDIBitmap)                                      \
     X(443, SETDIBITSTODEVICE, W16Pascal, 28, g16_SetDIBitsToDevice)                                \
     X(468, GETBITMAPDIMENSIONEX, W16Pascal, 6, g16_GetBitmapDimensionEx)                           \
+    X(470, GETCURRENTPOSITIONEX, W16Pascal, 6, g16_GetCurrentPositionEx)                           \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)                              \
     X(472, GETVIEWPORTEXTEX, W16Pascal, 6, g16_GetViewportExtEx)                                   \
     X(474, GETWINDOWEXTEX, W16Pascal, 6, g16_GetWindowExtEx)                                       \

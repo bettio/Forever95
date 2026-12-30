@@ -672,6 +672,18 @@ __declspec(dllimport) BOOL WINAPI DestroyWindow(HWND hWnd);
 __declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElapse,
                                            void *lpTimerFunc);
 __declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI ScrollDC(HDC hDC, int dx, int dy, const RECT *lprcScroll,
+                                           const RECT *lprcClip, HGDIOBJ hrgnUpdate,
+                                           RECT *lprcUpdate);
+__declspec(dllimport) BOOL WINAPI RectInRegion(HGDIOBJ hrgn, const RECT *lprect);
+__declspec(dllimport) BOOL WINAPI ShowOwnedPopups(HWND hWnd, BOOL fShow);
+__declspec(dllimport) BOOL WINAPI IsMenu(HMENU hMenu);
+__declspec(dllimport) int WINAPI ScrollWindowEx(HWND hWnd, int dx, int dy, const RECT *prcScroll,
+                                                const RECT *prcClip, HGDIOBJ hrgnUpdate,
+                                                RECT *prcUpdate, UINT flags);
+__declspec(dllimport) HICON WINAPI CreateCursor(HINSTANCE hInst, int xHotSpot, int yHotSpot,
+                                                int nWidth, int nHeight, const void *pvANDPlane,
+                                                const void *pvXORPlane);
 __declspec(dllimport) BOOL WINAPI EnumThreadWindows(DWORD dwThreadId, WNDENUMPROC lpfn,
                                                     LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI EnumChildWindows(HWND hWndParent, WNDENUMPROC lpEnumFunc,
@@ -1840,6 +1852,7 @@ __declspec(dllimport) int WINAPI GetDIBits(HDC hdc, HGDIOBJ hbm, UINT start, UIN
                                            void *lpvBits, BITMAPINFO *lpbmi, UINT usage);
 __declspec(dllimport) HGDIOBJ WINAPI CreateDiscardableBitmap(HDC hdc, int cx, int cy);
 
+#define TRUETYPE_FONTTYPE 0x0004U
 typedef int(WINAPI *FONTENUMPROCA)(const LOGFONTA *lpelfe, const TEXTMETRICA *lpntme,
                                    DWORD FontType, LPARAM lParam);
 __declspec(dllimport) HDC WINAPI CreateDCA(const char *pwszDriver, const char *pwszDevice,
@@ -1853,6 +1866,8 @@ __declspec(dllimport) int WINAPI EndPage(HDC hdc);
 __declspec(dllimport) int WINAPI AbortDoc(HDC hdc);
 __declspec(dllimport) DWORD WINAPI SetMapperFlags(HDC hdc, DWORD flags);
 __declspec(dllimport) int WINAPI EnumFontsA(HDC hdc, const char *lpLogfont, FONTENUMPROCA lpProc,
+                                            LPARAM lParam);
+__declspec(dllimport) int WINAPI EnumFontFamiliesA(HDC hdc, const char *lpLogfont, FONTENUMPROCA lpProc,
                                             LPARAM lParam);
 
 #define TH32CS_SNAPPROCESS 0x00000002UL

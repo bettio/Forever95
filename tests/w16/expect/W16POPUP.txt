@@ -1,0 +1,5 @@
+=W16POPUP:away|owner=1|shown=0|hidden=0|second=0
+=W16POPUP:back|owner=1|shown=1|hidden=0|second=1
+=W16POPUP:menu|menu=1|popup=1|gone=0|null=0
+=W16POPUP:cursor|made=1|x=3|y=5|w=32|h=32|row=4|depth=0101|and=0FFF|xor=F000|destroyed=1
+=W16POPUP:end|done=1

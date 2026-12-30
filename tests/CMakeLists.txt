@@ -34342,6 +34342,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16CLPEN SOURCES clipenum.c OUT_VARIABLE w16_clpen_program)
             forever95_build_ne_fixture(
                 NAME W16DLGIN SOURCES dlgind.c OUT_VARIABLE w16_dlgin_program)
+            forever95_build_ne_fixture(
+                NAME W16SCREX SOURCES scrollex.c OUT_VARIABLE w16_screx_program)
+            forever95_build_ne_fixture(NAME W16ASKS SOURCES asks.c OUT_VARIABLE w16_asks_program)
+            forever95_build_ne_fixture(
+                NAME W16POPUP SOURCES popups.c OUT_VARIABLE w16_popup_program)
+            forever95_build_ne_fixture(
+                NAME W16FAMIL SOURCES families.c OUT_VARIABLE w16_famil_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(NAME W16MSG SOURCES msg.c OUT_VARIABLE w16_msg_program)
             forever95_build_pe_fixture(
@@ -37191,6 +37198,82 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DLGIN.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What a scrolled window and a scrolled DC uncover.
+            forever95_add_runtime_test(
+                NAME run.w16_scrollex
+                APP "${w16_screx_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SCREX.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The pen's place, a rectangle in a region, and texts that can be read.
+            forever95_add_runtime_test(
+                NAME run.w16_asks
+                APP "${w16_asks_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ASKS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Owned windows hidden and shown, what is a menu, and a cursor from bits.
+            forever95_add_runtime_test(
+                NAME run.w16_popups
+                APP "${w16_popup_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16POPUP.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The families of fonts, one by one.
+            forever95_add_runtime_test(
+                NAME run.w16_families
+                APP "${w16_famil_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FAMIL.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

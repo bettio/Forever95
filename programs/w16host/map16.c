@@ -207,6 +207,15 @@ cpu_next_t g16_GetWindowOrg(W16Host *host, GuestRegs *regs)
 }
 
 /* GetViewportExtEx(hdc, lpSize) and GetWindowExtEx(hdc, lpSize). */
+cpu_next_t g16_GetCurrentPositionEx(W16Host *host, GuestRegs *regs)
+{
+    POINT point = {0, 0};
+
+    (void) GetCurrentPositionEx(w16_hdc_arg(host, regs, 4), &point);
+
+    return answer_pair(host, regs, point.x, point.y);
+}
+
 cpu_next_t g16_GetWindowOrgEx(W16Host *host, GuestRegs *regs)
 {
     POINT point = {0, 0};

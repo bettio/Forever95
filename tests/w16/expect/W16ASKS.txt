@@ -1,0 +1,4 @@
+=W16ASKS:pen|first=1|x=0|y=0|x=7|y=9
+=W16ASKS:region|within=1|around=1|beside=0|last=1|empty=0|turned=1
+=W16ASKS:text|null=1|null_none=1|good=0|no_end=1|whole=1|less=1|part=1|none=1|ended=0|wild=1
+=W16ASKS:end|done=1

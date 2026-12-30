@@ -311,6 +311,24 @@ cpu_next_t k16_IsBadWritePtr(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* IsBadStringPtr(lpsz, cchMax): bad when no NUL can be read within so many bytes (run.w16_asks). */
+cpu_next_t k16_IsBadStringPtr(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 2);
+    uint32_t offset = far & DOS_OFFSET_MASK;
+    uint16_t most = w16_arg16(host, regs, 0);
+    uint8_t byte = 1;
+
+    for (uint32_t at = 0; byte != 0 && at < most && offset + at <= DOS_OFFSET_MASK; at++) {
+        if (!cpu_read(host->vm, (uint16_t) (far >> 16), offset + at, &byte, 1)) {
+            break;
+        }
+    }
+    w16_set_ax(regs, byte != 0 ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 /* IsBadCodePtr(lpfn): whether it is anything but a place in a code segment. */
 cpu_next_t k16_IsBadCodePtr(W16Host *host, GuestRegs *regs)
 {

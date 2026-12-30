@@ -118,3 +118,5 @@ GetClipRgn@8
 GetViewportOrgEx@8
 GetBitmapDimensionEx@8
 SetBitmapDimensionEx@16
+EnumFontFamiliesA@16
+RectInRegion@8

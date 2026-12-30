@@ -213,6 +213,11 @@ FindWindowExA@16
 EnumThreadWindows@12
 SetClassLongA@12
 GetIconInfo@8
+ShowOwnedPopups@8
+IsMenu@4
+ScrollWindowEx@32
+CreateCursor@28
 CountClipboardFormats@0
 EnumClipboardFormats@4
 GetClipboardOwner@0
+ScrollDC@28

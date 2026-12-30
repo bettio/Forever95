@@ -176,6 +176,7 @@
     X(197, GETTABBEDTEXTEXTENT, W16Pascal, 14, u16_GetTabbedTextExtent)                            \
     X(218, DIALOGBOXINDIRECT, W16Pascal, 10, u16_DialogBoxIndirect)                                \
     X(219, CREATEDIALOGINDIRECT, W16Pascal, 12, u16_CreateDialogIndirect)                          \
+    X(221, SCROLLDC, W16Pascal, 20, u16_ScrollDC)                                                  \
     X(222, GETKEYBOARDSTATE, W16Pascal, 4, u16_GetKeyboardState)                                   \
     X(223, SETKEYBOARDSTATE, W16Pascal, 4, u16_SetKeyboardState)                                   \
     X(224, GETWINDOWTASK, W16Pascal, 2, u16_GetWindowTask)                                         \
@@ -206,6 +207,7 @@
     X(262, GETWINDOW, W16Pascal, 4, u16_GetWindow)                                                 \
     X(263, GETMENUITEMCOUNT, W16Pascal, 2, u16_GetMenuItemCount)                                   \
     X(264, GETMENUITEMID, W16Pascal, 4, u16_GetMenuItemID)                                         \
+    X(265, SHOWOWNEDPOPUPS, W16Pascal, 4, u16_ShowOwnedPopups)                                     \
     X(266, SETMESSAGEQUEUE, W16Pascal, 2, u16_SetMessageQueue)                                     \
     X(267, SHOWSCROLLBAR, W16Pascal, 6, u16_ShowScrollBar)                                         \
     X(268, GLOBALADDATOM, W16Pascal, 4, u16_GlobalAddAtom)                                         \
@@ -222,11 +224,14 @@
     X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
     X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
     X(293, CALLNEXTHOOKEX, W16Pascal, 12, u16_CallNextHookEx)                                      \
+    X(319, SCROLLWINDOWEX, W16Pascal, 22, u16_ScrollWindowEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
+    X(358, ISMENU, W16Pascal, 2, u16_IsMenu)                                                       \
     X(370, GETWINDOWPLACEMENT, W16Pascal, 6, u16_GetWindowPlacement)                               \
     X(373, SUBTRACTRECT, W16Pascal, 12, u16_SubtractRect)                                          \
     X(403, UNREGISTERCLASS, W16Pascal, 6, u16_UnregisterClass)                                     \
     X(404, GETCLASSINFO, W16Pascal, 10, u16_GetClassInfo)                                          \
+    X(406, CREATECURSOR, W16Pascal, 18, u16_CreateCursor)                                          \
     X(407, CREATEICON, W16Pascal, 18, u16_CreateIcon)                                              \
     X(410, INSERTMENU, W16Pascal, 12, u16_InsertMenu)                                              \
     X(411, APPENDMENU, W16Pascal, 10, u16_AppendMenu)                                              \

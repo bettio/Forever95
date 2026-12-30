@@ -276,6 +276,78 @@ cpu_next_t u16_ScrollWindow(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * ScrollWindowEx(hWnd, dx, dy, lprcScroll, lprcClip, hrgnUpdate, lprcUpdate,
+ * fuScroll): what was uncovered, as a region and a rectangle where they are
+ * asked for, and its kind.
+ */
+cpu_next_t u16_ScrollWindowEx(W16Host *host, GuestRegs *regs)
+{
+    uint32_t scroll_far = w16_arg32(host, regs, 12);
+    uint32_t clip_far = w16_arg32(host, regs, 8);
+    uint32_t update_far = w16_arg32(host, regs, 2);
+    RECT scroll;
+    RECT clip;
+    RECT update = {0, 0, 0, 0};
+    int kind = 0;
+
+    if ((scroll_far == 0 || w16_read_rect(host, scroll_far, &scroll)) &&
+        (clip_far == 0 || w16_read_rect(host, clip_far, &clip))) {
+        kind = ScrollWindowEx(w16_hwnd_arg(host, regs, 20), (int16_t) w16_arg16(host, regs, 18),
+                              (int16_t) w16_arg16(host, regs, 16), scroll_far != 0 ? &scroll : NULL,
+                              clip_far != 0 ? &clip : NULL,
+                              (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 6),
+                              update_far != 0 ? &update : NULL, w16_arg16(host, regs, 0));
+        if (update_far != 0) {
+            w16_write_rect(host, update_far, &update);
+        }
+    }
+
+    return answer_word(regs, (uint32_t) kind);
+}
+
+/* ScrollDC(hdc, dx, dy, lprcScroll, lprcClip, hrgnUpdate, lprcUpdate): what is uncovered, as a
+ * region and a rectangle where they are asked for. */
+cpu_next_t u16_ScrollDC(W16Host *host, GuestRegs *regs)
+{
+    uint32_t update_far = w16_arg32(host, regs, 0);
+    uint32_t clip_far = w16_arg32(host, regs, 6);
+    uint32_t scroll_far = w16_arg32(host, regs, 10);
+    RECT scroll;
+    RECT clip;
+    RECT update = {0, 0, 0, 0};
+    BOOL done = FALSE;
+
+    if ((scroll_far == 0 || w16_read_rect(host, scroll_far, &scroll)) &&
+        (clip_far == 0 || w16_read_rect(host, clip_far, &clip))) {
+        done =
+            ScrollDC(w16_hdc_arg(host, regs, 18), (int16_t) w16_arg16(host, regs, 16),
+                     (int16_t) w16_arg16(host, regs, 14), scroll_far != 0 ? &scroll : NULL,
+                     clip_far != 0 ? &clip : NULL, (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 4),
+                     update_far != 0 ? &update : NULL);
+        if (update_far != 0) {
+            w16_write_rect(host, update_far, &update);
+        }
+    }
+
+    return answer_word(regs, done ? 1U : 0U);
+}
+
+/* ShowOwnedPopups(hWnd, fShow): the windows that it owns. */
+cpu_next_t u16_ShowOwnedPopups(W16Host *host, GuestRegs *regs)
+{
+    (void) ShowOwnedPopups(w16_hwnd_arg(host, regs, 2), w16_arg16(host, regs, 0) != 0);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_IsMenu(W16Host *host, GuestRegs *regs)
+{
+    HMENU menu = (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, w16_arg16(host, regs, 0));
+
+    return answer_word(regs, menu != NULL && IsMenu(menu) ? 1U : 0U);
+}
+
 /* CreateCaret(hWnd, hBitmap, nWidth, nHeight): a bitmap of 0 or 1 says black or grey. */
 cpu_next_t u16_CreateCaret(W16Host *host, GuestRegs *regs)
 {

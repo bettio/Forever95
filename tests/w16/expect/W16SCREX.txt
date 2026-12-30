@@ -1,0 +1,13 @@
+=W16SCREX:right|kind=1|of=update|l=0|t=0|r=0|b=0|of=region|l=0|t=0|r=0|b=0
+=W16SCREX:right|owed=0|of=owed|l=0|t=0|r=0|b=0
+=W16SCREX:both|kind=1|of=update|l=0|t=0|r=0|b=0|of=region|l=0|t=0|r=0|b=0
+=W16SCREX:both|owed=0|of=owed|l=0|t=0|r=0|b=0
+=W16SCREX:part|kind=1|of=update|l=0|t=0|r=0|b=0|of=region|l=0|t=0|r=0|b=0
+=W16SCREX:part|owed=0|of=owed|l=0|t=0|r=0|b=0
+=W16SCREX:clipped|kind=2|of=update|l=10|t=10|r=60|b=18|of=region|l=10|t=10|r=60|b=18
+=W16SCREX:clipped|owed=1|of=owed|l=10|t=10|r=60|b=18
+=W16SCREX:not|kind=1|of=update|l=0|t=0|r=0|b=0|of=region|l=0|t=0|r=0|b=0
+=W16SCREX:not|owed=0|of=owed|l=0|t=0|r=0|b=0
+=W16SCREX:dc_part|done=1|of=update|l=10|t=10|r=60|b=18|of=region|l=10|t=10|r=60|b=18
+=W16SCREX:dc_clipped|done=1|of=update|l=56|t=10|r=60|b=30|of=region|l=56|t=10|r=60|b=30
+=W16SCREX:end|done=1

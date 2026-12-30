@@ -262,6 +262,29 @@ cpu_next_t u16_CreateIcon(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* CreateCursor(hInst, xHotSpot, yHotSpot, nWidth, nHeight, lpANDbits, lpXORbits). */
+cpu_next_t u16_CreateCursor(W16Host *host, GuestRegs *regs)
+{
+    uint32_t xor_far = w16_arg32(host, regs, 0);
+    uint32_t and_far = w16_arg32(host, regs, 4);
+    uint32_t height = w16_arg16(host, regs, 8);
+    uint32_t width = w16_arg16(host, regs, 10);
+    uint32_t bytes = bitmap_bytes(width, height, 1);
+    const BYTE *and_bits =
+        cpu_host_at(host->vm, (uint16_t) (and_far >> 16), and_far & DOS_OFFSET_MASK, bytes, false);
+    const BYTE *xor_bits =
+        cpu_host_at(host->vm, (uint16_t) (xor_far >> 16), xor_far & DOS_OFFSET_MASK, bytes, false);
+    HICON cursor = and_bits != NULL && xor_bits != NULL
+                       ? CreateCursor(GetModuleHandleA(NULL), (int16_t) w16_arg16(host, regs, 14),
+                                      (int16_t) w16_arg16(host, regs, 12), (int) width,
+                                      (int) height, and_bits, xor_bits)
+                       : NULL;
+
+    w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) cursor));
+
+    return CpuGoOn;
+}
+
 /* An icon's number that asks how many there are. */
 #define HOW_MANY 0xFFFFU
 /* What SHELL32 answers for a file that is no program, and SHELL does not. */

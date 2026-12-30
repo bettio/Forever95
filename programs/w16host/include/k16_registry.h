@@ -118,6 +118,7 @@
     X(334, ISBADREADPTR, W16Pascal, 6, k16_IsBadReadPtr)                                           \
     X(335, ISBADWRITEPTR, W16Pascal, 6, k16_IsBadWritePtr)                                         \
     X(336, ISBADCODEPTR, W16Pascal, 4, k16_IsBadCodePtr)                                           \
+    X(337, ISBADSTRINGPTR, W16Pascal, 6, k16_IsBadStringPtr)                                       \
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
     X(350, _HWRITE, W16Pascal, 10, k16__hwrite)                                                    \
