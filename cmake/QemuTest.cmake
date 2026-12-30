@@ -361,7 +361,11 @@ function(forever95_add_qemu_test)
     set(ctest_timeout ${FOREVER95_CTEST_TIMEOUT_SECONDS})
     if(TEST_TIMEOUT)
         set(timeout ${TEST_TIMEOUT})
-        math(EXPR ctest_timeout "${TEST_TIMEOUT} + ${FOREVER95_CTEST_TIMEOUT_SECONDS} - ${FOREVER95_TEST_TIMEOUT_SECONDS}")
+        # What a test asks for itself was measured on a PC.
+        if(FOREVER95_ENGINE)
+            math(EXPR timeout "${timeout} * 2")
+        endif()
+        math(EXPR ctest_timeout "${timeout} + ${FOREVER95_CTEST_TIMEOUT_SECONDS} - ${FOREVER95_TEST_TIMEOUT_SECONDS}")
     endif()
     # The timeout is each boot's own.
     if(TEST_BOOTS)
