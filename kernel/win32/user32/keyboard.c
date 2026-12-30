@@ -154,6 +154,30 @@ DWORD WINAPI u32_VkKeyScanA(DWORD ch)
 }
 
 /*
+ * The key state is the one given, not the program's own, and nothing is
+ * written for a key that makes no character (Q119USR). A state that cannot be
+ * read makes none (PROVISIONAL). No key of a US layout makes two characters,
+ * and an open menu changes nothing (PROVISIONAL).
+ */
+LONG WINAPI u32_ToAscii(DWORD uVirtKey, DWORD uScanCode, const BYTE *lpKeyState, WORD *lpChar,
+                        DWORD uFlags)
+{
+    uint8_t state[GUI_KEY_COUNT];
+    uint32_t value;
+
+    (void) uFlags;
+
+    if (!process_copy_in(state, lpKeyState, sizeof(state)) ||
+        !gui_keyboard_to_ascii(state, uVirtKey, uScanCode, &value)) {
+        return 0;
+    }
+
+    WORD character = (WORD) value;
+
+    return process_copy_out(lpChar, &character, sizeof(character)) ? 1 : 0;
+}
+
+/*
  * A buffer too small takes what fits, unterminated. A size of 0 or less
  * writes nothing (PROVISIONAL).
  */

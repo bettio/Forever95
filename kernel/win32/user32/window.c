@@ -6497,6 +6497,23 @@ BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint)
     return map_point(hWnd, lpPoint, -1);
 }
 
+/* A class as it was registered, but with the instance and the name it was asked by. */
+static void describe_class(const GuiClass *found, DWORD hInstance, const char *name,
+                           WNDCLASSA *description)
+{
+    memset(description, 0, sizeof(*description));
+    description->style = found->style;
+    description->lpfnWndProc = found->wndproc;
+    description->cbClsExtra = found->class_extra;
+    description->cbWndExtra = found->window_extra;
+    description->hInstance = hInstance;
+    description->hIcon = found->icon;
+    description->hCursor = found->cursor;
+    description->hbrBackground = found->background;
+    description->lpszMenuName = found->menu_name;
+    description->lpszClassName = (uint32_t) (uintptr_t) name;
+}
+
 /*
  * The class as it was registered, the system's included (Q12BUTN reads
  * BUTTON's to superclass it), as the module hInstance would find it to make a
@@ -6514,18 +6531,40 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
     const GuiClass *found = user32_find_class(&call, lpClassName, hInstance);
 
     if (found != NULL) {
-        memset(&description, 0, sizeof(description));
-        description.style = found->style;
-        description.lpfnWndProc = found->wndproc;
-        description.cbClsExtra = found->class_extra;
-        description.cbWndExtra = found->window_extra;
-        description.hInstance = hInstance;
-        description.hIcon = found->icon;
-        description.hCursor = found->cursor;
-        description.hbrBackground = found->background;
-        description.lpszMenuName = found->menu_name;
-        description.lpszClassName = (uint32_t) (uintptr_t) lpClassName;
+        describe_class(found, hInstance, lpClassName, &description);
         result = process_copy_out(lpWndClass, &description, sizeof(description)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/*
+ * GetClassInfoA's answers and the small icon, which is NULL where the class
+ * was given none. What cbSize says is neither looked at nor written, and the
+ * answer is the class's atom (Q119USR class).
+ */
+BOOL WINAPI u32_GetClassInfoExA(DWORD hInstance, const char *lpszClass, WNDCLASSEXA *lpwcx)
+{
+    GuiCall call;
+    BOOL result = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiClass *found = user32_find_class(&call, lpszClass, hInstance);
+
+    if (found != NULL) {
+        WNDCLASSA description;
+        uint32_t small = found->icon_small_made ? 0 : found->icon_small;
+        uint8_t *out = (uint8_t *) lpwcx;
+
+        describe_class(found, hInstance, lpszClass, &description);
+        if (process_copy_out(out + offsetof(WNDCLASSEXA, style), &description,
+                             sizeof(description)) &&
+            process_copy_out(out + offsetof(WNDCLASSEXA, hIconSm), &small, sizeof(small))) {
+            result = found->atom;
+        }
     }
 
     gui_gateway_leave(&call);

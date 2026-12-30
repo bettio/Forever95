@@ -60,6 +60,8 @@ typedef struct GuiAccelTable
     uint32_t instance;
     uint32_t rva;
     uint32_t count;
+    /* How many times it was loaded and not destroyed. */
+    uint32_t loads;
     GuiAccelEntry entries[GUI_ACCEL_ENTRIES];
 } GuiAccelTable;
 
@@ -81,9 +83,9 @@ typedef struct GuiModifiers
 void gui_resources_init(GuiResources *resources);
 
 /**
- * @brief The table a process loaded from a module's resource, or 0
+ * @brief The table a process loaded from a module's resource, loaded once more, or 0
  */
-uint32_t gui_accel_loaded(const GuiResources *resources, uint32_t owner_pid, uint32_t instance,
+uint32_t gui_accel_loaded(GuiResources *resources, uint32_t owner_pid, uint32_t instance,
                           uint32_t rva);
 
 /**
@@ -101,6 +103,13 @@ uint32_t gui_accel_create(GuiResources *resources, uint32_t owner_pid, uint32_t 
  * @brief The table a handle names, if the process may use it, or NULL
  */
 const GuiAccelTable *gui_accel_find(const GuiResources *resources, uint32_t handle);
+
+/**
+ * @brief DestroyAcceleratorTable: a process's table goes when it was destroyed as often as loaded
+ *
+ * @return Whether it went: false for a table loaded again since, or no table of the process's
+ */
+bool gui_accel_destroy(GuiResources *resources, uint32_t owner_pid, uint32_t handle);
 
 /**
  * @brief The command a message is an accelerator for, as TranslateAcceleratorA reads it

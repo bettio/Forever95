@@ -121,6 +121,11 @@ BOOL WINAPI u32_IsCharAlphaNumericA(DWORD ch)
                                                                                       : FALSE;
 }
 
+BOOL WINAPI u32_IsCharAlphaA(DWORD ch)
+{
+    return (k32_character_type((uint8_t) ch) & (C1_UPPER | C1_LOWER)) != 0 ? TRUE : FALSE;
+}
+
 /*
  * Exactly @p cchLength bytes, a terminator among them converted like any
  * other byte; the answer is how many were (Q29BASE upperbuff).

@@ -337,6 +337,25 @@ DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries)
     return handle;
 }
 
+/*
+ * A table made goes at once, and its handle names none afterwards (Q119USR
+ * destroy). One loaded several times goes when it was destroyed as often, and
+ * only then is the answer TRUE; another process's is refused (PROVISIONAL:
+ * Win32's documentation).
+ */
+BOOL WINAPI u32_DestroyAcceleratorTable(DWORD hAccel)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    bool gone = gui_accel_destroy(&user32_desktop()->resources, call.context.pid, hAccel);
+
+    gui_gateway_leave(&call);
+
+    return gone ? TRUE : FALSE;
+}
+
 static bool key_down(const User32Desktop *state, uint32_t vk)
 {
     return (state->key_state[vk] & GUI_KEY_DOWN) != 0;

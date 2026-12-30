@@ -14258,12 +14258,21 @@ if(FOREVER95_GUI)
         LABELS "gui")
 
     # IsWindowUnicode's answer for a window, a control, the desktop's window and
-    # handles that name none, and the child ChildWindowFromPointEx finds at a
-    # point with each of its flags (Q119USR). Left out: the calls not built yet.
+    # handles that name none, the child ChildWindowFromPointEx finds at a point
+    # with each of its flags, what GetClassInfoExA tells of classes, a table of
+    # accelerators destroyed, the letters, and the character ToAscii finds for
+    # every key in nine key states (Q119USR). Left out: the one a number typed on
+    # the keypad with Alt makes as Alt is let go, which is not kept here.
+    # Replaced: the atoms of the list boxes' classes, a number here, and the
+    # dialog class's style. Masked: that class's brush, which is none there and
+    # the face colour here.
     forever95_add_w95t_test(Q119USR
         "ebb06020f3c8a267d68fdb33d2d1ef1cbfd48fb7b3df9da7e132ef2ea39024a5"
-        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|"
-             "\\|(class|is|and|table|destroy(ed)?|alpha|asc)\\|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|asc\\|s=up\\|"
+        REPLACE "|f=ListBox|sz=48|r=atom|" "|f=ListBox|sz=48|r=other|"
+                "|f=ComboLBox|sz=48|r=atom|" "|f=ComboLBox|sz=48|r=other|"
+                "|is|style=0x00002808|cls=0|wnd=30|" "|is|style=0x00000800|cls=0|wnd=30|"
+        MASK "\\|and\\|br=0x000000(00|10)\\|" "|and|br=none|"
         LABELS "gui")
 
     # DDEML's two ends in one thread (Q119DDS, Q119DDE.EXE /dds): names and who
@@ -22408,6 +22417,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # Calls of USER32's that Visual Basic's runtimes import: a character that is
+    # a letter, the one a key makes in a key state, an accelerator table
+    # destroyed, and a class told with its small icon.
+    forever95_build_pe_fixture(
+        NAME app_user_runtime_calls
+        SOURCE app_user_runtime_calls.c
+        DEF kernel32_user_runtime_calls.def
+        LIBRARIES user32_user_runtime_calls.def
+        PROFILE minimal
+        OUT_VARIABLE user_runtime_calls_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.runtime_calls
+        APP "${user_runtime_calls_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.runtime_calls"
+            "CHECK: user_runtime_alpha PASS"
+            "CHECK: user_runtime_ascii PASS"
+            "CHECK: user_runtime_table PASS"
+            "CHECK: user_runtime_class PASS"
+            "CHECK: user_runtime_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # Which characters are lower case, and which are letters or digits, over
     # code page 1252.

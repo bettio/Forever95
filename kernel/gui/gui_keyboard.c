@@ -409,6 +409,37 @@ bool gui_keyboard_char(const uint8_t *state, uint32_t vk, uint32_t *char_out)
     return true;
 }
 
+bool gui_keyboard_to_ascii(const uint8_t *state, uint32_t vk, uint32_t scan, uint32_t *char_out)
+{
+    bool shift = held(state, VK_SHIFT);
+    bool control = held(state, VK_CONTROL);
+    bool alt = held(state, VK_MENU);
+    bool letter = vk >= 'A' && vk <= 'Z';
+
+    if ((scan & GUI_SCAN_RELEASED) != 0) {
+        return false;
+    }
+    if (shift && control && !alt && !letter) {
+        /* Ctrl+^ and Ctrl+_, which Shift takes part in. */
+        if (vk != '6' && vk != VK_OEM_MINUS) {
+            return false;
+        }
+        *char_out = vk == '6' ? 0x1EU : 0x1FU;
+        return true;
+    }
+    if (shift || control || alt) {
+        if (vk == VK_ESCAPE || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD0 + 9U)) {
+            return false;
+        }
+    } else if (vk == VK_CANCEL) {
+        *char_out = 0x03U;
+        return true;
+    }
+
+    /* The key a keyboard of 102 keys has beside the left Shift is another backslash. */
+    return gui_keyboard_char(state, vk == VK_OEM_102 ? VK_OEM_5 : vk, char_out);
+}
+
 static bool numpad_key(uint32_t vk)
 {
     return vk >= VK_NUMPAD0 && vk <= VK_DIVIDE;

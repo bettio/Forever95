@@ -333,6 +333,17 @@ static void test_accelerators(const Image *image)
     host_expect("no bytes, no table",
                 gui_accel_create(&resources, OWNER, INSTANCE, 0x1234, bytes, 4) == 0);
 
+    host_expect("another process's to destroy",
+                !gui_accel_destroy(&resources, OTHER_OWNER, handle));
+    host_expect("loaded twice, it stays the first time",
+                !gui_accel_destroy(&resources, OWNER, handle));
+    host_expect("and is still found", gui_accel_find(&resources, handle) != NULL);
+    host_expect("the second time it goes", gui_accel_destroy(&resources, OWNER, handle));
+    host_expect("and is no table then", gui_accel_find(&resources, handle) == NULL &&
+                                            !gui_accel_destroy(&resources, OWNER, handle));
+
+    handle = gui_accel_create(&resources, OWNER, INSTANCE, data.rva, bytes, data.size);
+    host_expect("made again", handle != 0);
     host_expect_u32("released with the owner", gui_resources_release_owner(&resources, OWNER), 1);
     host_expect_u32("nothing live", gui_resources_live(&resources), 0);
 }

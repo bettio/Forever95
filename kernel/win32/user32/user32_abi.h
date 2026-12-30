@@ -465,6 +465,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define VK_MBUTTON 0x04U
 
 /* The virtual keys the keyboard makes on a US layout. */
+#define VK_CANCEL 0x03U
 #define VK_BACK 0x08U
 #define VK_TAB 0x09U
 #define VK_CLEAR 0x0CU
@@ -513,6 +514,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define VK_OEM_5 0xDCU
 #define VK_OEM_6 0xDDU
 #define VK_OEM_7 0xDEU
+/* Not OEM_5: the key beside the left Shift of a keyboard with 102 keys. */
+#define VK_OEM_102 0xE2U
 
 /*
  * What WM_SYSCOMMAND asks for. The low four bits carry where the request

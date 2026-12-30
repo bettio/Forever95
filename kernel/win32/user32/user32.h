@@ -375,7 +375,11 @@ extern "C" {
     X(DdeNameService)                                                                              \
     X(DdePostAdvise)                                                                               \
     X(DdeQueryConvInfo)                                                                            \
-    X(DdeSetUserHandle)
+    X(DdeSetUserHandle)                                                                            \
+    X(IsCharAlphaA)                                                                                \
+    X(ToAscii)                                                                                     \
+    X(DestroyAcceleratorTable)                                                                     \
+    X(GetClassInfoExA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -399,6 +403,7 @@ BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase);
 BOOL WINAPI u32_ClientToScreen(DWORD hWnd, POINT *lpPoint);
 BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint);
 BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass);
+BOOL WINAPI u32_GetClassInfoExA(DWORD hInstance, const char *lpszClass, WNDCLASSEXA *lpwcx);
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex);
 DWORD WINAPI u32_GetSysColor(LONG nIndex);
 DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
@@ -459,6 +464,7 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr);
 char *WINAPI u32_CharUpperA(char *lpsz);
 BOOL WINAPI u32_IsCharLowerA(DWORD ch);
 BOOL WINAPI u32_IsCharAlphaNumericA(DWORD ch);
+BOOL WINAPI u32_IsCharAlphaA(DWORD ch);
 BOOL WINAPI u32_MessageBeep(DWORD uType);
 DWORD WINAPI u32_SetCursor(DWORD hCursor);
 LONG WINAPI u32_ShowCursor(BOOL bShow);
@@ -550,6 +556,7 @@ DWORD WINAPI u32_GetTabbedTextExtentA(DWORD hDC, const char *lpString, LONG nCou
                                       LONG nTabPositions, const LONG *lpnTabStopPositions);
 LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries);
 DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries);
+BOOL WINAPI u32_DestroyAcceleratorTable(DWORD hAccel);
 LONG WINAPI u32_ChangeDisplaySettingsA(const void *lpDevMode, DWORD dwFlags);
 BOOL WINAPI u32_EnumDisplaySettingsA(const char *lpszDeviceName, DWORD iModeNum, void *lpDevMode);
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
@@ -631,6 +638,8 @@ BOOL WINAPI u32_GetMenuItemRect(DWORD hWnd, DWORD hMenu, DWORD uItem, RECT *lprc
 LONG WINAPI u32_MenuItemFromPoint(DWORD hWnd, DWORD hMenu, LONG x, LONG y);
 BOOL WINAPI u32_HiliteMenuItem(DWORD hWnd, DWORD hMenu, DWORD uIDHiliteItem, DWORD uHilite);
 DWORD WINAPI u32_VkKeyScanA(DWORD ch);
+LONG WINAPI u32_ToAscii(DWORD uVirtKey, DWORD uScanCode, const BYTE *lpKeyState, WORD *lpChar,
+                        DWORD uFlags);
 DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds);
 
 DWORD WINAPI u32_GetQueueStatus(UINT flags);

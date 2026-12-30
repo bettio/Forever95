@@ -4499,4 +4499,11 @@
 #define APP_GUI_MAPPED_COPY_SOURCE 0x0002
 #define APP_GUI_MAPPED_COPY_ACROSS 0x0004
 
+/* user.runtime_calls: USER32's calls that Visual Basic's runtimes import. */
+#define APP_USER_RUNTIME_ALPHA 0x0001
+#define APP_USER_RUNTIME_ASCII 0x0002
+#define APP_USER_RUNTIME_TABLE 0x0004
+#define APP_USER_RUNTIME_CLASS 0x0008
+#define APP_USER_RUNTIME_STACK_BALANCE 0x0010
+
 #endif /* _APP_CHECKS_H_ */

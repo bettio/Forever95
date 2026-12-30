@@ -148,6 +148,20 @@ void gui_keyboard_retrieve(uint8_t *state, uint32_t message, uint32_t vk, uint32
  */
 bool gui_keyboard_char(const uint8_t *state, uint32_t vk, uint32_t *char_out);
 
+/* The bit of ToAscii's scan code that tells a key let go. */
+#define GUI_SCAN_RELEASED 0x8000U
+
+/**
+ * @brief The character a key makes in a key state, as ToAscii answers it
+ *
+ * Most keys as gui_keyboard_char has them. Escape and Cancel make theirs with
+ * no other key held, the keypad's digits with none but a lock on, and Ctrl
+ * with Shift makes the letters' control characters and two more (Q119USR).
+ *
+ * @return false when the key makes no character, or is let go
+ */
+bool gui_keyboard_to_ascii(const uint8_t *state, uint32_t vk, uint32_t scan, uint32_t *char_out);
+
 /**
  * @brief Whether a message is one of the four a key makes
  */

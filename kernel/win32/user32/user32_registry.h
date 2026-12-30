@@ -388,7 +388,11 @@ extern "C" {
     X(DdeNameService, 16, 109)                                                                     \
     X(DdePostAdvise, 12, 110)                                                                      \
     X(DdeQueryConvInfo, 12, 111)                                                                   \
-    X(DdeSetUserHandle, 12, 117)
+    X(DdeSetUserHandle, 12, 117)                                                                   \
+    X(IsCharAlphaA, 4, 331)                                                                        \
+    X(ToAscii, 20, 538)                                                                            \
+    X(DestroyAcceleratorTable, 4, 130)                                                             \
+    X(GetClassInfoExA, 12, 210)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

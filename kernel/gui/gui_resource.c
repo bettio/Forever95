@@ -44,15 +44,16 @@ void gui_resources_init(GuiResources *resources)
                      sizeof(GuiAccelTable), GUI_ACCEL_CAPACITY);
 }
 
-uint32_t gui_accel_loaded(const GuiResources *resources, uint32_t owner_pid, uint32_t instance,
+uint32_t gui_accel_loaded(GuiResources *resources, uint32_t owner_pid, uint32_t instance,
                           uint32_t rva)
 {
     for (uint32_t index = 0; index < GUI_ACCEL_CAPACITY; index++) {
         const ObjectPoolSlot *slot = &resources->accel_slots[index];
-        const GuiAccelTable *table = &resources->accels[index];
+        GuiAccelTable *table = &resources->accels[index];
 
         if (slot->used && slot->owner == owner_pid && table->instance == instance &&
             table->rva == rva) {
+            table->loads++;
             return table->handle;
         }
     }
@@ -90,6 +91,7 @@ uint32_t gui_accel_create(GuiResources *resources, uint32_t owner_pid, uint32_t 
     table->instance = instance;
     table->rva = rva;
     table->count = count;
+    table->loads = 1;
 
     for (uint32_t index = 0; index < count; index++) {
         const uint8_t *entry = bytes + index * GUI_ACCEL_RESOURCE_ENTRY;
@@ -111,6 +113,24 @@ const GuiAccelTable *gui_accel_find(const GuiResources *resources, uint32_t hand
     }
 
     return object_pool_find(&resources->accel_pool, ref, GUI_OBJECT_ACCEL, OBJECT_POOL_ANY);
+}
+
+bool gui_accel_destroy(GuiResources *resources, uint32_t owner_pid, uint32_t handle)
+{
+    ObjectPoolRef ref;
+
+    if (!ref_of(ACCEL_BASE, GUI_ACCEL_CAPACITY, handle, &ref)) {
+        return false;
+    }
+
+    GuiAccelTable *table =
+        object_pool_find(&resources->accel_pool, ref, GUI_OBJECT_ACCEL, owner_pid);
+
+    if (table == NULL || --table->loads != 0) {
+        return false;
+    }
+
+    return object_pool_free(&resources->accel_pool, ref);
 }
 
 static bool held(uint8_t flags, uint8_t bit, bool down)
