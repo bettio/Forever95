@@ -38,13 +38,18 @@ add_custom_command(
 set(tiny386_flags -std=gnu11 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
     -fno-builtin-pow -DI386_ENABLE_FPU)
 
-# As one object, for the tests that run on this machine. -O1, for which GCC takes
-# half the time that it takes for -O2.
+# As one object, for the tests that run on this machine. By the compiler that
+# makes it for our programs, where there is one: GCC takes two minutes for the
+# interpreter's one large function, and clang twenty seconds.
 set(tiny386_host_object "${tiny386_dir}/tiny386.o")
 if(FOREVER95_HOST_CC)
+    set(tiny386_host_cc "${FOREVER95_HOST_CC}")
+    if(FOREVER95_FIXTURE_CLANG)
+        set(tiny386_host_cc "${FOREVER95_FIXTURE_CLANG}")
+    endif()
     add_custom_command(
         OUTPUT "${tiny386_host_object}"
-        COMMAND "${FOREVER95_HOST_CC}" ${tiny386_flags} -O1 -r -o "${tiny386_host_object}"
+        COMMAND "${tiny386_host_cc}" ${tiny386_flags} -O1 -r -nostdlib -o "${tiny386_host_object}"
                 "${tiny386_dir}/i386.c" "${tiny386_dir}/fpu.c"
         DEPENDS ${tiny386_outputs}
         COMMENT "Building Tiny386's processor for this machine's tests"
