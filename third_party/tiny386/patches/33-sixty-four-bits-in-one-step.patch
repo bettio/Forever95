@@ -1,0 +1,180 @@
+The x87 loaded and stored a number of 64 bits, a double or an integer, in two
+halves, and another thread of the program's could come between them and see half
+of an old one. On a PC that is one step. It is one here now, wherever the eight
+bytes lie in one piece, and what a flat program takes on trust is not looked up
+first.
+
+--- a/fpu.c
++++ b/fpu.c
+@@ -429,16 +429,7 @@ static bool fploadf32(void *cpu, int seg, uword addr, double *res)
+ 
+ static bool fploadf64(void *cpu, int seg, uword addr, double *res)
+ {
+-	u32 v1, v2;
+-	if(!cpu_load32(cpu, seg, addr, &v1))
+-		return false;
+-	if(!cpu_load32(cpu, seg, addr + 4, &v2))
+-		return false;
+-	uint64_t v = v2;
+-	v = (v << 32) | v1;
+-	union union64 u = { .i = v };
+-	*res = u.f;
+-	return true;
++	return cpu_load64(cpu, seg, addr, res);
+ }
+ 
+ static bool fploadf80(void *cpu, int seg, uword addr, double *res)
+@@ -522,13 +513,7 @@ static bool fpstoref32(void *cpu, int seg, uword addr, double val)
+ 
+ static bool fpstoref64(void *cpu, int seg, uword addr, double val)
+ {
+-	union union64 u = { .f = val };
+-	uint64_t v = u.i;
+-	if (!cpu_store32(cpu, seg, addr, v))
+-		return false;
+-	if (!cpu_store32(cpu, seg, addr + 4, v >> 32))
+-		return false;
+-	return true;
++	return cpu_store64(cpu, seg, addr, &val);
+ }
+ 
+ static bool fpstoref80(void *cpu, int seg, uword addr, double val)
+@@ -576,15 +561,18 @@ static bool fpstorei32(void *cpu, int seg, uword addr, double val)
+ 	return true;
+ }
+ 
++/* its bits, as those of a double that nobody computes with */
++static bool fpstorebits(void *cpu, int seg, uword addr, uint64_t bits)
++{
++	union union64 u = { .i = bits };
++	return cpu_store64(cpu, seg, addr, &u.f);
++}
++
+ static bool fpstorei64(void *cpu, int seg, uword addr, double val)
+ {
+ 	int64_t v = val < 9223372036854775808.0 && val >= -9223372036854775808.0 ?
+ 		(int64_t) val : 0x8000000000000000ll;
+-	if (!cpu_store32(cpu, seg, addr, v))
+-		return false;
+-	if (!cpu_store32(cpu, seg, addr + 4, v >> 32))
+-		return false;
+-	return true;
++	return fpstorebits(cpu, seg, addr, v);
+ }
+ 
+ static bool fpstorebcd(void *cpu, int seg, uword addr, double val)
+@@ -915,10 +903,10 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 			break;
+ 		}
+ 		case 5: { // FILD int64
+-			u32 lo, hi;
+-			if (!cpu_load32(cpu, seg, addr, &lo) || !cpu_load32(cpu, seg, addr + 4, &hi))
++			union union64 u;
++			if (!cpu_load64(cpu, seg, addr, &u.f))
+ 				return false;
+-			fppushi64(fpu, (int64_t) ((uint64_t) hi << 32 | lo));
++			fppushi64(fpu, u.i);
+ 			break;
+ 		}
+ 		case 6: { // FBSTP
+@@ -934,7 +922,7 @@ bool fpu_exec2(FPU *fpu, void *cpu, bool opsz16, int op, int group, int seg, uwo
+ 		case 7: { // FISTP int64
+ 			int64_t v;
+ 			if (fpgeti64(fpu, &v)) {
+-				if (!cpu_store32(cpu, seg, addr, v) || !cpu_store32(cpu, seg, addr + 4, (uint64_t) v >> 32))
++				if (!fpstorebits(cpu, seg, addr, v))
+ 					return false;
+ 				fppop(fpu);
+ 				break;
+--- a/i386.c
++++ b/i386.c
+@@ -1063,10 +1063,67 @@ SHORT_WAY(8)
+ SHORT_WAY(16)
+ SHORT_WAY(32)
+ 
++/* whether an access of the x87's goes straight to memory, a flat program's on trust */
++static always_inline bool is_direct(CPUI386 *cpu, int rwm, int seg, uword addr)
++{
++#ifdef I386_FLAT_PROGRAM
++	return cpu->plain && cpu->cb.own_size && !cpu->careful &&
++		(rwm == 1 ? seg < SEG_FS : seg < SEG_FS && seg != SEG_CS) &&
++		addr - (cpu->cb.own_from - 0x1000) >= cpu->cb.own_size + 0x2000;
++#else
++	return false;
++#endif
++}
++
++/* Eight bytes that lie in one piece are one step for a program's other threads, as
++   on a PC. They go as a double, which a host of 32 bits can load and store at once. */
++typedef struct { double v; } __attribute__((packed)) eight_bytes_t;
++
++bool cpu_load64(CPUI386 *cpu, int seg, uword addr, double *res)
++{
++	OptAddr o;
++	if (is_direct(cpu, 1, seg, addr)) {
++		*res = ((const eight_bytes_t *) &PHYS_MEM(cpu)[addr])->v;
++		return true;
++	}
++	TRY(translate(cpu, &o, 1, seg, addr, 8, cpu->cpl));
++	if (likely(o.res == ADDR_MEM)) {
++		*res = ((const eight_bytes_t *) &PHYS_MEM(cpu)[o.addr1])->v;
++		return true;
++	}
++	union { double v; u32 half[2]; } both;
++	TRY(cpu_load32(cpu, seg, addr, &both.half[0]));
++	TRY(cpu_load32(cpu, seg, addr + 4, &both.half[1]));
++	*res = both.v;
++	return true;
++}
++
++bool cpu_store64(CPUI386 *cpu, int seg, uword addr, const double *val)
++{
++	OptAddr o;
++	if (is_direct(cpu, 2, seg, addr)) {
++		((eight_bytes_t *) &PHYS_MEM(cpu)[addr])->v = *val;
++		return true;
++	}
++	TRY(translate(cpu, &o, 2, seg, addr, 8, cpu->cpl));
++	if (likely(o.res == ADDR_MEM)) {
++		((eight_bytes_t *) &PHYS_MEM(cpu)[o.addr1])->v = *val;
++		return true;
++	}
++	union { double v; u32 half[2]; } both = { .v = *val };
++	TRY(cpu_store32(cpu, seg, addr, both.half[0]));
++	TRY(cpu_store32(cpu, seg, addr + 4, both.half[1]));
++	return true;
++}
++
+ #define LOADSTORE(BIT) \
+ bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
+ { \
+ 	OptAddr o; \
++	if (is_direct(cpu, 1, seg, addr)) { \
++		*res = pload ## BIT(cpu, addr); \
++		return true; \
++	} \
+ 	TRY(translate ## BIT(cpu, &o, 1, seg, addr)); \
+ 	*res = load ## BIT(cpu, &o); \
+ 	return true; \
+@@ -1075,6 +1132,10 @@ bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
+ bool cpu_store ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT val) \
+ { \
+ 	OptAddr o; \
++	if (is_direct(cpu, 2, seg, addr)) { \
++		pstore ## BIT(cpu, addr, val); \
++		return true; \
++	} \
+ 	TRY(translate ## BIT(cpu, &o, 2, seg, addr)); \
+ 	store ## BIT(cpu, &o, val); \
+ 	return true; \
+--- a/i386.h
++++ b/i386.h
+@@ -114,6 +114,8 @@ bool cpu_load32(CPUI386 *cpu, int seg, uword addr, u32 *res);
+ bool cpu_store32(CPUI386 *cpu, int seg, uword addr, u32 val);
+ void cpu_setax(CPUI386 *cpu, u16 ax);
+ u16 cpu_getax(CPUI386 *cpu);
++bool cpu_load64(CPUI386 *cpu, int seg, uword addr, double *res);
++bool cpu_store64(CPUI386 *cpu, int seg, uword addr, const double *val);
+ void cpu_setexc(CPUI386 *cpu, int excno, uword excerr);
+ void cpu_setflags(CPUI386 *cpu, uword set_mask, uword clear_mask);
+ uword cpu_getflags(CPUI386 *cpu);

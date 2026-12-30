@@ -12,7 +12,9 @@
  * Here a signal is the other thread. It comes over and over while the guest
  * changes its own part of a number, and changes another part of it. In the end
  * the number has every change of both. An engine that loads, computes and
- * stores without a look at what is there by then undoes one now and again.
+ * stores without a look at what is there by then undoes one now and again. And
+ * the eight bytes of a double or an integer that the x87 loads or stores are one
+ * step too: nobody sees half of a number.
  */
 
 /* The signals, the timer and the memory calls are not in standard C. */
@@ -205,6 +207,103 @@ static void test_update(EngineProcessor *processor, size_t number)
     host_expect_u32(what, end & mask, (start + other.came * other.sum) & mask);
 }
 
+/*
+ * Eight bytes, whose halves are the same in every number that there is: one with
+ * two others is half of an old one.
+ */
+#define COPY_AT (NUMBER_AT + 0x20U)
+#define PAIR_AT (NUMBER_AT + 0x40U)
+#define WHOLE_AT 28U
+#define HALVES (((uint64_t) 1 << 32) + 1U)
+
+static struct
+{
+    uint32_t came;
+    uint32_t halves;
+} eight;
+
+static void change_eight(int number)
+{
+    uint64_t value = (uint64_t) (eight.came++ & 0xFFFFU) * HALVES;
+
+    (void) number;
+    memcpy(&memory[NUMBER_AT], &value, sizeof(value));
+}
+
+static void look_at_eight(int number)
+{
+    uint64_t value;
+
+    (void) number;
+    memcpy(&value, &memory[NUMBER_AT], sizeof(value));
+    eight.came++;
+    eight.halves += (uint32_t) value != value >> 32;
+}
+
+/* The numbers are those of a double that is not normal, or integers: what is loaded is stored. */
+static void test_eight_bytes(EngineProcessor *processor, bool is_integer)
+{
+    const uint8_t load = is_integer ? 0xDF : 0xDD;
+    const uint8_t store = load;
+    const uint8_t from = is_integer ? 0x2D : 0x05;
+    const uint8_t to = is_integer ? 0x3D : 0x1D;
+    const uint8_t loads[] = {
+        load,  from, 0x10, 0x20, 0, 0, /* 0: the number */
+        store, to,   0x30, 0x20, 0, 0, /* 6: a copy of it */
+        0xA1,  0x30, 0x20, 0,    0,    /* 12: mov eax, [the copy] */
+        0x3B,  0x05, 0x34, 0x20, 0, 0, /* 17: cmp eax, [its other half] */
+        0x75,  0x04,                   /* 23: jne 29 */
+        0x49,  0x75, 0xE4,             /* 25: dec ecx; jnz 0 */
+        0xF4,  0xF4,                   /* 28: hlt; hlt */
+    };
+    const uint8_t stores[] = {
+        load,  from, 0x50, 0x20, 0, 0, /* 0: one */
+        store, to,   0x10, 0x20, 0, 0, /* 6 */
+        load,  from, 0x58, 0x20, 0, 0, /* 12: and another */
+        store, to,   0x10, 0x20, 0, 0, /* 18 */
+        0x49,  0x75, 0xE5,             /* 24: dec ecx; jnz 0 */
+        0xF4,                          /* 27: hlt */
+    };
+    const uint64_t pair[2] = {0x1234U * HALVES, 0x4321U * HALVES};
+    struct sigaction change = {.sa_handler = change_eight, .sa_flags = SA_RESTART};
+    struct sigaction look = {.sa_handler = look_at_eight, .sa_flags = SA_RESTART};
+    struct sigaction before;
+    GuestRegs regs = {.eip = CODE_AT};
+    CpuEvent event;
+
+    memset(&memory[NUMBER_AT], 0, sizeof(uint64_t));
+    memcpy(&memory[PAIR_AT], pair, sizeof(pair));
+    for (uint32_t way = 0; way < 2; way++) {
+        const char *what =
+            way == 0 ? "a number of 64 bits that changes is loaded whole" : "and stored whole";
+        uint32_t end = CODE_AT + (way == 0 ? WHOLE_AT : (uint32_t) sizeof(stores) - 1U);
+
+        if (way == 0) {
+            memcpy(&memory[CODE_AT], loads, sizeof(loads));
+        } else {
+            memcpy(&memory[CODE_AT], stores, sizeof(stores));
+        }
+        tiny386_engine.changed(processor, CODE_AT, ENGINE_PAGE_SIZE);
+        eight.came = eight.halves = 0;
+        sigaction(SIGALRM, way == 0 ? &change : &look, &before);
+        set_timer(SIGNAL_MICROSECONDS);
+        do {
+            regs = (GuestRegs) {.ecx = LOOPS,
+                                .eip = CODE_AT,
+                                .eflags = CPU_FLAG_INTERRUPT | 2U,
+                                .cs = USER_CODE,
+                                .ss = USER_DATA,
+                                .ds = USER_DATA,
+                                .es = USER_DATA};
+            (void) tiny386_engine.run(processor, NULL, &regs, MANY, &event);
+        } while (eight.came < SIGNALS && regs.eip == end);
+        set_timer(0);
+        sigaction(SIGALRM, &before, NULL);
+        host_expect_u32(what, regs.eip, end);
+        host_expect_u32(what, eight.halves, 0);
+    }
+}
+
 void test_engine_updates(void)
 {
     struct sigaction action = {.sa_handler = come_between, .sa_flags = SA_RESTART};
@@ -223,6 +322,8 @@ void test_engine_updates(void)
         test_update(processor, number);
     }
     sigaction(SIGALRM, &before, NULL);
+    test_eight_bytes(processor, true);
+    test_eight_bytes(processor, false);
     tiny386_engine.end(processor);
     munmap(memory, MEMORY_SIZE);
 }
