@@ -162,6 +162,9 @@ w16_ne_error_t w16_ne_read(const uint8_t *file, uint32_t size, W16Ne *out)
     if (ne[NE_TARGET] != TARGET_WINDOWS && ne[NE_TARGET] != TARGET_UNKNOWN) {
         return W16NeNotWindows;
     }
+    if ((u16(ne, NE_FLAGS) & W16_NE_LOADS_ITSELF) != 0) {
+        return W16NeLoadsItself;
+    }
 
     uint16_t alignment = u16(ne, NE_ALIGNMENT);
 

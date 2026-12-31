@@ -25,6 +25,7 @@ extern "C" {
 /* The module's flags. */
 #define W16_NE_SINGLE_DATA 0x0001U
 #define W16_NE_MULTIPLE_DATA 0x0002U
+#define W16_NE_LOADS_ITSELF 0x0800U
 #define W16_NE_LIBRARY 0x8000U
 
 /* A segment's flags. */
@@ -66,7 +67,9 @@ typedef enum
     W16NeNotWindows,
     W16NeTruncated,
     W16NeBadTable,
-    W16NeBadSegment
+    W16NeBadSegment,
+    /* Its first segment is a loader of its own, which KERNEL would have to serve. */
+    W16NeLoadsItself
 } w16_ne_error_t;
 
 typedef struct

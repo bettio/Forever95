@@ -160,6 +160,10 @@ static void ne_refused(void)
     host_expect("OS/2's", w16_ne_read(file, size, &ne) == W16NeNotWindows);
 
     size = program(&spec);
+    file[0x40 + 0x0D] |= 0x08;
+    host_expect("one that loads itself", w16_ne_read(file, size, &ne) == W16NeLoadsItself);
+
+    size = program(&spec);
     host_expect("cut before its segments",
                 w16_ne_read(file, ne.segments[1].offset, &ne) != W16NeOk);
 

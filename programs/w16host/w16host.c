@@ -165,28 +165,34 @@ static bool resolve(void *context, const char *module, uint32_t module_length, u
 static const W16Imports imports = {resolve, NULL};
 
 /*
- * A program that lacks a library does not start, and nobody else can tell its
+ * A program that lacks a library does not start, nor one whose file cannot be
+ * loaded, @p error what is wrong with its header; and nobody else can tell its
  * user: whoever started it saw this host start (run.w16_nolib).
  */
-static void say_missing(const char *path)
+static void say_not_started(const char *path, w16_ne_error_t error)
 {
     char text[2U * W16_LIBRARY_PATH_SIZE + 160U];
     char system[W16_LIBRARY_PATH_SIZE];
     const char *name = path;
 
-    if (host.missing_library[0] == '\0') {
-        return;
-    }
     for (const char *at = path; *at != '\0'; at++) {
         name = *at == '\\' ? at + 1 : name;
     }
     if (GetSystemDirectoryA(system, sizeof(system)) == 0) {
         system[0] = '\0';
     }
-    (void) wsprintfA(text,
-                     "%s needs the library %s, which is not there. It belongs beside the program "
-                     "or into %s.",
-                     path, host.missing_library, system);
+    if (host.missing_library[0] != '\0') {
+        (void) wsprintfA(text,
+                         "%s needs the library %s, which is not there. It belongs beside the "
+                         "program or into %s.",
+                         path, host.missing_library, system);
+    } else {
+        (void) wsprintfA(text,
+                         error == W16NeLoadsItself
+                             ? "%s brings a loader of its own, which Forever95 cannot run yet."
+                             : "%s could not be loaded. Its file may be damaged.",
+                         path);
+    }
     (void) MessageBoxA(NULL, text, name, MB_OK | MB_ICONEXCLAMATION);
 }
 
@@ -1384,14 +1390,14 @@ void WinMainCRTStartup(void)
 
     const char *strings = GetEnvironmentStrings();
     uint16_t stubs = make_stubs();
+    w16_ne_error_t read = w16_ne_read((const uint8_t *) program.address, program.size, &ne);
 
-    if (stubs == 0 || !make_entries() ||
-        w16_ne_read((const uint8_t *) program.address, program.size, &ne) != W16NeOk ||
+    if (stubs == 0 || !make_entries() || read != W16NeOk ||
         w16_load_segments(&global, &ne, &loaded) != W16LoadOk || !w16_program_needs(&host) ||
         w16_load_bind(&global, &ne, &imports, &loaded) != W16LoadOk ||
         !w16_task_lay(&global, &ne, &loaded, tail, length, strings, strings_size(strings),
                       show_command(), &host.task)) {
-        say_missing(host.path);
+        say_not_started(host.path, read);
         ExitProcess(W16_EXIT_NOT_LOADED);
     }
     host.module = loaded.module;
