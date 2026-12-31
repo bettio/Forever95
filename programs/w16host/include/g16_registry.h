@@ -74,6 +74,7 @@
     X(68, DELETEDC, W16Pascal, 2, g16_DeleteDC)                                                    \
     X(69, DELETEOBJECT, W16Pascal, 2, g16_DeleteObject)                                            \
     X(70, ENUMFONTS, W16Pascal, 14, g16_EnumFonts)                                                 \
+    X(71, ENUMOBJECTS, W16Pascal, 12, g16_EnumObjects)                                             \
     X(72, EQUALRGN, W16Pascal, 4, g16_EqualRgn)                                                    \
     X(74, GETBITMAPBITS, W16Pascal, 10, g16_GetBitmapBits)                                         \
     X(75, GETBKCOLOR, W16Pascal, 2, g16_GetBkColor)                                                \
@@ -133,8 +134,12 @@
     X(196, SETMETAFILEBITSBETTER, W16Pascal, 2, g16_SetMetaFileBitsBetter)                         \
     X(307, GETCHARABCWIDTHS, W16Pascal, 10, g16_GetCharABCWidths)                                  \
     X(308, GETOUTLINETEXTMETRICS, W16Pascal, 8, g16_GetOutlineTextMetrics)                         \
+    X(309, GETGLYPHOUTLINE, W16Pascal, 22, g16_GetGlyphOutline)                                    \
     X(310, CREATESCALABLEFONTRESOURCE, W16Pascal, 14, g16_CreateScalableFontResource)              \
+    X(311, GETFONTDATA, W16Pascal, 18, g16_GetFontData)                                            \
+    X(313, GETRASTERIZERCAPS, W16Pascal, 6, g16_GetRasterizerCaps)                                 \
     X(330, ENUMFONTFAMILIES, W16Pascal, 14, g16_EnumFontFamilies)                                  \
+    X(332, GETKERNINGPAIRS, W16Pascal, 8, g16_GetKerningPairs)                                     \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
     X(349, SETMAPPERFLAGS, W16Pascal, 6, g16_SetMapperFlags)                                       \

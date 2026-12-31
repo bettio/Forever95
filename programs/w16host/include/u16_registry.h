@@ -112,6 +112,7 @@
     X(112, WAITMESSAGE, W16Pascal, 0, u16_WaitMessage)                                             \
     X(113, TRANSLATEMESSAGE, W16Pascal, 4, u16_TranslateMessage)                                   \
     X(114, DISPATCHMESSAGE, W16Pascal, 4, u16_DispatchMessage)                                     \
+    X(115, REPLYMESSAGE, W16Pascal, 4, u16_ReplyMessage)                                           \
     X(116, POSTAPPMESSAGE, W16Pascal, 10, u16_PostAppMessage)                                      \
     X(118, REGISTERWINDOWMESSAGE, W16Pascal, 4, u16_RegisterWindowMessage)                         \
     X(119, GETMESSAGEPOS, W16Pascal, 0, u16_GetMessagePos)                                         \
@@ -186,6 +187,21 @@
     X(193, ISCLIPBOARDFORMATAVAILABLE, W16Pascal, 2, u16_IsClipboardFormatAvailable)               \
     X(196, TABBEDTEXTOUT, W16Pascal, 20, u16_TabbedTextOut)                                        \
     X(197, GETTABBEDTEXTEXTENT, W16Pascal, 14, u16_GetTabbedTextExtent)                            \
+    X(200, OPENCOMM, W16Pascal, 8, u16_OpenComm)                                                   \
+    X(201, SETCOMMSTATE, W16Pascal, 4, u16_SetCommState)                                           \
+    X(202, GETCOMMSTATE, W16Pascal, 6, u16_GetCommState)                                           \
+    X(203, GETCOMMERROR, W16Pascal, 6, u16_GetCommError)                                           \
+    X(204, READCOMM, W16Pascal, 8, u16_ReadComm)                                                   \
+    X(205, WRITECOMM, W16Pascal, 8, u16_WriteComm)                                                 \
+    X(206, TRANSMITCOMMCHAR, W16Pascal, 4, u16_TransmitCommChar)                                   \
+    X(207, CLOSECOMM, W16Pascal, 2, u16_CloseComm)                                                 \
+    X(208, SETCOMMEVENTMASK, W16Pascal, 4, u16_SetCommEventMask)                                   \
+    X(209, GETCOMMEVENTMASK, W16Pascal, 4, u16_GetCommEventMask)                                   \
+    X(210, SETCOMMBREAK, W16Pascal, 2, u16_SetCommBreak)                                           \
+    X(211, CLEARCOMMBREAK, W16Pascal, 2, u16_ClearCommBreak)                                       \
+    X(212, UNGETCOMMCHAR, W16Pascal, 4, u16_UngetCommChar)                                         \
+    X(214, ESCAPECOMMFUNCTION, W16Pascal, 4, u16_EscapeCommFunction)                               \
+    X(215, FLUSHCOMM, W16Pascal, 4, u16_FlushComm)                                                 \
     X(218, DIALOGBOXINDIRECT, W16Pascal, 10, u16_DialogBoxIndirect)                                \
     X(219, CREATEDIALOGINDIRECT, W16Pascal, 12, u16_CreateDialogIndirect)                          \
     X(220, LOADMENUINDIRECT, W16Pascal, 4, u16_LoadMenuIndirect)                                   \
@@ -204,14 +220,17 @@
     X(235, DEFHOOKPROC, W16Pascal, 12, u16_DefHookProc)                                            \
     X(236, GETCAPTURE, W16Pascal, 0, u16_GetCapture)                                               \
     X(237, GETUPDATERGN, W16Pascal, 6, u16_GetUpdateRgn)                                           \
+    X(238, EXCLUDEUPDATERGN, W16Pascal, 4, u16_ExcludeUpdateRgn)                                   \
     X(239, DIALOGBOXPARAM, W16Pascal, 16, u16_DialogBoxParam)                                      \
     X(240, DIALOGBOXINDIRECTPARAM, W16Pascal, 14, u16_DialogBoxIndirectParam)                      \
     X(241, CREATEDIALOGPARAM, W16Pascal, 16, u16_CreateDialogParam)                                \
     X(242, CREATEDIALOGINDIRECTPARAM, W16Pascal, 16, u16_CreateDialogIndirectParam)                \
     X(243, GETDIALOGBASEUNITS, W16Pascal, 0, u16_GetDialogBaseUnits)                               \
     X(244, EQUALRECT, W16Pascal, 8, u16_EqualRect)                                                 \
+    X(245, ENABLECOMMNOTIFICATION, W16Pascal, 8, u16_EnableCommNotification)                       \
     X(246, EXITWINDOWSEXEC, W16Pascal, 8, u16_ExitWindowsExec)                                     \
     X(247, GETCURSOR, W16Pascal, 0, u16_GetCursor)                                                 \
+    X(248, GETOPENCLIPBOARDWINDOW, W16Pascal, 0, u16_GetOpenClipboardWindow)                       \
     X(249, GETASYNCKEYSTATE, W16Pascal, 2, u16_GetAsyncKeyState)                                   \
     X(250, GETMENUSTATE, W16Pascal, 6, u16_GetMenuState)                                           \
     X(258, MAPWINDOWPOINTS, W16Pascal, 10, u16_MapWindowPoints)                                    \
@@ -274,6 +293,7 @@
     X(432, ANSILOWER, W16Pascal, 4, u16_AnsiLower)                                                 \
     X(433, ISCHARALPHA, W16Pascal, 2, u16_IsCharAlpha)                                             \
     X(434, ISCHARALPHANUMERIC, W16Pascal, 2, u16_IsCharAlphaNumeric)                               \
+    X(435, ISCHARUPPER, W16Pascal, 2, u16_IsCharUpper)                                             \
     X(436, ISCHARLOWER, W16Pascal, 2, u16_IsCharLower)                                             \
     X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
     X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \
@@ -290,6 +310,11 @@
     X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)                                                   \
     X(482, ENABLESCROLLBAR, W16Pascal, 6, u16_EnableScrollBar)                                     \
     X(483, SYSTEMPARAMETERSINFO, W16Pascal, 10, u16_SystemParametersInfo)                          \
-    X(512, WNETGETCONNECTION, W16Pascal, 12, u16_WNetGetConnection)
+    X(512, WNETGETCONNECTION, W16Pascal, 12, u16_WNetGetConnection)                                \
+    X(513, WNETGETCAPS, W16Pascal, 2, u16_WNetGetCaps)                                             \
+    X(517, WNETADDCONNECTION, W16Pascal, 12, u16_WNetAddConnection)                                \
+    X(518, WNETCANCELCONNECTION, W16Pascal, 6, u16_WNetCancelConnection)                           \
+    X(525, WNETCONNECTDIALOG, W16Pascal, 4, u16_WNetConnectDialog)                                 \
+    X(527, WNETCONNECTIONDIALOG, W16Pascal, 4, u16_WNetConnectionDialog)
 
 #endif /* _W16HOST_U16_REGISTRY_H_ */

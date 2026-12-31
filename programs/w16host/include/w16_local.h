@@ -77,6 +77,9 @@ uint16_t w16_local_handle(Vm *vm, uint16_t selector, uint16_t address);
  * room for. */
 uint16_t w16_local_compact(Vm *vm, uint16_t selector);
 
+/** @brief The bytes of the segment that its heap takes; 0 without one. */
+uint16_t w16_local_span(Vm *vm, uint16_t selector);
+
 #ifdef __cplusplus
 }
 #endif

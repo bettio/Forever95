@@ -490,6 +490,9 @@ __declspec(dllimport) BOOL WINAPI SetRectRgn(HGDIOBJ hrgn, int nLeftRect, int nT
 __declspec(dllimport) HDC WINAPI CreateICA(const char *lpszDriver, const char *lpszDevice,
                                            const char *lpszOutput, const void *lpdvmInit);
 __declspec(dllimport) BOOL WINAPI GetDCOrgEx(HDC hdc, POINT *lpPoint);
+/* ExtSelectClipRgn's way to take a region out of what a DC draws in. */
+#define RGN_DIFF 4
+__declspec(dllimport) int WINAPI ExtSelectClipRgn(HDC hdc, HGDIOBJ hrgn, int mode);
 __declspec(dllimport) BOOL WINAPI SetBrushOrgEx(HDC hdc, int nXOrg, int nYOrg, POINT *lppt);
 __declspec(dllimport) BOOL WINAPI LineDDA(int nXStart, int nYStart, int nXEnd, int nYEnd,
                                           LINEDDAPROC lpLineFunc, LPARAM lpData);
@@ -815,6 +818,7 @@ __declspec(dllimport) BOOL WINAPI HiliteMenuItem(HWND hWnd, HMENU hMenu, UINT uI
 __declspec(dllimport) BOOL WINAPI LockWindowUpdate(HWND hWndLock);
 __declspec(dllimport) BOOL WINAPI SetDoubleClickTime(UINT uInterval);
 __declspec(dllimport) BOOL WINAPI IsCharLowerA(char ch);
+__declspec(dllimport) BOOL WINAPI IsCharAlphaA(char ch);
 __declspec(dllimport) LONG WINAPI GetMessageExtraInfo(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
 /* A LARGE_INTEGER, its low half first. */

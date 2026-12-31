@@ -184,6 +184,31 @@ cpu_next_t u16_GetUpdateRgn(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * ExcludeUpdateRgn(hdc, hwnd): what is to be painted anew taken out of what
+ * the DC draws in; the kind of region that leaves. The window's region counts
+ * from its client area, the DC's from its own origin.
+ */
+cpu_next_t u16_ExcludeUpdateRgn(W16Host *host, GuestRegs *regs)
+{
+    HDC dc = w16_hdc_arg(host, regs, 2);
+    HWND hwnd = w16_hwnd_arg(host, regs, 0);
+    HGDIOBJ update = CreateRectRgn(0, 0, 0, 0);
+    POINT client = {0, 0};
+    POINT origin = {0, 0};
+    int kind = 0;
+
+    if (GetUpdateRgn(hwnd, update, FALSE) != 0 && ClientToScreen(hwnd, &client) &&
+        GetDCOrgEx(dc, &origin)) {
+        (void) OffsetRgn(update, client.x - origin.x, client.y - origin.y);
+        kind = ExtSelectClipRgn(dc, update, RGN_DIFF);
+    }
+    (void) DeleteObject(update);
+    w16_set_ax(regs, (uint16_t) kind);
+
+    return CpuGoOn;
+}
+
 /* FillRect and FrameRect (hDC, lprc, hbr). */
 static cpu_next_t brush_rect(W16Host *host, GuestRegs *regs, bool frame)
 {

@@ -146,3 +146,4 @@ CreateDIBPatternBrushPt@8
 GetBrushOrgEx@8
 SetTextJustification@12
 SetTextCharacterExtra@8
+ExtSelectClipRgn@12

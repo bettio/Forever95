@@ -1,0 +1,13 @@
+=W16ABSNT:port|open=-1|close=-1|read=0|write=-1|error=-32768|state=-3|set=-3|flush=-32768
+=W16ABSNT:port2|char=-32768|unget=-1|break=-32768|clear=-32768|mask=0|events=0|notify=0
+=W16ABSNT:port3|escape=00008000|com=00000003|lpt=00000082|cancel=48
+=W16ABSNT:raster|data=FFFFFFFF|glyph=FFFFFFFF|pairs=0|pens=0|other=1|swap=FFFFFFFF
+=W16ABSNT:capitals|from-past=65-91 138-139 140-141 159-160 192-215 216-223 
+=W16ABSNT:clean|kind=2|box=2|l=0|t=0|r=200|b=100
+=W16ABSNT:half|kind=2|box=2|l=120|t=0|r=200|b=100
+=W16ABSNT:all|kind=1|box=1|l=0|t=0|r=0|b=0
+=W16ABSNT:still|update=1|bad=0
+=W16ABSNT:frame|kind=3|box=3|l=0|t=0|r=208|b=127
+=W16ABSNT:hole|frame=1|update=0|rest=1
+=W16ABSNT:clipboard|nobody=0|open=1|closed=0|heap=1|same=1
+=W16ABSNT:end|done=1

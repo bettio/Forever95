@@ -263,3 +263,4 @@ LockWindowUpdate@4
 SetDoubleClickTime@4
 SetSysColors@12
 IsCharLowerA@4
+IsCharAlphaA@4

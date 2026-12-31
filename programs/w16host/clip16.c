@@ -37,6 +37,8 @@ static struct
 {
     ClipBlock *blocks;
     uint32_t count;
+    /* The window the program has opened the clipboard for, while it has. */
+    HWND opener;
 } clip;
 
 /* Its place in the list, made when there is none; NULL without memory. */
@@ -155,7 +157,21 @@ static uint16_t copy_in(W16Host *host, uint16_t format, HANDLE data)
 
 cpu_next_t u16_OpenClipboard(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, OpenClipboard(w16_hwnd_arg(host, regs, 0)) ? 1U : 0U);
+    HWND hwnd = w16_hwnd_arg(host, regs, 0);
+    bool opened = OpenClipboard(hwnd);
+
+    if (opened) {
+        clip.opener = hwnd;
+    }
+    w16_set_ax(regs, opened ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetOpenClipboardWindow(): the window it is open for. STAND-IN: 0 for another program's. */
+cpu_next_t u16_GetOpenClipboardWindow(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) clip.opener));
 
     return CpuGoOn;
 }
@@ -163,6 +179,7 @@ cpu_next_t u16_OpenClipboard(W16Host *host, GuestRegs *regs)
 cpu_next_t u16_CloseClipboard(W16Host *host, GuestRegs *regs)
 {
     (void) host;
+    clip.opener = NULL;
     w16_set_ax(regs, CloseClipboard() ? 1U : 0U);
 
     return CpuGoOn;

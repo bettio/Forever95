@@ -863,6 +863,27 @@ cpu_next_t u16_GetPriorityClipboardFormat(W16Host *host, GuestRegs *regs)
     return answer_word(regs, 0xFFFFU);
 }
 
+/* IsCharUpper(chTest): every letter is a small one or a capital. */
+cpu_next_t u16_IsCharUpper(W16Host *host, GuestRegs *regs)
+{
+    char c = (char) (w16_arg16(host, regs, 0) & 0xFFU);
+
+    return answer_word(regs, IsCharAlphaA(c) && !IsCharLowerA(c) ? 1U : 0U);
+}
+
+/*
+ * ReplyMessage(lResult): nothing for a message nobody waits for. STAND-IN: a
+ * sender that waits in another program hears when the procedure returns, for
+ * USER32 has no way to let it go sooner.
+ */
+cpu_next_t u16_ReplyMessage(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    (void) regs;
+
+    return CpuGoOn;
+}
+
 /* IsCharLower(chTest). */
 cpu_next_t u16_IsCharLower(W16Host *host, GuestRegs *regs)
 {

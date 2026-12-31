@@ -329,3 +329,15 @@ cpu_next_t k16_LocalCompact(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* LocalShrink(hSeg, cbSize): the heap's size, which stays: only a need for memory makes one
+ * smaller. */
+cpu_next_t k16_LocalShrink(W16Host *host, GuestRegs *regs)
+{
+    uint16_t segment = w16_arg16(host, regs, 2);
+
+    w16_set_ax(regs, w16_local_span(host->vm,
+                                    segment != 0 ? w16_global_selector(segment) : heap_of(regs)));
+
+    return CpuGoOn;
+}

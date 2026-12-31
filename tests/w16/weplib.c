@@ -6,7 +6,7 @@
 
 /*
  * W16WEPL.DLL, W16WEP's library: its WEP writes a line to the task's output,
- * then calls USER's OpenComm, which the host has not built.
+ * then calls KERNEL's SwapRecording, which the host has not built.
  */
 #include <windows.h>
 
@@ -24,5 +24,7 @@ int FAR PASCAL __export WEP(int nExitType)
 
     (void) nExitType;
     _lwrite(1, line, sizeof(line) - 1);
-    return OpenComm("COM1", 1024, 128) >= 0;
+    SwapRecording(0);
+
+    return 1;
 }

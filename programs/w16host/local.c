@@ -941,3 +941,15 @@ uint16_t w16_local_compact(Vm *vm, uint16_t selector)
 
     return largest;
 }
+
+uint16_t w16_local_span(Vm *vm, uint16_t selector)
+{
+    Heap heap;
+
+    if (!heap_of(vm, selector, &heap)) {
+        return 0;
+    }
+
+    return (uint16_t) (word_at(&heap, (uint16_t) (heap.info + INFO_LAST)) + SENTINEL_SIZE -
+                       word_at(&heap, (uint16_t) (heap.info + INFO_FIRST)));
+}

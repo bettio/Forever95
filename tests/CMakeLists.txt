@@ -34963,6 +34963,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 IMPORTS MMIOOPEN MMSYSTEM MMIOCLOSE MMSYSTEM MMIOREAD MMSYSTEM MMIOSEEK MMSYSTEM
                         MMIODESCEND MMSYSTEM MMIOASCEND MMSYSTEM
                 OUT_VARIABLE w16_riff_program)
+            forever95_build_ne_fixture(
+                NAME W16ABSNT SOURCES absent.c
+                OUT_VARIABLE w16_absnt_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -35851,7 +35854,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\W16\\W16NEST.EXE"
-                    "DLL_STUB: USER!OPENCOMM"
+                    "DLL_STUB: KERNEL!SWAPRECORDING"
                     "CHECK: w16_started PASS"
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"
@@ -35865,7 +35868,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:")
 
             # A library whose WEP stops (W16WEPL.DLL: its WEP writes a line, then
-            # calls USER's OpenComm, unbuilt): at the task's end the stop inside
+            # calls KERNEL's SwapRecording, unbuilt): at the task's end the stop inside
             # the WEP ends the task there with the host's 104h, the WEPs not
             # started again.
             forever95_add_qemu_test(
@@ -35880,7 +35883,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\W16\\W16WEP.EXE"
-                    "DLL_STUB: USER!OPENCOMM"
+                    "DLL_STUB: KERNEL!SWAPRECORDING"
                     "CHECK: w16_started PASS"
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"
@@ -36100,7 +36103,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "APP: entered"
                     "APP_STDOUT: W16STUB:calling"
-                    "DLL_STUB: USER!OPENCOMM"
+                    "DLL_STUB: KERNEL!SWAPRECORDING"
                     "RUN: exited"
                     "APP_EXIT: 260"
                     "RUN: done"
@@ -38104,6 +38107,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WMORE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What a program hears of things that are not there, a serial port and the outlines of a
+            # raster face among them; capitals, the clipboard's window, a heap's size, a region
+            # taken out of a DC.
+            forever95_add_runtime_test(
+                NAME run.w16_absent
+                APP "${w16_absnt_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ABSNT.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

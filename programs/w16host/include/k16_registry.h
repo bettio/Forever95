@@ -82,10 +82,12 @@
     X(96, FREELIBRARY, W16Pascal, 2, k16_FreeLibrary)                                              \
     X(97, GETTEMPFILENAME, W16Pascal, 12, k16_GetTempFileName)                                     \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
+    X(106, SETSWAPAREASIZE, W16Pascal, 2, k16_SetSwapAreaSize)                                     \
     X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
     X(111, GLOBALWIRE, W16Pascal, 2, k16_GlobalWire)                                               \
     X(112, GLOBALUNWIRE, W16Pascal, 2, k16_GlobalUnWire)                                           \
     X(115, OUTPUTDEBUGSTRING, W16Pascal, 4, k16_OutputDebugString)                                 \
+    X(121, LOCALSHRINK, W16Pascal, 4, k16_LocalShrink)                                             \
     X(127, GETPRIVATEPROFILEINT, W16Pascal, 14, k16_GetPrivateProfileInt)                          \
     X(128, GETPRIVATEPROFILESTRING, W16Pascal, 22, k16_GetPrivateProfileString)                    \
     X(129, WRITEPRIVATEPROFILESTRING, W16Pascal, 16, k16_WritePrivateProfileString)                \
@@ -113,6 +115,7 @@
     X(197, GLOBALFIX, W16Pascal, 2, k16_GlobalFix)                                                 \
     X(198, GLOBALUNFIX, W16Pascal, 2, k16_GlobalUnfix)                                             \
     X(199, SETHANDLECOUNT, W16Pascal, 2, k16_SetHandleCount)                                       \
+    X(203, DEBUGBREAK, W16Pascal, 0, k16_DebugBreak)                                               \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
     X(216, REGENUMKEY, W16Pascal, 16, k16_RegEnumKey)                                              \
     X(217, REGOPENKEY, W16Pascal, 12, k16_RegOpenKey)                                              \
