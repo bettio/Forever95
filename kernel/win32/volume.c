@@ -22,11 +22,11 @@
 #include "libk.h"
 #include "physmap.h"
 #include "process.h"
-#include "rtc.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
 #include "wait_queue.h"
+#include "wall_clock.h"
 
 typedef struct
 {
@@ -175,24 +175,16 @@ static void wake_one(WaitQueue *queue)
 }
 
 /*
- * This moment as FAT stamps it: the CMOS clock's, which keeps local time
- * (kernel32_local_time), or DOS's first day for a clock that cannot be read
- * or is past FAT's years (PROVISIONAL).
+ * This moment as FAT stamps it, in local time, or DOS's first day for a clock
+ * that cannot be read or is outside FAT's years (PROVISIONAL).
  */
 static CalendarDosStamp stamp_now(void)
 {
     const CalendarDosStamp first_day = {DOS_FIRST_DATE, 0, 0};
     CalendarDosStamp stamp;
-    RtcTime time;
+    CalendarTime moment;
 
-    if (!rtc_read(&time)) {
-        return first_day;
-    }
-
-    CalendarTime moment = {time.year, time.month,  0,           time.day,
-                           time.hour, time.minute, time.second, time.millisecond};
-
-    return calendar_to_dos(&moment, &stamp) ? stamp : first_day;
+    return (wall_clock_read(&moment) && calendar_to_dos(&moment, &stamp)) ? stamp : first_day;
 }
 
 /*

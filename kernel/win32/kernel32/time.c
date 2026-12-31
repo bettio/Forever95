@@ -9,38 +9,30 @@
 #include "calendar.h"
 #include "libk.h"
 #include "process.h"
-#include "rtc.h"
+#include "wall_clock.h"
 
 /* What a clock that cannot be read answers: DOS's first day (PROVISIONAL). */
 #define UNREADABLE_YEAR 1980U
 
-/*
- * The CMOS clock keeps the machine's local time, as DOS and Windows 95 leave
- * it, so there is no zone to apply. The weekday is worked out from the date
- * rather than taken from the clock's own register, which holds whatever the
- * BIOS last put there. The milliseconds go by the PC's tick (ADR-356).
- */
+/* The machine's clock keeps local time (wall_clock.h), so there is no zone to apply. */
 void kernel32_local_time(SYSTEMTIME *now)
 {
-    RtcTime time;
+    CalendarTime time;
 
-    memset(now, 0, sizeof(*now));
-
-    if (rtc_read(&time) && calendar_valid(time.year, time.month, time.day) && time.hour < 24 &&
-        time.minute < 60 && time.second < 60) {
-        now->wYear = time.year;
-        now->wMonth = time.month;
-        now->wDay = time.day;
-        now->wHour = time.hour;
-        now->wMinute = time.minute;
-        now->wSecond = time.second;
-        now->wMilliseconds = time.millisecond;
-    } else {
-        now->wYear = UNREADABLE_YEAR;
-        now->wMonth = 1;
-        now->wDay = 1;
+    if (!wall_clock_read(&time)) {
+        time = (CalendarTime) {.year = UNREADABLE_YEAR,
+                               .month = 1,
+                               .day_of_week = calendar_weekday(UNREADABLE_YEAR, 1, 1),
+                               .day = 1};
     }
-    now->wDayOfWeek = (WORD) calendar_weekday(now->wYear, now->wMonth, now->wDay);
+    now->wYear = (WORD) time.year;
+    now->wMonth = (WORD) time.month;
+    now->wDayOfWeek = (WORD) time.day_of_week;
+    now->wDay = (WORD) time.day;
+    now->wHour = (WORD) time.hour;
+    now->wMinute = (WORD) time.minute;
+    now->wSecond = (WORD) time.second;
+    now->wMilliseconds = (WORD) time.milliseconds;
 }
 
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime)
@@ -223,16 +215,26 @@ BOOL WINAPI k32_LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime, FILETIM
 }
 
 /*
- * Windows 95 sets the machine's clock; this one is the host's and stays as it
- * is, so the call is refused as access denied (PROVISIONAL: unmeasured).
+ * The machine's clock goes on from the time given, for every program, until
+ * the machine starts again. Windows 95 sets the PC's clock chip too, which is
+ * left as it is here. The weekday is not looked at.
  */
 BOOL WINAPI k32_SetLocalTime(const SYSTEMTIME *lpSystemTime)
 {
-    (void) lpSystemTime;
+    SYSTEMTIME given;
+    CalendarTime time;
 
-    thread_set_last_error(ERROR_ACCESS_DENIED);
+    if (!process_copy_in(&given, lpSystemTime, sizeof(given))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    to_calendar(&given, &time);
+    if (!wall_clock_set(&time)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
 
-    return FALSE;
+    return TRUE;
 }
 
 /* A FILETIME's 64-bit count, from the program's copy; false for a block it does not have. */

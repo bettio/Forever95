@@ -989,6 +989,7 @@
 #define APP_SYSTIME_REFUSED 0x0008
 #define APP_SYSTIME_STACK_BALANCE 0x0010
 #define APP_SYSTIME_DOS_CARRIED 0x0020
+#define APP_SYSTIME_SET 0x0040
 
 /* k32.nlsmore, one bit per check the locale program makes (G1). */
 #define APP_NLSMORE_TYPES 0x0001
@@ -3959,6 +3960,7 @@
 #define APP_FS_TIMES_MADE 0x0100
 #define APP_FS_TIMES_FLUSHED 0x0200
 #define APP_FS_TIMES_DUPLICATE 0x0400
+#define APP_FS_TIMES_CLOCK 0x0800
 
 /* gui.notepad_file, one bit per check the note program makes after Notepad (T10). */
 #define APP_NOTE_CHECK_SAVED 0x0001

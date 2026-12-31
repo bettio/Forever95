@@ -14,9 +14,10 @@
  * a close date the access today unless SetFileTime set it, and the write time
  * land at the close (Q70FIO stamp); keeps a write time set through later
  * writes (Q55FILE wset); finds the same times a search finds (Q70FIO tcmp);
- * refuses what Q55FILE's answers refused; and reads one index for every handle
- * to a file and another for another file (Q55FILE bsame). It reports what it
- * found in its exit status (ADR-029).
+ * refuses what Q55FILE's answers refused; reads one index for every handle
+ * to a file and another for another file (Q55FILE bsame); and dates a file by
+ * the clock a program has set. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -98,6 +99,9 @@ __declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName,
                                                     WIN32_FIND_DATAA *lpFindFileData);
 __declspec(dllimport) int __stdcall FindClose(void *hFindFile);
 __declspec(dllimport) void __stdcall GetSystemTime(SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int __stdcall SetLocalTime(const SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int __stdcall FileTimeToLocalFileTime(const FILETIME *lpFileTime,
+                                                            FILETIME *lpLocalFileTime);
 __declspec(dllimport) int __stdcall FileTimeToSystemTime(const FILETIME *lpFileTime,
                                                          SYSTEMTIME *lpSystemTime);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -540,6 +544,25 @@ static int duplicate_dated(void)
     return right;
 }
 
+/* A file made once a program has set the clock is dated by it. */
+static int dated_by_clock(void)
+{
+    static const SYSTEMTIME set = {1996, 7, 0, 4, 12, 34, 56, 500};
+    FILETIME times[3];
+    FILETIME local;
+    SYSTEMTIME made;
+    int right;
+
+    CALL(right = SetLocalTime(&set));
+    right = make_file(MADE_FILE, 4) && found_times(MADE_FILE, times) && right;
+    CALL(right = FileTimeToLocalFileTime(&times[2], &local) && right);
+    CALL(right = FileTimeToSystemTime(&local, &made) && right);
+    CALL(right = DeleteFileA(MADE_FILE) && right);
+
+    return right && made.wYear == 1996 && made.wMonth == 7 && made.wDay == 4 &&
+           made.wHour == 12 && made.wMinute == 34;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -575,6 +598,9 @@ void mainCRTStartup(void)
         }
         if (duplicate_dated()) {
             checks |= APP_FS_TIMES_DUPLICATE;
+        }
+        if (dated_by_clock()) {
+            checks |= APP_FS_TIMES_CLOCK;
         }
     }
     CALL(deleted = DeleteFileA(TIMES_FILE));

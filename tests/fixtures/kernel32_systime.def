@@ -11,4 +11,5 @@ SetLocalTime@4
 DosDateTimeToFileTime@12
 GetLastError@0
 SetLastError@4
+Sleep@4
 ExitProcess@4

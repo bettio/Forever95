@@ -12,9 +12,10 @@
  * zone, GetSystemTime equal to the local time there, FILETIME counts there
  * and back, a count with its top bit set read as Windows 95 read it (Q55FILE
  * huge), a date that does not exist refused with the last error kept (Q55FILE
- * s2f), SetLocalTime refused, and DosDateTimeToFileTime carrying fields out of
- * range as Windows 95 does (Q75FIO2 dos). It reports what it found in its exit
- * status (ADR-029).
+ * s2f), and DosDateTimeToFileTime carrying fields out of range as Windows 95
+ * does (Q75FIO2 dos). SetLocalTime sets the clock, which goes on from there,
+ * and refuses dates and times that do not exist. It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -66,8 +67,9 @@ __declspec(dllimport) int __stdcall DosDateTimeToFileTime(unsigned short wFatDat
                                                           FILETIME *lpFileTime);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 
-#define ERROR_ACCESS_DENIED 5
+#define ERROR_INVALID_PARAMETER 87
 /* A last error no call here sets, to see it kept. */
 #define KEPT_ERROR 0x1234UL
 
@@ -157,20 +159,93 @@ static int file_time_right(void)
            back.wSecond == 41 && back.wMilliseconds == 819;
 }
 
+static int set_refused(const SYSTEMTIME *time)
+{
+    int answer;
+
+    SetLastError(0);
+    CALL(answer = SetLocalTime(time));
+
+    return !answer && GetLastError() == ERROR_INVALID_PARAMETER;
+}
+
+static int is_date(const SYSTEMTIME *time, unsigned int year, unsigned int month, unsigned int day)
+{
+    return time->wYear == year && time->wMonth == month && time->wDay == day;
+}
+
+/*
+ * A date that does not exist, and one outside DOS's years, leave the clock as
+ * it is. A time of day that does not exist is refused too, but leaves it at the
+ * date it came with, for Windows 95 sets that first.
+ */
 static int refusals_right(void)
 {
     static const SYSTEMTIME nonsense = {2026, 2, 0, 29, 0, 0, 0, 0};
+    static const SYSTEMTIME early = {1979, 12, 0, 31, 0, 0, 0, 0};
+    static const SYSTEMTIME far_off = {2100, 1, 0, 1, 0, 0, 0, 0};
+    static const SYSTEMTIME hour = {2026, 2, 0, 26, 24, 0, 0, 0};
+    static const SYSTEMTIME minute = {2026, 2, 0, 27, 0, 60, 0, 0};
+    static const SYSTEMTIME second = {2026, 2, 0, 28, 0, 0, 60, 0};
     FILETIME ticks = {0, 0};
+    SYSTEMTIME before;
+    SYSTEMTIME now;
     int answer;
     int right;
 
     SetLastError(KEPT_ERROR);
     CALL(answer = SystemTimeToFileTime(&nonsense, &ticks));
     right = !answer && GetLastError() == KEPT_ERROR;
-    SetLastError(0);
-    CALL(answer = SetLocalTime(&nonsense));
 
-    return right && !answer && GetLastError() == ERROR_ACCESS_DENIED;
+    CALL(GetLocalTime(&before));
+    right = set_refused(&nonsense) && set_refused(&early) && set_refused(&far_off) && right;
+    CALL(GetLocalTime(&now));
+    right = is_date(&now, before.wYear, before.wMonth, before.wDay) && right;
+
+    right = set_refused(&hour) && right;
+    CALL(GetLocalTime(&now));
+    right = is_date(&now, 2026, 2, 26) && now.wHour == before.wHour && right;
+    right = set_refused(&minute) && right;
+    CALL(GetLocalTime(&now));
+    right = is_date(&now, 2026, 2, 27) && right;
+    right = set_refused(&second) && right;
+    CALL(GetLocalTime(&now));
+
+    return is_date(&now, 2026, 2, 28) && now.wHour == before.wHour && right;
+}
+
+/*
+ * The clock set half a second before a year's end, by a program that has the
+ * weekday wrong, goes on into the new year. Windows 95's is up to a sixteenth
+ * of a second behind what it was given. 2,500 milliseconds are no more than
+ * 999: the second they are in ends at once.
+ */
+static int set_right(void)
+{
+    static const SYSTEMTIME eve = {1999, 12, 1, 31, 23, 59, 59, 500};
+    static const SYSTEMTIME over = {1980, 1, 0, 1, 1, 2, 3, 2500};
+    SYSTEMTIME now;
+    SYSTEMTIME system;
+    int answer;
+    int right;
+
+    SetLastError(KEPT_ERROR);
+    CALL(answer = SetLocalTime(&eve));
+    CALL(GetLocalTime(&now));
+    CALL(GetSystemTime(&system));
+    right = answer && GetLastError() == KEPT_ERROR && is_date(&now, 1999, 12, 31) &&
+            now.wDayOfWeek == 5 && now.wHour == 23 && now.wMinute == 59 && now.wSecond == 59 &&
+            is_date(&system, 1999, 12, 31) && system.wSecond == 59;
+    CALL(Sleep(1000));
+    CALL(GetLocalTime(&now));
+    right = is_date(&now, 2000, 1, 1) && now.wDayOfWeek == 6 && now.wHour == 0 &&
+            now.wMinute == 0 && right;
+
+    CALL(answer = SetLocalTime(&over));
+    CALL(GetLocalTime(&now));
+
+    return answer && is_date(&now, 1980, 1, 1) && now.wHour == 1 && now.wMinute == 2 &&
+           (now.wSecond == 3 || now.wSecond == 4) && right;
 }
 
 static int dos_count_is(unsigned short date, unsigned short time, unsigned long high,
@@ -217,6 +292,9 @@ void mainCRTStartup(void)
     }
     if (dos_carried_right()) {
         checks |= APP_SYSTIME_DOS_CARRIED;
+    }
+    if (set_right()) {
+        checks |= APP_SYSTIME_SET;
     }
     if (stack_balanced) {
         checks |= APP_SYSTIME_STACK_BALANCE;

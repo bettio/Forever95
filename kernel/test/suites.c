@@ -6867,6 +6867,7 @@ static void run_fs_times_suite(const SuiteContext *context)
         {"fs_times_made", APP_FS_TIMES_MADE},
         {"fs_times_flushed", APP_FS_TIMES_FLUSHED},
         {"fs_times_duplicate", APP_FS_TIMES_DUPLICATE},
+        {"fs_times_clock", APP_FS_TIMES_CLOCK},
         {"fs_times_stack_balance", APP_FS_TIMES_STACK_BALANCE},
     };
 
@@ -7295,6 +7296,7 @@ static void run_systime_checks(const SuiteContext *context)
         {"systime_file_time", APP_SYSTIME_FILE_TIME},
         {"systime_refused", APP_SYSTIME_REFUSED},
         {"systime_dos_carried", APP_SYSTIME_DOS_CARRIED},
+        {"systime_set", APP_SYSTIME_SET},
         {"systime_stack_balance", APP_SYSTIME_STACK_BALANCE},
     };
 

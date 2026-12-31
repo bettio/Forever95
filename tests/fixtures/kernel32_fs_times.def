@@ -14,6 +14,8 @@ GetFileInformationByHandle@8
 FindFirstFileA@8
 FindClose@4
 GetSystemTime@4
+SetLocalTime@4
+FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 GetLastError@0
 SetLastError@4
