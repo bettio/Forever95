@@ -619,6 +619,18 @@ cpu_next_t u16_DlgDirList(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetQueueStatus(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_WNetGetConnection(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetMessageExtraInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_OpenIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CloseWindow(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ArrangeIconicWindows(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CopyIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_CopyCursor(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetInputState(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_HiliteMenuItem(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_IsCharLower(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetPriorityClipboardFormat(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_LockWindowUpdate(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetDoubleClickTime(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetSysColors(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
@@ -626,6 +638,9 @@ cpu_next_t kb16_OemToAnsiBuff(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_VkKeyScan(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_GetKBCodePage(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_GetKeyboardType(W16Host *host, GuestRegs *regs);
+cpu_next_t kb16_MapVirtualKey(W16Host *host, GuestRegs *regs);
+cpu_next_t kb16_GetKeyNameText(W16Host *host, GuestRegs *regs);
+cpu_next_t kb16_ToAscii(W16Host *host, GuestRegs *regs);
 
 /* SHELL (shell16.c). */
 cpu_next_t sh16_ShellAbout(W16Host *host, GuestRegs *regs);

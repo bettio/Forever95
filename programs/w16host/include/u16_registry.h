@@ -21,6 +21,7 @@
     X(17, GETCURSORPOS, W16Pascal, 4, u16_GetCursorPos)                                            \
     X(18, SETCAPTURE, W16Pascal, 2, u16_SetCapture)                                                \
     X(19, RELEASECAPTURE, W16Pascal, 0, u16_ReleaseCapture)                                        \
+    X(20, SETDOUBLECLICKTIME, W16Pascal, 2, u16_SetDoubleClickTime)                                \
     X(21, GETDOUBLECLICKTIME, W16Pascal, 0, u16_GetDoubleClickTime)                                \
     X(22, SETFOCUS, W16Pascal, 2, u16_SetFocus)                                                    \
     X(23, GETFOCUS, W16Pascal, 0, u16_GetFocus)                                                    \
@@ -43,6 +44,8 @@
     X(40, ENDPAINT, W16Pascal, 6, u16_EndPaint)                                                    \
     X(41, CREATEWINDOW, W16Pascal, 30, u16_CreateWindow)                                           \
     X(42, SHOWWINDOW, W16Pascal, 4, u16_ShowWindow)                                                \
+    X(43, CLOSEWINDOW, W16Pascal, 2, u16_CloseWindow)                                              \
+    X(44, OPENICON, W16Pascal, 2, u16_OpenIcon)                                                    \
     X(45, BRINGWINDOWTOTOP, W16Pascal, 2, u16_BringWindowToTop)                                    \
     X(46, GETPARENT, W16Pascal, 2, u16_GetParent)                                                  \
     X(47, ISWINDOW, W16Pascal, 2, u16_IsWindow)                                                    \
@@ -153,6 +156,7 @@
     X(159, GETSUBMENU, W16Pascal, 4, u16_GetSubMenu)                                               \
     X(160, DRAWMENUBAR, W16Pascal, 2, u16_DrawMenuBar)                                             \
     X(161, GETMENUSTRING, W16Pascal, 12, u16_GetMenuString)                                        \
+    X(162, HILITEMENUITEM, W16Pascal, 8, u16_HiliteMenuItem)                                       \
     X(163, CREATECARET, W16Pascal, 8, u16_CreateCaret)                                             \
     X(164, DESTROYCARET, W16Pascal, 0, u16_DestroyCaret)                                           \
     X(165, SETCARETPOS, W16Pascal, 4, u16_SetCaretPos)                                             \
@@ -160,6 +164,7 @@
     X(167, SHOWCARET, W16Pascal, 2, u16_ShowCaret)                                                 \
     X(168, SETCARETBLINKTIME, W16Pascal, 2, u16_SetCaretBlinkTime)                                 \
     X(169, GETCARETBLINKTIME, W16Pascal, 0, u16_GetCaretBlinkTime)                                 \
+    X(170, ARRANGEICONICWINDOWS, W16Pascal, 2, u16_ArrangeIconicWindows)                           \
     X(171, WINHELP, W16Pascal, 12, u16_WinHelp)                                                    \
     X(173, LOADCURSOR, W16Pascal, 6, u16_LoadCursor)                                               \
     X(174, LOADICON, W16Pascal, 6, u16_LoadIcon)                                                   \
@@ -169,6 +174,7 @@
     X(178, TRANSLATEACCELERATOR, W16Pascal, 8, u16_TranslateAccelerator)                           \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
+    X(181, SETSYSCOLORS, W16Pascal, 10, u16_SetSysColors)                                          \
     X(183, GETCARETPOS, W16Pascal, 4, u16_GetCaretPos)                                             \
     X(185, GRAYSTRING, W16Pascal, 22, u16_GrayString)                                              \
     X(187, ENDMENU, W16Pascal, 0, u16_EndMenu)                                                     \
@@ -234,15 +240,20 @@
     X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
     X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
     X(293, CALLNEXTHOOKEX, W16Pascal, 12, u16_CallNextHookEx)                                      \
+    X(294, LOCKWINDOWUPDATE, W16Pascal, 2, u16_LockWindowUpdate)                                   \
     X(308, DEFDLGPROC, W16Pascal, 10, u16_DefDlgProc)                                              \
     X(319, SCROLLWINDOWEX, W16Pascal, 22, u16_ScrollWindowEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
     X(334, GETQUEUESTATUS, W16Pascal, 2, u16_GetQueueStatus)                                       \
+    X(335, GETINPUTSTATE, W16Pascal, 0, u16_GetInputState)                                         \
     X(358, ISMENU, W16Pascal, 2, u16_IsMenu)                                                       \
     X(359, GETDCEX, W16Pascal, 8, u16_GetDCEx)                                                     \
+    X(368, COPYICON, W16Pascal, 4, u16_CopyIcon)                                                   \
+    X(369, COPYCURSOR, W16Pascal, 4, u16_CopyCursor)                                               \
     X(370, GETWINDOWPLACEMENT, W16Pascal, 6, u16_GetWindowPlacement)                               \
     X(371, SETWINDOWPLACEMENT, W16Pascal, 6, u16_SetWindowPlacement)                               \
     X(373, SUBTRACTRECT, W16Pascal, 12, u16_SubtractRect)                                          \
+    X(402, GETPRIORITYCLIPBOARDFORMAT, W16Pascal, 6, u16_GetPriorityClipboardFormat)               \
     X(403, UNREGISTERCLASS, W16Pascal, 6, u16_UnregisterClass)                                     \
     X(404, GETCLASSINFO, W16Pascal, 10, u16_GetClassInfo)                                          \
     X(406, CREATECURSOR, W16Pascal, 18, u16_CreateCursor)                                          \
@@ -263,6 +274,7 @@
     X(432, ANSILOWER, W16Pascal, 4, u16_AnsiLower)                                                 \
     X(433, ISCHARALPHA, W16Pascal, 2, u16_IsCharAlpha)                                             \
     X(434, ISCHARALPHANUMERIC, W16Pascal, 2, u16_IsCharAlphaNumeric)                               \
+    X(436, ISCHARLOWER, W16Pascal, 2, u16_IsCharLower)                                             \
     X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
     X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \
     X(445, DEFFRAMEPROC, W16Pascal, 12, u16_DefFrameProc)                                          \

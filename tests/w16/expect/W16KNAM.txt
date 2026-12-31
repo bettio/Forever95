@@ -1,0 +1,22 @@
+=W16KNAM:scan|map=41:1e 5a:2c 31:2 d:1c 20:39 1b:1 70:3b 25:4b 10:2a bc:33 ff:0 
+=W16KNAM:key|map=1:1b 2:31 1e:41 1c:d 3b:70 4b:25 2a:10 36:10 7f:0 
+=W16KNAM:char|map=41:41 5a:5a 31:31 d:d 20:20 1b:1b 70:0 25:0 10:0 bc:2c ff:0 
+=W16KNAM:enter|length=5|name=Enter
+=W16KNAM:keypad|length=9|name=Num Enter
+=W16KNAM:escape|length=3|name=Esc
+=W16KNAM:f1|length=2|name=F1
+=W16KNAM:shift|length=5|name=Shift
+=W16KNAM:rshift|length=11|name=Right Shift
+=W16KNAM:either|length=5|name=Shift
+=W16KNAM:rctrl|length=10|name=Right Ctrl
+=W16KNAM:a|length=1|name=A
+=W16KNAM:cut|length=2|name=En
+=W16KNAM:nokey|length=0|name=
+=W16KNAM:a|count=1|as=EEEE0061
+=W16KNAM:shift|count=1|as=EEEE0041
+=W16KNAM:caps|count=1|as=EEEE0041
+=W16KNAM:ctrl|count=1|as=EEEE0001
+=W16KNAM:one|count=1|as=EEEE0021
+=W16KNAM:arrow|count=0|as=EEEE0000
+=W16KNAM:enter|count=1|as=EEEE000D
+=W16KNAM:end|done=1

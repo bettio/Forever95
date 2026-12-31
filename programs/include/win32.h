@@ -804,6 +804,17 @@ __declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
 __declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
 __declspec(dllimport) int WINAPI GetKeyboardType(int nTypeFlag);
 __declspec(dllimport) DWORD WINAPI GetQueueStatus(UINT flags);
+__declspec(dllimport) UINT WINAPI MapVirtualKeyA(UINT uCode, UINT uMapType);
+__declspec(dllimport) int WINAPI GetKeyNameTextA(LONG lParam, char *lpString, int nSize);
+__declspec(dllimport) int WINAPI ToAscii(UINT uVirtKey, UINT uScanCode, const BYTE *lpKeyState, WORD *lpChar,
+                                          UINT uFlags);
+__declspec(dllimport) HICON WINAPI CopyIcon(HICON hIcon);
+__declspec(dllimport) BOOL WINAPI CloseWindow(HWND hWnd);
+__declspec(dllimport) UINT WINAPI ArrangeIconicWindows(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI HiliteMenuItem(HWND hWnd, HMENU hMenu, UINT uIDHiliteItem, UINT uHilite);
+__declspec(dllimport) BOOL WINAPI LockWindowUpdate(HWND hWndLock);
+__declspec(dllimport) BOOL WINAPI SetDoubleClickTime(UINT uInterval);
+__declspec(dllimport) BOOL WINAPI IsCharLowerA(char ch);
 __declspec(dllimport) LONG WINAPI GetMessageExtraInfo(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
 /* A LARGE_INTEGER, its low half first. */
@@ -1526,6 +1537,8 @@ __declspec(dllimport) void WINAPI SHFree(void *pv);
 #define SHGFI_ICONLOCATION 0x1000U
 #define SHGFI_OPENICON 0x0002U
 #define SHGFI_USEFILEATTRIBUTES 0x0010U
+#define QS_KEY 0x0001U
+#define QS_MOUSEBUTTON 0x0004U
 #define QS_SENDMESSAGE 0x0040U
 #define WAIT_OBJECT_0 0x00000000UL
 #define PM_NOREMOVE 0x0000U

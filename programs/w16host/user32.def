@@ -252,3 +252,14 @@ DdeFreeDataHandle@4
 GetQueueStatus@4
 GetKeyboardType@4
 GetMessageExtraInfo@0
+MapVirtualKeyA@8
+GetKeyNameTextA@12
+ToAscii@20
+CopyIcon@4
+CloseWindow@4
+ArrangeIconicWindows@4
+HiliteMenuItem@16
+LockWindowUpdate@4
+SetDoubleClickTime@4
+SetSysColors@12
+IsCharLowerA@4

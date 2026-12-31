@@ -739,6 +739,8 @@ cpu_next_t sh16_DragAcceptFiles(W16Host *host, GuestRegs *regs)
 #define WN_NOT_CONNECTED 0x30U
 #define WN_BAD_LOCALNAME 0x33U
 #define LOCAL_NAME_SIZE 6U
+/* More than there are, COLOR_SCROLLBAR to COLOR_INFOBK. */
+#define SYSTEM_COLORS 32
 
 /* GetQueueStatus(fuFlags): what came since it was last asked, and what is there, a word each. */
 cpu_next_t u16_GetQueueStatus(W16Host *host, GuestRegs *regs)
@@ -746,6 +748,125 @@ cpu_next_t u16_GetQueueStatus(W16Host *host, GuestRegs *regs)
     w16_set_dx_ax(regs, GetQueueStatus(w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
+}
+
+/* GetInputState(): whether a key or a button of the mouse waits. */
+cpu_next_t u16_GetInputState(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return answer_word(regs, (GetQueueStatus(QS_KEY | QS_MOUSEBUTTON) >> 16) != 0 ? 1U : 0U);
+}
+
+/* CloseWindow(hWnd), which makes an icon of it, and OpenIcon(hWnd): whether it was one. */
+cpu_next_t u16_CloseWindow(W16Host *host, GuestRegs *regs)
+{
+    (void) CloseWindow(w16_hwnd_arg(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_OpenIcon(W16Host *host, GuestRegs *regs)
+{
+    HWND hwnd = w16_hwnd_arg(host, regs, 0);
+    bool icon = IsIconic(hwnd);
+
+    if (icon) {
+        (void) ShowWindow(hwnd, SW_SHOWNORMAL);
+    }
+
+    return answer_word(regs, icon ? 1U : 0U);
+}
+
+/* ArrangeIconicWindows(hWnd): how high a row of icons is. */
+cpu_next_t u16_ArrangeIconicWindows(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, ArrangeIconicWindows(w16_hwnd_arg(host, regs, 0)));
+}
+
+/* HiliteMenuItem(hWnd, hMenu, idHiliteItem, fuHilite). */
+cpu_next_t u16_HiliteMenuItem(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, HiliteMenuItem(w16_hwnd_arg(host, regs, 6),
+                                            (HMENU) (uintptr_t) w16_arg16(host, regs, 4),
+                                            w16_arg16(host, regs, 2), w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+/* LockWindowUpdate(hwndLock): 0 frees the one that is locked. */
+cpu_next_t u16_LockWindowUpdate(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, LockWindowUpdate(w16_hwnd_arg(host, regs, 0)) ? 1U : 0U);
+}
+
+/* SetDoubleClickTime(uInterval): 0 for the usual. */
+cpu_next_t u16_SetDoubleClickTime(W16Host *host, GuestRegs *regs)
+{
+    (void) SetDoubleClickTime(w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* SetSysColors(cDspElements, lpnDspElements, lpdwRgbValues): the elements are ints. */
+cpu_next_t u16_SetSysColors(W16Host *host, GuestRegs *regs)
+{
+    int count = (int16_t) w16_arg16(host, regs, 8);
+    uint32_t which_far = w16_arg32(host, regs, 4);
+    uint32_t colors_far = w16_arg32(host, regs, 0);
+    int which[SYSTEM_COLORS];
+
+    if (count <= 0 || count > SYSTEM_COLORS) {
+        return CpuGoOn;
+    }
+
+    const uint8_t *words = cpu_host_at(host->vm, (uint16_t) (which_far >> 16),
+                                       which_far & DOS_OFFSET_MASK, (uint32_t) count * 2U, false);
+    const COLORREF *colors =
+        cpu_host_at(host->vm, (uint16_t) (colors_far >> 16), colors_far & DOS_OFFSET_MASK,
+                    (uint32_t) count * (uint32_t) sizeof(*colors), false);
+
+    if (words != NULL && colors != NULL) {
+        for (int i = 0; i < count; i++) {
+            which[i] = words[2 * i] | words[2 * i + 1] << 8;
+        }
+        (void) SetSysColors(count, which, colors);
+    }
+
+    return CpuGoOn;
+}
+
+/*
+ * GetPriorityClipboardFormat(lpuPriorityList, cEntries): the first of the
+ * list that the clipboard has, 0 for an empty clipboard, -1 for none of them.
+ */
+cpu_next_t u16_GetPriorityClipboardFormat(W16Host *host, GuestRegs *regs)
+{
+    int count = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+
+    if (CountClipboardFormats() == 0) {
+        return answer_word(regs, 0);
+    }
+    for (int i = 0; i < count; i++) {
+        uint16_t format = 0;
+
+        if (!cpu_read(host->vm, (uint16_t) (far >> 16), (far + 2U * (uint32_t) i) & DOS_OFFSET_MASK,
+                      &format, sizeof(format))) {
+            break;
+        }
+        if (IsClipboardFormatAvailable(format)) {
+            return answer_word(regs, format);
+        }
+    }
+
+    return answer_word(regs, 0xFFFFU);
+}
+
+/* IsCharLower(chTest). */
+cpu_next_t u16_IsCharLower(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, IsCharLowerA((char) (w16_arg16(host, regs, 0) & 0xFFU)) ? 1U : 0U);
 }
 
 /* GetMessageExtraInfo(). */

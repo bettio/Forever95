@@ -19,16 +19,14 @@
 #define POINT16_BYTES 4U
 
 /* The 256 key states at @p far, in place; NULL for a bad pointer. */
-static BYTE *states_at(W16Host *host, GuestRegs *regs, bool write)
+static BYTE *states_at(W16Host *host, uint32_t far, bool write)
 {
-    uint32_t far = w16_arg32(host, regs, 0);
-
     return cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, KEY_STATES, write);
 }
 
 cpu_next_t u16_GetKeyboardState(W16Host *host, GuestRegs *regs)
 {
-    BYTE *states = states_at(host, regs, true);
+    BYTE *states = states_at(host, w16_arg32(host, regs, 0), true);
 
     if (states != NULL) {
         (void) GetKeyboardState(states);
@@ -39,7 +37,7 @@ cpu_next_t u16_GetKeyboardState(W16Host *host, GuestRegs *regs)
 
 cpu_next_t u16_SetKeyboardState(W16Host *host, GuestRegs *regs)
 {
-    BYTE *states = states_at(host, regs, false);
+    BYTE *states = states_at(host, w16_arg32(host, regs, 0), false);
 
     if (states != NULL) {
         (void) SetKeyboardState(states);
@@ -59,6 +57,51 @@ cpu_next_t u16_GetAsyncKeyState(W16Host *host, GuestRegs *regs)
 cpu_next_t kb16_VkKeyScan(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs, (uint16_t) VkKeyScanA((char) (w16_arg16(host, regs, 0) & 0xFFU)));
+
+    return CpuGoOn;
+}
+
+/* MapVirtualKey(uKeyCode, fuMapType). */
+cpu_next_t kb16_MapVirtualKey(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) MapVirtualKeyA(w16_arg16(host, regs, 2), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetKeyNameText(lParam, lpszBuffer, cbMaxKey): the name's length, and an empty one for no key. */
+cpu_next_t kb16_GetKeyNameText(W16Host *host, GuestRegs *regs)
+{
+    int size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *name = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                        (uint32_t) size, true)
+                          : NULL;
+    int length = 0;
+
+    if (name != NULL) {
+        /* USER32 ends no name that it cuts, so it is told of a byte less. */
+        length = size > 1 ? GetKeyNameTextA((LONG) w16_arg32(host, regs, 6), name, size - 1) : 0;
+        name[length] = '\0';
+    }
+    w16_set_ax(regs, (uint16_t) length);
+
+    return CpuGoOn;
+}
+
+/* ToAscii(wVirtKey, wScanCode, lpKeyState, lpdwTransKey, fuState): what it types is a word. */
+cpu_next_t kb16_ToAscii(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 2);
+    const BYTE *keys = states_at(host, w16_arg32(host, regs, 6), false);
+    WORD typed = 0;
+    int count = keys != NULL ? ToAscii(w16_arg16(host, regs, 12), w16_arg16(host, regs, 10), keys,
+                                       &typed, w16_arg16(host, regs, 0))
+                             : 0;
+
+    (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &typed,
+                     sizeof(typed));
+    w16_set_ax(regs, (uint16_t) count);
 
     return CpuGoOn;
 }

@@ -168,6 +168,27 @@ cpu_next_t u16_DestroyCursor(W16Host *host, GuestRegs *regs)
     return destroy(host, regs);
 }
 
+/* CopyIcon and CopyCursor (hinst, hIcon): the program's own from then on. */
+static cpu_next_t copy(W16Host *host, GuestRegs *regs)
+{
+    HICON icon = (HICON) (uintptr_t) w16_object32(host, W16HandleIcon, w16_arg16(host, regs, 0));
+    HICON made = icon != NULL ? CopyIcon(icon) : NULL;
+
+    w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) made));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_CopyIcon(W16Host *host, GuestRegs *regs)
+{
+    return copy(host, regs);
+}
+
+cpu_next_t u16_CopyCursor(W16Host *host, GuestRegs *regs)
+{
+    return copy(host, regs);
+}
+
 static bool is_monochrome(HDC dc)
 {
     BITMAP bitmap;

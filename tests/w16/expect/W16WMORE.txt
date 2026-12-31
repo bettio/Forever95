@@ -1,0 +1,15 @@
+=W16WMORE:lit|on=1|state=0080|off=1|then=0000|nobody=1
+=W16WMORE:closed|answer=0|iconic=1|zoomed=0|visible=1
+=W16WMORE:opened|answer=1|iconic=0|zoomed=0|visible=1
+=W16WMORE:openagain|answer=0|iconic=0|zoomed=0|visible=1
+=W16WMORE:frommax|answer=1|iconic=0|zoomed=0|visible=1
+=W16WMORE:bad|answer=0|iconic=0|zoomed=0|visible=1
+=W16WMORE:arrange|some=1|none=0|bad=0
+=W16WMORE:copy|made=1|own=1|gone=1|bad=0|cursor=1
+=W16WMORE:input|waits=0|posted=0
+=W16WMORE:format|empty=0|made=7|last=1|other=-1|nolist=-1
+=W16WMORE:locked|lock=1|twice=0|other=0|free=1|again=0
+=W16WMORE:letters|a=1|A=0|1=0|e'=1
+=W16WMORE:twice|set=321|zero=500
+=W16WMORE:colours|window=030201|back=040302|told=1|again=1
+=W16WMORE:end|done=1
