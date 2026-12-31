@@ -28,6 +28,8 @@
 /* An exported function's first bytes before the loader sees them: PUSH DS; POP AX; NOP, or MOV
  * AX,DS; NOP. */
 #define PROLOG_SIZE 3U
+/* The two words before a piece of an iterated segment. */
+#define PIECE_HEAD 4U
 #define MOV_AX_IMMEDIATE 0xB8U
 
 uint16_t w16_heap_start(uint32_t minalloc, uint16_t stack)
@@ -50,17 +52,50 @@ static bool write_word(W16Global *global, uint16_t selector, uint16_t offset, ui
     return cpu_write16(global->vm, selector, offset, value);
 }
 
-/* The segment @p number's (from 1) bytes from the file, the rest of it zero (as allocated). */
+/* @p size bytes of the module's into its segment at @p to, a piece at a time. */
+static bool put_piece(W16Global *global, uint16_t selector, uint32_t to, const uint8_t *bytes,
+                      uint32_t size)
+{
+    for (uint32_t done = 0; done < size; done += COPY_PIECE) {
+        uint32_t count = size - done < COPY_PIECE ? size - done : COPY_PIECE;
+
+        if (!cpu_write(global->vm, selector, to + done, &bytes[done], count)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * The segment @p number's (from 1) bytes from the file, the rest of it zero
+ * (as allocated). An iterated segment is a row of pieces, each a word that
+ * says how often, a word that says how long, and the bytes: Borland's linker
+ * stores the data of Delphi's programs so.
+ */
 static bool fill(W16Global *global, const W16Ne *ne, uint16_t number, uint16_t selector)
 {
     const W16NeSegment *segment = &ne->segments[number - 1U];
+    const uint8_t *bytes = &ne->file[segment->offset];
+    uint32_t made = 0;
 
-    for (uint32_t done = 0; done < segment->length; done += COPY_PIECE) {
-        uint32_t count = segment->length - done < COPY_PIECE ? segment->length - done : COPY_PIECE;
+    if ((segment->flags & W16_NE_SEGMENT_ITERATED) == 0) {
+        return put_piece(global, selector, 0, bytes, segment->length);
+    }
+    for (uint32_t at = 0; at + PIECE_HEAD <= segment->length;) {
+        uint32_t times = (uint32_t) bytes[at] | (uint32_t) bytes[at + 1U] << 8;
+        uint32_t size = (uint32_t) bytes[at + 2U] | (uint32_t) bytes[at + 3U] << 8;
 
-        if (!cpu_write(global->vm, selector, done, &ne->file[segment->offset + done], count)) {
+        at += PIECE_HEAD;
+        if (size > segment->length - at || times * size > segment->minalloc - made) {
             return false;
         }
+        for (; times != 0 && size != 0; times--, made += size) {
+            if (!put_piece(global, selector, made, &bytes[at], size)) {
+                return false;
+            }
+        }
+        at += size;
     }
 
     return true;

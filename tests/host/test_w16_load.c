@@ -241,8 +241,41 @@ static void test_missing(void)
     host_expect_u32("one", loaded.unresolved, 1);
 }
 
+/*
+ * A data segment kept as pieces: "ab" three times, "c" once, a piece of
+ * nothing, 0x55 four times; and pieces that would run out of the file or past
+ * the segment's size.
+ */
+static void test_iterated(void)
+{
+    static const uint8_t pieces[] = {3,   0, 2, 0, 'a', 'b', 1, 0, 1, 0,
+                                     'c', 9, 0, 0, 0,   4,   0, 1, 0, 0x55};
+    uint8_t *segment;
+    W16Loaded loaded;
+
+    host_expect("a program", module(false, false) != 0);
+    segment = &file[ne.segments[1].offset];
+    memcpy(segment, pieces, sizeof(pieces));
+    ne.segments[1].flags |= W16_NE_SEGMENT_ITERATED;
+    ne.segments[1].length = sizeof(pieces);
+    host_expect("loaded", w16_load(&global, &ne, &imports, &loaded) == W16LoadOk);
+    host_expect("each piece as often as it says",
+                bytes_at(loaded.dgroup, 0, "abababcU", 8) &&
+                    bytes_at(loaded.dgroup, 8, "UUU\0\0\0\0\0", 8));
+    w16_unload(&global, &ne, &loaded);
+
+    segment[2] = 200;
+    host_expect("a piece longer than the file has",
+                w16_load(&global, &ne, &imports, &loaded) != W16LoadOk);
+    segment[2] = 2;
+    segment[1] = 2;
+    host_expect("pieces for more than the segment",
+                w16_load(&global, &ne, &imports, &loaded) != W16LoadOk);
+}
+
 void test_w16_load(void)
 {
+    test_iterated();
     test_program();
     test_library();
     test_library_without_data();

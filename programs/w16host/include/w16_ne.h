@@ -29,6 +29,8 @@ extern "C" {
 
 /* A segment's flags. */
 #define W16_NE_SEGMENT_DATA 0x0001U
+/* Its bytes in the file are pieces, each to be repeated. */
+#define W16_NE_SEGMENT_ITERATED 0x0008U
 #define W16_NE_SEGMENT_MOVEABLE 0x0010U
 #define W16_NE_SEGMENT_RELOCATIONS 0x0100U
 
