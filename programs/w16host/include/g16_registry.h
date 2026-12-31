@@ -47,6 +47,7 @@
     X(45, SELECTOBJECT, W16Pascal, 4, g16_SelectObject)                                            \
     X(47, COMBINERGN, W16Pascal, 8, g16_CombineRgn)                                                \
     X(48, CREATEBITMAP, W16Pascal, 12, g16_CreateBitmap)                                           \
+    X(49, CREATEBITMAPINDIRECT, W16Pascal, 4, g16_CreateBitmapIndirect)                            \
     X(50, CREATEBRUSHINDIRECT, W16Pascal, 4, g16_CreateBrushIndirect)                              \
     X(51, CREATECOMPATIBLEBITMAP, W16Pascal, 6, g16_CreateCompatibleBitmap)                        \
     X(52, CREATECOMPATIBLEDC, W16Pascal, 2, g16_CreateCompatibleDC)                                \
@@ -92,6 +93,7 @@
     X(104, RECTVISIBLE, W16Pascal, 6, g16_RectVisible)                                             \
     X(106, SETBITMAPBITS, W16Pascal, 10, g16_SetBitmapBits)                                        \
     X(123, PLAYMETAFILE, W16Pascal, 4, g16_PlayMetaFile)                                           \
+    X(124, GETMETAFILE, W16Pascal, 4, g16_GetMetaFile)                                             \
     X(125, CREATEMETAFILE, W16Pascal, 4, g16_CreateMetaFile)                                       \
     X(126, CLOSEMETAFILE, W16Pascal, 2, g16_CloseMetaFile)                                         \
     X(127, DELETEMETAFILE, W16Pascal, 2, g16_DeleteMetaFile)                                       \
@@ -110,6 +112,7 @@
     X(175, ENUMMETAFILE, W16Pascal, 12, g16_EnumMetaFile)                                          \
     X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
     X(181, RECTINREGION, W16Pascal, 6, g16_RectInRegion)                                           \
+    X(196, SETMETAFILEBITSBETTER, W16Pascal, 2, g16_SetMetaFileBitsBetter)                         \
     X(330, ENUMFONTFAMILIES, W16Pascal, 14, g16_EnumFontFamilies)                                  \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \

@@ -743,6 +743,7 @@ typedef struct
     WORD bmBitsPixel;
     void *bmBits;
 } BITMAP;
+__declspec(dllimport) HGDIOBJ WINAPI CreateBitmapIndirect(const BITMAP *lpbm);
 __declspec(dllimport) int WINAPI GetObjectA(HGDIOBJ h, int c, void *pv);
 
 #define LF_FACESIZE 32

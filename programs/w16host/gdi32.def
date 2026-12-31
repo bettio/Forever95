@@ -120,3 +120,4 @@ OffsetViewportOrgEx@16
 ScaleWindowExtEx@24
 GetViewportOrgEx@8
 DPtoLP@12
+CreateBitmapIndirect@4

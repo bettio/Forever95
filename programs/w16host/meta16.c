@@ -87,7 +87,8 @@ static HMETAFILE from_file(const char *path)
     return made;
 }
 
-/* The header of the 16-bit metafile @p block; NULL when it is none. */
+/* The header of the 16-bit metafile @p block; NULL when it is none. What a disk one's file holds is
+ * looked at when it is played. */
 static const uint8_t *header_of(W16Host *host, uint16_t block)
 {
     const uint8_t *header =
@@ -95,8 +96,8 @@ static const uint8_t *header_of(W16Host *host, uint16_t block)
             ? cpu_host_at(host->vm, w16_global_selector(block), 0, HEADER_SIZE, false)
             : NULL;
 
-    return header != NULL && word_in(header + 2) == HEADER_WORDS &&
-                   (word_in(header) == TYPE_MEMORY || word_in(header) == TYPE_DISK)
+    return header != NULL && (word_in(header) == TYPE_DISK || (word_in(header) == TYPE_MEMORY &&
+                                                               word_in(header + 2) == HEADER_WORDS))
                ? header
                : NULL;
 }
@@ -122,6 +123,30 @@ static HMETAFILE metafile_from(W16Host *host, uint16_t block)
     return bytes != NULL ? SetMetaFileBitsEx(size, bytes) : NULL;
 }
 
+/* A disk metafile's block for the file at @p path, which begins with @p header; 0 for no memory. */
+static uint16_t disk_block(W16Host *host, const uint8_t *header, const char *path)
+{
+    uint8_t disk[DISK_SIZE] = {TYPE_DISK};
+    uint32_t length = (uint32_t) lstrlenA(path);
+    uint16_t made;
+
+    if (length >= PATH_SIZE) {
+        return 0;
+    }
+    for (uint32_t at = 1; at < HEADER_SIZE; at++) {
+        disk[at] = header[at];
+    }
+    for (uint32_t at = 0; at <= length; at++) {
+        disk[DISK_PATH + at] = (uint8_t) path[at];
+    }
+    made = w16_global_alloc(host->global, W16_GMEM_MOVEABLE, sizeof(disk));
+    if (made != 0) {
+        (void) cpu_write(host->vm, w16_global_selector(made), 0, disk, sizeof(disk));
+    }
+
+    return made;
+}
+
 /* The memory metafile @p block written to @p path, and a disk one's block in its stead. */
 static uint16_t to_file(W16Host *host, uint16_t block, const char *path)
 {
@@ -129,14 +154,11 @@ static uint16_t to_file(W16Host *host, uint16_t block, const char *path)
     uint32_t size = header != NULL ? 2U * long_in(header + 6) : 0U;
     const void *bytes =
         header != NULL ? cpu_host_at(host->vm, w16_global_selector(block), 0, size, false) : NULL;
-    uint8_t disk[DISK_SIZE] = {TYPE_DISK};
-    uint32_t length = (uint32_t) lstrlenA(path);
     HANDLE file;
     DWORD written = 0;
     bool kept;
-    uint16_t made = 0;
 
-    if (bytes == NULL || length >= PATH_SIZE) {
+    if (bytes == NULL) {
         return 0;
     }
     file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -145,20 +167,8 @@ static uint16_t to_file(W16Host *host, uint16_t block, const char *path)
     }
     kept = WriteFile(file, bytes, size, &written, NULL) && written == size;
     (void) CloseHandle(file);
-    for (uint32_t at = 1; at < HEADER_SIZE; at++) {
-        disk[at] = header[at];
-    }
-    for (uint32_t at = 0; at <= length; at++) {
-        disk[DISK_PATH + at] = (uint8_t) path[at];
-    }
-    if (kept) {
-        made = w16_global_alloc(host->global, W16_GMEM_MOVEABLE, sizeof(disk));
-    }
-    if (made != 0) {
-        (void) cpu_write(host->vm, w16_global_selector(made), 0, disk, sizeof(disk));
-    }
 
-    return made;
+    return kept ? disk_block(host, header, path) : 0U;
 }
 
 /* The full path of the file name at @p far, so that the metafile outlives a changed folder. */
@@ -255,6 +265,28 @@ cpu_next_t g16_CopyMetaFile(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetMetaFile(lpszFile): the block of a metafile that lies in a file, or of a file that is none.
+ * PROVISIONAL: where there is no such file, Windows 95 says so in a box before it answers 0. */
+cpu_next_t g16_GetMetaFile(W16Host *host, GuestRegs *regs)
+{
+    char path[PATH_SIZE];
+    uint8_t header[HEADER_SIZE];
+    HANDLE file = path_at(host, w16_arg32(host, regs, 0), path)
+                      ? CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, NULL)
+                      : INVALID_HANDLE_VALUE;
+    DWORD got = 0;
+    bool read = file != INVALID_HANDLE_VALUE &&
+                ReadFile(file, header, sizeof(header), &got, NULL) && got == sizeof(header);
+
+    if (file != INVALID_HANDLE_VALUE) {
+        (void) CloseHandle(file);
+    }
+    w16_set_ax(regs, read ? disk_block(host, header, path) : 0U);
+
+    return CpuGoOn;
+}
+
 cpu_next_t g16_DeleteMetaFile(W16Host *host, GuestRegs *regs)
 {
     uint16_t block = w16_arg16(host, regs, 0);
@@ -282,6 +314,12 @@ cpu_next_t g16_GetMetaFileBits(W16Host *host, GuestRegs *regs)
 }
 
 cpu_next_t g16_SetMetaFileBits(W16Host *host, GuestRegs *regs)
+{
+    return same_block(host, regs);
+}
+
+/* The block given to GDI for good, which it is anyway here: it goes with DeleteMetaFile. */
+cpu_next_t g16_SetMetaFileBitsBetter(W16Host *host, GuestRegs *regs)
 {
     return same_block(host, regs);
 }

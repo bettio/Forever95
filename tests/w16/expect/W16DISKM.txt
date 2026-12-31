@@ -1,0 +1,11 @@
+=W16DISKM:taken|made=1|block=192|type=2|header=9|words=21
+=W16DISKM:played|play=1|inside=000000|outside=FFFFFF
+=W16DISKM:gone|deleted=1|kept=1
+=W16DISKM:text|made=1
+=W16DISKM:no_play|play=0|inside=FFFFFF|outside=FFFFFF
+=W16DISKM:text_gone|deleted=0
+=W16DISKM:bits|same=1|none=0
+=W16DISKM:again|play=1|inside=000000|outside=FFFFFF
+=W16DISKM:wide|made=1|width=8|first=A5|second=3C|third=81
+=W16DISKM:empty|made=1|selects=1
+=W16DISKM:end|done=1

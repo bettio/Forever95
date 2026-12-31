@@ -229,6 +229,45 @@ cpu_next_t g16_CreateBitmap(W16Host *host, GuestRegs *regs)
     return answer_object(regs, CreateBitmap(width, height, planes, bits_per_pel, bits));
 }
 
+/* BITMAP16: type, width, height and a row's bytes in words, planes and bits in a byte each, and
+ * where the bits are. */
+#define BITMAP16_BYTES 14U
+
+/* CreateBitmapIndirect(lpBitmap): rows as long as the structure says. */
+cpu_next_t g16_CreateBitmapIndirect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t in[BITMAP16_BYTES];
+    BITMAP shape = {0};
+    uint32_t bits_far;
+    uint32_t size;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, in, sizeof(in))) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    shape.bmWidth = (int16_t) (in[2] | in[3] << 8);
+    shape.bmHeight = (int16_t) (in[4] | in[5] << 8);
+    shape.bmWidthBytes = (int16_t) (in[6] | in[7] << 8);
+    shape.bmPlanes = in[8];
+    shape.bmBitsPixel = in[9];
+    bits_far = in[10] | (uint32_t) in[11] << 8 | (uint32_t) in[12] << 16 | (uint32_t) in[13] << 24;
+    size = shape.bmHeight > 0 && shape.bmWidthBytes > 0
+               ? (uint32_t) shape.bmHeight * (uint32_t) shape.bmWidthBytes * shape.bmPlanes
+               : 0U;
+    if (bits_far != 0) {
+        shape.bmBits = size != 0 ? cpu_host_at(host->vm, (uint16_t) (bits_far >> 16),
+                                               bits_far & DOS_OFFSET_MASK, size, false)
+                                 : NULL;
+        if (shape.bmBits == NULL) {
+            w16_set_ax(regs, 0);
+            return CpuGoOn;
+        }
+    }
+
+    return answer_object(regs, CreateBitmapIndirect(&shape));
+}
+
 void w16_logfont_to32(const uint8_t *in, LOGFONTA *font)
 {
     font->lfHeight = word_at(in + 0);
