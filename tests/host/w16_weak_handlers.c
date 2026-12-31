@@ -77,6 +77,7 @@ W16_WEAK_HANDLER(cd16_GetFileTitle)
 W16_WEAK_HANDLER(th16_TaskFirst)
 W16_WEAK_HANDLER(th16_TaskNext)
 W16_WEAK_HANDLER(th16_TaskFindHandle)
+W16_WEAK_HANDLER(th16_MemManInfo)
 
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)

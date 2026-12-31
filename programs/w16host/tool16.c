@@ -5,11 +5,12 @@
  */
 
 /*
- * TOOLHELP's walk over the tasks. A task is a process here (ADR-276), so the
- * others are the programs KERNEL32's snapshot has, each named by its process's
- * number, as GetWindowTask names it, with no module, stack or queue to tell of;
- * the program's own task comes last, whole. Windows 95 lists its 32-bit
- * programs so too, their stacks as 0 (run.w16_tasks).
+ * TOOLHELP's walk over the tasks, and what it says of the memory. A task is a
+ * process here (ADR-276), so the others are the programs KERNEL32's snapshot
+ * has, each named by its process's number, as GetWindowTask names it, with no
+ * module, stack or queue to tell of; the program's own task comes last, whole.
+ * Windows 95 lists its 32-bit programs so too, their stacks as 0
+ * (run.w16_tasks).
  */
 
 #include "w16_win32.h"
@@ -35,6 +36,11 @@
 
 /* DGROUP's words that hold the stack's bounds: its end, the least SP so far, its start. */
 #define STACK_WORDS 0x0AU
+
+/* MEMMANINFO past its size: nine DWORDs, then a page's bytes as a word. */
+#define MEMORY_FIELDS 9U
+#define MEMORY_SIZE (MEMORY_FIELDS * 4U + 2U)
+#define PAGE_SIZE 4096U
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -187,6 +193,65 @@ cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs)
         }
     }
     w16_set_ax(regs, found ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetNumTasks(): as many as the walk finds. Windows 95 counts all in its walk but KERNEL32's own,
+ * which has no like here. */
+cpu_next_t k16_GetNumTasks(W16Host *host, GuestRegs *regs)
+{
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32 process = {sizeof(process)};
+    BOOL more = snapshot != INVALID_HANDLE_VALUE && Process32First(snapshot, &process);
+    uint16_t tasks = 0;
+
+    (void) host;
+    while (more) {
+        tasks++;
+        process.dwSize = sizeof(process);
+        more = Process32Next(snapshot, &process);
+    }
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        (void) CloseHandle(snapshot);
+    }
+    w16_set_ax(regs, tasks);
+
+    return CpuGoOn;
+}
+
+/*
+ * MemManInfo(lpmmi), whatever size the program wrote there: what DPMI's 0500h
+ * answers, the largest block in bytes, then in pages the most that can be had
+ * unlocked and locked, the address space, what is unlocked and what is free,
+ * the machine's memory, the address space still free, and the swap file. As
+ * the DOS programs' 0500h has it (ADR-339), all that is free is the machine's
+ * memory, and there is no swap file.
+ */
+cpu_next_t th16_MemManInfo(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    MEMORYSTATUS status = {sizeof(status)};
+    uint8_t info[MEMORY_SIZE];
+    uint32_t pages;
+    uint32_t machine;
+
+    GlobalMemoryStatus(&status);
+    pages = status.dwAvailPhys / PAGE_SIZE;
+    machine = status.dwTotalPhys / PAGE_SIZE;
+
+    const uint32_t fields[MEMORY_FIELDS] = {pages * PAGE_SIZE, pages, pages, machine, pages, pages,
+                                            machine,           pages, 0};
+
+    for (uint32_t at = 0; at < MEMORY_FIELDS; at++) {
+        put16(info + 4U * at, fields[at]);
+        put16(info + 4U * at + 2U, fields[at] >> 16);
+    }
+    put16(info + 4U * MEMORY_FIELDS, PAGE_SIZE);
+    w16_set_ax(regs, cpu_write(host->vm, (uint16_t) (far >> 16), (far & DOS_OFFSET_MASK) + 4U, info,
+                               sizeof(info))
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }

@@ -17,6 +17,22 @@ cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * GetFreeSystemResources(fuSysResource): how much is free, in hundredths, of
+ * USER's and GDI's heaps together (0), GDI's (1) and USER's (2), 64 KB each on
+ * Windows 95. There are none such here to fill: what Windows 95 answers at
+ * rest, whatever the program makes.
+ */
+cpu_next_t u16_GetFreeSystemResources(W16Host *host, GuestRegs *regs)
+{
+    static const uint8_t at_rest[] = {98, 99, 98};
+    uint16_t kind = w16_arg16(host, regs, 0);
+
+    w16_set_ax(regs, kind < sizeof(at_rest) ? at_rest[kind] : 0U);
+
+    return CpuGoOn;
+}
+
 #define SEGMENT_SIZE 0x10000UL
 
 /* AnsiNext(lpchCurrentChar): the next character's address, or the NUL's. */

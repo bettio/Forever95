@@ -218,6 +218,7 @@
     X(277, GETDLGCTRLID, W16Pascal, 2, u16_GetDlgCtrlID)                                           \
     X(282, SELECTPALETTE, W16Pascal, 6, u16_SelectPalette)                                         \
     X(283, REALIZEPALETTE, W16Pascal, 2, u16_RealizePalette)                                       \
+    X(284, GETFREESYSTEMRESOURCES, W16Pascal, 2, u16_GetFreeSystemResources)                       \
     X(286, GETDESKTOPWINDOW, W16Pascal, 0, u16_GetDesktopWindow)                                   \
     X(287, GETLASTACTIVEPOPUP, W16Pascal, 2, u16_GetLastActivePopup)                               \
     X(290, REDRAWWINDOW, W16Pascal, 10, u16_RedrawWindow)                                          \

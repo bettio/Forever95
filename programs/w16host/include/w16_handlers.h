@@ -124,6 +124,7 @@ cpu_next_t u16_TranslateAccelerator(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_wsprintf(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_wvsprintf(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetFreeSystemResources(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_AnsiNext(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_AnsiPrev(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_AnsiUpper(W16Host *host, GuestRegs *regs);
@@ -289,6 +290,7 @@ cpu_next_t k16_AccessResource(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalFix(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalUnfix(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsTask(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetNumTasks(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_FreeModule(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_IsBadStringPtr(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
@@ -622,6 +624,7 @@ cpu_next_t cd16_GetFileTitle(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskFirst(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_MemManInfo(W16Host *host, GuestRegs *regs);
 
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);

@@ -1,0 +1,5 @@
+=W16AMNT:resources|least=1|most=1|three=0|last=0
+=W16AMNT:tasks|walked=1|started=1|more=1|walked=1|then=0
+=W16AMNT:memory|answer=1|size=42|page=4096|largest=1|linear=1|locked=1|free=1|whole=1
+=W16AMNT:taken|block=1|answer=1|size=7|page=4096|free=1|whole=1
+=W16AMNT:end|done=1
