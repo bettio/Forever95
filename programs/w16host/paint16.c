@@ -213,36 +213,6 @@ cpu_next_t u16_InvertRect(W16Host *host, GuestRegs *regs)
 }
 
 /*
- * A copy of @p text with each LF CR as CR LF, to be freed; NULL when it has
- * none. Both end one line on Windows 95 (run.w16_breaks). STAND-IN: USER32's
- * DrawText takes LF CR for the ends of two.
- */
-static char *straight_breaks(const char *text, int count)
-{
-    char *copy = NULL;
-
-    for (int at = 0; at + 1 < count; at++) {
-        if (text[at] == '\r' && text[at + 1] == '\n') {
-            at++;
-        } else if (text[at] == '\n' && text[at + 1] == '\r') {
-            if (copy == NULL) {
-                copy = HeapAlloc(GetProcessHeap(), 0, (DWORD) count);
-                for (int from = 0; copy != NULL && from < count; from++) {
-                    copy[from] = text[from];
-                }
-            }
-            if (copy == NULL) {
-                return NULL;
-            }
-            copy[at++] = '\r';
-            copy[at] = '\n';
-        }
-    }
-
-    return copy;
-}
-
-/*
  * DrawText(hDC, lpString, nCount, lpRect, uFormat): -1 counts to the NUL;
  * the rectangle is written back, as DT_CALCRECT changes it.
  */
@@ -267,14 +237,9 @@ cpu_next_t u16_DrawText(W16Host *host, GuestRegs *regs)
                                         text_far & DOS_OFFSET_MASK, (uint32_t) count, false);
     }
     if (text != NULL && w16_read_rect(host, rect_far, &rect)) {
-        char *copy = straight_breaks(text, count);
-
-        height = DrawTextA(w16_hdc_arg(host, regs, 12), copy != NULL ? copy : text, count, &rect,
-                           w16_arg16(host, regs, 0));
+        height =
+            DrawTextA(w16_hdc_arg(host, regs, 12), text, count, &rect, w16_arg16(host, regs, 0));
         w16_write_rect(host, rect_far, &rect);
-        if (copy != NULL) {
-            (void) HeapFree(GetProcessHeap(), 0, copy);
-        }
     }
     w16_set_ax(regs, (uint16_t) height);
 
