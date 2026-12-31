@@ -69,6 +69,7 @@ void user_frame_continue(TrapFrame *frame, uint32_t context_address)
 
         fpu_save(&dropped);
         memcpy(state.bytes, &context.FloatSave, FPU_STATE_SIZE);
+        fpu_state_go_on(&state);
         fpu_restore(&state);
     }
 }

@@ -55,6 +55,33 @@ bool fpu_init(void);
  */
 bool fpu_is_present(void);
 
+/* An error of the x87 that a program did not mask, the first of them where there are more. */
+typedef enum
+{
+    FpuErrorNone,
+    /* A denormal operand too, as Windows 95 tells it (Q132X87). */
+    FpuErrorInvalid,
+    FpuErrorZeroDivide,
+    FpuErrorOverflow,
+    FpuErrorUnderflow,
+    FpuErrorInexact
+} fpu_error_t;
+
+/**
+ * @brief The error that the unit holds and the program did not mask, which
+ *        raises #MF at the next instruction that waits (ADR-830)
+ */
+fpu_error_t fpu_error(void);
+
+/**
+ * @brief Take back the errors that a state holds unmasked, so that the program
+ *        goes on with it past them
+ *
+ * On Windows 95 a program goes on whose handler changed nothing; here the
+ * instruction it goes on at would raise the same error for ever.
+ */
+void fpu_state_go_on(FpuState *state);
+
 /**
  * @brief Save the x87 state as a CONTEXT's FloatSave holds it
  *

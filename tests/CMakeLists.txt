@@ -1448,6 +1448,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3real_program)
     forever95_build_dos_fixture(NAME D3EXC SOURCES d3exc.c d3exc_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3exc_program)
+    forever95_build_dos_fixture(NAME D3NPX SOURCES d3npx.c d3npx_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3npx_program)
     forever95_build_dos_fixture(NAME D3INFO SOURCES d3info.c d3info_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3info_program)
     forever95_build_dos_fixture(NAME D3MEM SOURCES d3mem.c kit/pm_a.asm kit/pm.c
@@ -2291,6 +2293,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_CONTINUE_CS_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_seh_float
+        SOURCE app_seh_float.c
+        DEF kernel32_seh_float.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_FLOAT_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh_unhandled
         SOURCE app_seh_unhandled.c
         DEF kernel32_seh_unhandled.def
@@ -3112,6 +3121,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
     endforeach()
+
+    # The coprocessor's errors that a program does not mask, told to its own
+    # handler one by one, and the ways to go on from one (ADR-830). The lines
+    # are Windows 95's (Q132X87).
+    forever95_add_qemu_test(
+        NAME k32.seh_float
+        SUITE w95t.run
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SEH_FLOAT_FIXTURE}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_seh_float.txt"
+        # One fault for each of the ten that are told.
+        ALLOW_FAULTS "vector=10" "vector=10" "vector=10" "vector=10" "vector=10" "vector=10"
+                     "vector=10" "vector=10" "vector=10" "vector=10"
+        LABELS "win32"
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PROCESS_EXIT:"
+            "PANIC:")
 
     # ADR-264: a handler's CONTEXT gone on from through the kernel, its
     # segment registers loaded and settled, and the flags no program may set
@@ -34408,6 +34438,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP_EXIT: 0"
                     "RUN: done"
                 REJECT
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            # An error of the coprocessor's that the program does not mask, in
+            # real mode and then as a client: its interrupt, INT 2 after it,
+            # and how the program goes on (ADR-830).
+            forever95_add_runtime_test(
+                NAME run.dpmi_npx${bits}
+                APP "${dos_d3npx_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits}"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3NPX${bits}.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            # A second error right after the first: each has its interrupt.
+            forever95_add_runtime_test(
+                NAME run.dpmi_npx_again${bits}
+                APP "${dos_d3npx_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits} /S"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3NPX.txt"
+                STDOUT_MASK
+                    "client${bits}" "client"
+                    "bits=${bits}" "bits=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
                     "PE_ERROR:"
                     "PANIC:"
                     "CPU_EXCEPTION:"

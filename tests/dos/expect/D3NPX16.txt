@@ -1,0 +1,25 @@
+=D3NPX:real|own=|came=|during=0|75h=FFFF|2=FFFF|waited=FFFF|last=B884
+=D3NPX:real|own=2|came=2|during=1|75h=FFFF|2=B884|waited=FFFF|last=B884
+=D3NPX:real|own=75h|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=B884
+=D3NPX:real|own=75h 2|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=B884
+=D3NPX:real|own=75h 2 on_to_2|came=72|during=2|75h=B884|2=B884|waited=FFFF|last=B884
+=D3NPX:real|own=75h clears|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:real|own=2 clears|came=2|during=1|75h=FFFF|2=B884|waited=FFFF|last=3800
+=D3NPX:real|own=75h waits|came=7|during=1|75h=B884|2=FFFF|waited=B884|last=B884
+=D3NPX:real|own=75h clears cli|came=7|during=0|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:real|own=75h clears shut|came=7|during=0|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:client|bits=16
+=D3NPX:client16|own=|came=|during=0|75h=FFFF|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=2|came=|during=0|75h=FFFF|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=75h|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=75h 2|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=75h 2 on_to_2|came=72|during=2|75h=B884|2=B884|waited=FFFF|last=B884
+=D3NPX:client16|own=75h clears|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:client16|own=2 clears|came=|during=0|75h=FFFF|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=75h waits|came=7|during=1|75h=B884|2=FFFF|waited=B884|last=B884
+=D3NPX:client16|own=75h clears cli|came=7|during=0|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:client16|own=75h clears shut|came=7|during=0|75h=B884|2=FFFF|waited=FFFF|last=3800
+=D3NPX:client16|own=75h real|came=7|during=1|75h=B884|2=FFFF|waited=FFFF|last=B884
+=D3NPX:client16|own=2 real|came=2|during=1|75h=FFFF|2=B884|waited=FFFF|last=B884
+=D3NPX:client16|own=75h 2 on_to_2 real|came=72|during=2|75h=B884|2=B884|waited=FFFF|last=B884
+=D3NPX:END|verdict=0

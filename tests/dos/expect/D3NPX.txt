@@ -1,0 +1,8 @@
+=D3NPX:real|own=75h clears twice|came=77|during=2|75h=B884|2=FFFF|waited=FFFF|last=3000
+=D3NPX:real|own=2 clears twice|came=22|during=2|75h=FFFF|2=B884|waited=FFFF|last=3000
+=D3NPX:real|own=75h clears twice jumps|came=77|during=2|75h=B884|2=FFFF|waited=FFFF|last=3000
+=D3NPX:client|bits=*
+=D3NPX:client|own=75h clears twice|came=77|during=2|75h=B884|2=FFFF|waited=FFFF|last=3000
+=D3NPX:client|own=2 clears twice|came=|during=0|75h=FFFF|2=FFFF|waited=FFFF|last=B084
+=D3NPX:client|own=75h clears twice real|came=77|during=2|75h=B884|2=FFFF|waited=FFFF|last=3000
+=D3NPX:END|verdict=0

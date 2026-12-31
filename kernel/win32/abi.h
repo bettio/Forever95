@@ -523,6 +523,13 @@ _Static_assert(offsetof(CONTEXT, SegSs) == 0xC8, "SS is last");
 /* What Windows 95 raises for a critical section it cannot use (ADR-160). */
 #define EXCEPTION_ACCESS_VIOLATION 0xC0000005U
 
+/* The x87's errors, one each. */
+#define EXCEPTION_FLT_DIVIDE_BY_ZERO 0xC000008EU
+#define EXCEPTION_FLT_INEXACT_RESULT 0xC000008FU
+#define EXCEPTION_FLT_INVALID_OPERATION 0xC0000090U
+#define EXCEPTION_FLT_OVERFLOW 0xC0000091U
+#define EXCEPTION_FLT_UNDERFLOW 0xC0000093U
+
 /* A date and time as GetLocalTime and the date and time formats take them. */
 typedef struct
 {

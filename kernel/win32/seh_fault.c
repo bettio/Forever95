@@ -21,6 +21,10 @@
 
 #define PAGE_FAULT_VECTOR 14U
 #define PAGE_FAULT_WRITE 0x2U
+#define COPROCESSOR_ERROR_VECTOR 16U
+
+/* CR0's low bits as every CONTEXT of a fault has them on Windows 95 (Q132X87): MP and TS. */
+#define SEH_CR0_NPX_STATE 0x0000000AU
 
 /*
  * What the dispatch's two arguments, the record and the CONTEXT take below
@@ -46,8 +50,9 @@ static bool is_flat(const TrapFrame *frame)
            TRAP_FRAME_SELECTOR(frame->user_ss) == GDT_SELECTOR_USER_DATA;
 }
 
+/* @p context is the fault's, already filled. */
 static void fill_record(EXCEPTION_RECORD *record, const TrapFrame *frame, uint32_t code,
-                        uint32_t cr2)
+                        uint32_t cr2, const CONTEXT *context)
 {
     memset(record, 0, sizeof(*record));
     record->ExceptionCode = code;
@@ -58,6 +63,13 @@ static void fill_record(EXCEPTION_RECORD *record, const TrapFrame *frame, uint32
         record->NumberParameters = 2;
         record->ExceptionInformation[0] = (frame->error_code & PAGE_FAULT_WRITE) != 0 ? 1U : 0U;
         record->ExceptionInformation[1] = cr2;
+    } else if (frame->vector == COPROCESSOR_ERROR_VECTOR) {
+        /*
+         * One parameter, zero, and the address of the instruction that failed,
+         * where the program is at the next one that waited (Q132X87).
+         */
+        record->NumberParameters = 1;
+        record->ExceptionAddress = (void *) (uintptr_t) context->FloatSave.ErrorOffset;
     } else if (code == EXCEPTION_BREAKPOINT) {
         /* One parameter, zero (Q100SEH's flp line for INT 3). */
         record->NumberParameters = 1;
@@ -93,6 +105,7 @@ static void fill_context(CONTEXT *context, const TrapFrame *frame)
     fpu_save(&state);
     fpu_restore(&state);
     memcpy(&context->FloatSave, state.bytes, FPU_STATE_SIZE);
+    context->FloatSave.Cr0NpxState = SEH_CR0_NPX_STATE;
 
     context->SegGs = TRAP_FRAME_SELECTOR(frame->gs);
     context->SegFs = TRAP_FRAME_SELECTOR(frame->fs);
@@ -148,8 +161,8 @@ bool seh_fault_deliver(TrapFrame *frame, uint32_t code, uint32_t cr2, uint32_t *
         return false;
     }
 
-    fill_record(&record, frame, code, cr2);
     fill_context(&context, frame);
+    fill_record(&record, frame, code, cr2, &context);
 
     uint32_t top = (below - (uint32_t) FAULT_BLOCK_SIZE) & ~3U;
     uint32_t record_at = top + FAULT_ARGUMENTS_SIZE;

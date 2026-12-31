@@ -16,6 +16,7 @@
 #include "file_object.h"
 #include "file_path.h"
 #include "fm.h"
+#include "fpu.h"
 #include "gdt.h"
 #include "handle_table.h"
 #include "idt.h"
@@ -2072,6 +2073,7 @@ __attribute__((noreturn)) void process_finish(void)
 #define VECTOR_INVALID_OPCODE 0x06U
 #define VECTOR_GENERAL_PROTECTION 0x0DU
 #define VECTOR_PAGE_FAULT 0x0EU
+#define VECTOR_COPROCESSOR_ERROR 0x10U
 
 /*
  * Exception codes as Win32 reports them. A #GP with a privileged or port
@@ -2156,6 +2158,25 @@ static thread_stack_reach_t reach_stack(const TrapFrame *frame, uint32_t cr2)
     return thread_stack_reach(thread_current(), &current()->space, cr2);
 }
 
+/* An error of the x87's, as Windows 95 names each (Q132X87). */
+static uint32_t float_exception_code(void)
+{
+    switch (fpu_error()) {
+    case FpuErrorZeroDivide:
+        return EXCEPTION_FLT_DIVIDE_BY_ZERO;
+    case FpuErrorOverflow:
+        return EXCEPTION_FLT_OVERFLOW;
+    case FpuErrorUnderflow:
+        return EXCEPTION_FLT_UNDERFLOW;
+    case FpuErrorInexact:
+        return EXCEPTION_FLT_INEXACT_RESULT;
+    case FpuErrorInvalid:
+    case FpuErrorNone:
+    default:
+        return EXCEPTION_FLT_INVALID_OPERATION;
+    }
+}
+
 static uint32_t exception_code(const TrapFrame *frame)
 {
     uint8_t opcode;
@@ -2176,6 +2197,9 @@ static uint32_t exception_code(const TrapFrame *frame)
             return STATUS_PRIVILEGED_INSTRUCTION;
         }
         return STATUS_ACCESS_VIOLATION;
+
+    case VECTOR_COPROCESSOR_ERROR:
+        return float_exception_code();
 
     default:
         return STATUS_ACCESS_VIOLATION;
