@@ -34911,6 +34911,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         DDEML DDEQUERYSTRING DDEML DDEKEEPSTRINGHANDLE DDEML DDENAMESERVICE DDEML
                         DDECMPSTRINGHANDLES DDEML
                 OUT_VARIABLE w16_dde_program)
+            forever95_build_ne_fixture(NAME W16LFN SOURCES longname.c OUT_VARIABLE w16_lfn_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -35216,7 +35217,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # code from STDIN.TXT.
             set(w16_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16.txt")
             file(CONFIGURE OUTPUT "${w16_disk_manifest}"
-                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16FOLD.EXE ${w16_folders_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\nfile W16\\W16TEMP.EXE ${w16_temp_program}\nfile W16\\W16SHREG.EXE ${w16_shreg_program}\nfile W16\\W16CDLG.EXE ${w16_cdlg_program}\nfile W16\\W16CUT.EXE ${w16_cut_program}\nfile W16\\W16REOPN.EXE ${w16_reopn_program}\nfile W16\\W16MANY.EXE ${w16_many_program}\nfile W16\\W16AMNT.EXE ${w16_amnt_program}\nfile W16\\W16SECTR.EXE ${w16_sectr_program}\nfile W16\\W16DISKM.EXE ${w16_diskm_program}\nfile W16\\W16LAUNC.EXE ${w16_launc_program}\nfile W16\\W16LOADM.EXE ${w16_loadm_program}\nfile W16\\W16EXITW.EXE ${w16_exitw_program}\nfile W16\\W16MCI.EXE ${w16_mci_program}\nfile W16\\W16CLSL.DLL ${w16_clsl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
+                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16FOLD.EXE ${w16_folders_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\nfile W16\\W16TEMP.EXE ${w16_temp_program}\nfile W16\\W16SHREG.EXE ${w16_shreg_program}\nfile W16\\W16CDLG.EXE ${w16_cdlg_program}\nfile W16\\W16CUT.EXE ${w16_cut_program}\nfile W16\\W16REOPN.EXE ${w16_reopn_program}\nfile W16\\W16MANY.EXE ${w16_many_program}\nfile W16\\W16AMNT.EXE ${w16_amnt_program}\nfile W16\\W16LFN.EXE ${w16_lfn_program}\nfile W16\\W16SECTR.EXE ${w16_sectr_program}\nfile W16\\W16DISKM.EXE ${w16_diskm_program}\nfile W16\\W16LAUNC.EXE ${w16_launc_program}\nfile W16\\W16LOADM.EXE ${w16_loadm_program}\nfile W16\\W16EXITW.EXE ${w16_exitw_program}\nfile W16\\W16MCI.EXE ${w16_mci_program}\nfile W16\\W16CLSL.DLL ${w16_clsl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
                 @ONLY)
             forever95_build_disk(
                 NAME w16
@@ -35233,7 +35234,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                       "${w16_cut_program}"
                       "${w16_cdlg_program}"
                       "${w16_shreg_program}" "${w16_reopn_program}" "${w16_many_program}"
-                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_sectr_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
+                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_lfn_program}" "${w16_sectr_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
                       "${w16_clsl_library}"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI"
@@ -35618,6 +35619,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\W16\\W16SECTR.EXE"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # DOS's calls with long names from a Windows program: a folder and a file made, found,
+            # named both ways, moved and deleted; and the two calls for a FAT32 drive's space and a
+            # volume's number.
+            forever95_add_qemu_test(
+                NAME gui.w16_longname
+                SUITE gui.w16_run
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/longname.txt"
+                LABELS "component;win32;process;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16LFN.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16LFN.EXE"
                     "CHECK: w16_started PASS"
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"

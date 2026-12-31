@@ -1,0 +1,17 @@
+=W16LFN:drive|done=1|ax=0000|name=255|path=260|long=1
+=W16LFN:made|done=1|ax=0000
+=W16LFN:again|done=0|ax=0005
+=W16LFN:file|done=1|ax=0000|did=2
+=W16LFN:found|done=1|ax=0000|name=Some file with a long name.text|short=SOMEFI~1.TEX|attributes=20|size=12|next=0012|closed=1
+=W16LFN:none|done=0|ax=0002|name=|short=|attributes=20|size=12
+=W16LFN:short|done=1|ax=0000|name=C:\ALONGF~1\SOMEFI~1.TEX
+=W16LFN:long|done=1|ax=0000|name=C:\A long folder's name\Some file with a long name.text
+=W16LFN:moved|done=1|ax=0000
+=W16LFN:attributes|done=1|ax=0000|are=20
+=W16LFN:full|done=0|ax=0005
+=W16LFN:deleted|done=1|ax=0000
+=W16LFN:gone|done=1|ax=0000
+=W16LFN:other|done=0|ax=7100
+=W16LFN:space|done=1|ax=0000|sectors=1
+=W16LFN:serial|done=1|ax=0000|there=1
+=W16LFN:end|done=1

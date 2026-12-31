@@ -126,7 +126,7 @@ void long_names_start(DosLongNames *names, const DosLongOs *os, void *os_context
  */
 bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs);
 
-/* DosOs's volume_info for DOSHOST, through GetVolumeInformationA (W16HOST has none). */
+/* DosOs's volume_info, through GetVolumeInformationA. */
 bool long_os_volume_info(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
 /* A drive's space as the volume has it, for 7303h (DosOs's exact_space). */
 bool long_os_exact_space(void *context, uint8_t drive, DosSpace *space_out);

@@ -23,6 +23,7 @@
 #define NOT_BUILT 1U
 /* The last of INT 21h's functions in DOS 7.10. */
 #define LAST_FUNCTION 0x73U
+#define LONG_NAMES 0x71U
 #define INVALID_HANDLE 6U
 /* C:, which the PC starts from here (PROVISIONAL for one started from a CD). */
 #define START_DRIVE 3U
@@ -533,6 +534,28 @@ static void break_and_version(Dos *dos, GuestRegs *regs)
     }
 }
 
+/*
+ * A call with long names that nobody has answered: 7100h, by which its caller
+ * knows to do with short ones. The four that Windows 95 has are said to be
+ * missing: a drive written out, a short name made, a file opened for a
+ * server, a folder as a drive.
+ */
+static void no_long_name_call(Dos *dos, GuestRegs *regs)
+{
+    switch (regs->eax & 0xFFU) {
+    case 0x0D:
+    case 0xA8:
+    case 0xA9:
+    case 0xAA:
+        dos_say(dos, dos->said_functions, LONG_NAMES, "INT21.", LONG_NAMES, 2);
+        break;
+    default:
+        break;
+    }
+    set_ax(regs, LONG_NAMES << 8);
+    regs->eflags |= CPU_FLAG_CARRY;
+}
+
 static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     cpu_next_t next;
@@ -602,6 +625,9 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
         return extended_error(dos, regs);
     case 0x33:
         break_and_version(dos, regs);
+        return CpuGoOn;
+    case LONG_NAMES:
+        no_long_name_call(dos, regs);
         return CpuGoOn;
     default:
         return unbuilt(dos, regs);
@@ -959,7 +985,7 @@ const CpuCallouts dos_callouts = {
 
 cpu_next_t dos_int21(Vm *vm, GuestRegs *regs)
 {
-    return int21(vm, dos_of(vm), regs);
+    return serve(vm, 0x21, regs);
 }
 
 bool dos_own_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs, cpu_next_t *next_out)

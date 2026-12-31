@@ -22,6 +22,7 @@
 #include "dos_os.h"
 #include "fault16.h"
 #include "faultbox.h"
+#include "long_os.h"
 #include "pm16.h"
 #include "segments.h"
 #include "w16_global.h"
@@ -1183,6 +1184,11 @@ static const W16Os w16_os = {
 
 #define BIOS_CLOCK_VECTOR 0x1AU
 
+#define DOS_VECTOR 0x21U
+#define LONG_NAMES 0x71U
+
+static DosLongNames long_names;
+
 /*
  * INT 2Fh's functions Windows 95 answers a 16-bit program itself, the BIOS's
  * clock, and WIN87EM's INT 3Dh, a wait for the coprocessor. An error there
@@ -1201,6 +1207,14 @@ static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRe
                         ? CpuGoOn
                         : stop_at_fault(machine, regs, Fault16GeneralProtection,
                                         FAULT16_GENERAL_PROTECTION);
+        return true;
+    }
+    /* DOS's calls with long names, which a Windows program has as a DOS one does
+     * (gui.w16_longname). */
+    if (vector == DOS_VECTOR && (regs->eax >> 8 & 0xFFU) == LONG_NAMES &&
+        long_names_call(&long_names, machine, &host.dos, regs)) {
+        dos_note_failure(&host.dos, regs);
+        *next_out = CpuGoOn;
         return true;
     }
     if (vector != 0x2F || !w16_int2f(host.dos.os, context, regs)) {
@@ -1247,6 +1261,8 @@ static const DosOs w16_dos_os = {
     .drive_get = dos_os_drive_get,
     .drive_set = dos_os_drive_set,
     .drive_kind = dos_os_drive_kind,
+    .volume_info = long_os_volume_info,
+    .exact_space = long_os_exact_space,
     .drive_space = dos_os_drive_space,
     .find_first = dos_os_find_first,
     .find_next = dos_os_find_next,
@@ -1348,6 +1364,7 @@ void WinMainCRTStartup(void)
     host.module = loaded.module;
     /* DOS's state is the host's first member, so its callouts and the host's share one context. */
     dos_start(&vm, &host.dos, &w16_dos_os, &handles, host.task.psp);
+    long_names_start(&long_names, &long_os, NULL);
     dos_protected(&host.dos, stubs);
     vm.callouts = &callouts;
     vm.callouts_context = &host;
