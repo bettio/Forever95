@@ -24,6 +24,10 @@
 #define RT_GROUP_CURSOR16 12U
 #define RT_GROUP_ICON16 14U
 #define CBM_INIT16 0x04UL
+#define IDC_ARROW32 32512U
+#define IDC_SIZE16 32640U
+#define IDC_ICON16 32641U
+#define IDC_SIZEALL32 32646U
 
 static HICON make(const W16IconPicture *picture, bool cursor)
 {
@@ -107,15 +111,35 @@ static HICON from_module(W16Host *host, uint16_t instance, uint32_t name_far, bo
     return icon;
 }
 
+/*
+ * Windows 3.x has two cursors by numbers that Windows 95 keeps for its
+ * programs: the four arrows are IDC_SIZEALL's (run.w16_oldcurs), and for the
+ * empty icon the arrow stands in. STAND-IN: USER32 has neither number.
+ */
+static uint32_t cursor_of_today(uint32_t number)
+{
+    switch (number) {
+    case IDC_SIZE16:
+        return IDC_SIZEALL32;
+
+    case IDC_ICON16:
+        return IDC_ARROW32;
+
+    default:
+        return number;
+    }
+}
+
 HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor)
 {
     if (instance != 0) {
         return from_module(host, instance, name_far, cursor);
     }
     if ((name_far >> 16) == 0) {
-        const char *number = (const char *) (uintptr_t) name_far;
+        uint32_t number = cursor ? cursor_of_today(name_far) : name_far;
+        const char *name = (const char *) (uintptr_t) number;
 
-        return cursor ? LoadCursorA(NULL, number) : LoadIconA(NULL, number);
+        return cursor ? LoadCursorA(NULL, name) : LoadIconA(NULL, name);
     }
 
     return NULL;

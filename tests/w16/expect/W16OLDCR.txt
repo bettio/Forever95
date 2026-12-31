@@ -1,0 +1,3 @@
+=W16OLDCR:old|size=32646|icon=1|same=1
+=W16OLDCR:new|arrow=32512|all=32646|none=0
+=W16OLDCR:end|done=1
