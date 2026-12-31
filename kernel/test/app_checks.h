@@ -3424,6 +3424,10 @@
 #define APP_TIME_STACK_BALANCE 0x0100
 #define APP_TIME_SYSTEM 0x0200
 #define APP_TIME_KILL_RUNNING 0x0400
+#define APP_TIME_ONE_THREAD 0x0800
+#define APP_TIME_NONE_BESIDE 0x1000
+#define APP_TIME_CATCH_UP 0x2000
+#define APP_TIME_MANY 0x4000
 
 /* gui.display_owners, one bit per check on other threads' windows at a change of size (ADR-728). */
 #define APP_OWNERS_LEFT 0x0001

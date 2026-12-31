@@ -1244,6 +1244,9 @@ __declspec(dllimport) void WINAPI SetLastError(DWORD dwErrCode);
 __declspec(dllimport) void *WINAPI GlobalLock(HANDLE hMem);
 __declspec(dllimport) BOOL WINAPI GlobalUnlock(HANDLE hMem);
 __declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
+__declspec(dllimport) HANDLE WINAPI GetCurrentThread(void);
+#define THREAD_PRIORITY_TIME_CRITICAL 15
+__declspec(dllimport) BOOL WINAPI SetThreadPriority(HANDLE hThread, int nPriority);
 __declspec(dllimport) BOOL WINAPI IsBadReadPtr(const void *lp, UINT ucb);
 __declspec(dllimport) BOOL WINAPI IsBadWritePtr(void *lp, UINT ucb);
 __declspec(dllimport) BOOL WINAPI IsBadCodePtr(const void *lpfn);

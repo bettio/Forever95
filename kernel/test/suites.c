@@ -5260,6 +5260,10 @@ static void run_winmm_time_suite(const SuiteContext *context)
         {"time_stack_balance", APP_TIME_STACK_BALANCE},
         {"time_system", APP_TIME_SYSTEM},
         {"time_kill_running", APP_TIME_KILL_RUNNING},
+        {"time_one_thread", APP_TIME_ONE_THREAD},
+        {"time_none_beside", APP_TIME_NONE_BESIDE},
+        {"time_catch_up", APP_TIME_CATCH_UP},
+        {"time_many", APP_TIME_MANY},
     };
 
     run_self_checking_application(context, time_checks,

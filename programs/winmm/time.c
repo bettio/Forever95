@@ -10,19 +10,23 @@
 
 /*
  * WINMM's time calls (ADR-389). timeGetTime is the kernel's milliseconds,
- * exact to the millisecond (private call 0xF042). Each timeSetEvent timer is a
- * thread of WINMM's own, waiting until its next deadline or its kill. Since
- * the kernel's waits end on its 10 ms tick, a periodic timer whose wait ran
- * past one or more of its deadlines calls back once for each, at once, so
- * that it is called back as often as its period says (PROVISIONAL until A1
- * measures Windows 95's). A timer may kill itself from its own callback.
+ * exact to the millisecond (private call 0xF042).
  *
- * A kill waits for nothing: no callback starts once it is made, and one
- * already under way runs to its end after the kill has returned. Windows 95's
- * timeKillEvent does not wait for a callback (a kill that waits came with
- * Windows XP's TIME_KILL_SYNCHRONOUS), and a program may kill a timer while
- * holding a lock its callback is waiting for, where a kill that waited would
- * never return.
+ * All of a program's timeSetEvent timers call back on one thread of WINMM's,
+ * one after another, the one due first before the others, as on Windows 95: no
+ * callback ever runs beside another, which programs may count on, and one that
+ * takes its time holds up the rest. A periodic timer that has fallen behind
+ * calls back once for each period, at once, so that it is called back as often
+ * as its period says. The thread comes with the first timer, at Windows 95's
+ * priority, and stays for the next ones.
+ *
+ * A one-shot timer is gone as it calls back; a periodic one may kill itself
+ * from its own callback. A kill waits for nothing: no callback starts once it
+ * is made, and one already under way runs to its end after the kill has
+ * returned. Windows 95's timeKillEvent does not wait for a callback (a kill
+ * that waits came with Windows XP's TIME_KILL_SYNCHRONOUS), and a program may
+ * kill a timer while holding a lock its callback is waiting for, where a kill
+ * that waited would never return.
  */
 
 #include "winmm.h"
@@ -32,25 +36,28 @@
 #define TIME_CALLBACK_EVENT_PULSE 0x0020U
 #define TIME_PERIOD_MIN 1U
 #define TIME_PERIOD_MAX 1000000U
-#define TIMERS 16
 
 typedef void(WINAPI *TIMECALLBACK)(UINT id, UINT message, DWORD user, DWORD first, DWORD second);
 
-typedef struct
+typedef struct Timer Timer;
+
+struct Timer
 {
-    /* 0 for a free slot. */
     UINT id;
     UINT delay;
     UINT flags;
     DWORD callback;
     DWORD user;
-    HANDLE stop;
-    HANDLE thread;
-    volatile BOOL killed;
-} Timer;
+    /* When it is due, as timeGetTime counts. */
+    DWORD next;
+    Timer *after;
+};
 
-static Timer timers[TIMERS];
-static UINT next_id = 1;
+/* The program's timers, the oldest first, read and changed with winmm_lock held. */
+static Timer *timers;
+static UINT last_id;
+/* Sets the timers' thread to look at them again; 0 until the first timer makes them both. */
+static HANDLE timers_changed;
 
 DWORD WINAPI timeGetTime(void)
 {
@@ -96,121 +103,160 @@ MMRESULT WINAPI timeEndPeriod(UINT period)
     return period < TIME_PERIOD_MIN || period > TIME_PERIOD_MAX ? TIMERR_NOCANDO : TIMERR_NOERROR;
 }
 
-static void fire(Timer *timer)
+/* An event is set, and stays set, by either of the two flags: Windows 95 pulses none. */
+static void fire(const Timer *timer)
 {
-    if ((timer->flags & TIME_CALLBACK_EVENT_SET) != 0) {
+    if ((timer->flags & (TIME_CALLBACK_EVENT_SET | TIME_CALLBACK_EVENT_PULSE)) != 0) {
         SetEvent((HANDLE) timer->callback);
-    } else if ((timer->flags & TIME_CALLBACK_EVENT_PULSE) != 0) {
-        /*
-         * Our KERNEL32 has no PulseEvent: set and reset. SetEvent readies its
-         * waiters at once, so the reset takes nothing from them (PROVISIONAL).
-         */
-        SetEvent((HANDLE) timer->callback);
-        ResetEvent((HANDLE) timer->callback);
     } else {
         ((TIMECALLBACK) timer->callback)(timer->id, 0, timer->user, 0, 0);
     }
 }
 
-/* A timer's slot back, its handles closed, by its own thread at its end. */
-static void release(Timer *timer)
+/* Where the timer of @p id hangs, or where a new one goes: no timer has 0. */
+static Timer **link_of(UINT id)
 {
-    CloseHandle(timer->stop);
-    CloseHandle(timer->thread);
-    timer->id = 0;
+    Timer **link = &timers;
+
+    while (*link != 0 && (*link)->id != id) {
+        link = &(*link)->after;
+    }
+
+    return link;
 }
 
-static DWORD WINAPI run_timer(void *parameter)
+static BOOL forget(UINT id)
 {
-    Timer *timer = (Timer *) parameter;
-    DWORD next = timeGetTime() + timer->delay;
+    Timer **link = link_of(id);
+    Timer *timer = *link;
 
-    while (!timer->killed) {
-        DWORD now = timeGetTime();
-        DWORD wait = (long) (next - now) > 0 ? next - now : 0;
+    if (timer == 0) {
+        return FALSE;
+    }
+    *link = timer->after;
+    HeapFree(GetProcessHeap(), 0, timer);
 
-        if (WaitForSingleObject(timer->stop, wait) == WAIT_OBJECT_0) {
-            break;
-        }
-        while (!timer->killed) {
-            fire(timer);
-            next += timer->delay;
-            if ((timer->flags & TIME_PERIODIC) == 0 || (long) (timeGetTime() - next) < 0) {
-                break;
-            }
-        }
-        if ((timer->flags & TIME_PERIODIC) == 0) {
-            break;
+    return TRUE;
+}
+
+static Timer *first_due(void)
+{
+    Timer *first = timers;
+
+    for (Timer *timer = timers; timer != 0; timer = timer->after) {
+        if ((long) (timer->next - first->next) < 0) {
+            first = timer;
         }
     }
-    /* Fired once, or killed from anywhere: no kill waits for this thread to give the slot back. */
-    EnterCriticalSection(&winmm_lock);
-    release(timer);
-    LeaveCriticalSection(&winmm_lock);
 
-    return 0;
+    return first;
+}
+
+static DWORD WINAPI run_timers(void *parameter)
+{
+    (void) parameter;
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+
+    for (;;) {
+        DWORD wait = INFINITE;
+        Timer *due;
+        Timer called;
+
+        EnterCriticalSection(&winmm_lock);
+        due = first_due();
+        if (due != 0) {
+            long left = (long) (due->next - timeGetTime());
+
+            wait = left > 0 ? (DWORD) left : 0;
+        }
+        if (wait == 0) {
+            called = *due;
+            if ((called.flags & TIME_PERIODIC) != 0) {
+                due->next += due->delay;
+            } else {
+                (void) forget(called.id);
+            }
+        }
+        LeaveCriticalSection(&winmm_lock);
+
+        if (wait == 0) {
+            fire(&called);
+        } else {
+            WaitForSingleObject(timers_changed, wait);
+        }
+    }
+}
+
+/* The timers' thread, made with the first of them. It holds WINMM, which must not go under it. */
+static BOOL thread_ready(void)
+{
+    HANDLE thread;
+    DWORD thread_id;
+
+    if (timers_changed != 0) {
+        return TRUE;
+    }
+    timers_changed = CreateEventA(0, FALSE, FALSE, 0);
+    if (timers_changed == 0) {
+        return FALSE;
+    }
+    thread = CreateThread(0, 0, run_timers, 0, 0, &thread_id);
+    if (thread == 0) {
+        CloseHandle(timers_changed);
+        timers_changed = 0;
+        return FALSE;
+    }
+    CloseHandle(thread);
+    (void) LoadLibraryA("WINMM.DLL");
+
+    return TRUE;
 }
 
 UINT WINAPI timeSetEvent(UINT delay, UINT resolution, DWORD callback, DWORD user, UINT flags)
 {
-    Timer *timer = 0;
-    DWORD thread_id;
+    Timer *timer;
+    UINT id = 0;
 
     if (delay < TIME_PERIOD_MIN || delay > TIME_PERIOD_MAX || resolution > TIME_PERIOD_MAX ||
         callback == 0) {
         return 0;
     }
-    EnterCriticalSection(&winmm_lock);
-    for (int i = 0; i < TIMERS && timer == 0; i++) {
-        if (timers[i].id == 0) {
-            timer = &timers[i];
-        }
-    }
+    timer = HeapAlloc(GetProcessHeap(), 0, sizeof(*timer));
     if (timer == 0) {
-        LeaveCriticalSection(&winmm_lock);
-        return 0;
-    }
-    timer->id = next_id++;
-    if (next_id == 0) {
-        next_id = 1;
-    }
-    timer->delay = delay;
-    timer->flags = flags;
-    timer->callback = callback;
-    timer->user = user;
-    timer->killed = FALSE;
-    timer->stop = CreateEventA(0, TRUE, FALSE, 0);
-    timer->thread = CreateThread(0, 0, run_timer, timer, 0, &thread_id);
-    if (timer->stop == 0 || timer->thread == 0) {
-        if (timer->stop != 0) {
-            CloseHandle(timer->stop);
-        }
-        timer->id = 0;
-        LeaveCriticalSection(&winmm_lock);
         return 0;
     }
 
-    UINT id = timer->id;
-
+    EnterCriticalSection(&winmm_lock);
+    if (thread_ready()) {
+        id = ++last_id != 0 ? last_id : ++last_id;
+        timer->id = id;
+        timer->delay = delay;
+        timer->flags = flags;
+        timer->callback = callback;
+        timer->user = user;
+        timer->next = timeGetTime() + delay;
+        timer->after = 0;
+        *link_of(0) = timer;
+    }
     LeaveCriticalSection(&winmm_lock);
+
+    if (id == 0) {
+        HeapFree(GetProcessHeap(), 0, timer);
+    } else {
+        SetEvent(timers_changed);
+    }
 
     return id;
 }
 
+/* A timer that is gone, or never was, is no parameter for it. */
 MMRESULT WINAPI timeKillEvent(UINT id)
 {
-    MMRESULT answer = TIMERR_NOCANDO;
+    BOOL known;
 
     EnterCriticalSection(&winmm_lock);
-    for (int i = 0; i < TIMERS; i++) {
-        if (id != 0 && timers[i].id == id && !timers[i].killed) {
-            timers[i].killed = TRUE;
-            SetEvent(timers[i].stop);
-            answer = TIMERR_NOERROR;
-            break;
-        }
-    }
+    known = forget(id);
     LeaveCriticalSection(&winmm_lock);
 
-    return answer;
+    return known ? TIMERR_NOERROR : MMSYSERR_INVALPARAM;
 }

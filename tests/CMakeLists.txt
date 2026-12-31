@@ -31300,6 +31300,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: time_stack_balance PASS"
                 "CHECK: time_system PASS"
                 "CHECK: time_kill_running PASS"
+                "CHECK: time_one_thread PASS"
+                "CHECK: time_none_beside PASS"
+                "CHECK: time_catch_up PASS"
+                "CHECK: time_many PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "DLL_STUB:"
