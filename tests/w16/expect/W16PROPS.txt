@@ -1,0 +1,5 @@
+=W16PROPS:none|answer=-1|walked=0
+=W16PROPS:all|name=First|data1=1111|name=W16AtomProp|data2=2222|name=Third|data3=F333|answer=0
+=W16PROPS:two|name=First|data1=1111|name=W16AtomProp|data2=2222|answer=1
+=W16PROPS:nobody|answer=-1|walked=0
+=W16PROPS:end|done=1

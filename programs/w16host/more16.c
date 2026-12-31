@@ -225,6 +225,62 @@ cpu_next_t u16_RemoveProp(W16Host *host, GuestRegs *regs)
                                                  w16_name_at(host, w16_arg32(host, regs, 0))));
 }
 
+/* EnumProps' walk: a block for each property's name, and whether there was any. */
+typedef struct
+{
+    W16Callback callback;
+    uint16_t block;
+    bool any;
+} PropWalk;
+
+#define PROP_NAME_BYTES 256U
+
+/* A property whose name is an atom has the atom's text here all the same. */
+static BOOL WINAPI each_prop(HWND hwnd, char *name, HANDLE data, DWORD param)
+{
+    PropWalk *walk = (PropWalk *) (uintptr_t) param;
+    W16Host *host = walk->callback.host;
+    uint16_t selector = w16_global_selector(walk->block);
+    char text[PROP_NAME_BYTES] = "";
+    uint32_t length = 0;
+
+    if (((uintptr_t) name >> 16) == 0) {
+        length = GlobalGetAtomNameA((WORD) (uintptr_t) name, text, sizeof(text));
+    } else {
+        while (length + 1U < sizeof(text) && name[length] != '\0') {
+            text[length] = name[length];
+            length++;
+        }
+    }
+    walk->any = true;
+    if (!cpu_write(host->vm, selector, 0, text, length + 1U)) {
+        return FALSE;
+    }
+
+    const uint16_t words[4] = {w16_window16(host, (uint32_t) (uintptr_t) hwnd), selector, 0,
+                               (uint16_t) (uintptr_t) data};
+
+    return (w16_call_back(&walk->callback, words, 4) & DOS_OFFSET_MASK) != 0;
+}
+
+/* EnumProps(hWnd, lpEnumFunc): 1 when the function ended the walk, 0 at its end, -1 with no
+ * property (run.w16_props). */
+cpu_next_t u16_EnumProps(W16Host *host, GuestRegs *regs)
+{
+    PropWalk walk = {w16_callback(host, regs, w16_arg32(host, regs, 0), 0),
+                     w16_global_alloc(host->global, W16_GMEM_MOVEABLE, PROP_NAME_BYTES), false};
+    int went_on = 0;
+
+    if (walk.block != 0 && walk.callback.proc != 0) {
+        went_on = EnumPropsExA(w16_hwnd_arg(host, regs, 4), each_prop, (LPARAM) &walk);
+    }
+    if (walk.block != 0) {
+        (void) w16_global_free(host->global, walk.block);
+    }
+
+    return answer_word(regs, !walk.any ? DOS_OFFSET_MASK : went_on == 0 ? 1U : 0U);
+}
+
 cpu_next_t u16_WaitMessage(W16Host *host, GuestRegs *regs)
 {
     (void) host;

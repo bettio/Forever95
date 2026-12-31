@@ -557,6 +557,7 @@ cpu_next_t u16_SetClassWord(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetDCEx(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetWindowPlacement(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_DefDlgProc(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_EnumProps(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);

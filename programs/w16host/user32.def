@@ -226,3 +226,4 @@ EnableScrollBar@12
 SetWindowPlacement@8
 GetDCEx@12
 DefDlgProcA@16
+EnumPropsExA@12

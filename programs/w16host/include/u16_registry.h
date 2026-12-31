@@ -26,6 +26,7 @@
     X(24, REMOVEPROP, W16Pascal, 6, u16_RemoveProp)                                                \
     X(25, GETPROP, W16Pascal, 6, u16_GetProp)                                                      \
     X(26, SETPROP, W16Pascal, 8, u16_SetProp)                                                      \
+    X(27, ENUMPROPS, W16Pascal, 6, u16_EnumProps)                                                  \
     X(28, CLIENTTOSCREEN, W16Pascal, 6, u16_ClientToScreen)                                        \
     X(29, SCREENTOCLIENT, W16Pascal, 6, u16_ScreenToClient)                                        \
     X(30, WINDOWFROMPOINT, W16Pascal, 4, u16_WindowFromPoint)                                      \

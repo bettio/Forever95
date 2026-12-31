@@ -1481,6 +1481,8 @@ __declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv)
 __declspec(dllimport) BOOL WINAPI SetPropA(HWND hWnd, const char *lpString, HANDLE hData);
 __declspec(dllimport) HANDLE WINAPI GetPropA(HWND hWnd, const char *lpString);
 __declspec(dllimport) HANDLE WINAPI RemovePropA(HWND hWnd, const char *lpString);
+typedef BOOL(WINAPI *PROPENUMPROCEXA)(HWND hWnd, char *lpszString, HANDLE hData, DWORD dwData);
+__declspec(dllimport) int WINAPI EnumPropsExA(HWND hWnd, PROPENUMPROCEXA lpEnumFunc, LPARAM lParam);
 __declspec(dllimport) LRESULT WINAPI DefDlgProcA(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI SetDlgItemInt(HWND hDlg, int nIDDlgItem, UINT uValue,
                                                 BOOL bSigned);
