@@ -264,3 +264,4 @@ SetDoubleClickTime@4
 SetSysColors@12
 IsCharLowerA@4
 IsCharAlphaA@4
+mouse_event@20

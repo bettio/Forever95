@@ -35,6 +35,9 @@ void w16_window_made(W16Host *host, HWND hwnd, uint16_t instance);
 W16Class *w16_class_named(W16Host *host, uint32_t class_far, uint32_t module);
 void w16_classes_forget(W16Host *host, uint32_t module);
 
+/* Whether @p message is what is left of a key that a WH_KEYBOARD hook kept back: once (hook16.c). */
+bool w16_kept_back(const MSG *message);
+
 /* WINMM.DLL's @p name; NULL when there is none, as on a PC with no sound (mci16.c). */
 void *w16_winmm_call(const char *name);
 

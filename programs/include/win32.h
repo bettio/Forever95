@@ -448,6 +448,7 @@ typedef struct
 #define WM_PAINT 0x000F
 #define WM_CLOSE 0x0010
 #define WM_GETMINMAXINFO 0x0024
+#define WM_NULL 0x0000
 #define WM_KEYDOWN 0x0100
 #define WM_KEYUP 0x0101
 #define WM_SYSKEYDOWN 0x0104
@@ -1826,12 +1827,14 @@ __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWn
 
 #define WM_MDICREATE 0x0220U
 #define WH_MSGFILTER (-1)
+#define WH_KEYBOARD 2
 #define WH_GETMESSAGE 3
 #define WH_CALLWNDPROC 4
 #define WH_CBT 5
 #define WH_SYSMSGFILTER 6
 /* A hook's code where it has but one, and WH_CBT's for a window that is made. */
 #define HC_ACTION 0
+#define HC_NOREMOVE 3
 #define HCBT_CREATEWND 3
 __declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
 __declspec(dllimport) int WINAPI DlgDirListA(HWND hDlg, char *lpPathSpec, int nIDListBox,
@@ -1841,9 +1844,13 @@ __declspec(dllimport) int WINAPI DlgDirListA(HWND hDlg, char *lpPathSpec, int nI
 #define EWX_REBOOT 2U
 __declspec(dllimport) BOOL WINAPI ExitWindowsEx(UINT uFlags, DWORD dwReserved);
 #define VK_F10 0x79U
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
 #define KEYEVENTF_KEYUP 0x0002UL
 __declspec(dllimport) void WINAPI keybd_event(BYTE bVk, BYTE bScan, DWORD dwFlags,
                                               DWORD dwExtraInfo);
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+__declspec(dllimport) void WINAPI mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons,
+                                             DWORD dwExtraInfo);
 __declspec(dllimport) BOOL WINAPI SetMenuItemBitmaps(HMENU hMenu, UINT uPosition, UINT uFlags,
                                                      HGDIOBJ hBitmapUnchecked,
                                                      HGDIOBJ hBitmapChecked);

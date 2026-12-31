@@ -34989,6 +34989,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16SYSMN SOURCES sysmenu.c
                 OUT_VARIABLE w16_sysmn_program)
+            forever95_build_ne_fixture(
+                NAME W16KHOOK SOURCES keyhook.c
+                IMPORTS KEYBD_EVENT USER
+                OUT_VARIABLE w16_khook_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -38291,6 +38295,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SYSMN.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A WH_KEYBOARD hook: each key as a loop takes it or looks at it, one kept back, one
+            # posted, typed by keybd_event.
+            forever95_add_runtime_test(
+                NAME run.w16_keyhook
+                APP "${w16_khook_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16KHOOK.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

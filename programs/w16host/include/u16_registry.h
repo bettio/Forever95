@@ -255,11 +255,13 @@
     X(286, GETDESKTOPWINDOW, W16Pascal, 0, u16_GetDesktopWindow)                                   \
     X(287, GETLASTACTIVEPOPUP, W16Pascal, 2, u16_GetLastActivePopup)                               \
     X(288, GETMESSAGEEXTRAINFO, W16Pascal, 0, u16_GetMessageExtraInfo)                             \
+    X(289, KEYBD_EVENT, W16Register, 0, u16_Keybd_Event)                                           \
     X(290, REDRAWWINDOW, W16Pascal, 10, u16_RedrawWindow)                                          \
     X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
     X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
     X(293, CALLNEXTHOOKEX, W16Pascal, 12, u16_CallNextHookEx)                                      \
     X(294, LOCKWINDOWUPDATE, W16Pascal, 2, u16_LockWindowUpdate)                                   \
+    X(299, MOUSE_EVENT, W16Register, 0, u16_Mouse_Event)                                           \
     X(308, DEFDLGPROC, W16Pascal, 10, u16_DefDlgProc)                                              \
     X(319, SCROLLWINDOWEX, W16Pascal, 22, u16_ScrollWindowEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \

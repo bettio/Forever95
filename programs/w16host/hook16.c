@@ -21,6 +21,11 @@
  * USER32's WH_CBT hook tells of, from the hook's coming to its going for the
  * others. What a loop dispatches is not sent: USER32's WH_GETMESSAGE hook
  * tells what each takes from the queue, one inside USER32 too.
+ *
+ * STAND-IN: USER32 has no WH_KEYBOARD either, which hears of a key as a loop
+ * takes it or looks at it, and may keep it back (run.w16_keyhook). It stands
+ * under a WH_GETMESSAGE hook of its own: a key kept back becomes a message of
+ * no meaning there, which the host's own loops then pass over.
  */
 
 #include "w16_win32.h"
@@ -60,6 +65,7 @@ static LRESULT WINAPI system_filter_called(int code, WPARAM wparam, LPARAM lpara
 static LRESULT WINAPI message_called(int code, WPARAM wparam, LPARAM lparam);
 static LRESULT WINAPI training_called(int code, WPARAM wparam, LPARAM lparam);
 static LRESULT WINAPI window_called(int code, WPARAM wparam, LPARAM lparam);
+static LRESULT WINAPI key_called(int code, WPARAM wparam, LPARAM lparam);
 
 static HookChain chains[] = {
     {WH_MSGFILTER, WH_MSGFILTER, filter_called, NULL, NULL},
@@ -67,6 +73,7 @@ static HookChain chains[] = {
     {WH_GETMESSAGE, WH_GETMESSAGE, message_called, NULL, NULL},
     {WH_CBT, WH_CBT, training_called, NULL, NULL},
     {WH_CALLWNDPROC, WH_CBT, window_called, NULL, NULL},
+    {WH_KEYBOARD, WH_GETMESSAGE, key_called, NULL, NULL},
 };
 
 #define CHAINS (sizeof(chains) / sizeof(chains[0]))
@@ -76,6 +83,8 @@ static HHOOK taken_hook;
 static Shown shown;
 static uint32_t handles_given;
 static uint32_t filter_answer;
+/* Whether the message the last loop took is a key that a hook kept back. */
+static bool key_kept_back;
 
 static HookChain *chain_of(int kind)
 {
@@ -205,6 +214,57 @@ static LRESULT WINAPI taken_called(int code, WPARAM wparam, LPARAM lparam)
     }
 
     return CallNextHookEx(taken_hook, code, wparam, lparam);
+}
+
+/*
+ * Whether a message is a key's for the hooks: of the devices', not one that a
+ * program posted. Once taken, such a key is as its message says; one posted as
+ * let go, or only looked at, cannot be told from it (PROVISIONAL).
+ */
+static bool is_typed(const MSG *message, bool taken)
+{
+    bool down = message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN;
+    bool up = message->message == WM_KEYUP || message->message == WM_SYSKEYUP;
+
+    return (down || up) && (!taken || (GetKeyState((int) message->wParam) < 0) == down);
+}
+
+/*
+ * A message a loop takes or, not removing it, looks at: a key's for the
+ * hooks. One that is only looked at stays, whatever they answer (PROVISIONAL).
+ */
+static LRESULT WINAPI key_called(int code, WPARAM wparam, LPARAM lparam)
+{
+    const HookChain *chain = chain_of(WH_KEYBOARD);
+    W16Host *host = hooks_host;
+    MSG *message = (MSG *) lparam;
+    bool taken = wparam == PM_REMOVE;
+    GuestRegs regs = {0};
+
+    if (code == HC_ACTION && chain->newest != NULL && host->live_entries != 0 && !host->boxing &&
+        is_typed(message, taken)) {
+        regs.ss = host->vm->stack_ss;
+        regs.esp = host->vm->stack_esp;
+        if (call_hook(host, &regs, chain->newest, taken ? HC_ACTION : HC_NOREMOVE,
+                      (uint16_t) message->wParam, (uint32_t) message->lParam) != 0 &&
+            taken) {
+            message->message = WM_NULL;
+            key_kept_back = true;
+        }
+    }
+
+    return CallNextHookEx(chain->hook32, code, wparam, lparam);
+}
+
+bool w16_kept_back(const MSG *message)
+{
+    bool kept = message->message == WM_NULL && key_kept_back;
+
+    if (kept) {
+        key_kept_back = false;
+    }
+
+    return kept;
 }
 
 /* W16Host's show_sent. What is not the window's own procedure was called by another, not sent to.

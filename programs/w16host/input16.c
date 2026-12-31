@@ -61,6 +61,39 @@ cpu_next_t kb16_VkKeyScan(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+#define KEY_GOES_UP 0x8000U
+#define KEY_EXTENDED 0x0100U
+
+/*
+ * USER's keybd_event, called by registers: AL the key, AH 80h as it goes up,
+ * BL its scan code, BH 1 for one of the second set, DI:SI for the program.
+ */
+cpu_next_t u16_Keybd_Event(W16Host *host, GuestRegs *regs)
+{
+    DWORD flags = ((regs->eax & KEY_GOES_UP) != 0 ? KEYEVENTF_KEYUP : 0U) |
+                  ((regs->ebx & KEY_EXTENDED) != 0 ? KEYEVENTF_EXTENDEDKEY : 0U);
+
+    keybd_event((BYTE) regs->eax, (BYTE) regs->ebx, flags,
+                (regs->edi & 0xFFFFU) << 16 | (regs->esi & 0xFFFFU));
+
+    return cpu_far_return(host->vm, regs, 0) ? CpuGoOn : CpuStop;
+}
+
+/* USER's mouse_event: AX the flags, BX and CX how far or where, DX the buttons, DI:SI for the
+ * program. */
+cpu_next_t u16_Mouse_Event(W16Host *host, GuestRegs *regs)
+{
+    bool place = (regs->eax & MOUSEEVENTF_ABSOLUTE) != 0;
+    uint16_t x = (uint16_t) regs->ebx;
+    uint16_t y = (uint16_t) regs->ecx;
+
+    mouse_event(regs->eax & 0xFFFFU, place ? x : (DWORD) (int16_t) x,
+                place ? y : (DWORD) (int16_t) y, regs->edx & 0xFFFFU,
+                (regs->edi & 0xFFFFU) << 16 | (regs->esi & 0xFFFFU));
+
+    return cpu_far_return(host->vm, regs, 0) ? CpuGoOn : CpuStop;
+}
+
 /* MapVirtualKey(uKeyCode, fuMapType). */
 cpu_next_t kb16_MapVirtualKey(W16Host *host, GuestRegs *regs)
 {

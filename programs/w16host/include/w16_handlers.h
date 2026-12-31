@@ -634,6 +634,8 @@ cpu_next_t u16_ArrangeIconicWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_CopyIcon(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_CopyCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetInputState(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_Keybd_Event(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_Mouse_Event(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_HiliteMenuItem(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_IsCharLower(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetPriorityClipboardFormat(W16Host *host, GuestRegs *regs);
