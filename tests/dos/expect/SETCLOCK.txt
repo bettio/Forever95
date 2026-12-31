@@ -1,0 +1,14 @@
+=SETCLOCK:rest|apart=0
+=SETCLOCK:off|apart=0
+=SETCLOCK:date|ax=2B00|carry=0
+=SETCLOCK:time|ax=2D00|carry=0
+=SETCLOCK:set|year=1999|day=0304|dos=1|bios=1|chip=1020
+=SETCLOCK:timed|apart=0
+=SETCLOCK:nodate|ax=2BFF|carry=0
+=SETCLOCK:notime|ax=2DFF|carry=0
+=SETCLOCK:kept|year=1999|day=0304|dos=1|bios=1|chip=1020
+=SETCLOCK:ticked|year=1999|day=0304|dos=1|bios=1
+=SETCLOCK:counted|apart=0
+=SETCLOCK:back|ax=2B00|carry=0
+=SETCLOCK:again|ax=2D00|carry=0
+=SETCLOCK:END|verdict=0

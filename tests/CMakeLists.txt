@@ -531,6 +531,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pc.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/machine.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/bios.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/bios_clock.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_machine.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/video.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/vga.c"
@@ -1497,6 +1498,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
     forever95_build_dos_fixture(NAME MOMENT SOURCES moment.c OUT_VARIABLE dos_moment_program)
     forever95_build_dos_fixture(NAME INSTEP SOURCES instep.c OUT_VARIABLE dos_instep_program)
+    forever95_build_dos_fixture(NAME SETCLOCK SOURCES setclock.c OUT_VARIABLE dos_setclock_program)
     forever95_build_dos_fixture(NAME D4CMOS SOURCES d4cmos.c OUT_VARIABLE dos_d4cmos_program)
 endif()
 if(FOREVER95_DOS_EXTENDER)
@@ -34728,6 +34730,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
 
+        # DOS's date and time set, which are the PC's: INT 1Ah's count and its
+        # clock chip say the same, and the count in the BIOS's data area is
+        # INT 1Ah's, from the tick on that follows a set.
+        forever95_add_runtime_test(
+            NAME run.dos_setclock
+            APP "${dos_setclock_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SETCLOCK.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
         # ADR-372: the timer's count and its interrupts make one time, which
         # never goes back, on the guest's own time.
         forever95_add_runtime_test(
@@ -34867,6 +34890,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16METR4 SOURCES metrics4.c MARKED 4.0
                 DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/w16/metrics.c"
                 OUT_VARIABLE w16_metr4_program)
+            forever95_build_ne_fixture(
+                NAME W16CLOCK SOURCES clocks.c
+                OUT_VARIABLE w16_clock_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37597,6 +37623,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16METR4.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The PC's clocks as a Windows program sets and reads them: DOS's date and time, the
+            # BIOS's ticks, and its clock chip where DOS set the time last.
+            forever95_add_runtime_test(
+                NAME run.w16_clocks
+                APP "${w16_clock_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLOCK.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

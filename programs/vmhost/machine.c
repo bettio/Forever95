@@ -32,6 +32,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bios_clock.h"
 #include "decode16.h"
 #include "dos.h"
 
@@ -43,11 +44,6 @@
 #define DATA_SEGMENT 0x0040U
 #define DATA_TICKS 0x006CU
 #define DATA_MIDNIGHT 0x0070U
-
-/* 1,193,182 Hz / 65,536 a tick: a day's ticks, and a millisecond's scaled by 2^27. */
-#define TICKS_A_DAY 0x001800B0U
-#define TICK_SCALE 2443629U
-#define TICK_SHIFT 27U
 
 #define DIVIDE_ERROR 0U
 #define GENERAL_PROTECTION 13U
@@ -118,11 +114,6 @@ static const uint8_t rom[] = {
 /* One VM a process, and so one machine. */
 static Machine *the_machine;
 
-uint32_t machine_ticks_of(uint32_t milliseconds)
-{
-    return (uint32_t) (((uint64_t) milliseconds * TICK_SCALE) >> TICK_SHIFT);
-}
-
 static uint32_t counts_of(const Machine *machine)
 {
     return machine->clock.counts(machine->clock.context);
@@ -156,6 +147,26 @@ static bool write_ticks(Vm *vm, uint32_t count)
            cpu_low_write16(vm, DATA_SEGMENT, DATA_TICKS + 2U, (uint16_t) (count >> 16));
 }
 
+uint32_t machine_count(const Machine *machine, Vm *vm)
+{
+    uint16_t low = 0;
+    uint16_t high = 0;
+
+    if (machine->count_set) {
+        return machine->count;
+    }
+    (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low);
+    (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high);
+
+    return ((uint32_t) high << 16) | low;
+}
+
+void machine_set_count(Machine *machine, uint32_t count)
+{
+    machine->count = count;
+    machine->count_set = true;
+}
+
 /*
  * The BIOS's INT 08h: a tick more at 40:6C, and past a day 40:70 set, once
  * the interrupts taken make a whole one. So the count keeps its pace with a
@@ -165,20 +176,14 @@ static bool write_ticks(Vm *vm, uint32_t count)
  */
 static bool tick_data_area(Machine *machine, Vm *vm)
 {
-    uint16_t low;
-    uint16_t high;
+    uint32_t count;
 
     if (!pc_whole_tick(&machine->pc)) {
         return true;
     }
-    if (!cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low) ||
-        !cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high)) {
-        return false;
-    }
-
-    uint32_t count = (((uint32_t) high << 16) | low) + 1U;
-
-    if (count >= TICKS_A_DAY) {
+    count = machine_count(machine, vm) + 1U;
+    machine->count_set = false;
+    if (count >= BIOS_DAY_TICKS) {
         count = 0;
         if (!cpu_low_write16(vm, DATA_SEGMENT, DATA_MIDNIGHT, 1)) {
             return false;
@@ -573,6 +578,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->sound = NULL;
     machine->halted = false;
     machine->off = false;
+    machine->count_set = false;
     machine->counts = counts_of(machine);
     clock_moved(machine);
     machine->flushed = look_at_clocks(machine);
@@ -581,9 +587,10 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     the_machine = machine;
 
     if (!cpu_write(vm, MACHINE_ROM_SEGMENT, MACHINE_ROM_START, rom, sizeof(rom)) ||
-        !set_vector(vm, VECTOR_TIMER, ROM_TIMER) || !set_vector(vm, VECTOR_USER_TICK, ROM_USER_TICK) ||
+        !set_vector(vm, VECTOR_TIMER, ROM_TIMER) ||
+        !set_vector(vm, VECTOR_USER_TICK, ROM_USER_TICK) ||
         !set_vector(vm, VECTOR_KEYBOARD, ROM_KEYBOARD) ||
-        !write_ticks(vm, ticks_since_midnight % TICKS_A_DAY)) {
+        !write_ticks(vm, ticks_since_midnight % BIOS_DAY_TICKS)) {
         return false;
     }
     vm->callouts = &machine_callouts;
@@ -635,61 +642,13 @@ bool machine_port_out(Machine *machine, uint16_t port, uint8_t value)
            fixed_port(port, &unused);
 }
 
-static uint8_t bcd(uint32_t value)
+uint8_t machine_day_passed(Vm *vm)
 {
-    return (uint8_t) ((((value / 10U) % 10U) << 4) | (value % 10U));
-}
-
-static void set_word(uint32_t *reg, uint16_t value)
-{
-    *reg = (*reg & 0xFFFF0000U) | value;
-}
-
-/* INT 1Ah's answers: AH 0 and CF clear for the clock's, as a BIOS's. */
-static void clock_answer(GuestRegs *regs, uint8_t ch, uint8_t cl, uint8_t dh, uint8_t dl)
-{
-    set_word(&regs->ecx, (uint16_t) ((ch << 8) | cl));
-    set_word(&regs->edx, (uint16_t) ((dh << 8) | dl));
-    regs->eax &= 0xFFFF00FFU;
-    regs->eflags &= ~(uint32_t) CPU_FLAG_CARRY;
-}
-
-bool machine_time_call(Machine *machine, Vm *vm, GuestRegs *regs, const DosTime *time)
-{
-    uint16_t low = 0;
-    uint16_t high = 0;
     uint8_t passed = 0;
     uint8_t none = 0;
 
-    (void) machine;
-    switch ((regs->eax >> 8) & 0xFFU) {
-    /* The count and whether a day went past since the last read, which clears it. */
-    case 0x00:
-        (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low);
-        (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high);
-        (void) cpu_low_read(vm, DATA_SEGMENT, DATA_MIDNIGHT, &passed, 1);
-        (void) cpu_low_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
-        set_word(&regs->ecx, high);
-        set_word(&regs->edx, low);
-        regs->eax = (regs->eax & 0xFFFFFF00U) | passed;
-        return true;
-    case 0x01:
-        (void) write_ticks(vm, ((regs->ecx & OFFSET_MASK) << 16) | (regs->edx & OFFSET_MASK));
-        (void) cpu_low_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
-        return true;
-    case 0x02:
-        clock_answer(regs, bcd(time->hour), bcd(time->minute), bcd(time->second), 0);
-        return true;
-    case 0x04:
-        clock_answer(regs, bcd(time->year / 100U), bcd(time->year % 100U), bcd(time->month),
-                     bcd(time->day));
-        return true;
-    /* Setting the clock is taken and kept nowhere: the host's own clock is the time. */
-    case 0x03:
-    case 0x05:
-        regs->eflags &= ~(uint32_t) CPU_FLAG_CARRY;
-        return true;
-    default:
-        return false;
-    }
+    (void) cpu_low_read(vm, DATA_SEGMENT, DATA_MIDNIGHT, &passed, 1);
+    (void) cpu_low_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
+
+    return passed;
 }

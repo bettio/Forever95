@@ -13,6 +13,7 @@
  * process's own, which the boot's are (APP_STDOUT).
  */
 
+#include "bios_clock.h"
 #include "command.h"
 #include "cpu.h"
 #include "decode16.h"
@@ -1180,15 +1181,21 @@ static const W16Os w16_os = {
 /* An emulator's FWAIT, which a library may call even with a coprocessor in the PC. */
 #define FLOAT_WAIT_VECTOR 0x3DU
 
+#define BIOS_CLOCK_VECTOR 0x1AU
+
 /*
- * INT 2Fh's functions Windows 95 answers a 16-bit program itself, and
- * WIN87EM's INT 3Dh, a wait for the coprocessor. An error there that the
- * program has no handler for is asked about in the white box, as a fault is.
+ * INT 2Fh's functions Windows 95 answers a 16-bit program itself, the BIOS's
+ * clock, and WIN87EM's INT 3Dh, a wait for the coprocessor. An error there
+ * that the program has no handler for is asked about in the white box, as a
+ * fault is.
  */
 static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
-    (void) context;
+    if (vector == BIOS_CLOCK_VECTOR) {
+        *next_out = CpuGoOn;
+        return bios_clock_call(host.dos.os, context, regs);
+    }
     if (vector == FLOAT_WAIT_VECTOR && host.float_block != 0) {
         *next_out = w16_float_wait(&host, regs) || is_ignored(regs)
                         ? CpuGoOn
@@ -1246,6 +1253,7 @@ static const DosOs w16_dos_os = {
     .find_close = dos_os_find_close,
     .memory = dos_os_memory,
     .local_time = dos_os_local_time,
+    .time_set = dos_os_time_set,
     .interrupt = on_dos_interrupt,
     .port_in = on_port_in,
     .port_out = on_port_out,

@@ -665,6 +665,22 @@ void dos_os_local_time(void *context, DosTime *time_out)
     time_out->hundredths = (uint8_t) (now.wMilliseconds / 10U);
 }
 
+bool dos_os_time_set(void *context, const DosTime *time)
+{
+    SYSTEMTIME given = {0};
+
+    (void) context;
+    given.wYear = time->year;
+    given.wMonth = time->month;
+    given.wDay = time->day;
+    given.wHour = time->hour;
+    given.wMinute = time->minute;
+    given.wSecond = time->second;
+    given.wMilliseconds = (WORD) (time->hundredths * 10U);
+
+    return SetLocalTime(&given) != 0;
+}
+
 const DosOs dos_os = {
     .write = dos_os_write,
     .stub = dos_os_stub,
@@ -691,4 +707,5 @@ const DosOs dos_os = {
     .find_close = dos_os_find_close,
     .memory = dos_os_memory,
     .local_time = dos_os_local_time,
+    .time_set = dos_os_time_set,
 };

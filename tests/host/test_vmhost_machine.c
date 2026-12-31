@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "bios.h"
+#include "bios_clock.h"
 #include "dos.h"
 #include "machine.h"
 #include "vmhost_fake.h"
@@ -370,7 +371,6 @@ static void tick_through_bios(GuestRegs *regs)
 static void test_share_and_midnight(void)
 {
     GuestRegs regs;
-    DosTime time = {2026, 12, 10, 4, 8, 1, 33, 0};
 
     start(NULL, 0, &regs);
     host_expect("mode", machine_port_out(&machine, 0x43, 0x36));
@@ -392,21 +392,112 @@ static void test_share_and_midnight(void)
     }
     host_expect_u32("past midnight, 0", ticks(), 0);
     host_expect_u32("and 40:70 set", fake.memory[0x470], 1);
-    memset(&regs, 0, sizeof(regs));
-    host_expect("1Ah 00h", machine_time_call(&machine, &vm, &regs, &time));
-    host_expect_u32("AL: a day went past", regs.eax & 0xFF, 1);
-    host_expect_u32("and it is cleared", fake.memory[0x470], 0);
+    host_expect_u32("a day went past", machine_day_passed(&vm), 1);
+    host_expect_u32("which is told once", machine_day_passed(&vm), 0);
+}
 
+/* A count that is set is told at once, and the data area goes on from it at its next tick. */
+static void test_count_set(void)
+{
+    GuestRegs regs;
+
+    start(NULL, 0, &regs);
+    host_expect_u32("the count is the data area's", machine_count(&machine, &vm), 1000);
+    machine_set_count(&machine, 0x00081234);
+    host_expect_u32("a new one is told at once", machine_count(&machine, &vm), 0x00081234);
+    host_expect_u32("and not there yet", ticks(), 1000);
+    tick_through_bios(&regs);
+    host_expect_u32("the next tick goes on from it", ticks(), 0x00081235);
+    host_expect_u32("the two are one again", machine_count(&machine, &vm), 0x00081235);
+    tick_through_bios(&regs);
+    host_expect_u32("and stay so", ticks(), 0x00081236);
+    host_expect_u32("told as well", machine_count(&machine, &vm), 0x00081236);
+}
+
+/* The PC's time as the clock's own system tells it, and as it was set. */
+static DosTime told_time;
+static uint32_t told_sets;
+
+static void told_local_time(void *context, DosTime *time_out)
+{
+    (void) context;
+    *time_out = told_time;
+}
+
+static uint32_t told_count(void *context)
+{
+    (void) context;
+
+    return 0x00123456;
+}
+
+static bool told_time_set(void *context, const DosTime *time)
+{
+    (void) context;
+    told_time = *time;
+    told_sets++;
+
+    return true;
+}
+
+static uint32_t milliseconds_of(const DosTime *time)
+{
+    return ((time->hour * 60U + time->minute) * 60U + time->second) * 1000U +
+           time->hundredths * 10U;
+}
+
+/* INT 1Ah by DOS's time: the count both ways, the chip's date and time in BCD. */
+static void test_clock(void)
+{
+    static const uint32_t counts[] = {0, 1, 18, 65535, 65536, 786520, 1573036};
+    static const DosOs os = {.local_time = told_local_time, .time_set = told_time_set};
+    static const DosOs counting = {.local_time = told_local_time, .tick_count = told_count};
+    GuestRegs regs = {0};
+
+    for (uint32_t at = 0; at < sizeof(counts) / sizeof(counts[0]); at++) {
+        DosTime time = {0};
+
+        bios_time_of(counts[at], &time);
+        host_expect_u32("a count's time has that count", bios_ticks_of(milliseconds_of(&time)),
+                        counts[at]);
+    }
+    told_time = (DosTime) {.year = 2026, .month = 12, .day = 10, .hour = 12};
+    regs.eax = 0x000000AA;
+    host_expect("1Ah 00h", bios_clock_call(&os, NULL, &regs));
+    host_expect_u32("AL 0", regs.eax, 0);
+    host_expect_u32("noon", (regs.ecx & 0xFFFF) << 16 | (regs.edx & 0xFFFF), 786518);
+    regs.eax = 0x000000AA;
+    host_expect("1Ah 00h of a host with a count", bios_clock_call(&counting, NULL, &regs));
+    host_expect_u32("AL 0 there too", regs.eax, 0);
+    host_expect_u32("its count", (regs.ecx & 0xFFFF) << 16 | (regs.edx & 0xFFFF), 0x00123456);
+
+    regs.eax = 0x0100;
+    regs.ecx = 0x0008;
+    regs.edx = 0x1234;
+    host_expect("1Ah 01h", bios_clock_call(&os, NULL, &regs));
+    host_expect_u32("sets the PC's time", told_sets, 1);
+    host_expect_u32("to the count's", bios_ticks_of(milliseconds_of(&told_time)), 0x00081234);
+    host_expect_u32("and not the date",
+                    told_time.year * 10000U + told_time.month * 100U + told_time.day, 20261210);
+
+    told_time =
+        (DosTime) {.year = 2026, .month = 12, .day = 10, .hour = 8, .minute = 1, .second = 33};
+    regs.eflags = CPU_FLAG_CARRY;
     regs.eax = 0x0200;
-    host_expect("1Ah 02h", machine_time_call(&machine, &vm, &regs, &time));
+    host_expect("1Ah 02h", bios_clock_call(&os, NULL, &regs));
     host_expect_u32("hours and minutes in BCD", regs.ecx & 0xFFFF, 0x0801);
-    host_expect_u32("seconds", (regs.edx >> 8) & 0xFF, 0x33);
+    host_expect_u32("seconds", regs.edx & 0xFFFF, 0x3300);
+    host_expect_u32("AH 0", regs.eax & 0xFFFF, 0);
+    host_expect_u32("CF clear", regs.eflags & CPU_FLAG_CARRY, 0);
     regs.eax = 0x0400;
-    host_expect("1Ah 04h", machine_time_call(&machine, &vm, &regs, &time));
+    host_expect("1Ah 04h", bios_clock_call(&os, NULL, &regs));
     host_expect_u32("the century and year", regs.ecx & 0xFFFF, 0x2026);
     host_expect_u32("the month and day", regs.edx & 0xFFFF, 0x1210);
+    regs.eax = 0x0300;
+    host_expect("1Ah 03h", bios_clock_call(&os, NULL, &regs));
+    host_expect_u32("the chip alone", told_sets, 1);
     regs.eax = 0x0A00;
-    host_expect("1Ah 0Ah not built", !machine_time_call(&machine, &vm, &regs, &time));
+    host_expect("1Ah 0Ah not built", !bios_clock_call(&os, NULL, &regs));
 }
 
 static void test_bios(void)
@@ -541,6 +632,8 @@ void test_vmhost_machine(void)
     test_tick_kept();
     test_sound();
     test_share_and_midnight();
+    test_count_set();
+    test_clock();
     test_bios();
     test_divide();
     test_control();

@@ -738,6 +738,39 @@ static cpu_next_t clock(Dos *dos, GuestRegs *regs, bool date)
     return CpuGoOn;
 }
 
+/*
+ * 2Bh sets the date and 2Dh the time, given as 2Ah and 2Ch answer them, the
+ * other staying as it is: AL 0, or FFh for one there is not, and then nothing
+ * is set (run.w16_clocks).
+ */
+static cpu_next_t set_clock(Dos *dos, GuestRegs *regs, bool date)
+{
+    DosTime now = {0};
+    uint8_t ch = (uint8_t) (regs->ecx >> 8);
+    uint8_t cl = (uint8_t) regs->ecx;
+    uint8_t dh = (uint8_t) (regs->edx >> 8);
+    uint8_t dl = (uint8_t) regs->edx;
+    bool set = false;
+
+    if (has(dos->os->local_time) && has(dos->os->time_set)) {
+        dos->os->local_time(dos->os_context, &now);
+        if (date) {
+            now.year = (uint16_t) regs->ecx;
+            now.month = dh;
+            now.day = dl;
+        } else {
+            now.hour = ch;
+            now.minute = cl;
+            now.second = dh;
+            now.hundredths = dl;
+        }
+        set = dos->os->time_set(dos->os_context, &now);
+    }
+    regs->eax = (regs->eax & ~0xFFU) | (set ? 0U : 0xFFU);
+
+    return CpuGoOn;
+}
+
 bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
 {
     uint8_t function = (uint8_t) ((regs->eax >> 8) & 0xFFU);
@@ -765,6 +798,10 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         regs->es = dos->dta_segment;
         cpu_answer(vm, &regs->ebx, dos->dta_offset);
         *next_out = CpuGoOn;
+        return true;
+    case 0x2B:
+    case 0x2D:
+        *next_out = set_clock(dos, regs, function == 0x2B);
         return true;
     case 0x2A:
     case 0x2C:

@@ -39,6 +39,7 @@ FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
 GetLocalTime@4
+SetLocalTime@4
 GetDriveTypeA@4
 GetWindowsDirectoryA@8
 GetSystemDirectoryA@8

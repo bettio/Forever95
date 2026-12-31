@@ -80,6 +80,9 @@ typedef struct
     bool halted;
     /* The guest went on from the event before with its interrupts off. */
     bool off;
+    /* A tick count that was set, which the data area has from its next tick on. */
+    bool count_set;
+    uint32_t count;
     /* When the host was last asked to flush. */
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */
@@ -161,19 +164,18 @@ void machine_call_again(const Vm *vm, GuestRegs *regs, bool via_stub);
  */
 void machine_wait_key(Machine *machine, Vm *vm, GuestRegs *regs, bool via_stub);
 
-/**
- * @brief INT 1Ah: the data area's tick count, and the clock in BCD from @p time
- *
- * @return false for a function not built
- */
-bool machine_time_call(Machine *machine, Vm *vm, GuestRegs *regs, const DosTime *time);
+/** @brief The BIOS's tick count as INT 1Ah tells it: the data area's, or one set since its last
+ * tick */
+uint32_t machine_count(const Machine *machine, Vm *vm);
 
 /**
- * @brief The BIOS's tick count for a time of day, 18.2065 a second, 1,573,040 a day
- *
- * @param milliseconds Since midnight
+ * @brief Set the tick count: INT 1Ah tells @p count at once, the data area
+ *        goes on from it at its next tick, as on Windows 95 (run.dos_setclock)
  */
-uint32_t machine_ticks_of(uint32_t milliseconds);
+void machine_set_count(Machine *machine, uint32_t count);
+
+/** @brief The data area's mark that its count passed a day's end, 0 or 1, which is taken away */
+uint8_t machine_day_passed(Vm *vm);
 
 #ifdef __cplusplus
 }

@@ -281,6 +281,10 @@ typedef struct
     /* Memory of the host's own, zeroed, kept as long as the host runs; NULL for none. */
     void *(*memory)(void *context, uint32_t bytes);
     void (*local_time)(void *context, DosTime *time_out);
+    /* The PC's date and time set, but for the weekday; false for one there is not. */
+    bool (*time_set)(void *context, const DosTime *time);
+    /* The BIOS's count of ticks, where the host keeps its data area; NULL for the time's own. */
+    uint32_t (*tick_count)(void *context);
     /* The byte a device behind @p port answers; false when no device does. */
     bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
     /* Whether a device behind @p port takes the byte written to it. */

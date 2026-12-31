@@ -36,6 +36,7 @@
 #include "win32.h"
 #include "adlib.h"
 #include "bios.h"
+#include "bios_clock.h"
 #include "bios_fonts.h"
 
 #include "command.h"
@@ -451,11 +452,31 @@ static void program_runs(void *context, const char *child, bool windows)
     compose_title();
 }
 
+static uint32_t on_tick_count(void *context)
+{
+    DosHost *own = context;
+
+    return machine_count(&own->machine, &vm);
+}
+
+/* The PC's time set, and the BIOS's count with it. */
+static bool on_time_set(void *context, const DosTime *time)
+{
+    DosHost *own = context;
+    bool set = dos_os_time_set(context, time);
+
+    if (set) {
+        machine_set_count(&own->machine, bios_ticks_at(time));
+    }
+
+    return set;
+}
+
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
     DosHost *own = context;
-    DosTime now;
+    uint8_t function;
     bool answered;
 
     switch (vector) {
@@ -539,8 +560,14 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         }
         break;
     case 0x1A:
-        dos_os.local_time(context, &now);
-        answered = machine_time_call(&own->machine, guest, regs, &now);
+        function = (uint8_t) (regs->eax >> 8);
+        answered = bios_clock_call(&host_os, own, regs);
+        /* A day's end that the data area's count passed is told once; a count set forgets it. */
+        if (function <= 0x01) {
+            uint8_t passed = machine_day_passed(guest);
+
+            regs->eax |= function == 0x00 ? passed : 0U;
+        }
         break;
     /*
      * The driver sees a mode set, takes its pointer off the picture before it,
@@ -1256,8 +1283,8 @@ static uint32_t ticks_now(void)
 
     GetLocalTime(&now);
 
-    return machine_ticks_of(((now.wHour * 60UL + now.wMinute) * 60UL + now.wSecond) * 1000UL +
-                            now.wMilliseconds);
+    return bios_ticks_of(((now.wHour * 60UL + now.wMinute) * 60UL + now.wSecond) * 1000UL +
+                         now.wMilliseconds);
 }
 
 /* GetFileSize's failure. */
@@ -1924,6 +1951,8 @@ void mainCRTStartup(void)
     host.error_kind = stream_kind(host.handles.error);
     host_os = dos_os;
     host_os.interrupt = on_dos_interrupt;
+    host_os.time_set = on_time_set;
+    host_os.tick_count = on_tick_count;
     host_os.port_in = on_port_in;
     host_os.port_out = on_port_out;
     host_os.write = on_write;
