@@ -35,15 +35,6 @@ void w16_window_made(W16Host *host, HWND hwnd, uint16_t instance);
 W16Class *w16_class_named(W16Host *host, uint32_t class_far, uint32_t module);
 void w16_classes_forget(W16Host *host, uint32_t module);
 
-/* The DC a window of a CS_OWNDC class keeps, made when it is first asked for; NULL for any other's
- * window (own16.c). */
-HDC w16_own_dc(W16Host *host, HWND hwnd);
-bool w16_is_own_dc(HDC hdc);
-
-/* BeginPaint and EndPaint, whose DC is such a window's own. */
-HDC w16_own_begin_paint(W16Host *host, HWND hwnd, PAINTSTRUCT *paint);
-void w16_own_end_paint(HWND hwnd, PAINTSTRUCT *paint);
-
 /* The RECT16 at @p far, widened; false for a bad pointer. */
 bool w16_read_rect(W16Host *host, uint32_t far, RECT *rect);
 

@@ -112,12 +112,6 @@ EndPage@4
 AbortDoc@4
 SetMapperFlags@8
 GetCurrentObject@8
-GetPolyFillMode@4
-SetPolyFillMode@8
-GetStretchBltMode@4
-GetBrushOrgEx@8
-GetClipRgn@8
-GetViewportOrgEx@8
 GetBitmapDimensionEx@8
 SetBitmapDimensionEx@16
 EnumFontFamiliesA@16

@@ -1830,12 +1830,6 @@ __declspec(dllimport) BOOL WINAPI Pie(HDC hdc, int left, int top, int right, int
 __declspec(dllimport) int WINAPI GetROP2(HDC hdc);
 __declspec(dllimport) HWND WINAPI WindowFromDC(HDC hDC);
 __declspec(dllimport) HGDIOBJ WINAPI GetCurrentObject(HDC hdc, UINT type);
-__declspec(dllimport) int WINAPI GetPolyFillMode(HDC hdc);
-__declspec(dllimport) int WINAPI SetPolyFillMode(HDC hdc, int mode);
-__declspec(dllimport) int WINAPI GetStretchBltMode(HDC hdc);
-__declspec(dllimport) BOOL WINAPI GetBrushOrgEx(HDC hdc, POINT *lppt);
-__declspec(dllimport) int WINAPI GetClipRgn(HDC hdc, HGDIOBJ hrgn);
-__declspec(dllimport) BOOL WINAPI GetViewportOrgEx(HDC hdc, POINT *lppoint);
 __declspec(dllimport) HGDIOBJ WINAPI CreateRectRgnIndirect(const RECT *lprect);
 __declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgnIndirect(const RECT *lprect);
 __declspec(dllimport) BOOL WINAPI FillRgn(HDC hdc, HGDIOBJ hrgn, HBRUSH hbr);

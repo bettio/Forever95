@@ -375,9 +375,6 @@ struct W16Host
     uint16_t (*icon_block)(W16Host *host, uint16_t icon);
     /* The edit boxes whose text a program asked for as a block of its heap (edit16.c). */
     W16EditText *edit_texts;
-    /* The DC that one a 16-bit handle names stands for: a window's own is made anew where the
-     * window went (own16.c); NULL until a window has one. */
-    uint32_t (*current_dc)(uint32_t full);
 };
 
 /* The registries W16HOST.EXE answers with. */

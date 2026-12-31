@@ -51,5 +51,5 @@ uint32_t w16_object32(W16Host *host, w16_handle_t kind, uint16_t low)
 
     (void) w16_handle_find(&host->handles, kind, low, &full);
 
-    return kind == W16HandleDc && host->current_dc != NULL ? host->current_dc(full) : full;
+    return full;
 }
