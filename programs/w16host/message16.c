@@ -214,6 +214,13 @@ static uint16_t child_owner(W16Host *host, uint32_t far)
     return owner;
 }
 
+/* Whether the message points at its structure's copy, which ends with @p converted. */
+static bool points_at_copy(const W16Converted *converted)
+{
+    return converted->message.lparam - (uint32_t) (uintptr_t) converted->buffer <
+           sizeof(converted->buffer);
+}
+
 /*
  * SendMessage and PostMessage (hWnd, msg, wParam, lParam): the message
  * converted, and to a window its answer back; to HWND_BROADCAST USER32's
@@ -232,7 +239,7 @@ cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, b
         unaddressed.hwnd = 0;
     }
     if (w16_message_to32(host, &unaddressed, &converted) != W16MessageConverted ||
-        (post && converted.copy != W16CopyNone)) {
+        (post && (converted.copy != W16CopyNone || points_at_copy(&converted)))) {
         return w16_unconvertible(host, message16.message);
     }
     if (broadcast) {
@@ -401,7 +408,8 @@ cpu_next_t u16_PostAppMessage(W16Host *host, GuestRegs *regs)
                                   w16_arg32(host, regs, 0)};
     W16Converted converted;
 
-    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted ||
+        converted.copy != W16CopyNone || points_at_copy(&converted)) {
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }

@@ -476,7 +476,12 @@ static void tell_file(const Box *box, const void *flat)
         return;
     }
     if (ofn->lpstrFile != NULL) {
-        (void) CharUpperA(ofn->lpstrFile);
+        DWORD length = 0;
+
+        while (length < ofn->nMaxFile && ofn->lpstrFile[length] != '\0') {
+            length++;
+        }
+        (void) CharUpperBuffA(ofn->lpstrFile, length);
     }
     put32(in + OFN16_FILTER_INDEX, ofn->nFilterIndex);
     put_flags(in + OFN16_FLAGS,

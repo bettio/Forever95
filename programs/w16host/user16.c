@@ -353,10 +353,12 @@ cpu_next_t u16_LoadString(W16Host *host, GuestRegs *regs)
         uint32_t at = where.offset;
         uint32_t end = where.offset + where.length;
 
+        /* A file that was cut short ends before its table does. */
+        end = end < ne->size ? end : ne->size;
         for (uint32_t skip = id % STRINGS_A_BLOCK; skip != 0 && at < end; skip--) {
             at += 1U + ne->file[at];
         }
-        if (at < end && at < ne->size) {
+        if (at < end) {
             uint32_t length = ne->file[at];
 
             copied = (uint16_t) (length < (uint32_t) (size - 1U) ? length : (uint32_t) (size - 1U));

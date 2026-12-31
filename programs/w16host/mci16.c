@@ -37,8 +37,9 @@
 #define MCI_OPEN_ELEMENT_ID 0x00000800UL
 #define MCI_OPEN_TYPE_ID 0x00001000UL
 #define MCI_OPEN_TYPE 0x00002000UL
-/* A sequencer's own settings, whose values follow the common ones. */
-#define MCI_SEQ_SETTINGS 0x010F0000UL
+/* A sequencer's or a wave device's own settings, whose values follow the common ones. Some of the
+ * flags are for either, one thing for the one and another for the other. */
+#define MCI_DEVICE_SETTINGS 0x01FF0000UL
 
 #define MCIERR_UNRECOGNIZED_COMMAND 261U
 #define MCIERR_CANNOT_LOAD_DRIVER 266U
@@ -59,7 +60,9 @@
 #define BLOCK_TYPE 2U
 #define BLOCK_ELEMENT 3U
 #define BLOCK_ALIAS 4U
-#define BLOCK_MOST 8U
+#define BLOCK_MOST 11U
+/* A sequencer's MCI_SET; a wave device's is the longest. */
+#define BLOCK_SEQUENCER 8U
 
 /* A command's block: its DWORDs, and the bytes of its answer, after the window. */
 typedef struct
@@ -155,15 +158,26 @@ static bool widen(W16Host *host, uint16_t command, DWORD flags, DWORD *block)
     }
 }
 
+/* MCI_SET's block, as far as it goes: a wave device's is longer than a sequencer's, and the flags
+ * do not say which it is. */
+static uint32_t settings_count(W16Host *host, uint32_t far)
+{
+    return cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                       BLOCK_MOST * (uint32_t) sizeof(DWORD), false) != NULL
+               ? BLOCK_MOST
+               : BLOCK_SEQUENCER;
+}
+
 /* A command with its block: WINMM's answer, MCI's number for an error. */
 static DWORD send_command(W16Host *host, UINT device, uint16_t command, DWORD flags, uint32_t far)
 {
     SendCommandProcedure send = (SendCommandProcedure) w16_winmm_call("mciSendCommandA");
     const CommandBlock *known = block_of(command);
     DWORD block[BLOCK_MOST] = {0};
-    uint32_t count = known == NULL                                           ? 0U
-                     : command == MCI_SET && (flags & MCI_SEQ_SETTINGS) != 0 ? BLOCK_MOST
-                                                                             : known->count;
+    uint32_t count = known == NULL ? 0U
+                     : command == MCI_SET && (flags & MCI_DEVICE_SETTINGS) != 0
+                         ? settings_count(host, far)
+                         : known->count;
     DWORD error;
 
     if (send == NULL) {

@@ -24,7 +24,8 @@
 #define HEADER_WORDS 9U
 #define TYPE_MEMORY 1U
 #define TYPE_DISK 2U
-/* A disk metafile's block: the header, a file handle, and an OFSTRUCT with its path last. */
+/* A disk metafile's block: the header, a file handle, and an OFSTRUCT with its path last. The
+ * order is ours, by the documented structures; Windows 95's block is as large. */
 #define DISK_SIZE 164U
 #define DISK_PATH 28U
 #define PATH_SIZE (DISK_SIZE - DISK_PATH)
@@ -452,9 +453,11 @@ cpu_next_t g16_PlayMetaFileRecord(W16Host *host, GuestRegs *regs)
     uint16_t table_selector = (uint16_t) (table_far >> 16);
     uint32_t record_offset = record_far & DOS_OFFSET_MASK;
     const uint8_t *head = cpu_host_at(host->vm, record_selector, record_offset, RECORD_HEAD, false);
-    METARECORD *record = head != NULL ? cpu_host_at(host->vm, record_selector, record_offset,
-                                                    2U * long_in(head), false)
-                                      : NULL;
+    uint32_t words = head != NULL ? long_in(head) : 0U;
+    METARECORD *record =
+        words != 0 && words <= UINT32_MAX / 2U
+            ? cpu_host_at(host->vm, record_selector, record_offset, 2U * words, false)
+            : NULL;
     HANDLETABLE *table =
         HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (count + 1U) * (DWORD) sizeof(HGDIOBJ));
 

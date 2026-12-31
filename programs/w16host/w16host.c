@@ -183,7 +183,7 @@ static const W16Imports imports = {resolve, NULL};
  */
 static void say_not_started(const char *path, w16_ne_error_t error)
 {
-    char text[2U * W16_LIBRARY_PATH_SIZE + 160U];
+    char text[3U * W16_LIBRARY_PATH_SIZE + 160U];
     char system[W16_LIBRARY_PATH_SIZE];
     const char *name = path;
 
