@@ -1,0 +1,14 @@
+=W16WHOLE:text|count=256|spaced=0|answer=1|x=2363|y=3
+=W16WHOLE:text|count=256|spaced=1|answer=1|x=1075|y=3
+=W16WHOLE:text|count=257|spaced=0|answer=1|x=2377|y=3
+=W16WHOLE:text|count=257|spaced=1|answer=1|x=1084|y=3
+=W16WHOLE:text|count=300|spaced=0|answer=1|x=2769|y=3
+=W16WHOLE:text|count=300|spaced=1|answer=1|x=1209|y=3
+=W16WHOLE:text|count=1000|spaced=0|answer=1|x=9227|y=3
+=W16WHOLE:text|count=1000|spaced=1|answer=1|x=3307|y=3
+=W16WHOLE:text|count=3000|spaced=0|answer=1|x=27690|y=3
+=W16WHOLE:text|count=3000|spaced=1|answer=1|x=9306|y=3
+=W16WHOLE:points|count=512|polygon=1|polyline=1
+=W16WHOLE:points|count=513|polygon=1|polyline=1
+=W16WHOLE:points|count=1024|polygon=1|polyline=1
+=W16WHOLE:end|done=1

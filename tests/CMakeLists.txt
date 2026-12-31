@@ -34556,6 +34556,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16ORDST SOURCES orderst.c IMPORTS W16ORDTOLD W16ORDR W16ORDA W16ORDA
                 OUT_VARIABLE w16_ordst_program)
             forever95_build_ne_fixture(NAME W16FLOOD SOURCES flood.c OUT_VARIABLE w16_flood_program)
+            forever95_build_ne_fixture(NAME W16WHOLE SOURCES whole.c OUT_VARIABLE w16_whole_program)
             forever95_build_ne_fixture(
                 NAME W16MCI SOURCES mci.c
                 IMPORTS MCISENDCOMMAND MMSYSTEM MCIGETERRORSTRING MMSYSTEM
@@ -37497,6 +37498,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLOOD.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Texts of thousands of characters and figures of a thousand points, whole.
+            forever95_add_runtime_test(
+                NAME run.w16_whole
+                APP "${w16_whole_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WHOLE.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

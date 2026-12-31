@@ -17,7 +17,6 @@
 #include "dos_calls.h"
 
 #define SIZE16_BYTES 4U
-#define TEXT16_MAX 256U
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -50,6 +49,44 @@ static const char *text_at(W16Host *host, uint32_t far, int count)
 
     return cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, (uint32_t) count,
                        false);
+}
+
+/* Room for what one call makes wide: it grows with the longest, and stays for the next call. */
+static void *room_for(uint32_t bytes)
+{
+    static void *room;
+    static uint32_t size;
+
+    if (bytes > size) {
+        void *larger = HeapAlloc(GetProcessHeap(), 0, bytes);
+
+        if (larger == NULL) {
+            return NULL;
+        }
+        if (room != NULL) {
+            (void) HeapFree(GetProcessHeap(), 0, room);
+        }
+        room = larger;
+        size = bytes;
+    }
+
+    return room;
+}
+
+/* @p count words at @p far as Win32's INTs, until the next call; NULL for none or a bad pointer. */
+static const int *ints_at(W16Host *host, uint32_t far, int count)
+{
+    const uint8_t *words = count > 0
+                               ? cpu_host_at(host->vm, (uint16_t) (far >> 16),
+                                             far & DOS_OFFSET_MASK, (uint32_t) count * 2U, false)
+                               : NULL;
+    int *ints = words != NULL ? room_for((uint32_t) count * (uint32_t) sizeof(*ints)) : NULL;
+
+    for (int index = 0; ints != NULL && index < count; index++) {
+        ints[index] = word_at(words + index * 2);
+    }
+
+    return ints;
 }
 
 /* MoveTo(hdc, x, y): the position before, packed. */
@@ -177,45 +214,24 @@ cpu_next_t g16_TextOut(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/*
- * ExtTextOut(hdc, x, y, fuOptions, lprc, lpString, cbString, lpDx): the
- * rectangle a RECT16, the widths words, as many as GDI32 draws characters.
- */
+/* ExtTextOut(hdc, x, y, fuOptions, lprc, lpString, cbString, lpDx): the rectangle a RECT16, the
+ * widths words. */
 cpu_next_t g16_ExtTextOut(W16Host *host, GuestRegs *regs)
 {
     uint32_t rect_far = w16_arg32(host, regs, 10);
     uint32_t widths_far = w16_arg32(host, regs, 0);
     int count = (int) w16_arg16(host, regs, 4);
     const char *text = text_at(host, w16_arg32(host, regs, 6), count);
-    int widths[TEXT16_MAX];
+    bool spaced = widths_far != 0 && count > 0;
+    const int *widths = spaced ? ints_at(host, widths_far, count) : NULL;
     RECT rect;
+    bool drawn = text != NULL && (!spaced || widths != NULL) &&
+                 (rect_far == 0 || w16_read_rect(host, rect_far, &rect)) &&
+                 ExtTextOutA(w16_hdc_arg(host, regs, 20), int_at(host, regs, 18),
+                             int_at(host, regs, 16), w16_arg16(host, regs, 14),
+                             rect_far != 0 ? &rect : NULL, text, (UINT) count, widths);
 
-    if (count > (int) TEXT16_MAX) {
-        count = (int) TEXT16_MAX;
-    }
-    if (text == NULL || (rect_far != 0 && !w16_read_rect(host, rect_far, &rect))) {
-        w16_set_ax(regs, 0);
-        return CpuGoOn;
-    }
-    if (widths_far != 0 && count > 0) {
-        const uint8_t *words =
-            cpu_host_at(host->vm, (uint16_t) (widths_far >> 16), widths_far & DOS_OFFSET_MASK,
-                        (uint32_t) count * 2U, false);
-
-        if (words == NULL) {
-            w16_set_ax(regs, 0);
-            return CpuGoOn;
-        }
-        for (int i = 0; i < count; i++) {
-            widths[i] = word_at(words + 2 * i);
-        }
-    }
-    w16_set_ax(regs, ExtTextOutA(w16_hdc_arg(host, regs, 20), int_at(host, regs, 18),
-                                 int_at(host, regs, 16), w16_arg16(host, regs, 14),
-                                 rect_far != 0 ? &rect : NULL, text, (UINT) count,
-                                 widths_far != 0 ? widths : NULL)
-                         ? 1U
-                         : 0U);
+    w16_set_ax(regs, drawn ? 1U : 0U);
 
     return CpuGoOn;
 }
@@ -406,22 +422,20 @@ cpu_next_t g16_RoundRect(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* The most points Polygon and Polyline widen at once (PROVISIONAL: more are refused). */
-#define POINTS16_MAX 512U
-
 /* Polygon and Polyline (hdc, lpPoints, nCount): POINT16s widened. */
 static cpu_next_t points(W16Host *host, GuestRegs *regs, bool polygon)
 {
-    static POINT widened[POINTS16_MAX];
     int count = int_at(host, regs, 0);
     uint32_t far = w16_arg32(host, regs, 2);
-    const uint8_t *words = count > 0 && (uint32_t) count <= POINTS16_MAX
+    const uint8_t *words = count > 0
                                ? cpu_host_at(host->vm, (uint16_t) (far >> 16),
                                              far & DOS_OFFSET_MASK, (uint32_t) count * 4U, false)
                                : NULL;
+    POINT *widened =
+        words != NULL ? room_for((uint32_t) count * (uint32_t) sizeof(*widened)) : NULL;
     HDC dc = w16_hdc_arg(host, regs, 6);
 
-    if (words == NULL) {
+    if (widened == NULL) {
         w16_set_ax(regs, 0);
         return CpuGoOn;
     }
@@ -510,40 +524,19 @@ cpu_next_t g16_ExtFloodFill(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* @p count words at @p far as USER32's INTs, to be freed; NULL for none or a bad pointer. */
-static int *stops_at(W16Host *host, uint32_t far, int count)
-{
-    const uint8_t *words = count > 0
-                               ? cpu_host_at(host->vm, (uint16_t) (far >> 16),
-                                             far & DOS_OFFSET_MASK, (uint32_t) count * 2U, false)
-                               : NULL;
-    int *stops = words != NULL
-                     ? HeapAlloc(GetProcessHeap(), 0, (DWORD) count * (DWORD) sizeof(*stops))
-                     : NULL;
-
-    for (int index = 0; stops != NULL && index < count; index++) {
-        stops[index] = word_at(words + index * 2);
-    }
-
-    return stops;
-}
-
 /* TabbedTextOut(hDC, x, y, lpString, nCount, nTabs, lpTabs, nOrigin): the text's extent. */
 cpu_next_t u16_TabbedTextOut(W16Host *host, GuestRegs *regs)
 {
     int count = int_at(host, regs, 8);
     int tabs = int_at(host, regs, 6);
     const char *text = text_at(host, w16_arg32(host, regs, 10), count);
-    int *stops = stops_at(host, w16_arg32(host, regs, 2), tabs);
+    const int *stops = ints_at(host, w16_arg32(host, regs, 2), tabs);
 
     w16_set_dx_ax(regs, text != NULL ? (uint32_t) TabbedTextOutA(
                                            w16_hdc_arg(host, regs, 18), int_at(host, regs, 16),
                                            int_at(host, regs, 14), text, count,
                                            stops != NULL ? tabs : 0, stops, int_at(host, regs, 0))
                                      : 0U);
-    if (stops != NULL) {
-        (void) HeapFree(GetProcessHeap(), 0, stops);
-    }
 
     return CpuGoOn;
 }
@@ -554,15 +547,12 @@ cpu_next_t u16_GetTabbedTextExtent(W16Host *host, GuestRegs *regs)
     int count = int_at(host, regs, 6);
     int tabs = int_at(host, regs, 4);
     const char *text = text_at(host, w16_arg32(host, regs, 8), count);
-    int *stops = stops_at(host, w16_arg32(host, regs, 0), tabs);
+    const int *stops = ints_at(host, w16_arg32(host, regs, 0), tabs);
 
     w16_set_dx_ax(
         regs, text != NULL ? (uint32_t) GetTabbedTextExtentA(w16_hdc_arg(host, regs, 12), text,
                                                              count, stops != NULL ? tabs : 0, stops)
                            : 0U);
-    if (stops != NULL) {
-        (void) HeapFree(GetProcessHeap(), 0, stops);
-    }
 
     return CpuGoOn;
 }
