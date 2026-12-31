@@ -678,6 +678,19 @@ cpu_next_t th16_TaskFirst(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_MemManInfo(W16Host *host, GuestRegs *regs);
+/* The modules and the global blocks (walk16.c). */
+cpu_next_t th16_GlobalHandleToSel(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_GlobalFirst(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_GlobalNext(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_GlobalInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_GlobalEntryHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_GlobalEntryModule(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_ModuleFirst(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_ModuleNext(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_ModuleFindName(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_ModuleFindHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_SystemHeapInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_TimerCount(W16Host *host, GuestRegs *regs);
 
 /* DDEML's built entries (ddeml16.c). */
 cpu_next_t dd16_DdeInitialize(W16Host *host, GuestRegs *regs);
