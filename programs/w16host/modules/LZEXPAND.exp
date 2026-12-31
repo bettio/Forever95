@@ -1,0 +1,15 @@
+# LZEXPAND's exports, as Windows 95 has them: LZEXPAND.DLL (OSR2), SHA-256
+# 55ec5de1d3514005459523bc1183693b32b8bc7309a9157f91b12a9aaccc6b4b.
+# One line each: the ordinal and the name; 13 to 67 have none (LZEXPAND has no constant entry).
+1 LZCOPY
+2 LZOPENFILE
+3 LZINIT
+4 LZSEEK
+5 LZREAD
+6 LZCLOSE
+7 LZSTART
+8 COPYLZFILE
+9 LZDONE
+10 GETEXPANDEDNAME
+11 WEP
+12 ___EXPORTEDSTUB

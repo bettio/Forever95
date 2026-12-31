@@ -14,6 +14,7 @@
 #include "g16_registry.h"
 #include "k16_registry.h"
 #include "kb16_registry.h"
+#include "lz16_registry.h"
 #include "mm16_registry.h"
 #include "sh16_registry.h"
 #include "snd16_registry.h"
@@ -38,6 +39,7 @@ static const W16Built win87em_built[] = {W16_WIN87EM_ENTRIES(W16_BUILT)};
 static const W16Built commdlg_built[] = {W16_COMMDLG_ENTRIES(W16_BUILT)};
 static const W16Built toolhelp_built[] = {W16_TOOLHELP_ENTRIES(W16_BUILT)};
 static const W16Built ddeml_built[] = {W16_DDEML_ENTRIES(W16_BUILT)};
+static const W16Built lzexpand_built[] = {W16_LZEXPAND_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
@@ -53,4 +55,5 @@ const W16Registry w16_registries[W16ModuleCount] = {
     {commdlg_built, sizeof(commdlg_built) / sizeof(commdlg_built[0])},
     {toolhelp_built, sizeof(toolhelp_built) / sizeof(toolhelp_built[0])},
     {ddeml_built, sizeof(ddeml_built) / sizeof(ddeml_built[0])},
+    {lzexpand_built, sizeof(lzexpand_built) / sizeof(lzexpand_built[0])},
 };

@@ -105,6 +105,17 @@ W16_WEAK_HANDLER(dd16_DdeKeepStringHandle)
 W16_WEAK_HANDLER(dd16_DdeNameService)
 W16_WEAK_HANDLER(dd16_DdeCmpStringHandles)
 
+/* LZEXPAND's (lz16.c, over DOS's files). */
+W16_WEAK_HANDLER(lz16_LZCopy)
+W16_WEAK_HANDLER(lz16_LZOpenFile)
+W16_WEAK_HANDLER(lz16_LZInit)
+W16_WEAK_HANDLER(lz16_LZSeek)
+W16_WEAK_HANDLER(lz16_LZRead)
+W16_WEAK_HANDLER(lz16_LZClose)
+W16_WEAK_HANDLER(lz16_LZStart)
+W16_WEAK_HANDLER(lz16_LZDone)
+W16_WEAK_HANDLER(lz16_GetExpandedName)
+
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)

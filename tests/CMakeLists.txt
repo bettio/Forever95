@@ -618,6 +618,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_ne.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/load16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_load.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/lz.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_w16_lz.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/system16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_system.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/task.c"
@@ -652,7 +654,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_path gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_system w16_entry w16_float w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg section_code)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_path gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_system w16_lz w16_entry w16_float w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg section_code)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -34912,6 +34914,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         DDECMPSTRINGHANDLES DDEML
                 OUT_VARIABLE w16_dde_program)
             forever95_build_ne_fixture(NAME W16LFN SOURCES longname.c OUT_VARIABLE w16_lfn_program)
+            forever95_build_ne_fixture(
+                NAME W16LZ SOURCES lzexpand.c
+                IMPORTS LZCOPY LZEXPAND LZOPENFILE LZEXPAND LZINIT LZEXPAND LZSEEK LZEXPAND LZREAD
+                        LZEXPAND LZCLOSE LZEXPAND LZSTART LZEXPAND COPYLZFILE LZEXPAND LZDONE
+                        LZEXPAND GETEXPANDEDNAME LZEXPAND
+                OUT_VARIABLE w16_lz_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -35217,7 +35225,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # code from STDIN.TXT.
             set(w16_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16.txt")
             file(CONFIGURE OUTPUT "${w16_disk_manifest}"
-                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16FOLD.EXE ${w16_folders_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\nfile W16\\W16TEMP.EXE ${w16_temp_program}\nfile W16\\W16SHREG.EXE ${w16_shreg_program}\nfile W16\\W16CDLG.EXE ${w16_cdlg_program}\nfile W16\\W16CUT.EXE ${w16_cut_program}\nfile W16\\W16REOPN.EXE ${w16_reopn_program}\nfile W16\\W16MANY.EXE ${w16_many_program}\nfile W16\\W16AMNT.EXE ${w16_amnt_program}\nfile W16\\W16LFN.EXE ${w16_lfn_program}\nfile W16\\W16SECTR.EXE ${w16_sectr_program}\nfile W16\\W16DISKM.EXE ${w16_diskm_program}\nfile W16\\W16LAUNC.EXE ${w16_launc_program}\nfile W16\\W16LOADM.EXE ${w16_loadm_program}\nfile W16\\W16EXITW.EXE ${w16_exitw_program}\nfile W16\\W16MCI.EXE ${w16_mci_program}\nfile W16\\W16CLSL.DLL ${w16_clsl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
+                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16FOLD.EXE ${w16_folders_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\nfile W16\\W16TEMP.EXE ${w16_temp_program}\nfile W16\\W16SHREG.EXE ${w16_shreg_program}\nfile W16\\W16CDLG.EXE ${w16_cdlg_program}\nfile W16\\W16CUT.EXE ${w16_cut_program}\nfile W16\\W16REOPN.EXE ${w16_reopn_program}\nfile W16\\W16MANY.EXE ${w16_many_program}\nfile W16\\W16AMNT.EXE ${w16_amnt_program}\nfile W16\\W16LZ.EXE ${w16_lz_program}\nfile W16\\W16LFN.EXE ${w16_lfn_program}\nfile W16\\W16SECTR.EXE ${w16_sectr_program}\nfile W16\\W16DISKM.EXE ${w16_diskm_program}\nfile W16\\W16LAUNC.EXE ${w16_launc_program}\nfile W16\\W16LOADM.EXE ${w16_loadm_program}\nfile W16\\W16EXITW.EXE ${w16_exitw_program}\nfile W16\\W16MCI.EXE ${w16_mci_program}\nfile W16\\W16CLSL.DLL ${w16_clsl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
                 @ONLY)
             forever95_build_disk(
                 NAME w16
@@ -35234,7 +35242,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                       "${w16_cut_program}"
                       "${w16_cdlg_program}"
                       "${w16_shreg_program}" "${w16_reopn_program}" "${w16_many_program}"
-                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_lfn_program}" "${w16_sectr_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
+                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_lz_program}" "${w16_lfn_program}" "${w16_sectr_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
                       "${w16_clsl_library}"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI"
@@ -35646,6 +35654,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\W16\\W16LFN.EXE"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # LZEXPAND: a packed file opened by its own name and by the one it had, read and moved
+            # about in, and copied unpacked with its date; one that is not packed taken by the same
+            # calls; and every error.
+            forever95_add_qemu_test(
+                NAME gui.w16_lzexpand
+                SUITE gui.w16_run
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/lzexpand.txt"
+                LABELS "component;win32;process;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16LZ.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16LZ.EXE"
                     "CHECK: w16_started PASS"
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"

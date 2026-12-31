@@ -27,7 +27,7 @@ static const char *const system_files[W16ModuleCount] = {
     [W16ModuleMmsystem] = "MMSYSTEM.DLL", [W16ModuleVer] = "VER.DLL",
     [W16ModuleWinsock] = "WINSOCK.DLL",   [W16ModuleWin87em] = "WIN87EM.DLL",
     [W16ModuleCommdlg] = "COMMDLG.DLL",   [W16ModuleToolhelp] = "TOOLHELP.DLL",
-    [W16ModuleDdeml] = "DDEML.DLL",
+    [W16ModuleDdeml] = "DDEML.DLL",       [W16ModuleLzexpand] = "LZEXPAND.DLL",
 };
 
 static char upper(char value)

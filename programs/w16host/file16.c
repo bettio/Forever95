@@ -276,12 +276,9 @@ static uint16_t open_again(W16Host *host, uint32_t report, uint16_t style)
  * path's bytes, the path in capitals, the disk's kind and the file's date
  * and time, or on failure only DOS's error and the path looked at.
  */
-cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
+uint16_t w16_open_file(W16Host *host, const char *name, uint32_t report, uint16_t style)
 {
-    uint16_t style = w16_arg16(host, regs, 0);
-    uint32_t report = w16_arg32(host, regs, 2);
     uint8_t block[OFS_SIZE];
-    char name[PATH_SIZE];
     char path[PATH_SIZE];
     uint16_t handle = HFILE_ERROR;
     uint16_t error = 2;
@@ -289,15 +286,10 @@ cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
     uint16_t time = 0;
 
     if ((style & OF_REOPEN) != 0) {
-        w16_set_ax(regs, open_again(host, report, style));
-        return CpuGoOn;
+        return open_again(host, report, style);
     }
     for (uint32_t at = 0; at < sizeof(block); at++) {
         block[at] = 0;
-    }
-    if (!string_of(host, w16_arg32(host, regs, 6), name, sizeof(name))) {
-        w16_set_ax(regs, HFILE_ERROR);
-        return CpuGoOn;
     }
     if (has_directory(name) || (style & (OF_CREATE | OF_PARSE)) != 0) {
         if (host->os->full_path(host->os_context, name, path, sizeof(path)) == 0) {
@@ -346,7 +338,19 @@ cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
     }
     (void) cpu_write(host->vm, (uint16_t) (report >> 16), report & DOS_OFFSET_MASK, block,
                      sizeof(block));
-    w16_set_ax(regs, handle);
+
+    return handle;
+}
+
+cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
+{
+    uint16_t style = w16_arg16(host, regs, 0);
+    char name[PATH_SIZE] = "";
+    bool named = string_of(host, w16_arg32(host, regs, 6), name, sizeof(name));
+
+    w16_set_ax(regs, named || (style & OF_REOPEN) != 0
+                         ? w16_open_file(host, name, w16_arg32(host, regs, 2), style)
+                         : HFILE_ERROR);
 
     return CpuGoOn;
 }

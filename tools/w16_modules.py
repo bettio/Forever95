@@ -9,10 +9,11 @@
 
 EXP_DIRECTORY holds KERNEL.exp, USER.exp, GDI.exp, KEYBOARD.exp, SHELL.exp,
 SOUND.exp, MMSYSTEM.exp, VER.exp, WINSOCK.exp, WIN87EM.exp, COMMDLG.exp,
-TOOLHELP.exp and DDEML.exp: one line per export, "ordinal NAME" with " const" after a
-constant entry, as read from Windows 95's own KRNL386.EXE, USER.EXE, GDI.EXE,
-KEYBOARD.DRV, SHELL.DLL, MMSOUND.DRV (the module SOUND) and the DLLs of the
-other names. They are facts, committed as the 32-bit registries' ordinals are.
+TOOLHELP.exp, DDEML.exp and LZEXPAND.exp: one line per export, "ordinal NAME"
+with " const" after a constant entry, as read from Windows 95's own
+KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL, MMSOUND.DRV (the
+module SOUND) and the DLLs of the other names. They are facts, committed as
+the 32-bit registries' ordinals are.
 The C file holds each module's exports by ordinal, its names one after another,
 and the table w16_modules.h declares. Nothing W16HOST.EXE builds may name an
 export these tables do not hold.
@@ -22,7 +23,7 @@ import os
 import sys
 
 MODULES = ("KERNEL", "USER", "GDI", "KEYBOARD", "SHELL", "SOUND", "MMSYSTEM", "VER",
-           "WINSOCK", "WIN87EM", "COMMDLG", "TOOLHELP", "DDEML")
+           "WINSOCK", "WIN87EM", "COMMDLG", "TOOLHELP", "DDEML", "LZEXPAND")
 CONSTANT = 0x0001
 
 

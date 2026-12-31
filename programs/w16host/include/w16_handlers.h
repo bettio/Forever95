@@ -610,6 +610,13 @@ uint32_t w16_child_path(W16Host *host, const W16Child *child, char *out, uint32_
 /* Where OpenFile and LoadLibrary find a bare name (file16.c). */
 void w16_search(W16Host *host, const char *name, char *found, uint32_t size);
 
+/*
+ * KERNEL's OpenFile for the host's own calls (file16.c): @p name a string of
+ * the host's, the OFSTRUCT written at @p report, 0 for none; DOS's handle, or
+ * FFFFh.
+ */
+uint16_t w16_open_file(W16Host *host, const char *name, uint32_t report, uint16_t style);
+
 /* Where a resource lies: its module and its entry, the same for it every time. */
 typedef struct
 {
@@ -695,6 +702,17 @@ cpu_next_t dd16_DdeQueryString(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeKeepStringHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeNameService(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeCmpStringHandles(W16Host *host, GuestRegs *regs);
+
+/* LZEXPAND's built entries (lz16.c). */
+cpu_next_t lz16_LZCopy(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZOpenFile(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZInit(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZSeek(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZRead(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZClose(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZStart(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_LZDone(W16Host *host, GuestRegs *regs);
+cpu_next_t lz16_GetExpandedName(W16Host *host, GuestRegs *regs);
 
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
