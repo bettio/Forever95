@@ -150,7 +150,65 @@ cpu_next_t u16_AnsiLowerBuff(W16Host *host, GuestRegs *regs)
     return ansi_case_buffer(host, regs, false);
 }
 
-/* lstrcmp and lstrcmpi (lpszString1, lpszString2): as KERNEL32's compare. */
+#define MULTIPLICATION_SIGN 0xD7U
+#define SHARP_S 0xDFU
+#define FIRST_SMALL_ACCENTED 0xE0U
+#define LAST_BEFORE_ACCENTED 0xBFU
+#define SMALL_FROM_CAPITAL 0x20U
+#define PLACE_OF_DIGITS 0x1000U
+#define PLACE_OF_LETTERS 0x2000U
+
+/*
+ * Where a character stands in the order of USER's lstrcmp, the U.S. one: what
+ * is neither a digit nor a letter from A to Z by its code, then the digits,
+ * then the letters. A small letter shares its capital's place, an accented
+ * one too, whose codes lie 20h apart like the others'. The two signs among
+ * the accented capitals stand before them all, so the two among the small
+ * ones have those places to themselves.
+ */
+static uint32_t place_of(uint8_t c, bool *small_out)
+{
+    *small_out = (c >= 'a' && c <= 'z') || c >= FIRST_SMALL_ACCENTED;
+
+    uint32_t capital = *small_out ? c - SMALL_FROM_CAPITAL : c;
+
+    if (c == MULTIPLICATION_SIGN || c == SHARP_S) {
+        return LAST_BEFORE_ACCENTED * 4U + (c == SHARP_S ? 2U : 1U);
+    }
+    if (c >= '0' && c <= '9') {
+        return PLACE_OF_DIGITS + c;
+    }
+
+    return capital >= 'A' && capital <= 'Z' ? PLACE_OF_LETTERS + capital : capital * 4U;
+}
+
+/* -1, 0 or 1. Case only parts what is the same without it: the first that differs in it decides. */
+static int32_t in_order(const char *a, const char *b, bool ignore_case)
+{
+    int32_t by_case = 0;
+
+    for (;; a++, b++) {
+        bool a_small;
+        bool b_small;
+        uint32_t a_place = place_of((uint8_t) *a, &a_small);
+        uint32_t b_place = place_of((uint8_t) *b, &b_small);
+
+        if (a_place != b_place) {
+            return a_place < b_place ? -1 : 1;
+        }
+        if (*a == '\0') {
+            return ignore_case ? 0 : by_case;
+        }
+        if (by_case == 0 && a_small != b_small) {
+            by_case = a_small ? 1 : -1;
+        }
+    }
+}
+
+/*
+ * lstrcmp and lstrcmpi (lpszString1, lpszString2), in USER's own order, which
+ * is not KERNEL32's (run.w16_compare). A string that is not there equals any.
+ */
 static cpu_next_t compare(W16Host *host, GuestRegs *regs, bool ignore_case)
 {
     uint32_t a = w16_arg32(host, regs, 4);
@@ -158,9 +216,9 @@ static cpu_next_t compare(W16Host *host, GuestRegs *regs, bool ignore_case)
     uint32_t length = 0;
     const char *first = cpu_string_at(host->vm, (uint16_t) (a >> 16), a & 0xFFFFU, &length);
     const char *second = cpu_string_at(host->vm, (uint16_t) (b >> 16), b & 0xFFFFU, &length);
+    int32_t answer = first != NULL && second != NULL ? in_order(first, second, ignore_case) : 0;
 
-    w16_set_ax(regs, (uint16_t) host->os->compare(host->os_context, first != NULL ? first : "",
-                                                  second != NULL ? second : "", ignore_case));
+    w16_set_ax(regs, (uint16_t) answer);
 
     return CpuGoOn;
 }

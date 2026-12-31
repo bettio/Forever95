@@ -227,10 +227,9 @@ typedef struct
     bool (*process_alive)(void *context, uint32_t process);
     /* @p count bytes converted in place, OEM to ANSI or (@p to_ansi false) back. */
     void (*convert)(void *context, uint8_t *bytes, uint32_t count, bool to_ansi);
-    /* USER's text and system: capitals or small letters in place, comparisons, metrics,
+    /* USER's text and system: capitals or small letters in place, metrics,
      * the tick count, registered messages, and a message to HWND_BROADCAST. */
     void (*change_case)(void *context, uint8_t *bytes, uint32_t count, bool upper);
-    int32_t (*compare)(void *context, const char *a, const char *b, bool ignore_case);
     int32_t (*system_metric)(void *context, int32_t index);
     uint32_t (*tick_count)(void *context);
     uint16_t (*register_message)(void *context, const char *name);

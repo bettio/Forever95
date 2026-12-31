@@ -34943,6 +34943,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16STEP SOURCES charstep.c
                 OUT_VARIABLE w16_step_program)
+            forever95_build_ne_fixture(NAME W16CMP SOURCES compare.c OUT_VARIABLE w16_cmp_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37937,6 +37938,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16STEP.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # lstrcmp and lstrcmpi of 16-bit USER, whose order is not KERNEL32's: every character
+            # sorted by them, and what case, length, a hyphen and an accent count for.
+            forever95_add_runtime_test(
+                NAME run.w16_compare
+                APP "${w16_cmp_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CMP.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

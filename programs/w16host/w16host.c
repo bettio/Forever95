@@ -783,13 +783,6 @@ static void os_change_case(void *context, uint8_t *bytes, uint32_t count, bool u
     }
 }
 
-static int32_t os_compare(void *context, const char *a, const char *b, bool ignore_case)
-{
-    (void) context;
-
-    return ignore_case ? lstrcmpiA(a, b) : lstrcmpA(a, b);
-}
-
 static int32_t os_system_metric(void *context, int32_t index)
 {
     (void) context;
@@ -1193,7 +1186,6 @@ static const W16Os w16_os = {
     .process_alive = os_process_alive,
     .convert = os_convert,
     .change_case = os_change_case,
-    .compare = os_compare,
     .system_metric = os_system_metric,
     .tick_count = os_tick_count,
     .register_message = os_register_message,
