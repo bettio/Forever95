@@ -757,6 +757,17 @@ bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window);
 bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *window);
 
 /**
+ * @brief Give a top-level window an owner, or none with 0
+ *
+ * No window is ever among its own owners, however far up: whoever follows a
+ * window's owners counts on coming to the last of them.
+ *
+ * @return false, with the window left as it was, where @p owner is the window
+ *         itself or one that it owns
+ */
+bool gui_window_set_owner(GuiWindows *windows, GuiWindow *window, uint32_t owner);
+
+/**
  * @brief Whether gui_window_raise() takes two top-level windows up together
  *
  * It does when the same window is at the end of their owners.

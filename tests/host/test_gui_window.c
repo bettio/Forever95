@@ -686,6 +686,15 @@ static void test_owned_stacking(void)
                     gui_window_owns(&windows, box->hwnd, nested) &&
                     !gui_window_owns(&windows, nested->hwnd, box) &&
                     !gui_window_owns(&windows, other->hwnd, box));
+    host_expect("a window is not owned by itself, nor by one it owns, however far down",
+                !gui_window_set_owner(&windows, owner, owner->hwnd) &&
+                    !gui_window_set_owner(&windows, owner, box->hwnd) &&
+                    !gui_window_set_owner(&windows, owner, nested->hwnd) && owner->owner_hwnd == 0);
+    host_expect("  but by any other, or by none",
+                gui_window_set_owner(&windows, nested, owner->hwnd) &&
+                    nested->owner_hwnd == owner->hwnd &&
+                    gui_window_set_owner(&windows, nested, 0) && nested->owner_hwnd == 0 &&
+                    gui_window_set_owner(&windows, nested, box->hwnd));
     host_expect("they and their owner go up together, and nothing else with them",
                 gui_window_grouped(&windows, owner, nested) &&
                     gui_window_grouped(&windows, nested, box) &&

@@ -78,15 +78,22 @@ bool user32_is_menu_window(const GuiWindow *window)
     return window->class_atom == USER32_MENU_ATOM;
 }
 
+/*
+ * A program may make a window that the system's one owns while that shows, and
+ * the window stays when the menu closes (Q121MOW). Its own menu cannot be shown
+ * in the system's then, or each would own the other: it gets a fresh one, as a
+ * menu does that finds the system's in use (PROVISIONAL: Windows 95 ends the
+ * program there, with an illegal operation).
+ */
 uint32_t user32_menu_window_take(const GuiCall *call, uint32_t owner, bool system)
 {
     GuiWindows *table = windows();
     GuiWindow *window = gui_window_find(table, table->system_window);
 
-    if (system && window != NULL && window->owner_tid == 0) {
+    if (system && window != NULL && window->owner_tid == 0 &&
+        gui_window_set_owner(table, window, owner)) {
         window->owner_pid = call->context.pid;
         window->owner_tid = call->context.tid;
-        window->owner_hwnd = owner;
         gui_window_stack(table, window, true);
         return window->hwnd;
     }
@@ -96,7 +103,7 @@ uint32_t user32_menu_window_take(const GuiCall *call, uint32_t owner, bool syste
         return 0;
     }
     dress(window);
-    window->owner_hwnd = owner;
+    (void) gui_window_set_owner(table, window, owner);
     gui_window_settle(table, window);
 
     return window->hwnd;

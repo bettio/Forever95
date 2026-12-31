@@ -932,6 +932,17 @@ bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *windo
     return false;
 }
 
+bool gui_window_set_owner(GuiWindows *windows, GuiWindow *window, uint32_t owner)
+{
+    if (owner == window->hwnd ||
+        gui_window_owns(windows, window->hwnd, gui_window_find(windows, owner))) {
+        return false;
+    }
+    window->owner_hwnd = owner;
+
+    return true;
+}
+
 bool gui_window_grouped(GuiWindows *windows, const GuiWindow *window, const GuiWindow *other)
 {
     return root_owner(windows, window) == root_owner(windows, other);

@@ -27494,6 +27494,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window owned by the one that every menu bar's menu is shown in: its own
+    # menu is shown in another, or each would own the other, and the kernel
+    # would follow their owners for ever.
+    forever95_build_pe_fixture(
+        NAME app_user_menu_owner
+        SOURCE app_user_menu_owner.c
+        DEF kernel32_user_menu_owner.def
+        LIBRARIES user32_user_menu_owner.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_menu_owner_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_owner
+        SUITE w95t.run
+        APP "${user_menu_owner_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: its menu shows in the window that all share 1\r"
+            "APP_STDOUT: which it owns, and which owns another now 1\r"
+            "APP_STDOUT: closed, that one stays and is still owned by it 1\r"
+            "APP_STDOUT: its own menu shows in one of its own 1\r"
+            "APP_STDOUT: the owner goes to the front meanwhile 1\r"
+            "APP_STDOUT: which goes as the menu closes 1\r"
+            "APP_STDOUT: and the owner goes 1\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Shut Down with programs that have something to say (ADR-828): one that
     # comes to the front takes the box away, the box's Yes answers at once, a
     # question is in front with the dimming gone, a refusal brings the program

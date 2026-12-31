@@ -2752,7 +2752,7 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
         placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
         window->id = request->menu;
     } else {
-        window->owner_hwnd = owner;
+        (void) gui_window_set_owner(&user32_desktop()->windows, window, owner);
         window->menu = menu_for(call, window_class, request->menu);
         window = user32_window(hwnd);
     }
