@@ -27207,6 +27207,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Which window comes to the front when the front one goes: the one before
+    # it, or else the topmost that can, whosever it is.
+    forever95_build_pe_fixture(
+        NAME app_user_next_front
+        SOURCE app_user_next_front.c
+        DEF kernel32_user_next_front.def
+        LIBRARIES user32_user_next_front.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_next_front_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.next_front
+        SUITE w95t.run
+        APP "${user_next_front_fixture}"
+        LABELS "gui;win32;process"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: another program's windows 1\r"
+            "APP_STDOUT: the one before it, though it is the lowest 1\r"
+            "APP_STDOUT: that one gone, another program's, being topmost 1\r"
+            "APP_STDOUT: not its own that was used last and is the lowest 1\r"
+            "APP_STDOUT: its own where that is topmost 1\r"
+            "APP_STDOUT: the same for a front window that hides 1\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ExitWindowsEx refused by a window: all but the caller's are told that the
     # session goes on, and nothing ends (ADR-203, ADR-828).
     forever95_build_pe_fixture(

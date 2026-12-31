@@ -793,9 +793,10 @@ static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
  * PROVISIONAL for hide and minimize). Then the window that was active before
  * it, whatever lies between them in the stack (Q83ACT, every case; Q83TRAY;
  * Q84HOOK; TASKMAN's close), while it can still take it. Otherwise the
- * topmost window that could, owned by nothing and no tool window, the leaving
- * one's own thread's first: that is PROVISIONAL, as the window active before
- * was there in every case run 9 measured. With none of those the shell's
+ * topmost window that could, owned by nothing and no tool window, whosever it
+ * is and whichever was used last (Q121ACT). PROVISIONAL where topmost or
+ * minimized windows are there too: Windows 95 looks below the one that goes
+ * first, and takes a minimized one there. With none of those the shell's
  * desktop, as Explorer's was when a program started from its Run box closed
  * and the box was gone (Q95LNCH, Q100RUNB), so that the keys still have a
  * window to go to (PROVISIONAL after any other window).
@@ -818,31 +819,21 @@ uint32_t user32_next_active(uint32_t leaving)
         return previous->hwnd;
     }
 
-    uint32_t tid = owner_tid_of(leaving);
-    uint32_t other = 0;
     uint32_t desktop = 0;
 
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *window = gui_window_at_depth(&state->windows, depth);
 
         if (window == NULL) {
-            return other != 0 ? other : desktop;
+            return desktop;
         }
         if (!can_take_foreground(window, leaving) || window->owner_hwnd != 0) {
             continue;
         }
         if (user32_shell_is_desktop(window->hwnd)) {
             desktop = window->hwnd;
-            continue;
-        }
-        if ((window->ex_style & WS_EX_TOOLWINDOW) != 0) {
-            continue;
-        }
-        if (window->owner_tid == tid) {
+        } else if ((window->ex_style & WS_EX_TOOLWINDOW) == 0) {
             return window->hwnd;
-        }
-        if (other == 0) {
-            other = window->hwnd;
         }
     }
 }
