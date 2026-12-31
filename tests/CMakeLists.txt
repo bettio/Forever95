@@ -34857,6 +34857,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16DISKM SOURCES diskmeta.c
                 OUT_VARIABLE w16_diskm_program)
+            forever95_build_ne_fixture(
+                NAME W16METRC SOURCES metrics.c
+                OUT_VARIABLE w16_metrc_program)
+            forever95_build_ne_fixture(
+                NAME W16METR4 SOURCES metrics4.c MARKED 4.0
+                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/w16/metrics.c"
+                OUT_VARIABLE w16_metr4_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37527,6 +37534,45 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WIRED.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The system's metrics as a program marked for Windows 3.10 is told them: nine of them a
+            # pixel more or less than one marked for 4.0 is.
+            forever95_add_runtime_test(
+                NAME run.w16_metrics
+                APP "${w16_metrc_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16METRC.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The same program marked for 4.0.
+            forever95_add_runtime_test(
+                NAME run.w16_metrics4
+                APP "${w16_metr4_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16METR4.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

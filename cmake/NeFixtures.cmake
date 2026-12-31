@@ -31,10 +31,11 @@ endif()
 # NAME.DLL, entered at the kit's LibEntry; IMPORTS are pairs of an entry and
 # the test library it comes from. A NO_DATA library has no DGROUP and brings its
 # own entry, and EXPORTS are its routines. MODULE gives a library's module a name
-# of its own, and CUT takes bytes off a file's end. DEPENDS are the files a
+# of its own, MARKED says for which Windows a module is, 3.10 or 4.0 (3.10
+# without it), and CUT takes bytes off a file's end. DEPENDS are the files a
 # resource script reads (icons, bitmaps), so a changed one builds the module again.
 function(forever95_build_ne_fixture)
-    cmake_parse_arguments(NE "LIBRARY;NO_DATA" "NAME;MODULE;OUT_VARIABLE;STACK;HEAP;CUT"
+    cmake_parse_arguments(NE "LIBRARY;NO_DATA" "NAME;MODULE;MARKED;OUT_VARIABLE;STACK;HEAP;CUT"
                           "SOURCES;IMPORTS;EXPORTS;DEPENDS" ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
@@ -60,6 +61,9 @@ function(forever95_build_ne_fixture)
     set(arguments build --watcom "${FOREVER95_WATCOM_DIR}" --name "${NE_NAME}" --include "${kit}")
     if(NE_MODULE)
         list(APPEND arguments --module "${NE_MODULE}")
+    endif()
+    if(NE_MARKED)
+        list(APPEND arguments --marked "${NE_MARKED}")
     endif()
     if(NE_CUT)
         list(APPEND arguments --cut "${NE_CUT}")

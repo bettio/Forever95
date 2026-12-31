@@ -1,0 +1,12 @@
+=W16METR4:metrics|from=0|is=640|is=480|is=16|is=16|is=19|is=1|is=1|is=3
+=W16METR4:metrics|from=8|is=3|is=16|is=16|is=32|is=32|is=32|is=32|is=19
+=W16METR4:metrics|from=16|is=640|is=0|is=1|is=16|is=16|is=0|is=0|is=0
+=W16METR4:metrics|from=25|is=0|is=0|is=0|is=112|is=27|is=18|is=18|is=4
+=W16METR4:metrics|from=33|is=4|is=112|is=27|is=4|is=4|is=75|is=75|is=0
+=W16METR4:metrics|from=41|is=0|is=0|is=2|is=0|is=2|is=2|is=160|is=24
+=W16METR4:metrics|from=49|is=16|is=16|is=16|is=13|is=15|is=18|is=18|is=160
+=W16METR4:metrics|from=58|is=24|is=652|is=492|is=648|is=3|is=0|is=0|is=0
+=W16METR4:metrics|from=67|is=0|is=2|is=2|is=0|is=13|is=13|is=0|is=0
+=W16METR4:metrics|from=76|is=0|is=0|is=0|is=0
+=W16METR4:full|caption=19
+=W16METR4:end|done=1

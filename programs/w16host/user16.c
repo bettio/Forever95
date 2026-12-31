@@ -153,10 +153,52 @@ cpu_next_t u16_lstrcmpi(W16Host *host, GuestRegs *regs)
     return compare(host, regs, true);
 }
 
+/* GetSystemMetrics' indexes that go by the program's mark, and the mark of Windows 95's own. */
+#define SM_CXVSCROLL 2
+#define SM_CYHSCROLL 3
+#define SM_CYCAPTION 4
+#define SM_CXDLGFRAME 7
+#define SM_CYDLGFRAME 8
+#define SM_CYMENU 15
+#define SM_CYFULLSCREEN 17
+#define SM_CYVSCROLL 20
+#define SM_CXHSCROLL 21
+#define WINDOWS_40 0x0400U
+
+/*
+ * What a program marked for a Windows before 4.0 is told besides: it reckons
+ * scroll bars and a caption with a border of theirs, a dialog's frame and a
+ * menu's bar without one, and so the full screen a row lower (run.w16_metrics).
+ */
+static int32_t old_metric(int32_t index)
+{
+    switch (index) {
+    case SM_CXVSCROLL:
+    case SM_CYHSCROLL:
+    case SM_CYCAPTION:
+    case SM_CYVSCROLL:
+    case SM_CXHSCROLL:
+        return 1;
+    case SM_CXDLGFRAME:
+    case SM_CYDLGFRAME:
+    case SM_CYMENU:
+    case SM_CYFULLSCREEN:
+        return -1;
+    default:
+        return 0;
+    }
+}
+
+/* GetSystemMetrics(nIndex). */
 cpu_next_t u16_GetSystemMetrics(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) host->os->system_metric(host->os_context,
-                                                        (int16_t) w16_arg16(host, regs, 0)));
+    int32_t index = (int16_t) w16_arg16(host, regs, 0);
+    int32_t metric = host->os->system_metric(host->os_context, index);
+
+    if (host->ne->expected_version < WINDOWS_40) {
+        metric += old_metric(index);
+    }
+    w16_set_ax(regs, (uint16_t) metric);
 
     return CpuGoOn;
 }

@@ -9,11 +9,12 @@
                            [--module MODULE] [--stack N] [--heap N] [--cut N]
                            [--no-data] [--export NAME]...
                            [--include DIR]... SOURCE...
-  make_ne_fixture.py verify FILE --name NAME [--module MODULE] [--import MODULE]...
+  make_ne_fixture.py verify FILE --name NAME [--module MODULE] [--marked 4.0]
+                            [--import MODULE]...
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
 with wlink, binds the resources of a .rc (at most one, compiled by wrc), marks
-the module for Windows 3.10, zeroes a version block's file date (wrc writes
+the module for Windows 3.10 or what --marked says, zeroes a version block's file date (wrc writes
 the time it ran there) and verifies it. An .icon, a .cursor, a .bitmap or
 a .corebitmap (OS/2 1.x's header) source is a picture drawn as character art,
 in icon_gen.py's form (a bitmap's rows any length, all one), written as the
@@ -30,9 +31,9 @@ output's path there and two trees would build two different files.
 
 "verify" holds a built file to the shape the tests rely on: an NE module for
 Windows marked 3.10 (as Acrobat's SETUP.EXE is, which Windows 95 treats as a
-3.x program), its module name and description both NAME, unless --module gives
-the module another, and imports from no module but KERNEL, USER, GDI, KEYBOARD
-and those --import adds.
+3.x program) or what --marked says, its module name and description both NAME,
+unless --module gives the module another, and imports from no module but
+KERNEL, USER, GDI, KEYBOARD and those --import adds.
 """
 
 import argparse
@@ -93,7 +94,8 @@ VERSION_SIGNATURE = 0xFEEF04BD
 VERSION_FIXED_AT = 20
 VERSION_DATE_AT = 44
 TARGET_WINDOWS = 2
-WINDOWS_310 = 0x030A
+# The Windows a module may be marked for, as its header has it.
+MARKS = {"3.10": 0x030A, "4.0": 0x0400}
 SYSTEM_MODULES = ("KERNEL", "USER", "GDI", "KEYBOARD")
 
 
@@ -183,26 +185,26 @@ def rename_module(data, ne, module):
     data[at:] = tables.ljust(first + (units << shift) - at, b"\0") + body
 
 
-def mark(path, module, cut):
+def mark(path, module, cut, marked):
     with open(path, "rb") as stream:
         data = bytearray(stream.read())
     ne = read_header(data)
     if module is not None:
         rename_module(data, ne, module)
-    struct.pack_into("<H", data, ne + NE_EXPECTED_VERSION, WINDOWS_310)
+    struct.pack_into("<H", data, ne + NE_EXPECTED_VERSION, MARKS[marked])
     unstamp_versions(data, ne)
     with open(path, "wb") as stream:
         stream.write(data[:len(data) - cut])
 
 
-def verify(path, name, described, imports):
+def verify(path, name, described, imports, marked):
     with open(path, "rb") as stream:
         data = stream.read()
     ne = read_header(data)
     if data[ne + NE_TARGET_OS] != TARGET_WINDOWS:
         fail("%s: not for Windows" % path)
-    if struct.unpack_from("<H", data, ne + NE_EXPECTED_VERSION)[0] != WINDOWS_310:
-        fail("%s: not marked for Windows 3.10" % path)
+    if struct.unpack_from("<H", data, ne + NE_EXPECTED_VERSION)[0] != MARKS[marked]:
+        fail("%s: not marked for Windows %s" % (path, marked))
     module = counted_string(data, ne + struct.unpack_from("<H", data, ne + NE_RESIDENT_NAMES)[0])[0]
     if module != name:
         fail("%s: module name %r, not %r" % (path, module, name))
@@ -298,9 +300,9 @@ def build(arguments):
     if resources is not None:
         run(["wrc"] + BIND_FLAGS + [resources, os.path.abspath(arguments.out)], env)
 
-    mark(arguments.out, arguments.module, arguments.cut)
+    mark(arguments.out, arguments.module, arguments.cut, arguments.marked)
     verify(arguments.out, arguments.module or arguments.name, arguments.name,
-           [module for _, module in arguments.imports])
+           [module for _, module in arguments.imports], arguments.marked)
 
 
 def main(argv):
@@ -320,6 +322,8 @@ def main(argv):
     builder.add_argument("--export", dest="exports", action="append", default=[],
                          help="an assembler routine to export")
     builder.add_argument("--module", help="the module's name, where it is not NAME")
+    builder.add_argument("--marked", choices=sorted(MARKS), default="3.10",
+                         help="the Windows the module is marked for")
     builder.add_argument("--cut", type=int, default=0, help="bytes the file lacks at its end")
     builder.add_argument("--import", dest="imports", nargs=2, action="append", default=[],
                          metavar=("ENTRY", "MODULE"))
@@ -329,6 +333,7 @@ def main(argv):
     verifier.add_argument("file")
     verifier.add_argument("--name", required=True)
     verifier.add_argument("--module")
+    verifier.add_argument("--marked", choices=sorted(MARKS), default="3.10")
     verifier.add_argument("--import", dest="imports", action="append", default=[])
 
     arguments = parser.parse_args(argv)
@@ -336,7 +341,7 @@ def main(argv):
         build(arguments)
     else:
         verify(arguments.file, arguments.module or arguments.name, arguments.name,
-               arguments.imports)
+               arguments.imports, arguments.marked)
     return 0
 
 
