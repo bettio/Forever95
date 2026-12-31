@@ -22348,6 +22348,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A menu with nothing in it makes no bar; its first item waits for
+    # DrawMenuBar, and its last one gone takes the bar away.
+    forever95_build_pe_fixture(
+        NAME app_gui_empty_bar
+        SOURCE app_gui_empty_bar.c
+        DEF kernel32_gui_held_dc.def
+        LIBRARIES
+            user32_gui_empty_bar.def
+            gdi32_gui_empty_bar.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_empty_bar_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.empty_bar
+        APP "${gui_empty_bar_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.empty_bar"
+            "CHECK: gui_empty_bar_made PASS"
+            "CHECK: gui_empty_bar_set PASS"
+            "CHECK: gui_empty_bar_waits PASS"
+            "CHECK: gui_empty_bar_filled PASS"
+            "CHECK: gui_empty_bar_emptied PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

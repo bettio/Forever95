@@ -1088,6 +1088,12 @@ uint32_t user32_menu_bar_rows(const GuiWindow *window, RECT frame_client)
 
 int32_t user32_menu_bar_height(const GuiWindow *window, RECT frame_client)
 {
+    const GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, window->menu);
+
+    if (menu != NULL && menu->count == 0) {
+        return 0;
+    }
+
     return (int32_t) user32_menu_bar_rows(window, frame_client) * GUI_MENU_BAR_ITEM_HEIGHT +
            (GUI_MENU_BAR_HEIGHT - GUI_MENU_BAR_ITEM_HEIGHT);
 }

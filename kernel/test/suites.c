@@ -690,6 +690,7 @@
 #define GUI_HELD_DC_SUITE "gui.held_dc"
 #define GUI_OWN_DC_SUITE "gui.own_dc"
 #define GUI_GIVEN_DC_SUITE "gui.given_dc"
+#define GUI_EMPTY_BAR_SUITE "gui.empty_bar"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13754,6 +13755,16 @@ static const StatusCheck gui_given_dc_checks[] = {
 
 #define GUI_GIVEN_DC_CHECKS_LEN (sizeof(gui_given_dc_checks) / sizeof(gui_given_dc_checks[0]))
 
+static const StatusCheck gui_empty_bar_checks[] = {
+    {"gui_empty_bar_made", APP_GUI_EMPTY_BAR_MADE},
+    {"gui_empty_bar_set", APP_GUI_EMPTY_BAR_SET},
+    {"gui_empty_bar_waits", APP_GUI_EMPTY_BAR_WAITS},
+    {"gui_empty_bar_filled", APP_GUI_EMPTY_BAR_FILLED},
+    {"gui_empty_bar_emptied", APP_GUI_EMPTY_BAR_EMPTIED},
+};
+
+#define GUI_EMPTY_BAR_CHECKS_LEN (sizeof(gui_empty_bar_checks) / sizeof(gui_empty_bar_checks[0]))
+
 static const StatusCheck gui_box_answers_checks[] = {
     {"gui_box_answers_posted_ok_stays", APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS},
     {"gui_box_answers_posted_ok", APP_GUI_BOX_ANSWERS_POSTED_OK},
@@ -17882,6 +17893,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_own_dc_checks, GUI_OWN_DC_CHECKS_LEN);
     } else if (strcmp(name, GUI_GIVEN_DC_SUITE) == 0) {
         run_gui_status_checks(context, gui_given_dc_checks, GUI_GIVEN_DC_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EMPTY_BAR_SUITE) == 0) {
+        run_gui_status_checks(context, gui_empty_bar_checks, GUI_EMPTY_BAR_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {

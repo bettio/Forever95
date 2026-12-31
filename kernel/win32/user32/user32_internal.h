@@ -2393,7 +2393,10 @@ void user32_hide_dropped(const GuiCall *call, uint32_t hwnd);
 /** @brief How many rows a window's menu bar takes, 1 for none (gui_menu_bar_rows) */
 uint32_t user32_menu_bar_rows(const GuiWindow *window, RECT frame_client);
 
-/** @brief How high a window's menu bar is: 18 pixels a row and one more (Q82MEX bar_e) */
+/**
+ * @brief How high a window's menu bar is: 18 pixels a row and one more
+ *        (Q82MEX bar_e), and nothing for a menu with nothing in it
+ */
 int32_t user32_menu_bar_height(const GuiWindow *window, RECT frame_client);
 
 /**

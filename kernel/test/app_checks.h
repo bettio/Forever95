@@ -4611,4 +4611,11 @@
 #define APP_GUI_GIVEN_DC_CLIPPED 0x0010
 #define APP_GUI_GIVEN_DC_WRAPPED 0x0020
 
+/* gui.empty_bar: a menu bar with nothing in it, its first item and its last. */
+#define APP_GUI_EMPTY_BAR_MADE 0x0001
+#define APP_GUI_EMPTY_BAR_SET 0x0002
+#define APP_GUI_EMPTY_BAR_WAITS 0x0004
+#define APP_GUI_EMPTY_BAR_FILLED 0x0008
+#define APP_GUI_EMPTY_BAR_EMPTIED 0x0010
+
 #endif /* _APP_CHECKS_H_ */

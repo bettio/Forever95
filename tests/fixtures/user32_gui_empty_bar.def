@@ -1,0 +1,17 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+SendMessageA@16
+UpdateWindow@4
+GetWindowRect@8
+ClientToScreen@8
+GetDC@4
+ReleaseDC@8
+CreateMenu@0
+AppendMenuA@16
+DeleteMenu@12
+SetMenu@8
+DrawMenuBar@4
