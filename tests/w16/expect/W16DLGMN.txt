@@ -1,0 +1,10 @@
+=W16DLGMN:class|made=1
+=W16DLGMN:ByName|made=1|heard=0110|first=1|init=1|items=3
+=W16DLGMN:size|wide=1|client=1|taller=19|bar=18|place=1|button=1
+=W16DLGMN:ByNumber|made=1|heard=0030|heard=0110|first=1|init=1|items=2
+=W16DLGMN:size|wide=1|client=1|taller=19|bar=18|place=1|button=1
+=W16DLGMN:Missing|made=0|first=0|init=0|items=-1
+=W16DLGMN:size|wide=0|client=0|taller=-3|bar=18|place=0|button=0
+=W16DLGMN:OwnClass|made=1|heard=0110|first=1|init=1|items=3
+=W16DLGMN:size|wide=1|client=1|taller=19|bar=18|place=1|button=1
+=W16DLGMN:end|done=1

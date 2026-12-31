@@ -319,6 +319,40 @@ static void test_dialog_template(void)
         w16_dialog_template(dialog16, sizeof(dialog16), out, sizeof(dialog32) - 1, &found), 0);
 }
 
+/* A menu that a DIALOG's header names, by a text and by a number: told, and none in Win32's. */
+static void test_dialog_menu(void)
+{
+    /* clang-format off */
+    static const uint8_t named16[] = {
+        0, 0, 0, 0x80, 0, 10, 0, 20, 0, 100, 0, 50, 0, 'M', '1', 0, 0, 'D', 0,
+    };
+    static const uint8_t numbered16[] = {
+        0, 0, 0, 0x80, 0, 10, 0, 20, 0, 100, 0, 50, 0, 0xFF, 7, 1, 0, 'D', 0,
+    };
+    static const uint8_t dialog32[] = {
+        0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 10, 0, 20, 0, 100, 0, 50, 0,
+        0, 0, 0, 0, 'D', 0, 0, 0,
+    };
+    /* clang-format on */
+    uint8_t out[64];
+    W16DialogFound found;
+
+    host_expect_u32("a named menu's bytes",
+                    w16_dialog_template(named16, sizeof(named16), out, sizeof(out), &found),
+                    sizeof(dialog32));
+    host_expect("with no menu for USER32", memcmp(out, dialog32, sizeof(dialog32)) == 0);
+    host_expect("its name", found.menu_name != NULL && strcmp(found.menu_name, "M1") == 0);
+    host_expect_u32("and no number", found.menu_number, 0);
+    host_expect_u32("a numbered menu's bytes",
+                    w16_dialog_template(numbered16, sizeof(numbered16), out, sizeof(out), &found),
+                    sizeof(dialog32));
+    host_expect("the same", memcmp(out, dialog32, sizeof(dialog32)) == 0);
+    host_expect("no name", found.menu_name == NULL);
+    host_expect_u32("its number", found.menu_number, 0x0107);
+    host_expect_u32("a name that does not end makes none",
+                    w16_dialog_template(named16, 15, out, sizeof(out), &found), 0);
+}
+
 void test_w16_res(void)
 {
     test_find_resource();
@@ -326,4 +360,5 @@ void test_w16_res(void)
     test_icon_planes();
     test_menu_template();
     test_dialog_template();
+    test_dialog_menu();
 }

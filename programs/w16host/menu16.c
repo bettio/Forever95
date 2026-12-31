@@ -60,6 +60,16 @@ HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far)
     return menu_of(template16, length);
 }
 
+HMENU w16_load_menu_called(W16Host *host, uint16_t instance, const char *name, uint16_t number)
+{
+    uint32_t length = 0;
+    const uint8_t *template16 =
+        w16_resource_called(host, instance, RT_MENU16, name,
+                            name != NULL ? (uint32_t) lstrlenA(name) : 0, number, &length);
+
+    return menu_of(template16, length);
+}
+
 /* LoadMenu(hInstance, lpMenuName). */
 cpu_next_t u16_LoadMenu(W16Host *host, GuestRegs *regs)
 {

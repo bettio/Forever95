@@ -626,6 +626,14 @@ const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t typ
                                   uint32_t name_far, uint32_t *length_out, W16ResourcePlace *place);
 
 /*
+ * The same for the type numbered @p type and a name that the host has:
+ * @p name, @p length long, or with NULL the number @p number (res16.c).
+ */
+const uint8_t *w16_resource_called(W16Host *host, uint16_t instance, uint16_t type,
+                                   const char *name, uint32_t length, uint16_t number,
+                                   uint32_t *length_out);
+
+/*
  * The same for a type named by @p type, a host string, as "WAVE" (res16.c).
  */
 const uint8_t *w16_resource_of_type(W16Host *host, uint16_t instance, const char *type,

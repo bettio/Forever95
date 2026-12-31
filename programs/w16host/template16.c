@@ -6,6 +6,7 @@
 
 #include "w16_template.h"
 
+#include <stddef.h>
 #include <stdbool.h>
 
 #define DS_SETFONT16 0x40U
@@ -150,7 +151,7 @@ static void align_long(Rewrite *rewrite)
     }
 }
 
-/* A header's menu or class: 0 for none, 0xFF and a number, or a name. */
+/* A header's class: 0 for none, 0xFF and a number, or a name. */
 static void copy_name_or_number(Rewrite *rewrite)
 {
     uint32_t first = rewrite->at < rewrite->length ? rewrite->in[rewrite->at] : 0;
@@ -164,6 +165,22 @@ static void copy_name_or_number(Rewrite *rewrite)
         put_word(rewrite, take_word(rewrite));
     } else {
         copy_string(rewrite);
+    }
+}
+
+/* A header's menu, told in @p found; Win32's has none in its place. */
+static void take_menu(Rewrite *rewrite, W16DialogFound *found)
+{
+    uint32_t first = take_byte(rewrite);
+
+    put_word(rewrite, 0);
+    found->menu_name = NULL;
+    found->menu_number = first == ORDINAL16 ? (uint16_t) take_word(rewrite) : 0;
+    if (first == 0 || first == ORDINAL16 || rewrite->failed) {
+        return;
+    }
+    found->menu_name = (const char *) &rewrite->in[rewrite->at - 1U];
+    while (take_byte(rewrite) != 0) {
     }
 }
 
@@ -239,7 +256,7 @@ uint32_t w16_dialog_template(const uint8_t *in, uint32_t length, uint8_t *out, u
     for (uint32_t side = 0; side < 4U; side++) {
         put_word(&rewrite, take_word(&rewrite));
     }
-    copy_name_or_number(&rewrite);
+    take_menu(&rewrite, found);
     copy_name_or_number(&rewrite);
     copy_string(&rewrite);
     if ((style & DS_SETFONT16) != 0) {

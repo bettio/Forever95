@@ -51,6 +51,9 @@ void w16_write_rect(W16Host *host, uint32_t far, const RECT *rect);
 /* The menu the MENU resource @p name_far of the module @p instance names, made; NULL for none. */
 HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
 
+/* The same named by a text of the host's, or with NULL by @p number. */
+HMENU w16_load_menu_called(W16Host *host, uint16_t instance, const char *name, uint16_t number);
+
 /*
  * The icon or cursor a resource of the module @p instance names, made once;
  * with no instance an IDI_ or IDC_ number, the system's own (icon16.c).

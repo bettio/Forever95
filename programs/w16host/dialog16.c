@@ -9,12 +9,13 @@
  * module's resources is its 16-bit template rewritten as Win32's and made
  * by USER32's indirect calls, its procedure a thunk answering in AX alone.
  * Until its WM_INITDIALOG, a procedure of the host's own stands in front of
- * that thunk, passing every message on: at WM_INITDIALOG it sets the icons
- * of the template's SS_ICON statics from the module, since USER32 finds
- * icons in PE resources only, and hands the dialog to the thunk. A dialog
- * of a class of the program's may have no procedure (run.w16_dlgclass): then
- * none stands in front either, unless its template has icons. A dialog has
- * the 4.0 look every program's has (PROVISIONAL: Windows 95 gives a 3.10
+ * that thunk, passing every message on: at the first it gives the dialog the
+ * menu its template names, at WM_INITDIALOG the icons of the template's
+ * SS_ICON statics, both from the module, since USER32 finds them in PE
+ * resources only, and then it hands the dialog to the thunk. A dialog of a
+ * class of the program's may have no procedure (run.w16_dlgclass): then none
+ * stands in front either, unless there is a menu or an icon to give. A dialog
+ * has the 4.0 look every program's has (PROVISIONAL: Windows 95 gives a 3.10
  * program's its bold font and old frame; queued).
  */
 
@@ -26,6 +27,8 @@
 #define RT_DIALOG16 5U
 /* The largest Win32 template made from a 16-bit one (PROVISIONAL). */
 #define DIALOG_TEMPLATE_MAX 16384U
+/* A menu bar of one row, with the line under it. */
+#define SM_CYMENU 15
 
 /* A dialog being made, until its WM_INITDIALOG; dialogs made inside one's nest. */
 typedef struct DialogStart
@@ -33,11 +36,33 @@ typedef struct DialogStart
     W16Host *host;
     uint16_t instance;
     W16DialogFound found;
+    /* The menu the dialog is still to be given. */
+    HMENU menu;
     DLGPROC proc;
     struct DialogStart *outer;
 } DialogStart;
 
 static DialogStart *starting;
+
+/*
+ * The dialog has its menu before it hears anything, the window as much taller
+ * as the bar is high and its client area as the template has it
+ * (run.w16_dlgmenu). What is sent as the bar comes is not for the procedure.
+ */
+static void give_menu(DialogStart *start, HWND dialog)
+{
+    HMENU menu = start->menu;
+    RECT window;
+
+    (void) GetWindowRect(dialog, &window);
+    start->menu = NULL;
+    starting = NULL;
+    (void) SetMenu(dialog, menu);
+    (void) SetWindowPos(dialog, NULL, 0, 0, window.right - window.left,
+                        window.bottom - window.top + GetSystemMetrics(SM_CYMENU),
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    starting = start;
+}
 
 static BOOL WINAPI start_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -45,6 +70,9 @@ static BOOL WINAPI start_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM
 
     if (start == NULL) {
         return FALSE;
+    }
+    if (start->menu != NULL) {
+        give_menu(start, dialog);
     }
     if (message == WM_INITDIALOG) {
         starting = start->outer;
@@ -71,7 +99,7 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
                            uint32_t length, HWND parent, uint32_t proc16, LPARAM param, bool modal)
 {
     static uint8_t rewritten[DIALOG_TEMPLATE_MAX];
-    DialogStart start = {host, instance, {{{0, 0}}, 0}, NULL, starting};
+    DialogStart start = {host, instance, {{{0, 0}}, 0, NULL, 0}, NULL, NULL, starting};
     uint16_t outer_instance = host->creating_instance;
     uint32_t module = 0;
     DLGPROC first;
@@ -85,7 +113,16 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
     if (start.proc == NULL && proc16 != 0) {
         return modal ? -1 : 0;
     }
-    first = start.proc != NULL || start.found.icon_count != 0 ? start_dialog : NULL;
+    /* Without the menu that its template names there is no dialog (run.w16_dlgmenu). */
+    if (start.found.menu_name != NULL || start.found.menu_number != 0) {
+        start.menu =
+            w16_load_menu_called(host, instance, start.found.menu_name, start.found.menu_number);
+        if (start.menu == NULL) {
+            return modal ? -1 : 0;
+        }
+    }
+    first = start.proc != NULL || start.found.icon_count != 0 || start.menu != NULL ? start_dialog
+                                                                                    : NULL;
     starting = &start;
     host->creating_instance = instance;
     answer = modal ? DialogBoxIndirectParamA((HINSTANCE) (uintptr_t) module, rewritten, parent,
@@ -94,6 +131,9 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
                          (HINSTANCE) (uintptr_t) module, rewritten, parent, first, param);
     host->creating_instance = outer_instance;
     starting = start.outer;
+    if (start.menu != NULL) {
+        (void) DestroyMenu(start.menu);
+    }
 
     return answer;
 }

@@ -34858,6 +34858,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16DISKM SOURCES diskmeta.c
                 OUT_VARIABLE w16_diskm_program)
             forever95_build_ne_fixture(
+                NAME W16DLGMN SOURCES dlgmenu.c dlgmenu.rc
+                OUT_VARIABLE w16_dlgmn_program)
+            forever95_build_ne_fixture(
                 NAME W16METRC SOURCES metrics.c
                 OUT_VARIABLE w16_metrc_program)
             forever95_build_ne_fixture(
@@ -37534,6 +37537,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WIRED.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Dialogs whose templates name a menu of the module's, by name and by number: it is
+            # there before the procedure hears anything, and the window is taller by its bar. One
+            # that the module has not makes no dialog.
+            forever95_add_runtime_test(
+                NAME run.w16_dlgmenu
+                APP "${w16_dlgmn_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DLGMN.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

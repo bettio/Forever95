@@ -34,20 +34,10 @@ static const W16Ne *module_of(W16Host *host, uint16_t instance)
                                                                                          : NULL;
 }
 
-/* A resource's name or type: a number (a selector of 0, or "#n") or a name of its own. */
-static bool name_of(W16Host *host, uint32_t far, uint16_t *number_out, char *text,
+/* A resource's name @p name, @p length long: a number written "#n", or a text of its own. */
+static bool name_in(const char *name, uint32_t length, uint16_t *number_out, char *text,
                     uint32_t *length_out)
 {
-    uint32_t length = 0;
-    const char *name;
-
-    *number_out = 0;
-    *length_out = 0;
-    if ((far >> 16) == 0) {
-        *number_out = (uint16_t) (W16_NE_RESOURCE_INTEGER | (far & 0x7FFFU));
-        return true;
-    }
-    name = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
     if (name == NULL || length >= NAME_SIZE) {
         return false;
     }
@@ -66,6 +56,24 @@ static bool name_of(W16Host *host, uint32_t far, uint16_t *number_out, char *tex
     *length_out = length;
 
     return true;
+}
+
+/* A resource's name or type where the program has it: a number (a selector of 0), or a text. */
+static bool name_of(W16Host *host, uint32_t far, uint16_t *number_out, char *text,
+                    uint32_t *length_out)
+{
+    uint32_t length = 0;
+    const char *name;
+
+    *number_out = 0;
+    *length_out = 0;
+    if ((far >> 16) == 0) {
+        *number_out = (uint16_t) (W16_NE_RESOURCE_INTEGER | (far & 0x7FFFU));
+        return true;
+    }
+    name = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+
+    return name_in(name, length, number_out, text, length_out);
 }
 
 /* The resource a handle names in the module an instance names, if it is one. */
@@ -102,6 +110,28 @@ const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t typ
     if (place != NULL) {
         place->module = ne;
         place->entry = where.entry;
+    }
+    *length_out = where.length;
+
+    return &ne->file[where.offset];
+}
+
+const uint8_t *w16_resource_called(W16Host *host, uint16_t instance, uint16_t type,
+                                   const char *name, uint32_t length, uint16_t number,
+                                   uint32_t *length_out)
+{
+    const W16Ne *ne = module_of(host, instance);
+    char text[NAME_SIZE];
+    uint16_t called = (uint16_t) (W16_NE_RESOURCE_INTEGER | number);
+    uint32_t text_length = 0;
+    W16NeResource where;
+
+    *length_out = 0;
+    if (ne == NULL || (name != NULL && !name_in(name, length, &called, text, &text_length)) ||
+        !w16_ne_resource(ne, (uint16_t) (W16_NE_RESOURCE_INTEGER | type), NULL, 0, called,
+                         text_length != 0 ? text : NULL, text_length, &where) ||
+        !where.whole) {
+        return NULL;
     }
     *length_out = where.length;
 
