@@ -223,7 +223,7 @@ static int records_right(void)
             SetBkColor(meta, BLUE) == 1 &&
             ExtTextOutA(meta, 3, 4, ETO_CLIPPED, &box, "Hi", 2, advances) &&
             SelectObject(meta, font) == font && TextOutA(meta, 5, 6, "abc", 3) &&
-            RestoreDC(meta, -1) && ScaleWindowExtEx(meta, 1, 2, 3, 4, &kept) && kept.cx == 111;
+            RestoreDC(meta, -1) && ScaleWindowExtEx(meta, 1, 2, 3, 4, &kept) && kept.cx == 1;
     DeleteObject(font);
     metafile = CloseMetaFile(meta);
     right = right && metafile != 0 && read_records(metafile) != 0 && bits[5] == 1 &&

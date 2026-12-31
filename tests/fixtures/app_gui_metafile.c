@@ -221,7 +221,7 @@ static void *record_metafile(void)
     /* A window's DC holds no bitmap to record. */
     CALL(from_window = StretchBlt(meta, 0, 0, 4, 4, screen, 0, 0, 4, 4, SRCCOPY));
     if (meta != 0 && GetObjectType(meta) == OBJ_METADC && mode != 0 && extents && origins &&
-        size.cx == 1234 && size.cy == 5678 && point.x == 1234 && point.y == 5678 && blts &&
+        size.cx == 1 && size.cy == 0 && point.x == 1 && point.y == 0 && blts &&
         !from_window) {
         checks |= APP_GUI_META_RECORDED;
     }

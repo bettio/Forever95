@@ -622,6 +622,13 @@ DWORD WINAPI g32_CreateFontIndirectA(const void *lplf)
 /* The extra space after each character; the one before is answered (0x80000000 for no DC). */
 LONG WINAPI g32_SetTextCharacterExtra(DWORD hdc, LONG nCharExtra)
 {
+    const uint32_t extra[] = {(uint32_t) nCharExtra};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETTEXTCHAREXTRA, extra, 1, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     LONG previous = (LONG) 0x80000000U;
 
@@ -642,6 +649,13 @@ LONG WINAPI g32_SetTextCharacterExtra(DWORD hdc, LONG nCharExtra)
 /* The pixels each later run shares among that many break characters; 0, 0 stops it. */
 BOOL WINAPI g32_SetTextJustification(DWORD hdc, LONG nBreakExtra, LONG nBreakCount)
 {
+    const uint32_t spread[] = {(uint32_t) nBreakCount, (uint32_t) nBreakExtra};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETTEXTJUSTIFICATION, spread, 2, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL set = FALSE;
 
@@ -666,6 +680,13 @@ BOOL WINAPI g32_SetTextJustification(DWORD hdc, LONG nBreakExtra, LONG nBreakCou
  */
 DWORD WINAPI g32_SetMapperFlags(DWORD hdc, DWORD dwFlag)
 {
+    const uint32_t flags[] = {dwFlag, dwFlag >> 16};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETMAPPERFLAGS, flags, 2, &recorded)) {
+        return (DWORD) recorded;
+    }
+
     GuiCall call;
     DWORD previous = GDI_ERROR;
 

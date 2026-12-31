@@ -285,6 +285,13 @@ LONG WINAPI g32_ExcludeClipRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG n
  */
 LONG WINAPI g32_OffsetClipRgn(DWORD hdc, LONG nXOffset, LONG nYOffset)
 {
+    const uint32_t offset[] = {(uint32_t) nYOffset, (uint32_t) nXOffset};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_OFFSETCLIPRGN, offset, 2, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     LONG answer = (LONG) GUI_RGN_ERROR;
 

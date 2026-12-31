@@ -970,6 +970,13 @@ void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush)
 
 LONG WINAPI g32_SetStretchBltMode(DWORD hdc, LONG iStretchMode)
 {
+    const uint32_t mode[] = {(uint32_t) iStretchMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETSTRETCHBLTMODE, mode, 1, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     LONG previous = 0;
 
@@ -1002,9 +1009,19 @@ LONG WINAPI g32_GetStretchBltMode(DWORD hdc)
     return mode;
 }
 
-/* The colour the pixel was given, as the bitmap keeps it; -1 where nothing can be set. */
+/*
+ * The colour the pixel was given, as the bitmap keeps it; -1 where nothing can
+ * be set, and 1 in a metafile (Q121MFR).
+ */
 DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
 {
+    const uint32_t pixel[] = {crColor, crColor >> 16, (uint32_t) Y, (uint32_t) X};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETPIXEL, pixel, 4, &recorded)) {
+        return (DWORD) recorded;
+    }
+
     GuiCall call;
     DWORD set = CLR_INVALID;
 

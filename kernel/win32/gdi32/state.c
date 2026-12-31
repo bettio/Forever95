@@ -83,6 +83,13 @@ BOOL WINAPI g32_RestoreDC(DWORD hdc, LONG nSavedDC)
 /* The mix before, or 0 for a DC that is not the caller's or a mix out of range (PROVISIONAL). */
 LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode)
 {
+    const uint32_t mode[] = {(uint32_t) fnDrawMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETROP2, mode, 1, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     LONG previous = 0;
 
@@ -171,6 +178,13 @@ BOOL WINAPI g32_SetColorAdjustment(DWORD hdc, const void *lpca)
  */
 LONG WINAPI g32_SetPolyFillMode(DWORD hdc, LONG iPolyFillMode)
 {
+    const uint32_t mode[] = {(uint32_t) iPolyFillMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETPOLYFILLMODE, mode, 1, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     LONG previous = 0;
 

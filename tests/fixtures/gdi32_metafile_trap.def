@@ -1,5 +1,5 @@
 LIBRARY GDI32.dll
 EXPORTS
 CreateMetaFileA@4
-LineTo@12
+PolylineTo@12
 GetMetaFileA@4

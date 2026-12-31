@@ -131,7 +131,7 @@ BOOL WINAPI g32_SetWindowExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lp
     BOOL recorded;
 
     if (gdi32_metafile_record(hdc, META_SETWINDOWEXT, extent, 2, &recorded)) {
-        return recorded;
+        return gdi32_metafile_told(recorded, lpSize);
     }
 
     return set_extents(hdc, true, (GuiExtents) {nXExtent, nYExtent}, NULL, lpSize);
@@ -143,7 +143,7 @@ BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *
     BOOL recorded;
 
     if (gdi32_metafile_record(hdc, META_SETVIEWPORTEXT, extent, 2, &recorded)) {
-        return recorded;
+        return gdi32_metafile_told(recorded, lpSize);
     }
 
     return set_extents(hdc, false, (GuiExtents) {nXExtent, nYExtent}, NULL, lpSize);
@@ -182,7 +182,7 @@ BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
     BOOL recorded;
 
     if (gdi32_metafile_record(hdc, META_SETWINDOWORG, origin, 2, &recorded)) {
-        return recorded;
+        return gdi32_metafile_told(recorded, lpPoint);
     }
 
     return set_origin(hdc, true, false, X, Y, lpPoint);
@@ -190,6 +190,13 @@ BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 
 BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint)
 {
+    const uint32_t offset[] = {(uint32_t) nYOffset, (uint32_t) nXOffset};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_OFFSETWINDOWORG, offset, 2, &recorded)) {
+        return gdi32_metafile_told(recorded, lpPoint);
+    }
+
     return set_origin(hdc, true, true, nXOffset, nYOffset, lpPoint);
 }
 
@@ -199,7 +206,7 @@ BOOL WINAPI g32_SetViewportOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
     BOOL recorded;
 
     if (gdi32_metafile_record(hdc, META_SETVIEWPORTORG, origin, 2, &recorded)) {
-        return recorded;
+        return gdi32_metafile_told(recorded, lpPoint);
     }
 
     return set_origin(hdc, false, false, X, Y, lpPoint);
@@ -243,6 +250,13 @@ BOOL WINAPI g32_GetViewportOrgEx(DWORD hdc, POINT *lpPoint)
 
 BOOL WINAPI g32_OffsetViewportOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint)
 {
+    const uint32_t offset[] = {(uint32_t) nYOffset, (uint32_t) nXOffset};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_OFFSETVIEWPORTORG, offset, 2, &recorded)) {
+        return gdi32_metafile_told(recorded, lpPoint);
+    }
+
     return set_origin(hdc, false, true, nXOffset, nYOffset, lpPoint);
 }
 
@@ -278,6 +292,13 @@ BOOL WINAPI g32_ScaleViewportExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum,
                                    SIZE *lpSize)
 {
     const Scale scale = {{Xnum, Ynum}, {Xdenom, Ydenom}};
+    const uint32_t record[] = {(uint32_t) Ydenom, (uint32_t) Ynum, (uint32_t) Xdenom,
+                               (uint32_t) Xnum};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SCALEVIEWPORTEXT, record, 4, &recorded)) {
+        return gdi32_metafile_told(recorded, lpSize);
+    }
 
     return set_extents(hdc, false, (GuiExtents) {0, 0}, &scale, lpSize);
 }
@@ -291,7 +312,7 @@ BOOL WINAPI g32_ScaleWindowExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, L
     BOOL recorded;
 
     if (gdi32_metafile_record(hdc, META_SCALEWINDOWEXT, record, 4, &recorded)) {
-        return recorded;
+        return gdi32_metafile_told(recorded, lpSize);
     }
 
     return set_extents(hdc, true, (GuiExtents) {0, 0}, &scale, lpSize);

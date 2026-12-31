@@ -21282,6 +21282,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What the calls that set and draw leave in a metafile, word for word, and
+    # what they answer on its DC. The lines are Windows 95's (Q121MFR).
+    forever95_build_pe_fixture(
+        NAME app_gui_metafile_records
+        SOURCE app_gui_metafile_records.c
+        DEF kernel32_gui_metafile_records.def
+        LIBRARIES gdi32_gui_metafile_records.def
+        PROFILE minimal
+        OUT_VARIABLE metafile_records_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_records
+        SUITE w95t.run
+        APP "${metafile_records_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_gui_metafile_records.txt"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What metafiles do not do yet is a trap until a program needs it
     # (ADR-026): a call a metafile DC does not record, and a metafile on disk.
     forever95_build_pe_fixture(
@@ -21300,7 +21326,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "K32_UNIMPLEMENTED: LineTo on a metafile DC"
+            "K32_UNIMPLEMENTED: PolylineTo on a metafile DC"
             "CHECK: exit_code FAIL"
         REJECT
             "TEST_RESULT: PASS"

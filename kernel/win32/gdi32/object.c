@@ -477,6 +477,14 @@ DWORD WINAPI g32_GetTextAlign(DWORD hdc)
 /* The position is in the DC's own coordinates; the old one is written only when asked for. */
 BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 {
+    const uint32_t position[] = {(uint32_t) Y, (uint32_t) X};
+    BOOL recorded;
+
+    /* What Windows 95 leaves in @p lpPoint then is not the same twice (Q121MFR): nothing here. */
+    if (gdi32_metafile_record(hdc, META_MOVETO, position, 2, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL moved = FALSE;
 

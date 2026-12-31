@@ -8,14 +8,14 @@
  * the API it calls.
  *
  * What metafiles do not do here is a trap (ADR-026): a call a metafile DC
- * does not record, LineTo, or with /file or /get a metafile on disk. A program
+ * does not record, PolylineTo, or with /file or /get a metafile on disk. A program
  * reaching one ends there, and any APP_EXIT: means it came back as if it had
  * worked.
  */
 
 __declspec(dllimport) const char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall CreateMetaFileA(const char *lpszFile);
-__declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
+__declspec(dllimport) int __stdcall PolylineTo(void *hdc, const long *lpPoints, int nCount);
 
 __declspec(dllimport) void *__stdcall GetMetaFileA(const char *lpszFile);
 
@@ -35,6 +35,7 @@ static char switch_given(void)
 
 void mainCRTStartup(void)
 {
+    static const long points[6] = {1, 1, 9, 1, 5, 9};
     char given = switch_given();
 
     if (given == 'f') {
@@ -42,6 +43,6 @@ void mainCRTStartup(void)
     } else if (given == 'g') {
         GetMetaFileA("C:\\TEST.WMF");
     } else {
-        LineTo(CreateMetaFileA(0), 1, 1);
+        PolylineTo(CreateMetaFileA(0), points, 3);
     }
 }

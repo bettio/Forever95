@@ -183,6 +183,22 @@ typedef struct Gdi32Blt
 bool gdi32_metafile_record(DWORD hdc, uint32_t function, const uint32_t *parameters, uint32_t count,
                            BOOL *done_out);
 
+/**
+ * @brief What a recorded call answers that also gives back a pair of numbers,
+ *        the ones before: Windows 95 leaves 1 and 0 there (Q100META)
+ *
+ * @param lpPair The program's POINT or SIZE, or NULL
+ * @return @p recorded
+ */
+BOOL gdi32_metafile_told(BOOL recorded, void *lpPair);
+
+/**
+ * @brief gdi32_metafile_record for a polygon or a polyline: how many points
+ *        there are, then each one's x and y
+ */
+bool gdi32_metafile_points(DWORD hdc, uint32_t function, const POINT *lpPoints, LONG count,
+                           BOOL *done_out);
+
 /** @brief gdi32_metafile_record for a blt, its source bitmap recorded with it */
 bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out);
 

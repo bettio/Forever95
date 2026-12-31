@@ -195,6 +195,13 @@ static bool draw_or_add(GuiDc *dc, const Shape *shape, const GfxPoint *points, u
 /* The position moves to the end even when the pen draws nothing. */
 BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
 {
+    const uint32_t end[] = {(uint32_t) nYEnd, (uint32_t) nXEnd};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_LINETO, end, 2, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL drawn = FALSE;
 
@@ -225,6 +232,14 @@ BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
 
 static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG right, LONG bottom)
 {
+    const uint32_t box[] = {(uint32_t) bottom, (uint32_t) right, (uint32_t) top, (uint32_t) left};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, kind == ShapeRectangle ? META_RECTANGLE : META_ELLIPSE, box, 4,
+                              &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL drawn = FALSE;
 
@@ -277,6 +292,14 @@ static GfxRect box_of(const GfxPoint *points, uint32_t count)
 BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                           LONG nBottomRect, LONG nWidth, LONG nHeight)
 {
+    const uint32_t box[] = {(uint32_t) nHeight,    (uint32_t) nWidth,   (uint32_t) nBottomRect,
+                            (uint32_t) nRightRect, (uint32_t) nTopRect, (uint32_t) nLeftRect};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_ROUNDRECT, box, 6, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL drawn = FALSE;
 
@@ -343,6 +366,14 @@ static bool draw_given(shape_kind_t kind, GuiDc *dc, uint32_t count, uint32_t po
 static BOOL draw_points(shape_kind_t kind, DWORD hdc, const POINT *lpPoints, LONG nCount,
                         bool from_position)
 {
+    BOOL recorded;
+
+    if (!from_position &&
+        gdi32_metafile_points(hdc, kind == ShapePolygon ? META_POLYGON : META_POLYLINE, lpPoints,
+                              nCount, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL drawn = FALSE;
     uint32_t first = from_position ? 1U : 0U;
@@ -772,10 +803,18 @@ static void flood_paint(GuiDc *dc, const Flood *flood)
  * PATCOPY (ADR-250, PROVISIONAL: Q100GDI). A start the DC cannot
  * draw on, or that is (SURFACE) not or (BORDER) already the colour, answers
  * FALSE and fills nothing; so does a fill the memory for its seeds runs out
- * under (PROVISIONAL).
+ * under (PROVISIONAL). One that a metafile keeps answers FALSE too (Q121MFR).
  */
 BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColor, DWORD fuFillType)
 {
+    const uint32_t fill[] = {fuFillType, crColor, crColor >> 16, (uint32_t) nYStart,
+                             (uint32_t) nXStart};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_EXTFLOODFILL, fill, 5, &recorded)) {
+        return FALSE;
+    }
+
     GuiCall call;
     BOOL filled = FALSE;
     VmSpace *space = process_space();
@@ -841,6 +880,15 @@ BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColo
 /* Arc's and Pie's: the part of an ellipse between two radials, the DC's way round. */
 static BOOL draw_radial_shape(DWORD hdc, uint32_t kind, RECT rect, POINT start, POINT end)
 {
+    const uint32_t arc[] = {(uint32_t) end.y,    (uint32_t) end.x,       (uint32_t) start.y,
+                            (uint32_t) start.x,  (uint32_t) rect.bottom, (uint32_t) rect.right,
+                            (uint32_t) rect.top, (uint32_t) rect.left};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, kind == ShapePie ? META_PIE : META_ARC, arc, 8, &recorded)) {
+        return recorded;
+    }
+
     GuiCall call;
     BOOL drawn = FALSE;
 

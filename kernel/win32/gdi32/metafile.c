@@ -15,14 +15,13 @@
  * Metafiles in memory (ADR-250). A metafile DC records what is drawn on it
  * as Windows lays a metafile out, in a block of its owner's Global memory: a
  * METAHEADER, then each record, its size in words, its function and its
- * parameters, the call's last argument first. The calls recorded are the
- * ones MFC30 records when Paint copies: the mapping mode, the window's and
- * viewport's origins and extents, PatBlt, BitBlt and StretchBlt, whose
- * source bitmap goes in whole as a 24-bit DIB, as Wine records one
- * (PROVISIONAL: Q100GDI). A recorded call answers TRUE and writes
- * nothing back, as a metafile DC keeps no state. Any other call on a
- * metafile DC, and a metafile on disk, are traps as ADR-026's are, until a
- * program needs them.
+ * parameters, the call's last argument first. The calls recorded are those
+ * that a program has made on one: what it sets, the lines, shapes and pixels
+ * it draws (Q121MFR), and PatBlt, BitBlt and StretchBlt, whose source bitmap
+ * goes in whole as a 24-bit DIB, as Wine records one (PROVISIONAL: Q100GDI). A
+ * recorded call answers TRUE, never what was set before, as a metafile DC
+ * keeps no state. Any other call on a metafile DC, and a metafile on disk, are
+ * traps as ADR-026's are, until a program needs them.
  */
 
 #include "gdi32.h"
@@ -372,6 +371,66 @@ bool gdi32_metafile_record(DWORD hdc, uint32_t function, const uint32_t *paramet
         *done_out = global != NULL && append(global, &meta->metafile, function, parameters, count)
                         ? TRUE
                         : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return meta != NULL;
+}
+
+BOOL gdi32_metafile_told(BOOL recorded, void *lpPair)
+{
+    static const LONG told[2] = {1, 0};
+
+    if (recorded && lpPair != NULL) {
+        (void) process_copy_out(lpPair, told, sizeof(told));
+    }
+
+    return recorded;
+}
+
+static bool append_points(GlobalMemory *global, GuiGdiMetafileInfo *records, uint32_t function,
+                          const POINT *lpPoints, uint32_t count)
+{
+    uint32_t taken = count * (uint32_t) sizeof(POINT);
+    uint32_t size = 2U + 4U * count;
+    POINT *points = user32_room_take(taken + size);
+
+    if (points == NULL) {
+        return false;
+    }
+
+    uint8_t *words = (uint8_t *) &points[count];
+    bool written = process_copy_in(points, lpPoints, taken);
+
+    put_u16(words, 0, count);
+    for (uint32_t index = 0; written && index < count; index++) {
+        put_u16(words, 2U + 4U * index, (uint32_t) points[index].x);
+        put_u16(words, 4U + 4U * index, (uint32_t) points[index].y);
+    }
+    written = written && append_bytes(global, records, function, words, size);
+    user32_room_give(points);
+
+    return written;
+}
+
+/* A count that a record's word cannot hold is refused, and one of no point (PROVISIONAL). */
+bool gdi32_metafile_points(DWORD hdc, uint32_t function, const POINT *lpPoints, LONG count,
+                           BOOL *done_out)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiGdiObject *meta = metafile_dc_of(&call, hdc);
+    GlobalMemory *global = process_global_memory();
+
+    if (meta != NULL) {
+        *done_out =
+            global != NULL && count > 0 && count <= INT16_MAX &&
+                    append_points(global, &meta->metafile, function, lpPoints, (uint32_t) count)
+                ? TRUE
+                : FALSE;
     }
 
     gui_gateway_leave(&call);

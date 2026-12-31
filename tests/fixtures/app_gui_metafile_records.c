@@ -1,0 +1,263 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * What the calls that set and draw leave in a metafile in memory, and what they
+ * answer on its DC. Each part has a metafile of its own: a line for each call
+ * with its answer, then the header's size in words, its objects and its longest
+ * record, then each record's function and its words, a long one's on several
+ * lines. Windows 95 prints the same lines (Q121MFR).
+ */
+
+#include "app_support.h"
+
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
+__declspec(dllimport) void *__stdcall CreateMetaFileA(const char *lpszFile);
+__declspec(dllimport) void *__stdcall CloseMetaFile(void *hdc);
+__declspec(dllimport) int __stdcall DeleteMetaFile(void *hmf);
+__declspec(dllimport) unsigned int __stdcall GetMetaFileBitsEx(void *hmf, unsigned int nSize,
+                                                               void *lpvData);
+__declspec(dllimport) int __stdcall SetROP2(void *hdc, int fnDrawMode);
+__declspec(dllimport) int __stdcall SetPolyFillMode(void *hdc, int iPolyFillMode);
+__declspec(dllimport) int __stdcall SetStretchBltMode(void *hdc, int iStretchMode);
+__declspec(dllimport) int __stdcall SetTextCharacterExtra(void *hdc, int nCharExtra);
+__declspec(dllimport) int __stdcall SetTextJustification(void *hdc, int nBreakExtra,
+                                                         int nBreakCount);
+__declspec(dllimport) unsigned long __stdcall SetMapperFlags(void *hdc, unsigned long dwFlag);
+__declspec(dllimport) int __stdcall SetWindowOrgEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall SetWindowExtEx(void *hdc, int nXExtent, int nYExtent,
+                                                   POINT *lpSize);
+__declspec(dllimport) int __stdcall SetViewportOrgEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall SetViewportExtEx(void *hdc, int nXExtent, int nYExtent,
+                                                     POINT *lpSize);
+__declspec(dllimport) int __stdcall OffsetWindowOrgEx(void *hdc, int nXOffset, int nYOffset,
+                                                      POINT *lpPoint);
+__declspec(dllimport) int __stdcall OffsetViewportOrgEx(void *hdc, int nXOffset, int nYOffset,
+                                                        POINT *lpPoint);
+__declspec(dllimport) int __stdcall ScaleWindowExtEx(void *hdc, int Xnum, int Xdenom, int Ynum,
+                                                     int Ydenom, POINT *lpSize);
+__declspec(dllimport) int __stdcall ScaleViewportExtEx(void *hdc, int Xnum, int Xdenom, int Ynum,
+                                                       int Ydenom, POINT *lpSize);
+__declspec(dllimport) int __stdcall OffsetClipRgn(void *hdc, int nXOffset, int nYOffset);
+__declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
+__declspec(dllimport) int __stdcall Rectangle(void *hdc, int nLeftRect, int nTopRect,
+                                              int nRightRect, int nBottomRect);
+__declspec(dllimport) int __stdcall Ellipse(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                            int nBottomRect);
+__declspec(dllimport) int __stdcall RoundRect(void *hdc, int nLeftRect, int nTopRect,
+                                              int nRightRect, int nBottomRect, int nWidth,
+                                              int nHeight);
+__declspec(dllimport) int __stdcall Arc(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                        int nBottomRect, int nXStartArc, int nYStartArc,
+                                        int nXEndArc, int nYEndArc);
+__declspec(dllimport) int __stdcall Pie(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                        int nBottomRect, int nXRadial1, int nYRadial1,
+                                        int nXRadial2, int nYRadial2);
+__declspec(dllimport) int __stdcall Polygon(void *hdc, const POINT *lpPoints, int nCount);
+__declspec(dllimport) int __stdcall Polyline(void *hdc, const POINT *lpPoints, int nCount);
+__declspec(dllimport) unsigned long __stdcall SetPixel(void *hdc, int X, int Y,
+                                                       unsigned long crColor);
+__declspec(dllimport) int __stdcall SetPixelV(void *hdc, int X, int Y, unsigned long crColor);
+__declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYStart,
+                                                 unsigned long crColor, unsigned int fuFillType);
+
+/* A METAHEADER's length and, by words, where its size, its objects and its longest record are. */
+#define HEADER_WORDS 9U
+#define HEADER_SIZE_AT 3U
+#define HEADER_OBJECTS_AT 5U
+#define HEADER_LONGEST_AT 6U
+#define WORDS_A_LINE 20U
+#define MANY_POINTS 70U
+
+static void *meta;
+static unsigned short bits[4096];
+static char line[400];
+static unsigned int line_length;
+
+static void put(const char *text)
+{
+    while (*text != '\0' && line_length < sizeof(line) - 2) {
+        line[line_length++] = *text++;
+    }
+}
+
+static void put_word(unsigned int value)
+{
+    char text[9];
+
+    app_hex8(value, text);
+    put(" ");
+    put(text + 4);
+}
+
+static void put_number(long value)
+{
+    char text[11];
+
+    put(value < 0 ? " -" : " ");
+    app_dec((unsigned long) (value < 0 ? -value : value), text);
+    put(text);
+}
+
+static void end_line(void)
+{
+    unsigned long written;
+
+    line[line_length++] = '\r';
+    line[line_length++] = '\n';
+    WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, line_length, &written, 0);
+    line_length = 0;
+}
+
+static void begin(void)
+{
+    meta = CreateMetaFileA(0);
+}
+
+static void answers(const char *call, long answer)
+{
+    put(call);
+    put(":");
+    put_number(answer);
+    end_line();
+}
+
+static void finish(void)
+{
+    void *made = CloseMetaFile(meta);
+    unsigned int size = GetMetaFileBitsEx(made, sizeof(bits), bits) / 2U;
+    unsigned int at = HEADER_WORDS;
+
+    put("  words");
+    put_number(bits[HEADER_SIZE_AT]);
+    put(", objects");
+    put_number(bits[HEADER_OBJECTS_AT]);
+    put(", longest");
+    put_number(bits[HEADER_LONGEST_AT]);
+    end_line();
+    while (at + 3U < size && bits[at + 2U] != 0) {
+        unsigned int words = bits[at];
+        unsigned int index;
+
+        put(" ");
+        put_word(bits[at + 2U]);
+        put(":");
+        for (index = 3; index < words; index++) {
+            if (index > 3 && (index - 3U) % WORDS_A_LINE == 0) {
+                end_line();
+                put("       ");
+            }
+            put_word(bits[at + index]);
+        }
+        end_line();
+        at += words;
+    }
+    DeleteMetaFile(made);
+}
+
+/* The answer is never what was set before, and a mode that there is not is kept as well. */
+static void settings(void)
+{
+    begin();
+    answers("SetROP2", SetROP2(meta, 7));
+    answers("SetROP2 of no mode", SetROP2(meta, 99));
+    answers("SetPolyFillMode", SetPolyFillMode(meta, 2));
+    answers("SetStretchBltMode", SetStretchBltMode(meta, 3));
+    answers("SetTextCharacterExtra", SetTextCharacterExtra(meta, 4));
+    answers("SetTextJustification", SetTextJustification(meta, 9, 3));
+    answers("SetMapperFlags", (long) SetMapperFlags(meta, 1));
+    finish();
+}
+
+/* The numbers before are asked for too: there are none, and 1 and 0 are left there. */
+static void origins(void)
+{
+    POINT before = {77, 88};
+
+    begin();
+    answers("SetWindowOrgEx", SetWindowOrgEx(meta, 1, 2, &before));
+    answers("  x before", before.x);
+    answers("  y before", before.y);
+    before.x = 77;
+    answers("SetWindowExtEx", SetWindowExtEx(meta, 11, 12, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("SetViewportOrgEx", SetViewportOrgEx(meta, 13, 14, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("SetViewportExtEx", SetViewportExtEx(meta, 3, -4, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("OffsetWindowOrgEx", OffsetWindowOrgEx(meta, 5, -6, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("OffsetViewportOrgEx", OffsetViewportOrgEx(meta, 7, 8, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("ScaleWindowExtEx", ScaleWindowExtEx(meta, 5, 6, 7, 8, &before));
+    answers("  x before", before.x);
+    before.x = 77;
+    answers("ScaleViewportExtEx", ScaleViewportExtEx(meta, 1, 2, 3, 4, &before));
+    answers("  x before", before.x);
+    answers("OffsetClipRgn", OffsetClipRgn(meta, 9, 10));
+    finish();
+}
+
+static void lines_and_shapes(void)
+{
+    begin();
+    answers("MoveToEx", MoveToEx(meta, 10, -20, 0));
+    answers("LineTo", LineTo(meta, 30, 40));
+    answers("LineTo past a word", LineTo(meta, 0x12345, -40000));
+    answers("Rectangle", Rectangle(meta, 1, 2, 30, 40));
+    answers("Rectangle, turned", Rectangle(meta, 30, 40, 1, 2));
+    answers("Ellipse", Ellipse(meta, 1, 2, 30, 40));
+    answers("RoundRect", RoundRect(meta, 1, 2, 30, 40, 5, 6));
+    answers("Arc", Arc(meta, 1, 2, 30, 40, 5, 6, 7, 8));
+    answers("Pie", Pie(meta, 1, 2, 30, 40, 5, 6, 7, 8));
+    finish();
+}
+
+static void points_and_pixels(void)
+{
+    static const POINT few[4] = {{1, 2}, {30, 4}, {5, 60}, {70, -80}};
+    static POINT many[MANY_POINTS];
+    unsigned int index;
+
+    begin();
+    answers("Polygon", Polygon(meta, few, 3));
+    answers("Polyline", Polyline(meta, few, 4));
+    answers("SetPixel", (long) SetPixel(meta, 3, 4, 0x123456UL));
+    answers("SetPixelV", SetPixelV(meta, 5, 6, 0x654321UL));
+    answers("ExtFloodFill", ExtFloodFill(meta, 7, 8, 0x111213UL, 1));
+    finish();
+    for (index = 0; index < MANY_POINTS; index++) {
+        many[index].x = (long) index;
+        many[index].y = (long) (1000 + index);
+    }
+    begin();
+    answers("Polyline of seventy", Polyline(meta, many, MANY_POINTS));
+    finish();
+}
+
+void mainCRTStartup(void)
+{
+    settings();
+    origins();
+    lines_and_shapes();
+    points_and_pixels();
+    put("end");
+    end_line();
+    ExitProcess(0);
+}
