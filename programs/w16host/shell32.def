@@ -3,3 +3,5 @@ EXPORTS
 ShellAboutA@16
 ExtractIconA@12
 DragAcceptFiles@8
+ShellExecuteA@24
+FindExecutableA@12

@@ -588,6 +588,11 @@ cpu_next_t sh16_RegQueryValue(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_RegEnumKey(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_ExtractIcon(W16Host *host, GuestRegs *regs);
 cpu_next_t sh16_DragAcceptFiles(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_ShellExecute(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_FindExecutable(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_DragQueryFile(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_DragFinish(W16Host *host, GuestRegs *regs);
+cpu_next_t sh16_DragQueryPoint(W16Host *host, GuestRegs *regs);
 
 /* SOUND (sound16.c). */
 cpu_next_t snd16_OpenSound(W16Host *host, GuestRegs *regs);

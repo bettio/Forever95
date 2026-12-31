@@ -1,0 +1,9 @@
+=W16LAUNC:second|words=two words|show=7
+=W16LAUNC:program|opened=1
+=W16LAUNC:refused|no_file=2|no_folder=2|nobodys=31|print=31
+=W16LAUNC:belongs|own=1|same=1|nobodys=31|found=|no_file=2|found=
+=W16LAUNC:words|count=2|n=10|name=C:\ONE.TXT|n=15|name=D:\SOME\TWO.DOC|n=0|name=-|room=15|cut=10|name=C:\O
+=W16LAUNC:where|inside=1|x=12|y=-3|size=0
+=W16LAUNC:longs|count=2|n=10|name=C:\ONE.TXT|n=15|name=D:\SOME\TWO.DOC|n=0|name=-|room=15|cut=10|name=C:\O
+=W16LAUNC:where|inside=0|x=12|y=-3|size=0
+=W16LAUNC:end|done=1

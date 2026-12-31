@@ -61,6 +61,8 @@ W16_WEAK_HANDLER(sh16_RegQueryValue)
 W16_WEAK_HANDLER(sh16_RegEnumKey)
 W16_WEAK_HANDLER(sh16_ExtractIcon)
 W16_WEAK_HANDLER(sh16_DragAcceptFiles)
+W16_WEAK_HANDLER(sh16_ShellExecute)
+W16_WEAK_HANDLER(sh16_FindExecutable)
 
 /* COMMDLG's (comm16.c, over COMDLG32.DLL). */
 W16_WEAK_HANDLER(cd16_GetOpenFileName)

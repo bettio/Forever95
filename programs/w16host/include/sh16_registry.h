@@ -17,6 +17,11 @@
     X(6, REGQUERYVALUE, W16Pascal, 16, sh16_RegQueryValue)                                         \
     X(7, REGENUMKEY, W16Pascal, 16, sh16_RegEnumKey)                                               \
     X(9, DRAGACCEPTFILES, W16Pascal, 4, sh16_DragAcceptFiles)                                      \
+    X(11, DRAGQUERYFILE, W16Pascal, 10, sh16_DragQueryFile)                                        \
+    X(12, DRAGFINISH, W16Pascal, 2, sh16_DragFinish)                                               \
+    X(13, DRAGQUERYPOINT, W16Pascal, 6, sh16_DragQueryPoint)                                       \
+    X(20, SHELLEXECUTE, W16Pascal, 20, sh16_ShellExecute)                                          \
+    X(21, FINDEXECUTABLE, W16Pascal, 12, sh16_FindExecutable)                                      \
     X(22, SHELLABOUT, W16Pascal, 12, sh16_ShellAbout)                                              \
     X(34, EXTRACTICON, W16Pascal, 8, sh16_ExtractIcon)
 

@@ -1023,6 +1023,8 @@ __declspec(dllimport) BOOL WINAPI RedrawWindow(HWND hWnd, const RECT *lprcUpdate
 #define RT_RCDATA MAKEINTRESOURCEA(10)
 __declspec(dllimport) LRESULT WINAPI SendDlgItemMessageA(HWND hDlg, int nIDDlgItem, UINT Msg,
                                                          WPARAM wParam, LPARAM lParam);
+__declspec(dllimport) HINSTANCE WINAPI FindExecutableA(const char *lpFile, const char *lpDirectory,
+                                                       char *lpResult);
 __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOperation,
                                                      const char *lpFile, const char *lpParameters,
                                                      const char *lpDirectory, int nShowCmd);
