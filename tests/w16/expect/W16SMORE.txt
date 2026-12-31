@@ -1,0 +1,14 @@
+=W16SMORE:widths|done=1|same=1|nodc=0
+=W16SMORE:modes|fill=1|was=1|is=2|nodc=0|stretch=1|set=3|nodc=0
+=W16SMORE:colours|updated=0|ratio=00000000
+=W16SMORE:fonts|added=0|removed=0|made=0
+=W16SMORE:keyboard|type=4|kind=0|keys=12|other=0|page=437
+=W16SMORE:network|of=C:|answer=0030|is=
+=W16SMORE:network|of=D:|answer=0030|is=
+=W16SMORE:network|of=Z:|answer=0030|is=
+=W16SMORE:network|of=LPT1:|answer=0030|is=
+=W16SMORE:network|of=LPT1|answer=0030|is=
+=W16SMORE:network|of=nothing|answer=0033|is=
+=W16SMORE:queue|first=00080008|second=00080000|after=00000000|extra=0
+=W16SMORE:pointers|all=0|write=0|over=1|second=0|past=1|null=1|none=0|code=0|codewrite=1
+=W16SMORE:end|done=1

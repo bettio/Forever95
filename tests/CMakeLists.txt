@@ -34936,6 +34936,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16TERM SOURCES termapp.c
                 IMPORTS TERMINATEAPP TOOLHELP
                 OUT_VARIABLE w16_term_program)
+            forever95_build_ne_fixture(
+                NAME W16SMORE SOURCES smallmore.c
+                OUT_VARIABLE w16_smore_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37873,6 +37876,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 255"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Small calls that a few programs make: letters' widths, how polygons are filled, fonts
+            # from files that are not there, the kind of keyboard, the queue's state, network drives
+            # where there are none, and pointers into more than 64 KB.
+            forever95_add_runtime_test(
+                NAME run.w16_smallmore
+                APP "${w16_smore_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SMORE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

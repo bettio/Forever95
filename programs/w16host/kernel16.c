@@ -325,6 +325,22 @@ cpu_next_t k16_IsBadWritePtr(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* IsBadHugeReadPtr and IsBadHugeWritePtr (lp, cb): past 64 KB too, as the first selector reaches.
+ */
+cpu_next_t k16_IsBadHugeReadPtr(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, is_bad(host, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0), false));
+
+    return CpuGoOn;
+}
+
+cpu_next_t k16_IsBadHugeWritePtr(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, is_bad(host, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0), true));
+
+    return CpuGoOn;
+}
+
 /* IsBadStringPtr(lpsz, cchMax): bad when no NUL can be read within so many bytes (run.w16_asks). */
 cpu_next_t k16_IsBadStringPtr(W16Host *host, GuestRegs *regs)
 {

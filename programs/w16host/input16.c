@@ -63,6 +63,14 @@ cpu_next_t kb16_VkKeyScan(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetKeyboardType(fnKeybInfo): its type, the maker's own number, its function keys. */
+cpu_next_t kb16_GetKeyboardType(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetKeyboardType(w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
 cpu_next_t kb16_GetKBCodePage(W16Host *host, GuestRegs *regs)
 {
     (void) host;

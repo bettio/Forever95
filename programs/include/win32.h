@@ -802,6 +802,9 @@ __declspec(dllimport) int WINAPI GetBkMode(HDC hdc);
 __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 __declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
 __declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
+__declspec(dllimport) int WINAPI GetKeyboardType(int nTypeFlag);
+__declspec(dllimport) DWORD WINAPI GetQueueStatus(UINT flags);
+__declspec(dllimport) LONG WINAPI GetMessageExtraInfo(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
 /* A LARGE_INTEGER, its low half first. */
 __declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(DWORD lpPerformanceCount[2]);
@@ -1868,6 +1871,12 @@ __declspec(dllimport) BOOL WINAPI Arc(HDC hdc, int x1, int y1, int x2, int y2, i
 __declspec(dllimport) BOOL WINAPI Pie(HDC hdc, int left, int top, int right, int bottom, int xr1,
                                       int yr1, int xr2, int yr2);
 __declspec(dllimport) int WINAPI GetROP2(HDC hdc);
+__declspec(dllimport) int WINAPI GetPolyFillMode(HDC hdc);
+__declspec(dllimport) int WINAPI SetPolyFillMode(HDC hdc, int iPolyFillMode);
+__declspec(dllimport) int WINAPI GetStretchBltMode(HDC hdc);
+__declspec(dllimport) int WINAPI UpdateColors(HDC hdc);
+__declspec(dllimport) BOOL WINAPI GetCharWidthA(HDC hdc, UINT iFirstChar, UINT iLastChar,
+                                                int *lpBuffer);
 __declspec(dllimport) HWND WINAPI WindowFromDC(HDC hDC);
 __declspec(dllimport) HGDIOBJ WINAPI GetCurrentObject(HDC hdc, UINT type);
 __declspec(dllimport) HGDIOBJ WINAPI CreateRectRgnIndirect(const RECT *lprect);

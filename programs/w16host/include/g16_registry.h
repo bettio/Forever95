@@ -13,6 +13,7 @@
     X(2, SETBKMODE, W16Pascal, 4, g16_SetBkMode)                                                   \
     X(3, SETMAPMODE, W16Pascal, 4, g16_SetMapMode)                                                 \
     X(4, SETROP2, W16Pascal, 4, g16_SetROP2)                                                       \
+    X(6, SETPOLYFILLMODE, W16Pascal, 4, g16_SetPolyFillMode)                                       \
     X(7, SETSTRETCHBLTMODE, W16Pascal, 4, g16_SetStretchBltMode)                                   \
     X(9, SETTEXTCOLOR, W16Pascal, 6, g16_SetTextColor)                                             \
     X(11, SETWINDOWORG, W16Pascal, 6, g16_SetWindowOrg)                                            \
@@ -76,8 +77,10 @@
     X(81, GETMAPMODE, W16Pascal, 2, g16_GetMapMode)                                                \
     X(82, GETOBJECT, W16Pascal, 8, g16_GetObject)                                                  \
     X(83, GETPIXEL, W16Pascal, 6, g16_GetPixel)                                                    \
+    X(84, GETPOLYFILLMODE, W16Pascal, 2, g16_GetPolyFillMode)                                      \
     X(85, GETROP2, W16Pascal, 2, g16_GetROP2)                                                      \
     X(87, GETSTOCKOBJECT, W16Pascal, 2, g16_GetStockObject)                                        \
+    X(88, GETSTRETCHBLTMODE, W16Pascal, 2, g16_GetStretchBltMode)                                  \
     X(90, GETTEXTCOLOR, W16Pascal, 2, g16_GetTextColor)                                            \
     X(91, GETTEXTEXTENT, W16Pascal, 8, g16_GetTextExtent)                                          \
     X(92, GETTEXTFACE, W16Pascal, 8, g16_GetTextFace)                                              \
@@ -92,12 +95,14 @@
     X(103, PTVISIBLE, W16Pascal, 6, g16_PtVisible)                                                 \
     X(104, RECTVISIBLE, W16Pascal, 6, g16_RectVisible)                                             \
     X(106, SETBITMAPBITS, W16Pascal, 10, g16_SetBitmapBits)                                        \
+    X(119, ADDFONTRESOURCE, W16Pascal, 4, g16_AddFontResource)                                     \
     X(123, PLAYMETAFILE, W16Pascal, 4, g16_PlayMetaFile)                                           \
     X(124, GETMETAFILE, W16Pascal, 4, g16_GetMetaFile)                                             \
     X(125, CREATEMETAFILE, W16Pascal, 4, g16_CreateMetaFile)                                       \
     X(126, CLOSEMETAFILE, W16Pascal, 2, g16_CloseMetaFile)                                         \
     X(127, DELETEMETAFILE, W16Pascal, 2, g16_DeleteMetaFile)                                       \
     X(128, MULDIV, W16Pascal, 6, g16_MulDiv)                                                       \
+    X(136, REMOVEFONTRESOURCE, W16Pascal, 4, g16_RemoveFontResource)                               \
     X(148, SETBRUSHORG, W16Pascal, 6, g16_SetBrushOrg)                                             \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
     X(151, COPYMETAFILE, W16Pascal, 6, g16_CopyMetaFile)                                           \
@@ -113,13 +118,17 @@
     X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
     X(181, RECTINREGION, W16Pascal, 6, g16_RectInRegion)                                           \
     X(196, SETMETAFILEBITSBETTER, W16Pascal, 2, g16_SetMetaFileBitsBetter)                         \
+    X(310, CREATESCALABLEFONTRESOURCE, W16Pascal, 14, g16_CreateScalableFontResource)              \
     X(330, ENUMFONTFAMILIES, W16Pascal, 14, g16_EnumFontFamilies)                                  \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
     X(349, SETMAPPERFLAGS, W16Pascal, 6, g16_SetMapperFlags)                                       \
+    X(350, GETCHARWIDTH, W16Pascal, 10, g16_GetCharWidth)                                          \
     X(351, EXTTEXTOUT, W16Pascal, 22, g16_ExtTextOut)                                              \
+    X(353, GETASPECTRATIOFILTER, W16Pascal, 2, g16_GetAspectRatioFilter)                           \
     X(360, CREATEPALETTE, W16Pascal, 4, g16_CreatePalette)                                         \
     X(363, GETPALETTEENTRIES, W16Pascal, 10, g16_GetPaletteEntries)                                \
+    X(366, UPDATECOLORS, W16Pascal, 2, g16_UpdateColors)                                           \
     X(370, GETNEARESTPALETTEINDEX, W16Pascal, 6, g16_GetNearestPaletteIndex)                       \
     X(372, EXTFLOODFILL, W16Pascal, 12, g16_ExtFloodFill)                                          \
     X(375, GETSYSTEMPALETTEENTRIES, W16Pascal, 10, g16_GetSystemPaletteEntries)                    \

@@ -121,3 +121,8 @@ ScaleWindowExtEx@24
 GetViewportOrgEx@8
 DPtoLP@12
 CreateBitmapIndirect@4
+GetCharWidthA@16
+UpdateColors@4
+GetPolyFillMode@4
+SetPolyFillMode@8
+GetStretchBltMode@4

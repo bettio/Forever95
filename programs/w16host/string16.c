@@ -156,3 +156,9 @@ cpu_next_t k16_Yield(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* DirectedYield(hTask): to every other, for no process can be named here. */
+cpu_next_t k16_DirectedYield(W16Host *host, GuestRegs *regs)
+{
+    return k16_Yield(host, regs);
+}

@@ -249,3 +249,6 @@ DdePostAdvise@12
 DdeCreateDataHandle@28
 DdeGetData@16
 DdeFreeDataHandle@4
+GetQueueStatus@4
+GetKeyboardType@4
+GetMessageExtraInfo@0

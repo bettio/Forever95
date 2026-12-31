@@ -90,6 +90,7 @@
     X(135, GETSYSTEMDIRECTORY, W16Pascal, 6, k16_GetSystemDirectory)                               \
     X(136, GETDRIVETYPE, W16Pascal, 2, k16_GetDriveType)                                           \
     X(137, FATALAPPEXIT, W16Pascal, 6, k16_FatalAppExit)                                           \
+    X(150, DIRECTEDYIELD, W16Pascal, 2, k16_DirectedYield)                                         \
     X(152, GETNUMTASKS, W16Pascal, 0, k16_GetNumTasks)                                             \
     X(166, WINEXEC, W16Pascal, 6, k16_WinExec)                                                     \
     X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)                                           \
@@ -125,6 +126,8 @@
     X(335, ISBADWRITEPTR, W16Pascal, 6, k16_IsBadWritePtr)                                         \
     X(336, ISBADCODEPTR, W16Pascal, 4, k16_IsBadCodePtr)                                           \
     X(337, ISBADSTRINGPTR, W16Pascal, 6, k16_IsBadStringPtr)                                       \
+    X(346, ISBADHUGEREADPTR, W16Pascal, 8, k16_IsBadHugeReadPtr)                                   \
+    X(347, ISBADHUGEWRITEPTR, W16Pascal, 8, k16_IsBadHugeWritePtr)                                 \
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
     X(350, _HWRITE, W16Pascal, 10, k16__hwrite)                                                    \

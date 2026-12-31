@@ -229,6 +229,7 @@
     X(284, GETFREESYSTEMRESOURCES, W16Pascal, 2, u16_GetFreeSystemResources)                       \
     X(286, GETDESKTOPWINDOW, W16Pascal, 0, u16_GetDesktopWindow)                                   \
     X(287, GETLASTACTIVEPOPUP, W16Pascal, 2, u16_GetLastActivePopup)                               \
+    X(288, GETMESSAGEEXTRAINFO, W16Pascal, 0, u16_GetMessageExtraInfo)                             \
     X(290, REDRAWWINDOW, W16Pascal, 10, u16_RedrawWindow)                                          \
     X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
     X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
@@ -236,6 +237,7 @@
     X(308, DEFDLGPROC, W16Pascal, 10, u16_DefDlgProc)                                              \
     X(319, SCROLLWINDOWEX, W16Pascal, 22, u16_ScrollWindowEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
+    X(334, GETQUEUESTATUS, W16Pascal, 2, u16_GetQueueStatus)                                       \
     X(358, ISMENU, W16Pascal, 2, u16_IsMenu)                                                       \
     X(359, GETDCEX, W16Pascal, 8, u16_GetDCEx)                                                     \
     X(370, GETWINDOWPLACEMENT, W16Pascal, 6, u16_GetWindowPlacement)                               \
@@ -275,6 +277,7 @@
     X(472, ANSINEXT, W16Pascal, 4, u16_AnsiNext)                                                   \
     X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)                                                   \
     X(482, ENABLESCROLLBAR, W16Pascal, 6, u16_EnableScrollBar)                                     \
-    X(483, SYSTEMPARAMETERSINFO, W16Pascal, 10, u16_SystemParametersInfo)
+    X(483, SYSTEMPARAMETERSINFO, W16Pascal, 10, u16_SystemParametersInfo)                          \
+    X(512, WNETGETCONNECTION, W16Pascal, 12, u16_WNetGetConnection)
 
 #endif /* _W16HOST_U16_REGISTRY_H_ */

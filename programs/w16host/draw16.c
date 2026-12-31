@@ -17,6 +17,7 @@
 #include "dos_calls.h"
 
 #define SIZE16_BYTES 4U
+#define LETTERS 256U
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -480,6 +481,102 @@ cpu_next_t g16_SetStretchBltMode(W16Host *host, GuestRegs *regs)
                (uint16_t) SetStretchBltMode(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0)));
 
     return CpuGoOn;
+}
+
+/* GetStretchBltMode(hdc). */
+cpu_next_t g16_GetStretchBltMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetStretchBltMode(w16_hdc_arg(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetPolyFillMode(hdc) and SetPolyFillMode(hdc, fnMode). */
+cpu_next_t g16_GetPolyFillMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetPolyFillMode(w16_hdc_arg(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetPolyFillMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SetPolyFillMode(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetCharWidth(hdc, uFirstChar, uLastChar, lpnWidths): 256 letters at most, their widths words. */
+cpu_next_t g16_GetCharWidth(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t last = w16_arg16(host, regs, 4);
+    uint32_t first = w16_arg16(host, regs, 6);
+    int wide[LETTERS];
+    uint16_t widths[LETTERS];
+    uint32_t count = last >= first && last < LETTERS ? last - first + 1U : 0U;
+    bool done = count != 0 && GetCharWidthA(w16_hdc_arg(host, regs, 8), first, last, wide);
+
+    for (uint32_t at = 0; done && at < count; at++) {
+        widths[at] = (uint16_t) wide[at];
+    }
+    done = done && cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, widths,
+                             count * sizeof(widths[0]));
+    w16_set_ax(regs, done ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetAspectRatioFilter(hdc): there is none. */
+cpu_next_t g16_GetAspectRatioFilter(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, 0);
+
+    return CpuGoOn;
+}
+
+/* UpdateColors(hdc): 0, whether it did anything or not. */
+cpu_next_t g16_UpdateColors(W16Host *host, GuestRegs *regs)
+{
+    (void) UpdateColors(w16_hdc_arg(host, regs, 0));
+    w16_set_ax(regs, 0);
+
+    return CpuGoOn;
+}
+
+/*
+ * AddFontResource(lpszFilename), RemoveFontResource(lpszFilename) and
+ * CreateScalableFontResource(fHidden, lpszResourceFile, lpszFontFile,
+ * lpszCurrentPath): no font was added, none was there, none was made, as for a
+ * file that holds none. STAND-IN: GDI32 takes no fonts from files yet.
+ */
+static cpu_next_t no_font(GuestRegs *regs)
+{
+    w16_set_ax(regs, 0);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_AddFontResource(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return no_font(regs);
+}
+
+cpu_next_t g16_RemoveFontResource(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return no_font(regs);
+}
+
+cpu_next_t g16_CreateScalableFontResource(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return no_font(regs);
 }
 
 cpu_next_t g16_SetTextAlign(W16Host *host, GuestRegs *regs)

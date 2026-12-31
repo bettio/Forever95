@@ -50,6 +50,7 @@ W16_WEAK_HANDLER(mm16_mciGetErrorString)
 /* KEYBOARD's that ask USER32 and KERNEL32 (input16.c). */
 W16_WEAK_HANDLER(kb16_VkKeyScan)
 W16_WEAK_HANDLER(kb16_GetKBCodePage)
+W16_WEAK_HANDLER(kb16_GetKeyboardType)
 
 /* SHELL's registry (reg16.c, over ADVAPI32) and its icons (icon16.c, over SHELL32). */
 W16_WEAK_HANDLER(sh16_RegOpenKey)

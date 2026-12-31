@@ -694,3 +694,47 @@ cpu_next_t sh16_DragAcceptFiles(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* WNetGetConnection's answers, and the longest name of a device, "LPT1:", with its NUL. */
+#define WN_NOT_CONNECTED 0x30U
+#define WN_BAD_LOCALNAME 0x33U
+#define LOCAL_NAME_SIZE 6U
+
+/* GetQueueStatus(fuFlags): what came since it was last asked, and what is there, a word each. */
+cpu_next_t u16_GetQueueStatus(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, GetQueueStatus(w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetMessageExtraInfo(). */
+cpu_next_t u16_GetMessageExtraInfo(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, (uint32_t) GetMessageExtraInfo());
+
+    return CpuGoOn;
+}
+
+/*
+ * WNetGetConnection(lpszLocalName, lpszRemoteName, lpcbRemoteName): no drive
+ * and no printer's port is a network's here; any other name is no device's.
+ */
+cpu_next_t u16_WNetGetConnection(W16Host *host, GuestRegs *regs)
+{
+    const char *name = w16_name_at(host, w16_arg32(host, regs, 8));
+    char known[LOCAL_NAME_SIZE] = "";
+    bool device = false;
+
+    if (((uintptr_t) name >> 16) != 0 && lstrlenA(name) < (int) sizeof(known)) {
+        (void) lstrcpyA(known, name);
+        (void) CharUpperA(known);
+        device = (known[0] >= 'A' && known[0] <= 'Z' && known[1] == ':' && known[2] == '\0') ||
+                 (known[0] == 'L' && known[1] == 'P' && known[2] == 'T' && known[3] >= '1' &&
+                  known[3] <= '9' && (known[4] == '\0' || (known[4] == ':' && known[5] == '\0')));
+    }
+    w16_set_ax(regs, device ? WN_NOT_CONNECTED : WN_BAD_LOCALNAME);
+
+    return CpuGoOn;
+}
