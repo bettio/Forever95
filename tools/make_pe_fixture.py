@@ -118,6 +118,11 @@ class Pe:
         return self.u32(self.opt + 56)
 
     @property
+    def made_for(self):
+        """The subsystem version, which says what Windows a program was made for."""
+        return "%d.%02d" % (self.u16(self.opt + 48), self.u16(self.opt + 50))
+
+    @property
     def subsystem(self):
         return self.u16(self.opt + 68)
 
@@ -312,6 +317,9 @@ def verify(path, options):
         wanted = SUBSYSTEM_GUI if options.gui else SUBSYSTEM_CUI
         require(image.subsystem == wanted, "subsystem is %d, expected %s" %
                 (image.subsystem, "GUI" if options.gui else "CUI"))
+        major, minor = (int(part) for part in options.made_for.split("."))
+        require(image.made_for == "%d.%02d" % (major, minor), "made for Windows %s, expected %s" %
+                (image.made_for, options.made_for))
         require(image.entry_point != 0, "entry point is zero")
 
     if image.entry_point != 0 or not options.library:
@@ -516,7 +524,7 @@ def write_report(report_path, path, data, image, options):
     else:
         relocation_options = "--disable-reloc-section"
 
-    subsystem = "windows:4.0" if options.gui else "console:4.0"
+    subsystem = "%s:%s" % ("windows" if options.gui else "console", options.made_for)
     entry = options.entry or "mainCRTStartup"
 
     if options.library:
@@ -769,6 +777,8 @@ def main():
     check.add_argument("--library", action="store_true", help="the fixture is a DLL")
     check.add_argument("--gui", action="store_true",
                        help="the program is linked for the Windows subsystem, not the console")
+    check.add_argument("--made-for", default="4.0",
+                       help="the Windows the program is marked for, as the linker takes it: 3.10")
     check.add_argument("--exports-path", help="the DLL's .def, checked against its export table")
     check.add_argument("--entry", help="the entry symbol, for the record")
     check.add_argument("--exit-code", type=int)

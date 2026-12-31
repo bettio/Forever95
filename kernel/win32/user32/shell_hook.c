@@ -85,9 +85,14 @@ void user32_shell_tell(uint32_t code, uint32_t hwnd)
     }
 }
 
+static bool listed(const GuiWindow *window)
+{
+    return gui_shell_listed(window, user32_window(window->owner_hwnd));
+}
+
 void user32_shell_tell_listed(uint32_t code, const GuiWindow *window)
 {
-    if (window != NULL && gui_shell_listed(window)) {
+    if (window != NULL && listed(window)) {
         user32_shell_tell(code, window->hwnd);
     }
 }
@@ -111,8 +116,7 @@ bool user32_shell_min_rect(const GuiCall *call, uint32_t hwnd, RECT *rect_out)
     uint32_t count = 0;
     uint32_t listener;
 
-    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0 || window == NULL ||
-        !gui_shell_listed(window)) {
+    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0 || window == NULL || !listed(window)) {
         return false;
     }
     while (count < GUI_SHELL_HOOK_CAPACITY &&

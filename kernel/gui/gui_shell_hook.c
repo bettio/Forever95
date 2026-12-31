@@ -85,12 +85,46 @@ uint32_t gui_shell_hooks_count(const GuiShellHooks *hooks, uint32_t roles)
     return count;
 }
 
-bool gui_shell_listed(const GuiWindow *window)
+/* The frame that made a window a program's own before Windows 95: one that can be put away. */
+static bool framed(const GuiWindow *window)
+{
+    return (window->style & WS_CAPTION) != 0 &&
+           (window->style & (WS_SYSMENU | WS_MINIMIZEBOX)) != 0;
+}
+
+bool gui_shell_listed(const GuiWindow *window, const GuiWindow *owner)
 {
     if (window->parent != 0) {
         return false;
     }
+    if ((window->ex_style & WS_EX_APPWINDOW) != 0) {
+        return true;
+    }
+    if ((window->ex_style & WS_EX_TOOLWINDOW) != 0) {
+        return false;
+    }
 
-    return (window->ex_style & WS_EX_APPWINDOW) != 0 ||
-           (window->owner_hwnd == 0 && (window->ex_style & WS_EX_TOOLWINDOW) == 0);
+    return window->before_95 ? framed(window) && (owner == NULL || !framed(owner)) : owner == NULL;
+}
+
+bool gui_shell_active(const GuiWindow *window, const GuiWindow *owner, const GuiWindow *top,
+                      uint32_t *named_out)
+{
+    if (!top->visible) {
+        return false;
+    }
+
+    if (!window->before_95) {
+        bool own = gui_shell_listed(window, owner);
+
+        *named_out = own ? window->hwnd : gui_shell_listed(top, NULL) ? top->hwnd : 0;
+        return true;
+    }
+
+    const GuiWindow *named = framed(top) ? top : window;
+    bool tool = (named->ex_style & WS_EX_TOOLWINDOW) != 0;
+
+    *named_out = !tool && (named == top || gui_shell_listed(named, owner)) ? named->hwnd : 0;
+
+    return tool || framed(named);
 }

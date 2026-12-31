@@ -310,6 +310,12 @@ LoadedImage *process_loaded_image(void);
 LoadedImage *process_loaded_image_of(Win32Process *process);
 
 /**
+ * Windows 4.0, which is 95, as process_made_for gives it: USER32 gives a
+ * program made for an older one Windows 3.x's ways in places.
+ */
+#define WINDOWS_4_0 0x00040000U
+
+/**
  * @brief The Windows a process's program was made for, its major number in
  *        the high word: its executable's subsystem version, or what a 16-bit
  *        program's own header says (ADR-829)
@@ -321,6 +327,13 @@ uint32_t process_made_for(Win32Process *process);
  *        where its header does not say
  */
 void process_set_made_for(Win32Process *process, uint32_t version);
+
+/**
+ * @brief The same of the module a window or a class names as its instance:
+ *        a DLL's own, or the program's for no instance and for one that is no
+ *        module here, as a 16-bit library's is not (Q121BAR)
+ */
+uint32_t process_instance_made_for(Win32Process *process, uint32_t instance);
 
 /**
  * @brief What the current process's executable imported

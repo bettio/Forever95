@@ -18,6 +18,7 @@ InvalidateRect@12
 SetTimer@16
 EnumWindows@8
 GetWindow@8
+GetWindowThreadProcessId@8
 IsWindowVisible@4
 GetWindowLongA@8
 GetWindowTextA@12

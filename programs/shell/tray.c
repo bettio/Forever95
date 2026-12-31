@@ -91,6 +91,7 @@
 #define MA_NOACTIVATE_ID 3
 #define WM_RBUTTONUP 0x0205U
 #define GWL_STYLE (-16)
+#define WS_CAPTION 0x00C00000UL
 #define WS_MINIMIZEBOX 0x00020000UL
 #define SW_SHOWMINNOACTIVE 7
 #define MF_DISABLED 0x0002U
@@ -196,28 +197,48 @@ static void fit_tabs(void)
     MoveWindow(tabs, 0, 0, count > 0 ? room.right : 0, count > 0 ? room.bottom : 0, TRUE);
 }
 
+/* A frame that can be put away: it is what the window of a program for Windows 3.x needs. */
+static BOOL framed(HWND window)
+{
+    DWORD style = (DWORD) GetWindowLongA(window, GWL_STYLE);
+
+    return (style & WS_CAPTION) != 0 && (style & (WS_SYSMENU | WS_MINIMIZEBOX)) != 0;
+}
+
+static BOOL made_before_95(HWND window)
+{
+    DWORD process = 0;
+
+    GetWindowThreadProcessId(window, &process);
+
+    return GetProcessVersion(process) < 0x00040000UL;
+}
+
 /*
- * A window gets a button when it is shown, owned by nobody and no tool window
- * (85T, SA), with a title or none: Paint's View Bitmap got one (SHOTSPA8,
- * PA39). Any other gets one that asks for it with WS_EX_APPWINDOW (95B).
+ * Whether a window that was there before the taskbar has a button: when it is
+ * owned by nobody and no tool window (85T, SA), with a title or none, as
+ * Paint's View Bitmap (SHOTSPA8, PA39); any other that asks for it with
+ * WS_EX_APPWINDOW (95B); and one of a program for Windows 3.x by its frame
+ * and its owner's (Q121BAR). Of every later one the notices say so.
  */
 static BOOL deserves_button(HWND window)
 {
     DWORD style = (DWORD) GetWindowLongA(window, GWL_EXSTYLE);
+    HWND owner = GetWindow(window, GW_OWNER);
 
-    if (window == tray || window == shell_desktop() || !IsWindowVisible(window)) {
-        return FALSE;
+    if ((style & (WS_EX_APPWINDOW | WS_EX_TOOLWINDOW)) != 0) {
+        return (style & WS_EX_APPWINDOW) != 0;
     }
 
-    return (style & WS_EX_APPWINDOW) != 0 ||
-           (GetWindow(window, GW_OWNER) == 0 && (style & WS_EX_TOOLWINDOW) == 0);
+    return made_before_95(window) ? framed(window) && (owner == 0 || !framed(owner)) : owner == 0;
 }
 
 static void add_button(HWND window)
 {
     TC_ITEM item;
 
-    if (tab_of(window) >= 0 || !deserves_button(window)) {
+    if (tab_of(window) >= 0 || window == tray || window == shell_desktop() ||
+        !IsWindowVisible(window)) {
         return;
     }
     /* A button holds no text of its own: it draws its window's (SHOTS' shotti). */
@@ -287,6 +308,7 @@ static void hear(UINT code, HWND window)
         /* Explorer lies under one without a system menu, as Paint's View Bitmap is. */
         lie_under((GetWindowLongA(window, GWL_STYLE) & WS_SYSMENU) == 0);
         show_active(window);
+        add_button(window);
         if (window != 0 && tab_of(window) >= 0) {
             undo_ready = FALSE;
         }
@@ -294,6 +316,9 @@ static void hear(UINT code, HWND window)
     case HSHELL_WINDOWACTIVATED:
         lie_under(FALSE);
         show_active(window);
+        /* One that deserves a button only now, its style changed since it was
+         * shown, gets it, but not pushed (Q121BAR). */
+        add_button(window);
         /* A window brought back some other way ends what Undo Minimize All would undo
          * (PROVISIONAL). */
         if (window != 0 && tab_of(window) >= 0) {
@@ -332,7 +357,7 @@ static void add_existing(void)
 
     EnumWindows(list_existing, (LPARAM) found);
     for (int index = 63; index >= 0; index--) {
-        if (found[index] != 0) {
+        if (found[index] != 0 && deserves_button(found[index])) {
             add_button(found[index]);
         }
     }

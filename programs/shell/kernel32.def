@@ -11,6 +11,7 @@ FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
 GetTickCount@0
+GetProcessVersion@4
 GetDateFormatA@24
 lstrcpynA@12
 GetProcessHeap@0

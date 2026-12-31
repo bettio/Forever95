@@ -64,11 +64,37 @@ uint32_t gui_shell_hooks_nth(const GuiShellHooks *hooks, uint32_t roles, uint32_
 uint32_t gui_shell_hooks_count(const GuiShellHooks *hooks, uint32_t roles);
 
 /**
- * @brief Whether the shell is told of a window: a top-level window owned by
- *        nothing and no tool window (Q83TRAY, Q84HOOK: owned and tool windows
- *        tell nothing), and any that asks for it with WS_EX_APPWINDOW (95B)
+ * @brief Whether the shell is told of a window, and so whether it has a button
+ *        in the taskbar: a top-level window owned by nothing and no tool window
+ *        (Q83TRAY, Q84HOOK: owned and tool windows tell nothing), and any that
+ *        asks for it with WS_EX_APPWINDOW (95B)
+ *
+ * One made for Windows 3.x goes by its frame instead (Q121BAR): a bit of
+ * WS_CAPTION with a system menu or a minimize box, on it and not on its
+ * owner. So a form whose program keeps a bare window behind it has a button,
+ * and the bare window none.
+ *
+ * @param owner The window that owns it, or NULL
  */
-bool gui_shell_listed(const GuiWindow *window);
+bool gui_shell_listed(const GuiWindow *window, const GuiWindow *owner);
+
+/**
+ * @brief Whose button stands for a window that is active now (Q95HOOK2, Q121BAR)
+ *
+ * Itself where it has asked for one, else the window at the end of its owners,
+ * so that a program's button is pushed while a box of the program's is active
+ * too. A program made for Windows 3.x says its own window first only where
+ * the one at the end has no such frame, and says nothing where it has none
+ * either.
+ *
+ * @param owner The window that owns it, or NULL
+ * @param top The window at the end of its owners, itself with none
+ * @param named_out The window told of, 0 where none has a button
+ *
+ * @return false when the shell hears nothing of it
+ */
+bool gui_shell_active(const GuiWindow *window, const GuiWindow *owner, const GuiWindow *top,
+                      uint32_t *named_out);
 
 #ifdef __cplusplus
 }

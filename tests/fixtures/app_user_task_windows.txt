@@ -1,0 +1,16 @@
+=made for 4.0
+=nobody: 1W 1W 1W 1W -0 1W 1W 1W 1W 1W 1W 1W -0
+=a window of no size, hidden: -- -- -- -- -- 1- 1- 1- -- 1- -- -- --
+=the same, shown: -T -T -T -T -T 1W 1W 1W -T 1W -T -T -T
+=the same with a system menu: -T -T -T -T -T 1W 1W 1W -T 1W -T -T -T
+=a usual window, hidden: -- -- -- -- -- 1- 1- 1- -- 1- -- -- --
+=the same, shown: -T -T -T -T -T 1W 1W 1W -T 1W -T -T -T
+=a bare window of a size: -- -- -- -- -- 1- 1- 1- -- 1- -- -- --
+=a caption alone: -- -- -- -- -- 1- 1- 1- -- 1- -- -- --
+=one of no size, a usual one's: -T -T -T -T -T 1W 1W 1W -T 1W -T -T -T
+=a usual one, a bare one's: -T -T -T -T -T 1W 1W 1W -T 1W -T -T -T
+=frames told of: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+=frames whose window is told of: 00000000000000000000000000000000
+=shown, a system menu, another active, active, a title, hidden, shown: 1W4W - 4U 4W 6W 2W4U 1W4W
+=no system menu, another active, active, a title, hidden, shown, gone: - 4U 4W 6W 2W4U 1W4W 2W4U
+=the program's instance, none, SHELL32's, and of a system class: 1W 1W 1W 1W 1W

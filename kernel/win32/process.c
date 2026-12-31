@@ -34,6 +34,7 @@
 #include "shared_objects.h"
 #include "shared_views.h"
 #include "syscall.h"
+#include "system_dlls.h"
 #include "system_sounds.h"
 #include "thread.h"
 #include "tls.h"
@@ -1115,6 +1116,17 @@ uint32_t process_made_for(Win32Process *process)
 void process_set_made_for(Win32Process *process, uint32_t version)
 {
     process->made_for = version;
+}
+
+uint32_t process_instance_made_for(Win32Process *process, uint32_t instance)
+{
+    const Module *module = modules_find_handle(process_modules_of(process), instance);
+
+    if (module != NULL) {
+        return subsystem_version(&module->headers);
+    }
+
+    return system_dll_at(instance) != NULL ? WINDOWS_4_0 : process_made_for(process);
 }
 
 LoadedImage *process_loaded_image_of(Win32Process *process)

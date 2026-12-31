@@ -632,10 +632,7 @@ static bool takes_whole_screen(const GuiWindow *window)
 
 /*
  * The shell hears of an activation with the window whose button stands for the
- * active one: itself where it has asked for one, else the one at the end of
- * its owners, so that a program's button is pushed while a box of the
- * program's is active too; or with 0 where that has none, as a tool window
- * (Q95HOOK2). With the window at the end hidden it hears nothing.
+ * active one (gui_shell_active); with none, with 0, or nothing at all.
  *
  * A window over the whole screen is told with the code's high bit set, 0x8004,
  * which Explorer's taskbar takes to go under it: Paint's View Bitmap covered
@@ -646,16 +643,15 @@ static void tell_shell_activated(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     const GuiWindow *top = end_of_owners(hwnd);
+    uint32_t named;
 
-    if (top == NULL || !top->visible) {
+    if (top == NULL || !gui_shell_active(window, user32_window(window->owner_hwnd), top, &named)) {
         return;
     }
 
-    const GuiWindow *named = gui_shell_listed(window) ? window : top;
     bool full_screen = takes_whole_screen(window) || takes_whole_screen(top);
 
-    user32_shell_tell(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
-                      gui_shell_listed(named) ? named->hwnd : 0);
+    user32_shell_tell(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U), named);
 }
 
 static RECT covered_bounds(const GuiWindow *window);
@@ -2771,6 +2767,8 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
         window->extra_size = GUI_WINDOW_EXTRA_SIZE;
     }
     window->instance = request->instance;
+    window->before_95 =
+        process_instance_made_for(process_current(), request->instance) < WINDOWS_4_0;
     window->maximized_at = (POINT) {-1, -1};
     window->minimized_at = (POINT) {-1, -1};
     /*

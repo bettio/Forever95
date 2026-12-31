@@ -824,6 +824,7 @@ __declspec(dllimport) BOOL WINAPI IsCharLowerA(char ch);
 __declspec(dllimport) BOOL WINAPI IsCharAlphaA(char ch);
 __declspec(dllimport) LONG WINAPI GetMessageExtraInfo(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
+__declspec(dllimport) DWORD WINAPI GetProcessVersion(DWORD dwProcessId);
 /* A LARGE_INTEGER, its low half first. */
 __declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(DWORD lpPerformanceCount[2]);
 __declspec(dllimport) int WINAPI GetDateFormatA(DWORD Locale, DWORD dwFlags,

@@ -28083,6 +28083,99 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Which windows of a program a shell is told of, by the Windows it was made
+    # for (ADR-829): every kind of window by every kind of owner, all sets of
+    # the frame's bits, a style that changes, and another module's instance. The
+    # lines are Windows 95's for both programs.
+    forever95_build_pe_fixture(
+        NAME app_user_task_windows
+        SOURCE app_user_task_windows.c
+        DEF kernel32_user_task_windows.def
+        LIBRARIES user32_user_task_windows.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE task_windows_fixture)
+
+    forever95_build_pe_fixture(
+        NAME app_user_task_windows_310
+        SOURCE app_user_task_windows.c
+        DEF kernel32_user_task_windows.def
+        LIBRARIES user32_user_task_windows.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        MADE_FOR 3.10
+        OUT_VARIABLE task_windows_310_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.task_windows
+        SUITE w95t.run
+        APP "${task_windows_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_task_windows.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME user.task_windows_310
+        SUITE w95t.run
+        APP "${task_windows_310_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_task_windows_310.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The taskbar's buttons for a program made for Windows 3.10, asked of the
+    # taskbar's tab control (ADR-829): its form's and not the main window's of
+    # no size, for windows there before SHELL.EXE and for those that come.
+    forever95_build_pe_fixture(
+        NAME app_gui_task_buttons
+        SOURCE app_gui_task_buttons.c
+        DEF kernel32_gui_task_buttons.def
+        LIBRARIES user32_gui_task_buttons.def
+        PROFILE minimal
+        GUI
+        MADE_FOR 3.10
+        OUT_VARIABLE task_buttons_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.task_buttons
+        SUITE w95t.run
+        APP "${task_buttons_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${shell_test_disk}"
+        TIMEOUT 90
+        LABELS "gui;component"
+        EXPECT
+            "APP_STDOUT: a taskbar 1\r"
+            "APP_STDOUT: of a program that was there, one button, its form's, pushed 1\r"
+            "APP_STDOUT: none once that is gone 1\r"
+            "APP_STDOUT: one for a form that comes 1\r"
+            "APP_STDOUT: and one for each 1\r"
+            "APP_STDOUT: the first stays, not pushed: the main window is active 1\r"
+            "APP_STDOUT: none for a caption alone, and the form's stays pushed 1\r"
+            "APP_STDOUT: nor with a system menu given to it 1\r"
+            "APP_STDOUT: until it is active again, and then it is not pushed 1\r"
+            "APP_STDOUT: all gone 1\r"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHFileOperationA copying a file onto its own folder (Q100BINC): renamed
     # "Copy of" with FOF_RENAMEONCOLLISION and its one mapping handed back and
     # freed; with no flags DE_SAMEFILE after one error box, the file kept;
@@ -37408,9 +37501,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "PANIC:"
                     "USER_EXCEPTION:")
 
-            # What Windows a 16-bit program was made for, which its own header
-            # names and not its host's (ADR-829), asked by a 32-bit program of
-            # one with a window. Windows 95 prints the same lines.
+            # What a shell hears of a 16-bit program with a main window of no
+            # size and a form that it owns, as Visual Basic's are: the form
+            # alone, by the Windows its own header names (ADR-829). Windows 95
+            # prints the same lines.
             forever95_build_ne_fixture(
                 NAME W16TASKW
                 SOURCES taskwin.c
@@ -37419,7 +37513,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 NAME app_w16_task_window
                 SOURCE app_w16_task_window.c
                 DEF kernel32_w16_task_window.def
-                LIBRARIES user32_w16_task_window.def
+                LIBRARIES user32_w16_task_window.def shell32_gui_shell_hook.def
                 PROFILE minimal
                 GUI
                 OUT_VARIABLE w16_task_window_fixture)
@@ -37431,12 +37525,16 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LABELS "gui;win32;win16;process"
                 TIMEOUT 60
                 EXPECT
+                    "APP_STDOUT: there is form\r"
+                    "APP_STDOUT: active is form\r"
                     "APP_STDOUT: its main window is there too\r"
                     "APP_STDOUT: made for Windows 3.10\r"
+                    "APP_STDOUT: it is gone\r"
                     "CHECK: space_destroyed PASS"
                     "CHECK: gui_released PASS"
                     "TEST_RESULT: PASS"
                 REJECT
+                    "APP_STDOUT: there is main"
                     "DLL_STUB:"
                     "APP: fault"
                     "PANIC:"

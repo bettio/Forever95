@@ -65,7 +65,7 @@ endif()
 # movable, as it does a library.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE;GUI"
-        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS;RESOURCES"
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS;RESOURCES;MADE_FOR"
         "LIBRARIES;DEFINES;SOURCES;INCLUDES" ${ARGN})
 
     # DEFINES lets one source build several variants that differ in a constant.
@@ -164,9 +164,16 @@ function(forever95_build_pe_fixture)
 
     # GUI links a program for the Windows subsystem, as a windowed program is
     # linked, rather than for the console: it then starts with no console.
-    set(subsystem console:4.0)
+    # MADE_FOR is the Windows it says it was made for, 4.0 where nothing else
+    # is said: USER32 treats a window of an older one's another way (ADR-829).
+    if(DEFINED FIXTURE_MADE_FOR)
+        list(APPEND verify_arguments --made-for ${FIXTURE_MADE_FOR})
+    else()
+        set(FIXTURE_MADE_FOR 4.0)
+    endif()
+    set(subsystem console:${FIXTURE_MADE_FOR})
     if(FIXTURE_GUI)
-        set(subsystem windows:4.0)
+        set(subsystem windows:${FIXTURE_MADE_FOR})
         list(APPEND verify_arguments --gui)
     endif()
 

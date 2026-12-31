@@ -119,6 +119,8 @@ typedef struct GuiWindow
     bool bits_saved;
     uint32_t wndproc;
     uint32_t instance;
+    /* The module that instance names was made for a Windows before 4.0 (ADR-829). */
+    bool before_95;
     uint32_t style;
     uint32_t ex_style;
     uint32_t background;

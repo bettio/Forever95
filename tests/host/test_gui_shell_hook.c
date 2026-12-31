@@ -57,22 +57,89 @@ static void test_full(void)
 static void test_listed(void)
 {
     GuiWindow window;
+    GuiWindow owner;
 
     memset(&window, 0, sizeof(window));
-    host_expect("a top-level window", gui_shell_listed(&window));
-    window.owner_hwnd = 0x282;
-    host_expect("not an owned one", !gui_shell_listed(&window));
-    window.owner_hwnd = 0;
+    memset(&owner, 0, sizeof(owner));
+    host_expect("a top-level window", gui_shell_listed(&window, NULL));
+    host_expect("not an owned one", !gui_shell_listed(&window, &owner));
     window.ex_style = WS_EX_TOOLWINDOW;
-    host_expect("nor a tool window", !gui_shell_listed(&window));
+    host_expect("nor a tool window", !gui_shell_listed(&window, NULL));
     window.ex_style = WS_EX_TOOLWINDOW | WS_EX_APPWINDOW;
-    host_expect("but a tool window that asks", gui_shell_listed(&window));
+    host_expect("but a tool window that asks", gui_shell_listed(&window, NULL));
     window.ex_style = WS_EX_APPWINDOW;
-    window.owner_hwnd = 0x282;
-    host_expect("and an owned one that asks", gui_shell_listed(&window));
-    window.owner_hwnd = 0;
+    host_expect("and an owned one that asks", gui_shell_listed(&window, &owner));
     window.parent = 0x286;
-    host_expect("never a child", !gui_shell_listed(&window));
+    host_expect("never a child", !gui_shell_listed(&window, NULL));
+}
+
+/*
+ * One of a program for Windows 3.x by its frame, whoever owns it but for a
+ * window with such a frame (Q121BAR).
+ */
+static void test_listed_before_95(void)
+{
+    GuiWindow window;
+    GuiWindow owner;
+
+    memset(&window, 0, sizeof(window));
+    memset(&owner, 0, sizeof(owner));
+    window.before_95 = true;
+    host_expect("3.x: a bare one not", !gui_shell_listed(&window, NULL));
+    window.style = WS_CAPTION;
+    host_expect("3.x: nor one with a caption alone", !gui_shell_listed(&window, NULL));
+    window.style = WS_SYSMENU | WS_MINIMIZEBOX;
+    host_expect("3.x: nor one without any", !gui_shell_listed(&window, NULL));
+    window.style = WS_BORDER | WS_SYSMENU;
+    host_expect("3.x: half a caption's bits and a system menu", gui_shell_listed(&window, NULL));
+    window.style = (WS_CAPTION & ~WS_BORDER) | WS_MINIMIZEBOX;
+    host_expect("3.x: the other half and a minimize box", gui_shell_listed(&window, NULL));
+    host_expect("3.x: owned by a bare one too", gui_shell_listed(&window, &owner));
+    owner.style = WS_CAPTION | WS_SYSMENU;
+    host_expect("3.x: not by one with such a frame", !gui_shell_listed(&window, &owner));
+    window.ex_style = WS_EX_TOOLWINDOW;
+    host_expect("3.x: a tool window not", !gui_shell_listed(&window, NULL));
+    window.ex_style |= WS_EX_APPWINDOW;
+    host_expect("3.x: one that asks, whatever it is", gui_shell_listed(&window, &owner));
+}
+
+/* Whose button is pushed for a window that is active, and when nothing is said at all. */
+static void test_active(void)
+{
+    GuiWindow window;
+    GuiWindow top;
+    uint32_t named = 0;
+
+    memset(&window, 0, sizeof(window));
+    memset(&top, 0, sizeof(top));
+    window.hwnd = 0x282;
+    top.hwnd = 0x286;
+    host_expect("nothing while the one that stands for it is hidden",
+                !gui_shell_active(&window, &top, &top, &named));
+    top.visible = true;
+    host_expect("the one at the end of its owners",
+                gui_shell_active(&window, &top, &top, &named) && named == 0x286);
+    window.ex_style = WS_EX_APPWINDOW;
+    host_expect("itself where it asks",
+                gui_shell_active(&window, &top, &top, &named) && named == 0x282);
+    window.ex_style = 0;
+    top.ex_style = WS_EX_TOOLWINDOW;
+    host_expect("nobody for a tool window",
+                gui_shell_active(&window, &top, &top, &named) && named == 0);
+
+    window.before_95 = true;
+    top.ex_style = 0;
+    host_expect("3.x: nothing said for two bare ones",
+                !gui_shell_active(&window, &top, &top, &named));
+    window.style = WS_CAPTION | WS_SYSMENU;
+    host_expect("3.x: itself over a bare one",
+                gui_shell_active(&window, &top, &top, &named) && named == 0x282);
+    window.ex_style = WS_EX_TOOLWINDOW;
+    host_expect("3.x: nobody for a tool window over a bare one",
+                gui_shell_active(&window, &top, &top, &named) && named == 0);
+    top.style = WS_CAPTION | WS_SYSMENU;
+    host_expect("3.x: the one at the end where it has the frame",
+                gui_shell_active(&window, &top, &top, &named) && named == 0x286);
 }
 
 void test_gui_shell_hook(void)
@@ -80,4 +147,6 @@ void test_gui_shell_hook(void)
     test_roles();
     test_full();
     test_listed();
+    test_listed_before_95();
+    test_active();
 }
