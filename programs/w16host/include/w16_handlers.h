@@ -723,6 +723,12 @@ cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mciSendCommand(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mciGetErrorString(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioAscend(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioClose(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioDescend(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioOpen(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioRead(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmioSeek(W16Host *host, GuestRegs *regs);
 
 /* COMMDLG's built entries (comm16.c, ADR-891). */
 cpu_next_t cd16_GetOpenFileName(W16Host *host, GuestRegs *regs);

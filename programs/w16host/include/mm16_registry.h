@@ -32,6 +32,12 @@
     X(607, TIMEGETTIME, W16Pascal, 0, mm16_timeGetTime)                                            \
     X(701, MCISENDCOMMAND, W16Pascal, 12, mm16_mciSendCommand)                                     \
     X(706, MCIGETERRORSTRING, W16Pascal, 10, mm16_mciGetErrorString)                               \
-    X(800, MIXERGETNUMDEVS, W16Pascal, 0, mm16_NoDevices)
+    X(800, MIXERGETNUMDEVS, W16Pascal, 0, mm16_NoDevices)                                          \
+    X(1210, MMIOOPEN, W16Pascal, 12, mm16_mmioOpen)                                                \
+    X(1211, MMIOCLOSE, W16Pascal, 4, mm16_mmioClose)                                               \
+    X(1212, MMIOREAD, W16Pascal, 10, mm16_mmioRead)                                                \
+    X(1214, MMIOSEEK, W16Pascal, 8, mm16_mmioSeek)                                                 \
+    X(1223, MMIODESCEND, W16Pascal, 12, mm16_mmioDescend)                                          \
+    X(1224, MMIOASCEND, W16Pascal, 8, mm16_mmioAscend)
 
 #endif /* _W16HOST_MM16_REGISTRY_H_ */

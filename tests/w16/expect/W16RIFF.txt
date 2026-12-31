@@ -1,0 +1,13 @@
+=W16RIFF:open|open=1
+=W16RIFF:riff|result=0|id=46464952|size=50|type=54534554|data=8|flags=00000000
+=W16RIFF:first|result=0|id=61746164|size=17|type=00000000|data=20|flags=00000000
+=W16RIFF:read|got=9|text=seventeen|at=29
+=W16RIFF:leave|result=0|id=61746164|size=17|type=00000000|data=20|flags=00000000
+=W16RIFF:place|at=38
+=W16RIFF:more|result=0|id=65726F6D|size=4|type=00000000|data=46|flags=00000000
+=W16RIFF:four|got=4|text=four
+=W16RIFF:leavemore|result=0|id=65726F6D|size=4|type=00000000|data=46|flags=00000000
+=W16RIFF:nobody|result=265
+=W16RIFF:seek|to=20|got=5|text=seven|end=55|past=0
+=W16RIFF:gone|close=0|missing=0
+=W16RIFF:end|done=1

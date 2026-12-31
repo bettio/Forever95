@@ -33,6 +33,8 @@ typedef enum
     W16HandleAccel,
     /* Windows to be moved together: an HDWP. */
     W16HandleMoves,
+    /* A file that MMSYSTEM reads: an HMMIO. */
+    W16HandleMedia,
     W16HandleKinds
 } w16_handle_t;
 

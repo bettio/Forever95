@@ -81,8 +81,7 @@ typedef DWORD(WINAPI *SendCommandProcedure)(UINT IDDevice, UINT uMsg, DWORD fdwC
 typedef BOOL(WINAPI *ErrorStringProcedure)(DWORD fdwError, char *lpszErrorText, UINT cchErrorText);
 typedef UINT(WINAPI *ErrorTextProcedure)(UINT mmrError, char *pszText, UINT cchText);
 
-/* WINMM.DLL's @p name; NULL when there is none. */
-static void *winmm_call(const char *name)
+void *w16_winmm_call(const char *name)
 {
     static HINSTANCE module;
 
@@ -159,7 +158,7 @@ static bool widen(W16Host *host, uint16_t command, DWORD flags, DWORD *block)
 /* A command with its block: WINMM's answer, MCI's number for an error. */
 static DWORD send_command(W16Host *host, UINT device, uint16_t command, DWORD flags, uint32_t far)
 {
-    SendCommandProcedure send = (SendCommandProcedure) winmm_call("mciSendCommandA");
+    SendCommandProcedure send = (SendCommandProcedure) w16_winmm_call("mciSendCommandA");
     const CommandBlock *known = block_of(command);
     DWORD block[BLOCK_MOST] = {0};
     uint32_t count = known == NULL                                           ? 0U
@@ -208,8 +207,8 @@ cpu_next_t mm16_mciSendCommand(W16Host *host, GuestRegs *regs)
  */
 static bool words_for(DWORD error, char *words, UINT size)
 {
-    ErrorTextProcedure sound = (ErrorTextProcedure) winmm_call("waveOutGetErrorTextA");
-    ErrorStringProcedure control = (ErrorStringProcedure) winmm_call("mciGetErrorStringA");
+    ErrorTextProcedure sound = (ErrorTextProcedure) w16_winmm_call("waveOutGetErrorTextA");
+    ErrorStringProcedure control = (ErrorStringProcedure) w16_winmm_call("mciGetErrorStringA");
 
     if (error < FIRST_CONTROL_ERROR) {
         return sound != NULL && sound(error, words, size) == 0;
