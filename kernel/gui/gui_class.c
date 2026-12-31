@@ -163,8 +163,8 @@ static const GuiClass *find_keyed(const GuiClassTable *table, uint32_t owner_pid
 }
 
 /*
- * A global class clashes with the process's global class of its name, a local
- * one with its local class of that name and module.
+ * A class clashes with its module's own local class of that name, and a
+ * global one with the process's global one too (Q121CLS pairs).
  */
 static bool clashes(const GuiClassTable *table, uint32_t owner_pid, const char *name,
                     const GuiClass *description)
@@ -173,11 +173,9 @@ static bool clashes(const GuiClassTable *table, uint32_t owner_pid, const char *
 
     for (const GuiClass *entry = first_match(table, &key); entry != NULL;
          entry = next_match(entry, &key)) {
-        if (entry->owner_pid != owner_pid || is_global(entry) != is_global(description)) {
-            continue;
-        }
-
-        if (is_global(entry) || entry->instance == description->instance) {
+        if (entry->owner_pid == owner_pid &&
+            (is_global(entry) ? is_global(description)
+                              : entry->instance == description->instance)) {
             return true;
         }
     }

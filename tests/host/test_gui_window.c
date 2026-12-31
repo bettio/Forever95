@@ -172,6 +172,16 @@ static void test_class_modules(void)
     host_expect_u32("a second global one is refused, whatever its module",
                     gui_class_register(&classes, PID_A, "SysListView32", &second_global), 0);
 
+    GuiClass own_global = comdlg32;
+    GuiClass own_local = comctl32;
+
+    own_global.style = GUI_CLASS_GLOBAL;
+    own_local.style = 0;
+    host_expect_u32("the global one's module registers a local one beside it",
+                    gui_class_register(&classes, PID_A, "SysListView32", &own_local), atom);
+    gui_class_forget(&classes,
+                     gui_class_registered(&classes, PID_A, "SysListView32", 0, own_local.instance));
+
     host_expect("each module finds its own",
                 gui_class_find(&classes, PID_A, "syslistview32", 0x00400000)->wndproc == 0x401000 &&
                     gui_class_find(&classes, PID_A, "SysListView32", 0x7FE90000)->wndproc ==
@@ -190,6 +200,8 @@ static void test_class_modules(void)
 
     gui_classes_init(&classes);
     (void) gui_class_register(&classes, PID_A, "SysListView32", &comdlg32);
+    host_expect_u32("a module that has its own is refused a global one",
+                    gui_class_register(&classes, PID_A, "SysListView32", &own_global), 0);
     host_expect("with no global one, another module finds nothing",
                 gui_class_find(&classes, PID_A, "SysListView32", 0x00400000) == NULL &&
                     gui_class_find(&classes, PID_A, "SysListView32", 0) == NULL &&

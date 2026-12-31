@@ -9,8 +9,9 @@
  *
  * A local class is its module's (ADR-236): the program and CLSMOD.DLL each
  * register SAMECLASS, and each one's windows get its own procedure; a global
- * class of the name serves a module that registered none. One bit per rule
- * that held, with the app_checks signature (ADR-029).
+ * class of the name serves a module that registered none, and is refused to
+ * one that did. One bit per rule that held, with the app_checks signature
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -104,7 +105,8 @@ void mainCRTStartup(void)
 {
     void *program = GetModuleHandleA(0);
     void *library = GetModuleHandleA("CLSMOD.DLL");
-    void *other = GetModuleHandleA("KERNEL32.DLL");
+    void *third = GetModuleHandleA("KERNEL32.DLL");
+    void *other = GetModuleHandleA("USER32.DLL");
     unsigned long bits = 0;
     unsigned short own = register_same(program, (void *) program_procedure, 0);
     unsigned short library_atom = ClassModuleRegister();
@@ -126,7 +128,8 @@ void mainCRTStartup(void)
         bits |= APP_CLASS_MODULE_INFO;
     }
 
-    if (register_same(library, (void *) global_procedure, CS_GLOBALCLASS) != 0) {
+    if (register_same(library, (void *) global_procedure, CS_GLOBALCLASS) == 0 &&
+        register_same(third, (void *) global_procedure, CS_GLOBALCLASS) != 0) {
         void *global_window = window_of(other);
         void *still_own = window_of(program);
 
@@ -134,6 +137,12 @@ void mainCRTStartup(void)
             procedure_is(still_own, (void *) program_procedure) &&
             class_info_is(other, (void *) global_procedure)) {
             bits |= APP_CLASS_MODULE_GLOBAL;
+        }
+        /* The other way round there is room: the module's own comes beside its global one. */
+        if (register_same(third, (void *) program_procedure, 0) == 0 ||
+            !class_info_is(third, (void *) program_procedure) ||
+            !class_info_is(other, (void *) global_procedure)) {
+            bits &= ~APP_CLASS_MODULE_GLOBAL;
         }
         DestroyWindow(global_window);
         DestroyWindow(still_own);

@@ -148,9 +148,9 @@ uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const
  * @param description Everything but the owner, name and atom, which are set
  * here; its style and instance say whose class it is
  * @return The class's atom, or 0 when the process already has that class (a
- * global one of that name for a global class, a local one of that name and
- * instance for a local class), the name is empty or too long, or the table is
- * full or finds no memory to grow by
+ * local one of that name and instance, or a global one of that name for a
+ * global class), the name is empty or too long, or the table is full or finds
+ * no memory to grow by
  */
 uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char *name,
                             const GuiClass *description);
