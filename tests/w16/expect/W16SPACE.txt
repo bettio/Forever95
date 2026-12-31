@@ -1,0 +1,16 @@
+=W16SPACE:plain|w=65|h=13|extra=0
+=W16SPACE:justify|set=1
+=W16SPACE:first|w=42|h=13|extra=0
+=W16SPACE:second|w=31|h=13|extra=0
+=W16SPACE:noblank|w=24|h=13|extra=0
+=W16SPACE:none|set=1
+=W16SPACE:again|w=65|h=13|extra=0
+=W16SPACE:extra|before=0
+=W16SPACE:spread|w=104|h=13|extra=3
+=W16SPACE:closer|before=3
+=W16SPACE:told|extra=1
+=W16SPACE:closest|before=1
+=W16SPACE:open|before=3|then=0
+=W16SPACE:bad|justify=0|extra=0000|told=0000
+=W16SPACE:raster|abc=0|kept=77|outline=0|size=0
+=W16SPACE:end|done=1

@@ -94,6 +94,15 @@ cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs)
     return answer_bool(regs, DeleteObject(object_at(host, regs, 0)));
 }
 
+/* IsGDIObject(hobj): whether the handle names an object, a DC too. */
+cpu_next_t g16_IsGDIObject(W16Host *host, GuestRegs *regs)
+{
+    HDC dc = w16_hdc_arg(host, regs, 0);
+
+    return answer_bool(regs, GetObjectType(object_at(host, regs, 0)) != 0 ||
+                                 (dc != NULL && GetObjectType(dc) != 0));
+}
+
 cpu_next_t g16_UnrealizeObject(W16Host *host, GuestRegs *regs)
 {
     return answer_bool(regs, UnrealizeObject(object_at(host, regs, 0)));

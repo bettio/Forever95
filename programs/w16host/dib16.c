@@ -422,6 +422,76 @@ cpu_next_t g16_GetSystemPaletteEntries(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* SetPaletteEntries(hpal, iStart, cEntries, lppe): how many were set. */
+cpu_next_t g16_SetPaletteEntries(W16Host *host, GuestRegs *regs)
+{
+    UINT count = w16_arg16(host, regs, 4);
+    const void *entries = flat_at(host, w16_arg32(host, regs, 0), 4U * count, false);
+
+    w16_set_ax(regs, entries != NULL ? (uint16_t) SetPaletteEntries(
+                                           (HANDLE) (uintptr_t) w16_arg16(host, regs, 8),
+                                           w16_arg16(host, regs, 6), count, entries)
+                                     : 0U);
+
+    return CpuGoOn;
+}
+
+/* AnimatePalette(hpal, iStart, cEntries, lppe): those marked PC_RESERVED alone; no answer. */
+cpu_next_t g16_AnimatePalette(W16Host *host, GuestRegs *regs)
+{
+    UINT count = w16_arg16(host, regs, 4);
+    const void *entries = flat_at(host, w16_arg32(host, regs, 0), 4U * count, false);
+
+    if (entries != NULL) {
+        (void) AnimatePalette((HANDLE) (uintptr_t) w16_arg16(host, regs, 8),
+                              w16_arg16(host, regs, 6), count, entries);
+    }
+
+    return CpuGoOn;
+}
+
+/* ResizePalette(hpal, cEntries). */
+cpu_next_t g16_ResizePalette(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(
+        regs, ResizePalette((HANDLE) (uintptr_t) w16_arg16(host, regs, 2), w16_arg16(host, regs, 0))
+                  ? 1U
+                  : 0U);
+
+    return CpuGoOn;
+}
+
+/* SetSystemPaletteUse(hdc, fuUse) and GetSystemPaletteUse(hdc): SYSPAL_ERROR, for a screen without
+ * a palette. */
+cpu_next_t g16_SetSystemPaletteUse(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(
+        regs, (uint16_t) SetSystemPaletteUse(w16_hdc_arg(host, regs, 2), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetSystemPaletteUse(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetSystemPaletteUse(w16_hdc_arg(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* CreateDIBPatternBrush(hglbDIBPacked, fuColorSpec): the block holds the whole bitmap. */
+cpu_next_t g16_CreateDIBPatternBrush(W16Host *host, GuestRegs *regs)
+{
+    uint16_t block = w16_arg16(host, regs, 2);
+    const uint8_t *whole = flat_at(host, (uint32_t) w16_global_selector(block) << 16,
+                                   w16_global_size(host->global, block), false);
+
+    w16_set_ax(regs, whole != NULL ? (uint16_t) (uintptr_t) CreateDIBPatternBrushPt(
+                                         whole, w16_arg16(host, regs, 0))
+                                   : 0U);
+
+    return CpuGoOn;
+}
+
 /* SelectPalette(hdc, hpal, bForceBackground), USER's in Win16: the palette before. */
 cpu_next_t u16_SelectPalette(W16Host *host, GuestRegs *regs)
 {

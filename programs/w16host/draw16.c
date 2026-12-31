@@ -18,6 +18,8 @@
 
 #define SIZE16_BYTES 4U
 #define LETTERS 256U
+/* SetTextCharacterExtra's answer for no DC. */
+#define NO_EXTRA ((int) 0x80000000U)
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -132,6 +134,92 @@ cpu_next_t g16_SetBrushOrg(W16Host *host, GuestRegs *regs)
                                       int_at(host, regs, 0), &old)
                             ? packed(old.x, old.y)
                             : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetBrushOrg(hdc), x in the low word, and GetBrushOrgEx(hdc, lpPoint). */
+cpu_next_t g16_GetBrushOrg(W16Host *host, GuestRegs *regs)
+{
+    POINT origin = {0, 0};
+
+    (void) GetBrushOrgEx(w16_hdc_arg(host, regs, 0), &origin);
+    w16_set_dx_ax(regs, packed(origin.x, origin.y));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetBrushOrgEx(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    POINT origin;
+    bool got = GetBrushOrgEx(w16_hdc_arg(host, regs, 4), &origin);
+    uint32_t point = got ? packed(origin.x, origin.y) : 0;
+
+    w16_set_ax(regs, got && cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                      &point, sizeof(point))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/* SetTextJustification(hdc, nBreakExtra, nBreakCount). */
+cpu_next_t g16_SetTextJustification(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, SetTextJustification(w16_hdc_arg(host, regs, 4), int_at(host, regs, 2),
+                                          int_at(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/* What a 16-bit program is told of a character extra: how much, not which way (run.w16_spacing). */
+static uint16_t told_extra(int extra)
+{
+    return extra == NO_EXTRA ? 0U : (uint16_t) (extra < 0 ? -extra : extra);
+}
+
+/* SetTextCharacterExtra(hdc, nCharExtra): the one before. */
+cpu_next_t g16_SetTextCharacterExtra(W16Host *host, GuestRegs *regs)
+{
+    int before = SetTextCharacterExtra(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0));
+
+    w16_set_ax(regs, told_extra(before));
+
+    return CpuGoOn;
+}
+
+/* GetTextCharacterExtra(hdc): GDI32's setter tells it, and gives it back. */
+cpu_next_t g16_GetTextCharacterExtra(W16Host *host, GuestRegs *regs)
+{
+    HDC dc = w16_hdc_arg(host, regs, 0);
+    int extra = SetTextCharacterExtra(dc, 0);
+
+    (void) SetTextCharacterExtra(dc, extra);
+    w16_set_ax(regs, told_extra(extra));
+
+    return CpuGoOn;
+}
+
+/*
+ * GetCharABCWidths(hdc, uFirstChar, uLastChar, lpabc) and
+ * GetOutlineTextMetrics(hdc, cbData, lpotm): 0, as for every face that is no
+ * outline one, and here none is. STAND-IN until GDI32 has some.
+ */
+cpu_next_t g16_GetCharABCWidths(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_ax(regs, 0);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetOutlineTextMetrics(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, 0);
 
     return CpuGoOn;
 }

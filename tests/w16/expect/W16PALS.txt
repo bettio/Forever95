@@ -1,0 +1,13 @@
+=W16PALS:made|got=4|e0=010203|e1=040506|e2=070809|e3=0A0B0C
+=W16PALS:set|set=2|past=1|beyond=0|bad=0
+=W16PALS:afterset|got=4|e0=010203|e1=040506|e2=112233|e3=112233
+=W16PALS:animated|got=4|e0=010203|e1=445566|e2=112233|e3=112233
+=W16PALS:resize|more=1|count=6|bad=0
+=W16PALS:resized|got=6|e0=010203|e1=445566|e2=112233|e3=112233|e4=000000|e5=000000
+=W16PALS:less|less=1|count=2
+=W16PALS:system|use=0|set=0|then=0|back=0
+=W16PALS:origin|first=00000000|before=00000000|then=00050003|ex=1|x=3|y=5
+=W16PALS:pattern|made=1|r0=0F0F|r1=8080|r2=C0C0|r3=E0E0|r4=F0F0|r5=F8F8|r6=FCFC|r7=FEFE
+=W16PALS:brush|style=5|bad=0
+=W16PALS:object|brush=1|palette=1|bitmap=1|stock=1|dc=1|null=0|bad=0|deleted=0
+=W16PALS:end|done=1

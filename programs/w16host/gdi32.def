@@ -137,3 +137,12 @@ InvertRgn@8
 OffsetClipRgn@12
 GetClipRgn@8
 PolyPolygon@16
+SetPaletteEntries@16
+AnimatePalette@16
+ResizePalette@8
+SetSystemPaletteUse@8
+GetSystemPaletteUse@4
+CreateDIBPatternBrushPt@8
+GetBrushOrgEx@8
+SetTextJustification@12
+SetTextCharacterExtra@8

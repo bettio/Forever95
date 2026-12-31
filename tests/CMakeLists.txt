@@ -34948,6 +34948,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16RGNS SOURCES regions.c
                 IMPORTS GETCLIPRGN GDI
                 OUT_VARIABLE w16_rgns_program)
+            forever95_build_ne_fixture(
+                NAME W16SPACE SOURCES spacing.c
+                OUT_VARIABLE w16_space_program)
+            forever95_build_ne_fixture(
+                NAME W16PALS SOURCES palettes.c
+                OUT_VARIABLE w16_pals_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37982,6 +37988,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16RGNS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Text spread to a width: pixels shared among the blanks, pixels after every character,
+            # and what a raster face has no answer to.
+            forever95_add_runtime_test(
+                NAME run.w16_spacing
+                APP "${w16_space_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SPACE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A palette's entries set, animated and added to, a brush's origin, a brush of a packed
+            # bitmap, and what a handle names.
+            forever95_add_runtime_test(
+                NAME run.w16_palettes
+                APP "${w16_pals_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16PALS.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

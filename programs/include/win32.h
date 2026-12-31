@@ -1678,6 +1678,15 @@ __declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT n
                                                  UINT nBitCount, const void *lpBits);
 __declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
                                                     void *pPalEntries);
+__declspec(dllimport) UINT WINAPI SetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries, const void *lppe);
+__declspec(dllimport) BOOL WINAPI AnimatePalette(HANDLE hpal, UINT iStartIndex, UINT cEntries, const void *ppe);
+__declspec(dllimport) BOOL WINAPI ResizePalette(HANDLE hpal, UINT nEntries);
+__declspec(dllimport) UINT WINAPI SetSystemPaletteUse(HDC hdc, UINT uUsage);
+__declspec(dllimport) UINT WINAPI GetSystemPaletteUse(HDC hdc);
+__declspec(dllimport) HBRUSH WINAPI CreateDIBPatternBrushPt(const void *lpPackedDIB, UINT iUsage);
+__declspec(dllimport) BOOL WINAPI GetBrushOrgEx(HDC hdc, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI SetTextJustification(HDC hdc, int nBreakExtra, int nBreakCount);
+__declspec(dllimport) int WINAPI SetTextCharacterExtra(HDC hdc, int nCharExtra);
 __declspec(dllimport) HANDLE WINAPI CreatePalette(const void *plpal);
 __declspec(dllimport) UINT WINAPI GetNearestPaletteIndex(HANDLE hpal, COLORREF color);
 __declspec(dllimport) UINT WINAPI GetSystemPaletteEntries(HDC hdc, UINT iStart, UINT cEntries,
