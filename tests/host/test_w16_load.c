@@ -76,10 +76,10 @@ static uint32_t module(bool library, bool with_missing)
     put16(0x48, 0x0005); /* additive: 5 plus the target */
     put16(0x50, 0xFFFF);
     put16(0x52, 0x0000);
-    code[0x60] = 0xCD;
-    code[0x61] = 0x37;
-    code[0x62] = 0xCD;
-    code[0x63] = 0x3D;
+    code[0x60] = 0x9B;
+    code[0x61] = 0xDB;
+    code[0x62] = 0x90;
+    code[0x63] = 0x9B;
     put16(0x68, 0xFFFF);
     memcpy(&code[0x70], "\x1E\x58\x90", 3);
     memcpy(&code[0x74], "\x8C\xD8\x90", 3);
@@ -99,8 +99,8 @@ static uint32_t module(bool library, bool with_missing)
     relocations[count++] =
         (W16NeRelocation) {W16_NE_SOURCE_LOBYTE, W16_NE_TARGET_INTERNAL, 0x4C, 1, 0x1234};
     relocations[count++] = (W16NeRelocation) {W16_NE_SOURCE_FAR, W16_NE_TARGET_NAME, 0x50, 2, 0};
-    relocations[count++] = (W16NeRelocation) {0, W16_NE_TARGET_OSFIXUP, 0x60, 1, 0};
-    relocations[count++] = (W16NeRelocation) {0, W16_NE_TARGET_OSFIXUP, 0x62, 5, 0};
+    relocations[count++] = (W16NeRelocation) {0, W16_NE_TARGET_OSFIXUP, 0x60, 5, 0};
+    relocations[count++] = (W16NeRelocation) {0, W16_NE_TARGET_OSFIXUP, 0x62, 6, 0};
     if (with_missing) {
         relocations[count++] =
             (W16NeRelocation) {W16_NE_SOURCE_FAR, W16_NE_TARGET_ORDINAL, 0x68, 3, 1};
@@ -185,8 +185,8 @@ static void test_program(void)
     host_expect_u32("an additive one added", word_at(text, 0x48), 0x0105);
     host_expect_u32("a low byte", word_at(text, 0x4C) & 0xFFU, 0x34);
     host_expect_u32("an import by name", word_at(text, 0x50), 0x0010);
-    host_expect("INT 37h become FWAIT, ESC 3", bytes_at(text, 0x60, "\x9B\xDB", 2));
-    host_expect("INT 3Dh FWAIT alone", bytes_at(text, 0x62, "\x9B\x90", 2));
+    host_expect("the wait before ESC 3 a NOP", bytes_at(text, 0x60, "\x90\xDB", 2));
+    host_expect("a wait of its own INT 3Dh", bytes_at(text, 0x62, "\xCD\x3D", 2));
 
     host_expect("PUSH DS; POP AX; NOP made NOPs", bytes_at(text, 0x70, "\x90\x90\x90", 3));
     host_expect("MOV AX,DS; NOP too", bytes_at(text, 0x74, "\x90\x90\x90", 3));

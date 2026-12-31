@@ -13,13 +13,16 @@
 #define DGROUP_GRAIN 32U
 #define COPY_PIECE 256U
 
-/* The emulator's interrupts a floating-point fixup marks (Microsoft C's INT 34h to 3Dh). */
-#define INT_OPCODE 0xCDU
-#define FIRST_ESCAPE 0x34U
-#define LAST_ESCAPE 0x3BU
-#define WAIT_ONLY 0x3DU
-#define FWAIT 0x9BU
-#define ESCAPE_BASE 0xD8U
+/*
+ * What the loader adds to the word at a floating-point place where the PC has
+ * a coprocessor. Compilers write the instructions themselves: each behind an
+ * FWAIT, which becomes a NOP, and a wait of its own as NOP, FWAIT, which
+ * becomes INT 3Dh, the wait that WIN87EM serves.
+ */
+#define PLACE_INSTRUCTION 0xFFF5U
+#define PLACE_WAIT 0xA23DU
+/* The kind of place that is a wait; the others are instructions, a kind a segment prefix. */
+#define PLACE_IS_WAIT 6U
 #define NOP 0x90U
 
 /* An exported function's first bytes before the loader sees them: PUSH DS; POP AX; NOP, or MOV
@@ -130,28 +133,15 @@ static bool write_site(W16Global *global, uint16_t selector, uint16_t site, uint
     }
 }
 
-/*
- * An emulator interrupt made the instruction it stands for, as Windows' loader
- * makes it with a coprocessor present: INT 34h to 3Bh, FWAIT and ESC 0 to 7;
- * INT 3Dh, FWAIT alone. INT 3Ch's segment-override form is left to the
- * emulator (PROVISIONAL: no program at hand uses it).
- */
-static void float_fixup(W16Global *global, uint16_t selector, uint16_t site)
+static void float_fixup(W16Global *global, uint16_t selector, const W16NeRelocation *place)
 {
-    uint8_t bytes[2] = {0, 0};
+    uint16_t word;
 
-    if (!cpu_read(global->vm, selector, site, bytes, sizeof(bytes)) || bytes[0] != INT_OPCODE) {
-        return;
+    if (read_word(global, selector, place->offset, &word)) {
+        word =
+            (uint16_t) (word + (place->target1 == PLACE_IS_WAIT ? PLACE_WAIT : PLACE_INSTRUCTION));
+        (void) write_word(global, selector, place->offset, word);
     }
-    if (bytes[1] >= FIRST_ESCAPE && bytes[1] <= LAST_ESCAPE) {
-        bytes[1] = (uint8_t) (ESCAPE_BASE + bytes[1] - FIRST_ESCAPE);
-    } else if (bytes[1] == WAIT_ONLY) {
-        bytes[1] = NOP;
-    } else {
-        return;
-    }
-    bytes[0] = FWAIT;
-    (void) cpu_write(global->vm, selector, site, bytes, sizeof(bytes));
 }
 
 static w16_load_error_t relocate(W16Global *global, const W16Ne *ne, W16Loaded *loaded,
@@ -170,7 +160,7 @@ static w16_load_error_t relocate(W16Global *global, const W16Ne *ne, W16Loaded *
         }
         additive = (relocation.flags & W16_NE_ADDITIVE) != 0;
         if ((relocation.flags & W16_NE_TARGET_MASK) == W16_NE_TARGET_OSFIXUP) {
-            float_fixup(global, selector, relocation.offset);
+            float_fixup(global, selector, &relocation);
             continue;
         }
         if (!target_of(global, ne, loaded, imports, &relocation, &target)) {
