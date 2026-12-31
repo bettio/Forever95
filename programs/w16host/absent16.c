@@ -23,6 +23,9 @@
 #define NO_SUCH_PORT 0xFFFFU
 #define NO_SUCH_MODE 0xFFFDU
 #define PORT_FAILURE 0x8000U
+/* A NetBIOS request's answer, its second byte, and what it says where nobody takes requests. */
+#define NCB_RETCODE 1U
+#define NO_NETBIOS 0xFBU
 /* EscapeCommFunction's questions that need no port, and the last port of each kind there can be. */
 #define GETMAXLPT 8U
 #define GETMAXCOM 9U
@@ -251,6 +254,22 @@ cpu_next_t g16_EnumObjects(W16Host *host, GuestRegs *regs)
     uint16_t kind = w16_arg16(host, regs, 8);
 
     return answer(regs, kind == OBJ_PEN || kind == OBJ_BRUSH ? 0U : 1U);
+}
+
+/*
+ * NetBIOSCall, ES:BX at a request: AL and the request say that no NetBIOS is
+ * installed (PROVISIONAL: the PC that was asked has one, which knows no such
+ * adapter).
+ */
+cpu_next_t k16_NetBIOSCall(W16Host *host, GuestRegs *regs)
+{
+    const uint8_t none = NO_NETBIOS;
+
+    (void) cpu_write(host->vm, regs->es, (regs->ebx + NCB_RETCODE) & DOS_OFFSET_MASK, &none,
+                     sizeof(none));
+    regs->eax = (regs->eax & ~0xFFU) | NO_NETBIOS;
+
+    return cpu_far_return(host->vm, regs, 0) ? CpuGoOn : CpuStop;
 }
 
 /* SetSwapAreaSize(cCodeParagraphs): -1, for code is never swapped here. */

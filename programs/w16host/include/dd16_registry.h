@@ -34,6 +34,7 @@
     X(22, DDEFREESTRINGHANDLE, W16Pascal, 8, dd16_DdeFreeStringHandle)                             \
     X(23, DDEQUERYSTRING, W16Pascal, 18, dd16_DdeQueryString)                                      \
     X(24, DDEKEEPSTRINGHANDLE, W16Pascal, 8, dd16_DdeKeepStringHandle)                             \
+    X(26, DDEENABLECALLBACK, W16Pascal, 10, dd16_DdeEnableCallback)                                \
     X(27, DDENAMESERVICE, W16Pascal, 14, dd16_DdeNameService)                                      \
     X(36, DDECMPSTRINGHANDLES, W16Pascal, 8, dd16_DdeCmpStringHandles)
 

@@ -308,6 +308,7 @@ cpu_next_t k16_GetAtomName(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_InitAtomTable(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_LocalShrink(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_SetSwapAreaSize(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_NetBIOSCall(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_DebugBreak(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs);
@@ -826,6 +827,7 @@ cpu_next_t dd16_DdeQueryString(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeKeepStringHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeNameService(W16Host *host, GuestRegs *regs);
 cpu_next_t dd16_DdeCmpStringHandles(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeEnableCallback(W16Host *host, GuestRegs *regs);
 
 /* LZEXPAND's built entries (lz16.c). */
 cpu_next_t lz16_LZCopy(W16Host *host, GuestRegs *regs);

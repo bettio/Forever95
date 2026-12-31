@@ -34966,6 +34966,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16ABSNT SOURCES absent.c
                 OUT_VARIABLE w16_absnt_program)
+            forever95_build_ne_fixture(
+                NAME W16NETB SOURCES netbios.c
+                IMPORTS NETBIOSCALL KERNEL DDEINITIALIZE DDEML DDEUNINITIALIZE DDEML
+                        DDEENABLECALLBACK DDEML DDEGETLASTERROR DDEML
+                OUT_VARIABLE w16_netb_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -38128,6 +38133,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16ABSNT.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # NetBIOS asked for as programs ask whether it is there (ours says no; the Windows 95
+            # asked has one), and DDEML's callbacks held back and let go.
+            forever95_add_runtime_test(
+                NAME run.w16_netbios
+                APP "${w16_netb_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NETB.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

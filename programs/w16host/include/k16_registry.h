@@ -82,6 +82,7 @@
     X(96, FREELIBRARY, W16Pascal, 2, k16_FreeLibrary)                                              \
     X(97, GETTEMPFILENAME, W16Pascal, 12, k16_GetTempFileName)                                     \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
+    X(103, NETBIOSCALL, W16Register, 0, k16_NetBIOSCall)                                           \
     X(106, SETSWAPAREASIZE, W16Pascal, 2, k16_SetSwapAreaSize)                                     \
     X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
     X(111, GLOBALWIRE, W16Pascal, 2, k16_GlobalWire)                                               \

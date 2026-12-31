@@ -29,6 +29,9 @@
 #define CONTEXT16_BYTES 16U
 #define INFO16_BYTES 58U
 #define THUNK_BYTES 10U
+/* DdeEnableCallback's question, whether a callback waits; the other commands hold them or let them
+ * go. */
+#define EC_QUERYWAITING 2U
 
 typedef struct DdeInstance
 {
@@ -430,6 +433,16 @@ cpu_next_t dd16_DdeAbandonTransaction(W16Host *host, GuestRegs *regs)
     return answer_bool(regs,
                        DdeAbandonTransaction(w16_arg32(host, regs, 8), w16_arg32(host, regs, 4),
                                              w16_arg32(host, regs, 0)));
+}
+
+/*
+ * DdeEnableCallback(idInst, hConv, wCmd): whether something is held back, or
+ * done. STAND-IN: USER32's DDEML holds nothing back, so a program that asks
+ * it to is called all the same.
+ */
+cpu_next_t dd16_DdeEnableCallback(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, w16_arg16(host, regs, 0) != EC_QUERYWAITING);
 }
 
 /* DdePostAdvise(idInst, hszTopic, hszItem). */

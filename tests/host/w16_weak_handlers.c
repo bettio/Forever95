@@ -127,6 +127,7 @@ W16_WEAK_HANDLER(dd16_DdeQueryString)
 W16_WEAK_HANDLER(dd16_DdeKeepStringHandle)
 W16_WEAK_HANDLER(dd16_DdeNameService)
 W16_WEAK_HANDLER(dd16_DdeCmpStringHandles)
+W16_WEAK_HANDLER(dd16_DdeEnableCallback)
 
 /* LZEXPAND's (lz16.c, over DOS's files). */
 W16_WEAK_HANDLER(lz16_LZCopy)

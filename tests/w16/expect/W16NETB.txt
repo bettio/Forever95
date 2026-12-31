@@ -1,0 +1,7 @@
+=W16NETB:netbios|answer=FB|block=FB
+=W16NETB:init|init=0
+=W16NETB:query|waiting=0
+=W16NETB:disable|disable=1
+=W16NETB:rest|waiting2=0|one=1|all=1|error=0
+=W16NETB:gone|end=1
+=W16NETB:end|done=1
