@@ -82,6 +82,13 @@ typedef struct
 __declspec(dllimport) void *__stdcall CreatePalette(const LOGPALETTE4 *lplgpl);
 __declspec(dllimport) void *__stdcall SelectPalette(void *hdc, void *hpal, int bForceBackground);
 __declspec(dllimport) unsigned int __stdcall RealizePalette(void *hdc);
+__declspec(dllimport) void *__stdcall CreatePen(int fnPenStyle, int nWidth, unsigned long crColor);
+__declspec(dllimport) void *__stdcall CreateFontA(
+    int nHeight, int nWidth, int nEscapement, int nOrientation, int fnWeight,
+    unsigned long fdwItalic, unsigned long fdwUnderline, unsigned long fdwStrikeOut,
+    unsigned long fdwCharSet, unsigned long fdwOutputPrecision, unsigned long fdwClipPrecision,
+    unsigned long fdwQuality, unsigned long fdwPitchAndFamily, const char *lpszFace);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 __declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
@@ -93,8 +100,11 @@ __declspec(dllimport) int __stdcall Escape(void *hdc, int nEscape, int cbInput,
 #define HEADER_SIZE_AT 3U
 #define HEADER_OBJECTS_AT 5U
 #define HEADER_LONGEST_AT 6U
+#define META_CREATEPENINDIRECT 0x02FAU
+#define META_CREATEFONTINDIRECT 0x02FBU
 #define WORDS_A_LINE 20U
 #define MANY_POINTS 70U
+#define BLACK_PEN 7
 #define DEFAULT_PALETTE 15
 #define QUERYESCSUPPORT 8
 #define MFCOMMENT 15
@@ -182,12 +192,17 @@ static void finish(void)
     end_line();
     while (at + 3U < size && bits[at + 2U] != 0) {
         unsigned int words = bits[at];
+        /* A pen's record and a font's end in what is GDI's own. */
+        unsigned int shown = bits[at + 2U] == META_CREATEPENINDIRECT ||
+                                     bits[at + 2U] == META_CREATEFONTINDIRECT
+                                 ? words - 1U
+                                 : words;
         unsigned int index;
 
         put(" ");
         put_word(bits[at + 2U]);
         put(":");
-        for (index = 3; index < words; index++) {
+        for (index = 3; index < shown; index++) {
             if (index > 3 && (index - 3U) % WORDS_A_LINE == 0) {
                 end_line();
                 put("       ");
@@ -303,10 +318,36 @@ static void palettes(void)
     answers_with("the first again", SelectPalette(meta, first, 0));
     answers_with("by SelectObject", SelectObject(meta, second));
     answers_with("the default one", SelectPalette(meta, GetStockObject(DEFAULT_PALETTE), 0));
+    /* A pen that the records have already is no palette either. */
+    answers_with("a pen by SelectObject", SelectObject(meta, GetStockObject(BLACK_PEN)));
+    answers_with("the same by SelectPalette", SelectPalette(meta, GetStockObject(BLACK_PEN), 0));
     answers_with("none", SelectPalette(meta, 0, 0));
     finish();
     DeleteObject(first);
     DeleteObject(second);
+}
+
+/* Each object as long as Windows 95 writes it: a font has its name and no more. */
+static void objects(void)
+{
+    void *pen = CreatePen(0, 3, 0x010203UL);
+    void *brush = CreateSolidBrush(0x040506UL);
+    void *font = CreateFontA(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial");
+    void *long_font = CreateFontA(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0,
+                                  "A name of thirty-one characters");
+
+    put("a pen, a brush and two fonts");
+    end_line();
+    begin();
+    (void) SelectObject(meta, pen);
+    (void) SelectObject(meta, brush);
+    (void) SelectObject(meta, font);
+    (void) SelectObject(meta, long_font);
+    finish();
+    DeleteObject(long_font);
+    DeleteObject(pen);
+    DeleteObject(brush);
+    DeleteObject(font);
 }
 
 /* Whatever it asks a device, a metafile keeps it. */
@@ -331,6 +372,7 @@ void mainCRTStartup(void)
     lines_and_shapes();
     points_and_pixels();
     palettes();
+    objects();
     escapes();
     put("end");
     end_line();

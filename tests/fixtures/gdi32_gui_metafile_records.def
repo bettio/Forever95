@@ -34,6 +34,9 @@ ExtFloodFill@20
 CreatePalette@4
 SelectPalette@12
 RealizePalette@4
+CreatePen@12
+CreateFontA@56
+CreateSolidBrush@4
 SelectObject@8
 GetStockObject@4
 DeleteObject@4

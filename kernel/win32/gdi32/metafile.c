@@ -550,9 +550,15 @@ bool gdi32_metafile_delete_dc(DWORD hdc, BOOL *done_out)
     return meta != NULL;
 }
 
-/* A LOGFONTA's fields as LOGFONT16 lays them out, the face's 32 bytes whole. */
-#define LOGFONT16_SIZE 50U
-#define LOGPEN16_SIZE 10U
+/*
+ * A LOGFONTA's fields as LOGFONT16 lays them out: its face at 18, of which a
+ * record has the name, its NUL and one byte more, to a whole word (Q100META).
+ */
+#define LOGFONT16_FACE_AT 18U
+#define LOGFONT16_FACE_SIZE 32U
+#define FONT_RECORD_SIZE (LOGFONT16_FACE_AT + LOGFONT16_FACE_SIZE + 2U)
+/* A LOGPEN16's five words and one more, whose value means nothing (Q121MFR): 0 here. */
+#define PEN_RECORD_SIZE 12U
 #define LOGBRUSH16_SIZE 8U
 #define PS_SOLID_STYLE 0U
 #define PS_NULL_STYLE 5U
@@ -566,10 +572,15 @@ static uint32_t logfont16(const uint8_t *logfont, uint8_t *out)
         put_u16(out, 2U * field, get_u32(logfont, 4U * field));
     }
     memcpy(out + 10U, logfont + 20U, 8U);
-    memcpy(out + 18U, logfont + 28U, 32U);
-    out[LOGFONT16_SIZE - 1U] = 0;
 
-    return LOGFONT16_SIZE;
+    uint32_t length = 0;
+
+    while (length < LOGFONT16_FACE_SIZE - 1U && logfont[28U + length] != 0) {
+        out[LOGFONT16_FACE_AT + length] = logfont[28U + length];
+        length++;
+    }
+
+    return LOGFONT16_FACE_AT + ((length + 3U) & ~1U);
 }
 
 /*
@@ -581,7 +592,7 @@ static uint32_t logfont16(const uint8_t *logfont, uint8_t *out)
 static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
                           const GuiGdiObject *object)
 {
-    uint8_t bytes[LOGFONT16_SIZE];
+    uint8_t bytes[FONT_RECORD_SIZE];
 
     memset(bytes, 0, sizeof(bytes));
     switch (object->kind) {
@@ -592,7 +603,7 @@ static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
         put_u16(bytes, 0, object->visible ? PS_SOLID_STYLE : PS_NULL_STYLE);
         put_u16(bytes, 2, object->width);
         put_u32(bytes, 6, gui_gdi_given_color(object->color));
-        return append_bytes(global, records, META_CREATEPENINDIRECT, bytes, LOGPEN16_SIZE);
+        return append_bytes(global, records, META_CREATEPENINDIRECT, bytes, PEN_RECORD_SIZE);
     case GuiGdiBrush:
         if (object->pattern || object->pattern_bitmap != 0) {
             return false;
@@ -1368,7 +1379,7 @@ static BOOL table_put(const HandleTable *table, uint32_t handle)
 /* A record's LOGFONT16 made a font of the caller's. */
 static BOOL play_font(uint32_t address, uint32_t words, const HandleTable *table)
 {
-    uint8_t small[LOGFONT16_SIZE];
+    uint8_t small[FONT_RECORD_SIZE];
     uint8_t logfont[GUI_LOGFONT_SIZE];
     uint32_t length = 2U * (words - 3U);
     GuiCall call;
