@@ -61,7 +61,7 @@ static bool take(Reader *reader, uint8_t *byte)
     return true;
 }
 
-/* @p count bytes of immediate or displacement, little-endian. */
+/* @p count bytes of immediate or displacement, four at most, little-endian. */
 static bool take_value(Reader *reader, uint32_t count, uint32_t *value)
 {
     uint32_t result = 0;
@@ -79,11 +79,18 @@ static bool take_value(Reader *reader, uint32_t count, uint32_t *value)
     return true;
 }
 
+/* @p count bytes that name no memory: an immediate, or a far pointer, six bytes in 32-bit code. */
 static bool skip(Reader *reader, uint32_t count)
 {
-    uint32_t ignored;
+    uint8_t ignored;
 
-    return take_value(reader, count, &ignored);
+    for (uint32_t i = 0; i < count; i++) {
+        if (!take(reader, &ignored)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /* The next byte's ModRM fields, not taken: its reg field, and whether it names memory. */
