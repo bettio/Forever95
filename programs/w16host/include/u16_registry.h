@@ -142,6 +142,7 @@
     X(150, LOADMENU, W16Pascal, 6, u16_LoadMenu)                                                   \
     X(151, CREATEMENU, W16Pascal, 0, u16_CreateMenu)                                               \
     X(152, DESTROYMENU, W16Pascal, 2, u16_DestroyMenu)                                             \
+    X(153, CHANGEMENU, W16Pascal, 12, u16_ChangeMenu)                                              \
     X(154, CHECKMENUITEM, W16Pascal, 6, u16_CheckMenuItem)                                         \
     X(155, ENABLEMENUITEM, W16Pascal, 6, u16_EnableMenuItem)                                       \
     X(156, GETSYSTEMMENU, W16Pascal, 4, u16_GetSystemMenu)                                         \
@@ -168,6 +169,7 @@
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
     X(183, GETCARETPOS, W16Pascal, 4, u16_GetCaretPos)                                             \
     X(185, GRAYSTRING, W16Pascal, 22, u16_GrayString)                                              \
+    X(187, ENDMENU, W16Pascal, 0, u16_EndMenu)                                                     \
     X(188, SETSYSMODALWINDOW, W16Pascal, 2, u16_SetSysModalWindow)                                 \
     X(189, GETSYSMODALWINDOW, W16Pascal, 0, u16_GetSysModalWindow)                                 \
     X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
@@ -178,6 +180,7 @@
     X(197, GETTABBEDTEXTEXTENT, W16Pascal, 14, u16_GetTabbedTextExtent)                            \
     X(218, DIALOGBOXINDIRECT, W16Pascal, 10, u16_DialogBoxIndirect)                                \
     X(219, CREATEDIALOGINDIRECT, W16Pascal, 12, u16_CreateDialogIndirect)                          \
+    X(220, LOADMENUINDIRECT, W16Pascal, 4, u16_LoadMenuIndirect)                                   \
     X(221, SCROLLDC, W16Pascal, 20, u16_ScrollDC)                                                  \
     X(222, GETKEYBOARDSTATE, W16Pascal, 4, u16_GetKeyboardState)                                   \
     X(223, SETKEYBOARDSTATE, W16Pascal, 4, u16_SetKeyboardState)                                   \
@@ -247,6 +250,7 @@
     X(415, CREATEPOPUPMENU, W16Pascal, 0, u16_CreatePopupMenu)                                     \
     X(416, TRACKPOPUPMENU, W16Pascal, 16, u16_TrackPopupMenu)                                      \
     X(417, GETMENUCHECKMARKDIMENSIONS, W16Pascal, 0, u16_GetMenuCheckMarkDimensions)               \
+    X(418, SETMENUITEMBITMAPS, W16Pascal, 10, u16_SetMenuItemBitmaps)                              \
     X(420, _WSPRINTF, W16Cdecl, 0, u16_wsprintf)                                                   \
     X(421, WVSPRINTF, W16Pascal, 12, u16_wvsprintf)                                                \
     X(430, LSTRCMP, W16Pascal, 8, u16_lstrcmp)                                                     \

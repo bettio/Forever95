@@ -1,0 +1,14 @@
+=W16MENUM:template|count=3|0=&File|id=FFFF|s=0210|1=|id=0000|s=0803|2=Help|id=0067|s=0001
+=W16MENUM:popup|count=2|0=Open|id=0065|s=0000|1=Close|id=0066|s=0008
+=W16MENUM:change|append=1|append2=1|insert=1|insert_at=1
+=W16MENUM:added|count=4|0=nought|id=0009|s=0000|1=one|id=0001|s=0000|2=two|id=0002|s=0000|3=three|id=0003|s=0001
+=W16MENUM:changed|modify=1|modify_at=1|nothing=0
+=W16MENUM:now|count=4|0=0|id=005A|s=0000|1=one|id=0001|s=0000|2=TWO|id=0016|s=0008|3=three|id=0003|s=0001
+=W16MENUM:less|delete=1|delete_at=1|popup=1
+=W16MENUM:left|count=3|0=TWO|id=0016|s=0008|1=three|id=0003|s=0001|2=more|id=FFFF|s=0010
+=W16MENUM:removed|remove=1|lives=1|by_id=0|nothing=1|count=1
+=W16MENUM:both|delete=1|count=0
+=W16MENUM:marks|both=1|one=1|none=1|no_item=0|no_menu=0
+=W16MENUM:no_menu_open|keys=0|in_menu=0
+=W16MENUM:ended|answer=1|fired=1|in_menu=1|keys=0
+=W16MENUM:end|done=1

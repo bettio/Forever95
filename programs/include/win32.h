@@ -1793,6 +1793,13 @@ __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWn
 #define HC_ACTION 0
 #define HCBT_CREATEWND 3
 __declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
+#define VK_F10 0x79U
+#define KEYEVENTF_KEYUP 0x0002UL
+__declspec(dllimport) void WINAPI keybd_event(BYTE bVk, BYTE bScan, DWORD dwFlags,
+                                              DWORD dwExtraInfo);
+__declspec(dllimport) BOOL WINAPI SetMenuItemBitmaps(HMENU hMenu, UINT uPosition, UINT uFlags,
+                                                     HGDIOBJ hBitmapUnchecked,
+                                                     HGDIOBJ hBitmapChecked);
 __declspec(dllimport) LRESULT WINAPI DefFrameProcA(HWND hWnd, HWND hWndMDIClient, UINT uMsg,
                                                    WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) LRESULT WINAPI DefMDIChildProcA(HWND hWnd, UINT uMsg, WPARAM wParam,

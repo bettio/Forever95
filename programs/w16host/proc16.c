@@ -24,6 +24,9 @@
 #define PROC_ARGUMENT_BYTES 10U
 #define WORD_MASK 0xFFFFUL
 
+#define WM_ENTERMENULOOP 0x0211U
+#define WM_EXITMENULOOP 0x0212U
+
 /* The thunk of @p far16 as a procedure of @p kind, made once; 0 when there is no room. */
 static uint32_t thunk_of(W16Host *host, uint32_t far16, w16_proc_t kind)
 {
@@ -155,6 +158,16 @@ static bool is_dispatched(W16Host *host, const W16Message *message)
     return dispatched;
 }
 
+/* A menu opens and closes, which EndMenu has to know (menu16.c). */
+static void note_menu(W16Host *host, uint32_t message)
+{
+    if (message == WM_ENTERMENULOOP) {
+        host->menus_open++;
+    } else if (message == WM_EXITMENULOOP && host->menus_open != 0) {
+        host->menus_open--;
+    }
+}
+
 uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t message,
                        uint32_t wparam, uint32_t lparam)
 {
@@ -167,6 +180,7 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
     uint32_t far16;
     GuestRegs regs = {0};
 
+    note_menu(host, message);
     regs.ss = host->vm->stack_ss;
     regs.esp = host->vm->stack_esp;
     regs.eax = dgroup;

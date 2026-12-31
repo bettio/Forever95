@@ -38,12 +38,10 @@ static cpu_next_t answer_menu(W16Host *host, GuestRegs *regs, HMENU menu)
     return CpuGoOn;
 }
 
-HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far)
+/* The menu of a 16-bit template, which ends within @p length bytes; NULL for none. */
+static HMENU menu_of(const uint8_t *template16, uint32_t length)
 {
     static uint8_t rewritten[MENU_TEMPLATE_MAX];
-    uint32_t length = 0;
-    const uint8_t *template16 =
-        w16_resource_bytes(host, instance, RT_MENU16, name_far, &length, NULL);
 
     if (template16 == NULL ||
         w16_menu_template(template16, length, rewritten, sizeof(rewritten)) == 0) {
@@ -53,11 +51,65 @@ HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far)
     return LoadMenuIndirectA(rewritten);
 }
 
+HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far)
+{
+    uint32_t length = 0;
+    const uint8_t *template16 =
+        w16_resource_bytes(host, instance, RT_MENU16, name_far, &length, NULL);
+
+    return menu_of(template16, length);
+}
+
 /* LoadMenu(hInstance, lpMenuName). */
 cpu_next_t u16_LoadMenu(W16Host *host, GuestRegs *regs)
 {
     return answer_menu(host, regs,
                        w16_load_menu(host, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+}
+
+/* LoadMenuIndirect(lpMenuTemplate): the template where the program has it, which is taken to reach
+ * to its segment's end. */
+cpu_next_t u16_LoadMenuIndirect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t offset = far & DOS_OFFSET_MASK;
+    uint32_t end = w16_segment_size(host, (uint16_t) (far >> 16));
+
+    return answer_menu(host, regs,
+                       offset < end ? menu_of(cpu_host_at(host->vm, (uint16_t) (far >> 16), offset,
+                                                          end - offset, false),
+                                              end - offset)
+                                    : NULL);
+}
+
+/* SetMenuItemBitmaps(hMenu, uPosition, uFlags, hbmUnchecked, hbmChecked). */
+cpu_next_t u16_SetMenuItemBitmaps(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, SetMenuItemBitmaps(menu_arg(host, regs, 8), w16_arg16(host, regs, 6),
+                                        w16_arg16(host, regs, 4),
+                                        (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 2),
+                                        (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * EndMenu(): the menu that is open goes from the screen, every level of it,
+ * once its loop runs on. STAND-IN: USER32 lacks the call. Its loop ends at
+ * F10, so that is pressed, once a menu; the program hears it let go.
+ */
+cpu_next_t u16_EndMenu(W16Host *host, GuestRegs *regs)
+{
+    (void) regs;
+    if (host->menus_open != 0) {
+        host->menus_open = 0;
+        keybd_event(VK_F10, 0, 0, 0);
+        keybd_event(VK_F10, 0, KEYEVENTF_KEYUP, 0);
+    }
+
+    return CpuGoOn;
 }
 
 cpu_next_t u16_GetMenu(W16Host *host, GuestRegs *regs)

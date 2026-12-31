@@ -509,6 +509,45 @@ cpu_next_t u16_ModifyMenu(W16Host *host, GuestRegs *regs)
     return change_menu(host, regs, true);
 }
 
+/* ChangeMenu's flags for what it is to do; with none of them it inserts. */
+#define MF_CHANGE 0x0080U
+#define MF_APPEND 0x0100U
+#define MF_DELETE 0x0200U
+#define MF_REMOVE 0x1000U
+#define CHANGES (MF_CHANGE | MF_APPEND | MF_DELETE | MF_REMOVE)
+
+/*
+ * ChangeMenu(hMenu, cmd, lpNewItem, cmdInsert, flags), Windows 2's one call
+ * for all of them: an item is taken out by its place whatever the flags say
+ * of @c cmd, and an item to go goes even when it is to change too
+ * (run.w16_menumore).
+ */
+cpu_next_t u16_ChangeMenu(W16Host *host, GuestRegs *regs)
+{
+    uint32_t change = w16_arg16(host, regs, 0);
+    uint32_t flags = change & ~CHANGES;
+    UINT position = w16_arg16(host, regs, 8);
+    HMENU menu = menu_arg(host, regs, 10);
+    UINT id;
+    const char *item;
+    BOOL done;
+
+    item_of(host, flags, w16_arg16(host, regs, 2), w16_arg32(host, regs, 4), &id, &item);
+    if ((change & MF_DELETE) != 0) {
+        done = DeleteMenu(menu, position, flags);
+    } else if ((change & MF_REMOVE) != 0) {
+        done = RemoveMenu(menu, position, flags | MF_BYPOSITION);
+    } else if ((change & MF_CHANGE) != 0) {
+        done = ModifyMenuA(menu, position, flags, id, item);
+    } else if ((change & MF_APPEND) != 0) {
+        done = AppendMenuA(menu, flags, id, item);
+    } else {
+        done = InsertMenuA(menu, position, flags, id, item);
+    }
+
+    return answer_word(regs, done ? 1U : 0U);
+}
+
 /* DeleteMenu and RemoveMenu (hMenu, uPosition, uFlags). */
 cpu_next_t u16_DeleteMenu(W16Host *host, GuestRegs *regs)
 {
