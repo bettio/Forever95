@@ -20,28 +20,6 @@
 #define CW_USEDEFAULT16 0x8000U
 #define GWW_HINSTANCE (-6)
 
-static uint32_t get16(const uint8_t *at)
-{
-    return (uint32_t) at[0] | (uint32_t) at[1] << 8;
-}
-
-static uint32_t get32(const uint8_t *at)
-{
-    return get16(at) | get16(at + 2) << 16;
-}
-
-static void put16(uint8_t *at, uint32_t value)
-{
-    at[0] = (uint8_t) value;
-    at[1] = (uint8_t) (value >> 8);
-}
-
-static void put32(uint8_t *at, uint32_t value)
-{
-    put16(at, value);
-    put16(at + 2, value >> 16);
-}
-
 static HWND window_of(W16Host *host, uint16_t low)
 {
     return (HWND) (uintptr_t) w16_window32(host, low);
@@ -315,7 +293,6 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* GetWindowLong(hWnd, nIndex): GWL_WNDPROC as 16-bit code calls it; any other as it is. */
 /* Whether a window is a dialog, whose DWL_DLGPROC is a procedure: elsewhere index 4 is data. */
 static bool is_dialog(HWND hwnd)
 {
@@ -324,6 +301,7 @@ static bool is_dialog(HWND hwnd)
     return GetClassNameA(hwnd, name, sizeof(name)) != 0 && lstrcmpiA(name, "#32770") == 0;
 }
 
+/* GetWindowLong(hWnd, nIndex): GWL_WNDPROC as 16-bit code calls it; any other as it is. */
 cpu_next_t u16_GetWindowLong(W16Host *host, GuestRegs *regs)
 {
     int16_t index = (int16_t) w16_arg16(host, regs, 0);
