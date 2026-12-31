@@ -562,6 +562,8 @@ cpu_next_t u16_SetMenuItemBitmaps(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_LoadMenuIndirect(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ChangeMenu(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EndMenu(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ExitWindows(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ExitWindowsExec(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);

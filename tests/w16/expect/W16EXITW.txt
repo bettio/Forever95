@@ -1,0 +1,12 @@
+=W16EXITW:second|started=1
+=W16EXITW:other|msg=query|w=0000|l=00000000
+=W16EXITW:other|msg=end|w=0000|l=00000000
+=W16EXITW:exit|answer=0
+=W16EXITW:other|msg=query|w=0000|l=00000000
+=W16EXITW:other|msg=end|w=0000|l=00000000
+=W16EXITW:restart|answer=0
+=W16EXITW:other|msg=query|w=0000|l=00000000
+=W16EXITW:other|msg=end|w=0000|l=00000000
+=W16EXITW:reboot|answer=0
+=W16EXITW:exec|answer=0
+=W16EXITW:end|done=1

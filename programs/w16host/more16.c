@@ -55,6 +55,40 @@ static HMENU menu_arg(W16Host *host, GuestRegs *regs, uint32_t at)
     return (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, w16_arg16(host, regs, at));
 }
 
+/* ExitWindows' codes that are no exit to DOS. */
+#define EW_RESTARTWINDOWS 0x42U
+#define EW_REBOOTSYSTEM 0x43U
+
+/*
+ * ExitWindows(dwReturnCode, wReserved): 0 when a program refuses, which every
+ * one is asked but this one (run.w16_exitwin). Windows started anew is the
+ * session ended and a new one begun, the PC left on; an exit to DOS is a shut
+ * down, for there is none under Windows here.
+ */
+cpu_next_t u16_ExitWindows(W16Host *host, GuestRegs *regs)
+{
+    uint16_t code = w16_arg16(host, regs, 2);
+    BOOL done;
+
+    host->leaving = true;
+    done = ExitWindowsEx(code == EW_RESTARTWINDOWS ? EWX_LOGOFF
+                         : code == EW_REBOOTSYSTEM ? EWX_REBOOT
+                                                   : EWX_SHUTDOWN,
+                         0);
+    host->leaving = false;
+
+    return answer_word(regs, done ? 1U : 0U);
+}
+
+/* ExitWindowsExec(lpszExe, lpszParams): a DOS program run while Windows is away. It never is here,
+ * so the call fails, as it does where a program refuses. */
+cpu_next_t u16_ExitWindowsExec(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return answer_word(regs, 0);
+}
+
 /* WinHelp(hWnd, lpHelpFile, wCommand, dwData): our help is a box saying there is none. */
 cpu_next_t u16_WinHelp(W16Host *host, GuestRegs *regs)
 {

@@ -12,6 +12,7 @@
     X(1, MESSAGEBOX, W16Pascal, 12, u16_MessageBox)                                                \
     X(5, INITAPP, W16Pascal, 2, u16_InitApp)                                                       \
     X(6, POSTQUITMESSAGE, W16Pascal, 2, u16_PostQuitMessage)                                       \
+    X(7, EXITWINDOWS, W16Pascal, 6, u16_ExitWindows)                                               \
     X(10, SETTIMER, W16Pascal, 10, u16_SetTimer)                                                   \
     X(12, KILLTIMER, W16Pascal, 4, u16_KillTimer)                                                  \
     X(13, GETTICKCOUNT, W16Pascal, 0, u16_GetTickCount)                                            \
@@ -202,6 +203,7 @@
     X(242, CREATEDIALOGINDIRECTPARAM, W16Pascal, 16, u16_CreateDialogIndirectParam)                \
     X(243, GETDIALOGBASEUNITS, W16Pascal, 0, u16_GetDialogBaseUnits)                               \
     X(244, EQUALRECT, W16Pascal, 8, u16_EqualRect)                                                 \
+    X(246, EXITWINDOWSEXEC, W16Pascal, 8, u16_ExitWindowsExec)                                     \
     X(247, GETCURSOR, W16Pascal, 0, u16_GetCursor)                                                 \
     X(249, GETASYNCKEYSTATE, W16Pascal, 2, u16_GetAsyncKeyState)                                   \
     X(250, GETMENUSTATE, W16Pascal, 6, u16_GetMenuState)                                           \
