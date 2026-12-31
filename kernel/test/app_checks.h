@@ -4601,4 +4601,12 @@
 #define APP_GUI_OWN_DC_SHARED 0x0040
 #define APP_GUI_OWN_DC_FLAGS 0x0080
 
+/* gui.given_dc: buttons and statics that WM_PAINT gives a DC to draw through. */
+#define APP_GUI_GIVEN_DC_PUSH 0x0001
+#define APP_GUI_GIVEN_DC_CHECK 0x0002
+#define APP_GUI_GIVEN_DC_GROUP 0x0004
+#define APP_GUI_GIVEN_DC_STATIC 0x0008
+#define APP_GUI_GIVEN_DC_CLIPPED 0x0010
+#define APP_GUI_GIVEN_DC_WRAPPED 0x0020
+
 #endif /* _APP_CHECKS_H_ */

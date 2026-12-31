@@ -11,6 +11,7 @@
 #include "user32.h"
 
 #include "bitmap.h"
+#include "gdi32_internal.h"
 #include "gui_button.h"
 #include "gui_edge.h"
 #include "gui_paint.h"
@@ -502,6 +503,128 @@ static void draw_frame(GfxSurface *surface, const GuiRegion *visible, const GuiW
     }
 }
 
+/* What a control draws, clipped to @p visible, where @p window's client lies on @p surface. */
+typedef void (*control_content_t)(GfxSurface *surface, const GuiRegion *visible,
+                                  const GuiWindow *window, const GuiDc *dc, GfxColor ground);
+
+typedef struct
+{
+    control_content_t content;
+    /* Drawn once all the rest is, and once only, for it turns pixels round; or NULL. */
+    void (*focus)(const GuiWindow *window, const GuiDc *dc);
+} ControlDrawing;
+
+/*
+ * A control drawn through its DC once its parent has set the DC up: on the
+ * screen where the control is; or, where WM_PAINT brought the DC, on whatever
+ * that draws on, from its (0, 0) on and within its clip. Every system class
+ * does so on Windows 95; some fill more of such a DC there than their own
+ * size, which is not done here.
+ *
+ * Not inlined: asking the parent may run any of its program's code on the
+ * caller's stack, where the region and the copy need not lie meanwhile.
+ */
+__attribute__((noinline)) static void draw_control(const GuiWindow *window, const GuiDc *dc,
+                                                   const ControlDrawing *drawing, GfxColor ground,
+                                                   bool given)
+{
+    GuiRegion visible;
+
+    if (!given) {
+        GfxSurface *screen = user32_surface();
+
+        if (screen == NULL) {
+            return;
+        }
+        user32_visible(window, dc->clip, &visible);
+        user32_draw_begin(&visible);
+        drawing->content(screen, &visible, window, dc, ground);
+        user32_draw_end();
+        if (drawing->focus != NULL) {
+            drawing->focus(window, dc);
+        }
+        return;
+    }
+
+    GfxSurface *surface = user32_dc_surface(dc);
+    GuiWindow placed = *window;
+    User32Parts parts;
+    const GuiRegion *part;
+
+    placed.client =
+        gui_rect_offset(client_box(window), gui_dc_screen_x(dc, 0), gui_dc_screen_y(dc, 0));
+
+    RECT limit = gui_rect_intersect(dc->clip, placed.client);
+
+    user32_dc_drawing(dc, limit);
+    if (surface == NULL || !user32_dc_visible(dc, limit, &visible)) {
+        return;
+    }
+    user32_dc_begin(dc, &visible);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        drawing->content(surface, part, &placed, dc, ground);
+    }
+    user32_dc_end(dc, &visible, limit);
+    if (drawing->focus != NULL) {
+        drawing->focus(&placed, dc);
+    }
+}
+
+static void static_content(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                           const GuiDc *dc, GfxColor fill)
+{
+    uint32_t kind = static_kind(window);
+
+    switch (kind) {
+    case SS_ICON:
+        draw_static_icon(surface, visible, window, fill);
+        break;
+    case SS_BITMAP:
+        draw_static_bitmap(surface, visible, window, dc);
+        break;
+    case SS_BLACKRECT:
+    case SS_GRAYRECT:
+    case SS_WHITERECT:
+        gui_paint_fill(surface, visible, window->client, static_shade(kind));
+        break;
+    case SS_BLACKFRAME:
+    case SS_GRAYFRAME:
+    case SS_WHITEFRAME:
+        draw_frame(surface, visible, window, static_shade(kind));
+        break;
+    case SS_ETCHEDHORZ:
+    case SS_ETCHEDVERT:
+    case SS_ETCHEDFRAME:
+        draw_etched(surface, visible, window);
+        break;
+    default: {
+        const char *text = user32_message_box_text(window->hwnd);
+        GfxFace face = user32_window_face(window);
+
+        if (text == NULL) {
+            text = window_text_of(window);
+        }
+        /*
+         * SS_SIMPLE draws its line and its ground together, and with no
+         * text nothing at all: what its parent drew under it stays, as the
+         * Color box's matrix inside its empty sunken static did on Windows 95
+         * (run 12's PA34; PROVISIONAL: no probe drew under one).
+         */
+        if (kind == SS_SIMPLE && text[0] == '\0') {
+            break;
+        }
+        gui_paint_fill(surface, visible, window->client, fill);
+        user32_draw_text_face(surface, visible, &face, window->client, text,
+                              (uint32_t) strlen(text), static_format(window->style),
+                              dc->text_color);
+        break;
+    }
+    }
+}
+
+static const ControlDrawing static_drawing = {static_content, NULL};
+
 /*
  * A static control asks its parent for colours with WM_CTLCOLORSTATIC,
  * whatever its kind (Q39ODRAW kinds: fifteen kinds, fifteen questions). A
@@ -514,7 +637,7 @@ static void draw_frame(GfxSurface *surface, const GuiRegion *visible, const GuiW
  * draw their pictures, rectangles, frames and lines; an owner-drawn one has
  * its parent draw it.
  */
-static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool given)
 {
     uint32_t brush = 0;
     const GuiWindow *window = user32_window(hwnd);
@@ -531,68 +654,15 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
 
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    GfxSurface *surface = user32_surface();
+    GfxColor fill;
 
-    if (window == NULL || dc == NULL || surface == NULL) {
+    if (window == NULL || dc == NULL) {
         return;
     }
-
-    GfxColor fill;
-    GuiRegion visible;
-    uint32_t kind = static_kind(window);
-
     if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
-
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    switch (kind) {
-    case SS_ICON:
-        draw_static_icon(surface, &visible, window, fill);
-        break;
-    case SS_BITMAP:
-        draw_static_bitmap(surface, &visible, window, dc);
-        break;
-    case SS_BLACKRECT:
-    case SS_GRAYRECT:
-    case SS_WHITERECT:
-        gui_paint_fill(surface, &visible, window->client, static_shade(kind));
-        break;
-    case SS_BLACKFRAME:
-    case SS_GRAYFRAME:
-    case SS_WHITEFRAME:
-        draw_frame(surface, &visible, window, static_shade(kind));
-        break;
-    case SS_ETCHEDHORZ:
-    case SS_ETCHEDVERT:
-    case SS_ETCHEDFRAME:
-        draw_etched(surface, &visible, window);
-        break;
-    default: {
-        const char *text = user32_message_box_text(hwnd);
-        GfxFace face = user32_window_face(window);
-
-        if (text == NULL) {
-            text = window_text_of(window);
-        }
-        /*
-         * SS_SIMPLE draws its line and its ground together, and with no
-         * text nothing at all: what its parent drew under it stays, as the
-         * Color box's matrix inside its empty sunken static did on Windows 95
-         * (run 12's PA34; PROVISIONAL: no probe drew under one).
-         */
-        if (kind == SS_SIMPLE && text[0] == '\0') {
-            break;
-        }
-        gui_paint_fill(surface, &visible, window->client, fill);
-        user32_draw_text_face(surface, &visible, &face, window->client, text,
-                              (uint32_t) strlen(text), static_format(window->style),
-                              dc->text_color);
-        break;
-    }
-    }
-    user32_draw_end();
+    draw_control(window, dc, &static_drawing, fill, given);
 }
 
 static uint32_t button_type(const GuiWindow *window)
@@ -853,15 +923,10 @@ static void draw_button_content(GfxSurface *surface, const GuiRegion *clip, cons
  * A push button is drawn in the system's colours, as Windows 95's ignore the
  * brush, its text cut to inside its edges (PROVISIONAL). Pushed, it shows a
  * pixel further down and right.
- *
- * Neither this nor the two below are inlined: the parent is asked for
- * colours first, which may run any of its program's code on this stack, and
- * their regions need not lie there meanwhile.
  */
-__attribute__((noinline)) static void paint_push(GfxSurface *surface, const GuiWindow *window,
-                                                 const GuiDc *dc)
+static void push_content(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                         const GuiDc *dc, GfxColor ground)
 {
-    GuiRegion visible;
     GuiRegion inside;
     GfxFace face = user32_window_face(window);
     GuiButton button = button_shape(window, &face);
@@ -869,10 +934,9 @@ __attribute__((noinline)) static void paint_push(GfxSurface *surface, const GuiW
     RECT place;
     bool shows = place_button_content(window, &button, &face, &place);
 
-    user32_visible(window, dc->clip, &visible);
-    gui_region_inside(&inside, &visible, button_on_screen(window, gui_button_box(&button)));
-    user32_draw_begin(&visible);
-    gui_paint_button(surface, &visible, window->client, pushed, button.is_default);
+    (void) ground;
+    gui_region_inside(&inside, visible, button_on_screen(window, gui_button_box(&button)));
+    gui_paint_button(surface, visible, window->client, pushed, button.is_default);
     if (shows) {
         if (pushed) {
             place = gui_rect_offset(place, 1, 1);
@@ -881,10 +945,9 @@ __attribute__((noinline)) static void paint_push(GfxSurface *surface, const GuiW
                             gui_system_color(GUI_COLOR_BTNTEXT));
     }
     if (shows && (window->control_state & BST_FOCUS) != 0) {
-        gui_paint_button_focus(surface, &visible, window->client,
+        gui_paint_button_focus(surface, visible, window->client,
                                button_on_screen(window, gui_button_focus(&button, place)));
     }
-    user32_draw_end();
 }
 
 /*
@@ -894,30 +957,34 @@ __attribute__((noinline)) static void paint_push(GfxSurface *surface, const GuiW
  * extent each side, a pixel above it and two below (Q32SBAR, focus_rect:
  * 13-pixel text in a 16-pixel box has them on its first row and its last).
  */
-__attribute__((noinline)) static void paint_check(GfxSurface *surface, const GuiWindow *window,
-                                                  const GuiDc *dc, GfxColor ground)
+static void check_content(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                          const GuiDc *dc, GfxColor ground)
 {
-    GuiRegion visible;
     GfxFace face = user32_window_face(window);
     GuiButton button = button_shape(window, &face);
     RECT mark = button_on_screen(window, gui_button_mark(&button));
     RECT place;
     bool shows = place_button_content(window, &button, &face, &place);
 
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, ground);
-    gui_paint_check_mark(surface, &visible, mark.left, mark.top, is_radio(button_type(window)),
+    gui_paint_fill(surface, visible, window->client, ground);
+    gui_paint_check_mark(surface, visible, mark.left, mark.top, is_radio(button_type(window)),
                          window->control_state & BST_CHECK_MASK,
                          (window->control_state & BST_PUSHED) != 0,
                          (window->style & WS_DISABLED) != 0);
     if (shows) {
-        draw_button_content(surface, &visible, window, dc, &face, button_on_screen(window, place),
+        draw_button_content(surface, visible, window, dc, &face, button_on_screen(window, place),
                             dc->text_color);
     }
-    user32_draw_end();
+}
 
-    if (shows && (window->control_state & BST_FOCUS) != 0) {
+static void check_focus(const GuiWindow *window, const GuiDc *dc)
+{
+    GfxFace face = user32_window_face(window);
+    GuiButton button = button_shape(window, &face);
+    RECT place;
+
+    if ((window->control_state & BST_FOCUS) != 0 &&
+        place_button_content(window, &button, &face, &place)) {
         user32_draw_focus_rect(dc, button_on_screen(window, gui_button_focus(&button, place)));
     }
 }
@@ -927,24 +994,24 @@ __attribute__((noinline)) static void paint_check(GfxSurface *surface, const Gui
  * what it encloses is its parent's (the Find box's "Direction" in run 3's
  * shot N08).
  */
-__attribute__((noinline)) static void paint_group(GfxSurface *surface, const GuiWindow *window,
-                                                  const GuiDc *dc, GfxColor ground)
+static void group_content(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                          const GuiDc *dc, GfxColor ground)
 {
-    GuiRegion visible;
     GfxFace face = user32_window_face(window);
     GuiButton button = button_shape(window, &face);
     RECT place = {0, 0, 0, 0};
     bool shows = place_button_content(window, &button, &face, &place);
 
     place = button_on_screen(window, place);
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_group_frame(surface, &visible, window->client, &face, place, ground);
+    gui_paint_group_frame(surface, visible, window->client, &face, place, ground);
     if (shows) {
-        draw_button_content(surface, &visible, window, dc, &face, place, dc->text_color);
+        draw_button_content(surface, visible, window, dc, &face, place, dc->text_color);
     }
-    user32_draw_end();
 }
+
+static const ControlDrawing push_drawing = {push_content, NULL};
+static const ControlDrawing check_drawing = {check_content, check_focus};
+static const ControlDrawing group_drawing = {group_content, NULL};
 
 /*
  * Has the parent set a button's colours, as every control does, and answers
@@ -974,7 +1041,8 @@ static GfxColor ask_button_ground(const GuiCall *call, uint32_t hwnd, uint32_t h
  * WM_CTLCOLORBTN. @p action is what an owner-drawn one tells its parent
  * changed.
  */
-static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action)
+static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action,
+                           bool given)
 {
     uint32_t type = button_type(user32_window(hwnd));
     bool on_ground = is_check(type) || type == BS_GROUPBOX;
@@ -988,44 +1056,71 @@ static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uin
         ask_button_ground(call, hwnd, hdc, on_ground ? WM_CTLCOLORSTATIC : WM_CTLCOLORBTN);
     const GuiWindow *window = user32_window(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    GfxSurface *surface = user32_surface();
 
-    if (window == NULL || dc == NULL || surface == NULL) {
+    if (window == NULL || dc == NULL) {
         return;
     }
-    if (type == BS_GROUPBOX) {
-        paint_group(surface, window, dc, ground);
-    } else if (on_ground) {
-        paint_check(surface, window, dc, ground);
-    } else {
-        paint_push(surface, window, dc);
+    draw_control(window, dc,
+                 type == BS_GROUPBOX ? &group_drawing
+                 : on_ground         ? &check_drawing
+                                     : &push_drawing,
+                 ground, given);
+}
+
+static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool given)
+{
+    draw_button_as(call, hwnd, hdc, ODA_DRAWENTIRE, given);
+}
+
+static void draw_button_focus(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool given)
+{
+    draw_button_as(call, hwnd, hdc, ODA_FOCUS, given);
+}
+
+static void draw_button_select(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool given)
+{
+    draw_button_as(call, hwnd, hdc, ODA_SELECT, given);
+}
+
+/* @p given: the DC came with WM_PAINT, and is not one of the control's for the occasion. */
+typedef void (*control_draw_t)(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool given);
+
+/*
+ * WM_PAINT's wParam may be a DC, as a program passes that paints a control into
+ * a picture of its own, or wraps it and has called BeginPaint itself, as Visual
+ * Basic's frames do. The whole control is drawn through it then, it is given
+ * back with the font it had, and the window owes what it owed.
+ */
+static void paint_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc, control_draw_t draw)
+{
+    GuiDc *dc = gdi32_own_dc(call, hdc);
+
+    if (dc == NULL) {
+        return;
+    }
+
+    uint32_t font = dc->font;
+
+    draw(call, hwnd, hdc, true);
+    dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    if (dc != NULL) {
+        dc->font = font;
     }
 }
 
-static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
-{
-    draw_button_as(call, hwnd, hdc, ODA_DRAWENTIRE);
-}
-
-static void draw_button_focus(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
-{
-    draw_button_as(call, hwnd, hdc, ODA_FOCUS);
-}
-
-static void draw_button_select(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
-{
-    draw_button_as(call, hwnd, hdc, ODA_SELECT);
-}
-
-typedef void (*control_draw_t)(const GuiCall *call, uint32_t hwnd, uint32_t hdc);
-
-static void paint(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
+static void paint(const GuiCall *call, uint32_t hwnd, uint32_t given, control_draw_t draw)
 {
     PAINTSTRUCT painted;
+
+    if (given != 0) {
+        paint_into(call, hwnd, given, draw);
+        return;
+    }
+
     uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
 
     if (hdc != 0) {
-        draw(call, hwnd, hdc);
+        draw(call, hwnd, hdc, false);
         user32_end_paint(call, hdc);
     }
 }
@@ -1042,7 +1137,7 @@ static void draw_now(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
 
     hdc = user32_control_dc(call, hwnd);
     if (hdc != 0) {
-        draw(call, hwnd, hdc);
+        draw(call, hwnd, hdc, false);
         user32_end_paint(call, hdc);
     }
 }
@@ -1186,7 +1281,7 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         return 0;
 
     case WM_PAINT:
-        paint(call, hwnd, draw_static);
+        paint(call, hwnd, wparam, draw_static);
         return 0;
 
     case WM_ERASEBKGND:
@@ -1530,7 +1625,7 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 {
     switch (message) {
     case WM_PAINT:
-        paint(call, hwnd, draw_button);
+        paint(call, hwnd, wparam, draw_button);
         return 0;
 
     case WM_ERASEBKGND:

@@ -22313,6 +22313,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Buttons and statics whose WM_PAINT brings a DC: drawn through it as they
+    # are on the screen, within its clip region; and a group box that a program
+    # wraps and hands its own BeginPaint's DC.
+    forever95_build_pe_fixture(
+        NAME app_gui_given_dc
+        SOURCE app_gui_given_dc.c
+        DEF kernel32_gui_held_dc.def
+        LIBRARIES
+            user32_gui_given_dc.def
+            gdi32_gui_given_dc.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_given_dc_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.given_dc
+        APP "${gui_given_dc_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.given_dc"
+            "CHECK: gui_given_dc_push PASS"
+            "CHECK: gui_given_dc_check PASS"
+            "CHECK: gui_given_dc_group PASS"
+            "CHECK: gui_given_dc_static PASS"
+            "CHECK: gui_given_dc_clipped PASS"
+            "CHECK: gui_given_dc_wrapped PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).
