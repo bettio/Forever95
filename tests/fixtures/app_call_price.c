@@ -12,7 +12,8 @@
  * counter counts them, and nothing else that the host does is in it.
  *
  * The command line gives the most that each may be, in this order. A line says
- * what each is, and a bit of the exit code that it is no more.
+ * what each is, and a bit of the exit code that it is no more. A call that
+ * takes too little is wrong as well: it never came to the kernel.
  */
 
 typedef struct
@@ -23,8 +24,8 @@ typedef struct
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int exit_code);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
-__declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long which);
+__declspec(dllimport) unsigned long __stdcall GetVersion(void);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(Large *count);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(Large *frequency);
 __declspec(dllimport) void *__stdcall VirtualAlloc(void *address, unsigned long size,
@@ -40,6 +41,7 @@ __declspec(dllimport) int __stdcall WriteFile(void *file, const void *from, unsi
 #define LOOPS 200000UL
 #define LOOP_INSTRUCTIONS 5UL
 #define CALLS 10000UL
+#define CALL_LEAST 500UL
 
 /* Pages so far apart take each other's place in an engine's table of 512, or do not. */
 #define PAGE_SHIFT 12
@@ -129,12 +131,13 @@ static unsigned long instruction_price(void)
     return each(began, LOOPS * LOOP_INSTRUCTIONS);
 }
 
+/* A call that takes nothing and gives a number, for which the kernel has the least to do. */
 static unsigned long call_price(void)
 {
     unsigned long began = now();
 
     for (unsigned long call = 0; call < CALLS; call++) {
-        kept = GetLastError();
+        kept = GetVersion();
     }
 
     return each(began, CALLS);
@@ -181,6 +184,7 @@ void mainCRTStartup(void)
                                               "PRICE: page="};
     static unsigned long (*const prices[PRICES])(void) = {instruction_price, call_price,
                                                           page_price};
+    static const unsigned long leasts[PRICES] = {0, CALL_LEAST, 0};
     const char *arguments = GetCommandLineA();
     unsigned int within = 0;
     Large frequency;
@@ -199,7 +203,7 @@ void mainCRTStartup(void)
         say_number(most);
         say("\r\n");
         WriteFile(GetStdHandle(STANDARD_OUTPUT), line, line_length, &written, 0);
-        if (price <= most) {
+        if (price >= leasts[index] && price <= most) {
             within |= 1U << index;
         }
     }
