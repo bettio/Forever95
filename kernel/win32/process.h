@@ -310,6 +310,19 @@ LoadedImage *process_loaded_image(void);
 LoadedImage *process_loaded_image_of(Win32Process *process);
 
 /**
+ * @brief The Windows a process's program was made for, its major number in
+ *        the high word: its executable's subsystem version, or what a 16-bit
+ *        program's own header says (ADR-829)
+ */
+uint32_t process_made_for(Win32Process *process);
+
+/**
+ * @brief The process hosts a 16-bit program that was made for @p version, 0
+ *        where its header does not say
+ */
+void process_set_made_for(Win32Process *process, uint32_t version);
+
+/**
  * @brief What the current process's executable imported
  */
 PeImportSummary *process_import_summary(void);

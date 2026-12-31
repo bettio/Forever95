@@ -37408,6 +37408,40 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "PANIC:"
                     "USER_EXCEPTION:")
 
+            # What Windows a 16-bit program was made for, which its own header
+            # names and not its host's (ADR-829), asked by a 32-bit program of
+            # one with a window. Windows 95 prints the same lines.
+            forever95_build_ne_fixture(
+                NAME W16TASKW
+                SOURCES taskwin.c
+                OUT_VARIABLE w16_taskw_program)
+            forever95_build_pe_fixture(
+                NAME app_w16_task_window
+                SOURCE app_w16_task_window.c
+                DEF kernel32_w16_task_window.def
+                LIBRARIES user32_w16_task_window.def
+                PROFILE minimal
+                GUI
+                OUT_VARIABLE w16_task_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.w16_task_window
+                SUITE w95t.run
+                APP "${w16_task_window_fixture}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_taskw_program}"
+                LABELS "gui;win32;win16;process"
+                TIMEOUT 60
+                EXPECT
+                    "APP_STDOUT: its main window is there too\r"
+                    "APP_STDOUT: made for Windows 3.10\r"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "PANIC:"
+                    "USER_EXCEPTION:")
+
             # W1's Q101DLG: a 16-bit dialog from its template, the messages it
             # and a custom control get as it is made, its controls, Tab, an
             # SS_ICON's icon from the program, the items' calls, DWL_DLGPROC,

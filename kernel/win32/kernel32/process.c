@@ -1631,9 +1631,10 @@ BOOL WINAPI k32_GetProcessAffinityMask(DWORD hProcess, DWORD *lpProcessAffinityM
 }
 
 /*
- * The Windows a running process's program was linked for, its major number in
- * the high word; an id of 0 is the caller's own process. MFC asks it to decide
- * how a program for Windows 3.1 looks.
+ * The Windows a running process's program was made for, its major number in
+ * the high word, a 16-bit program's own and not its host's (Q121VER); an id of
+ * 0 is the caller's own process. MFC asks it to decide how a program for
+ * Windows 3.1 looks.
  */
 DWORD WINAPI k32_GetProcessVersion(DWORD dwProcessId)
 {
@@ -1645,9 +1646,7 @@ DWORD WINAPI k32_GetProcessVersion(DWORD dwProcessId)
         return 0;
     }
 
-    const PeHeaders *headers = &process_loaded_image_of(process)->headers;
-
-    return ((DWORD) headers->major_subsystem_version << 16) | headers->minor_subsystem_version;
+    return process_made_for(process);
 }
 
 /* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */

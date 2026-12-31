@@ -108,6 +108,9 @@ struct Win32Process
     /* How many entries of USER_SECTIONS have memory: whole pages of them. */
     uint32_t section_entries;
 
+    /* The Windows a 16-bit program was made for; 0 where the executable's own header says it. */
+    uint32_t made_for;
+
     /* What SetPriorityClass last gave it: kept, not scheduled (ADR-207). */
     uint32_t priority_class;
 
@@ -1096,6 +1099,22 @@ Heap *process_private_heap_of(Win32Process *process, uint32_t index)
 LoadedImage *process_loaded_image(void)
 {
     return &current()->image;
+}
+
+static uint32_t subsystem_version(const PeHeaders *headers)
+{
+    return ((uint32_t) headers->major_subsystem_version << 16) | headers->minor_subsystem_version;
+}
+
+uint32_t process_made_for(Win32Process *process)
+{
+    return process->made_for != 0 ? process->made_for
+                                  : subsystem_version(&process_loaded_image_of(process)->headers);
+}
+
+void process_set_made_for(Win32Process *process, uint32_t version)
+{
+    process->made_for = version;
 }
 
 LoadedImage *process_loaded_image_of(Win32Process *process)

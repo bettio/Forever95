@@ -48,6 +48,17 @@ typedef enum
  */
 pe_file_kind_t pe_classify(const uint8_t *file, uint32_t size, const char *name);
 
+/**
+ * @brief The Windows a 16-bit Windows module says it was made for, its major
+ *        number in the high word, as GetProcessVersion gives it (ADR-829)
+ *
+ * @param file A file that pe_classify calls PeFileNe
+ * @param size How many bytes it has
+ *
+ * @return 0x0003000A for Windows 3.10, for one; 0 where the header is cut short
+ */
+uint32_t pe_ne_made_for(const uint8_t *file, uint32_t size);
+
 #ifdef __cplusplus
 }
 #endif

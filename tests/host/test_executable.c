@@ -48,6 +48,11 @@ void test_executable(void)
     make(NEW_HEADER_AT, "NE");
     host_expect("NE", pe_classify(file, FILE_SIZE, "A.EXE") == PeFileNe);
     host_expect("NE named .COM", pe_classify(file, FILE_SIZE, "A.COM") == PeFileNe);
+    file[NEW_HEADER_AT + 0x3EU] = 10;
+    file[NEW_HEADER_AT + 0x3FU] = 3;
+    host_expect("NE made for Windows 3.10", pe_ne_made_for(file, FILE_SIZE) == 0x0003000AU);
+    host_expect("NE cut short", pe_ne_made_for(file, NEW_HEADER_AT + 0x3FU) == 0);
+    host_expect("NE cut in its DOS header", pe_ne_made_for(file, 0x20U) == 0);
     host_expect("NE in pe_validate",
                 pe_validate(file, FILE_SIZE, PeImageLibrary, &checked) == PeSixteenBit);
     make(NEW_HEADER_AT, "LE");

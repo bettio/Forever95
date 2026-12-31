@@ -726,6 +726,10 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
             process_reap(child);
             return ProcessSpawnNoMemory;
         }
+        if (request->foreign->kind == PeFileNe) {
+            process_set_made_for(child, pe_ne_made_for(phys_to_virt(request->foreign->bytes.base),
+                                                       request->foreign->bytes.size));
+        }
     }
 
     if (!give_console(child, parent, request->console_flags) || !process_heap_create(child) ||

@@ -1,0 +1,5 @@
+LIBRARY USER32.dll
+EXPORTS
+PostMessageA@16
+FindWindowA@8
+GetWindowThreadProcessId@8
