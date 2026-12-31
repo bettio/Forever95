@@ -276,8 +276,13 @@ static int check_unheard(void)
     heard = host_named(window, WM_TOLD, HELD, rooms[2], sizeof(rooms[2]));
     DestroyWindow(other);
     right = cancel(cancelled) == 0 && cancel(cancelled) == 0 && one_is_told(&cancelled, 1);
+    /* The one without a window may have asked last, and be over last. */
+    for (int i = 0; i < TRIES && cancel(gone) == 0; i++) {
+        right = let_go() && right;
+        hear(sizeof(told) / sizeof(told[0]), A_MOMENT);
+    }
 
-    return right && told[0].number == heard && told[0].error == 0 &&
+    return right && told_count == 1 && told[0].number == heard && told[0].error == 0 &&
            app_all_bytes_are(rooms[0], UNTOUCHED, sizeof(rooms[0])) &&
            app_all_bytes_are(rooms[1], UNTOUCHED, sizeof(rooms[1])) && cancel(cancelled) == -1 &&
            last_error() == WSAEINVAL && cancel(gone) == -1 && cancel(heard) == -1;
