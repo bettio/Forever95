@@ -11,10 +11,10 @@
  * it (Q80RISK exit): the fake desktop over the screen, dimmed; the Shut Down
  * box over it, centred, its first radio button checked and focused, Yes its
  * default; a second call while it is up answering 0 at once; Help changing
- * nothing; a choice clicked checked and the box still up; and Cancel answering 0x10 with the last error 0, the fake desktop
- * gone. A timer of the owner's looks at the box and cancels it, as Q80RISK's
- * did; Yes is never pressed, since it would end the session. It reports what
- * it found in its exit status (ADR-029).
+ * nothing; a choice clicked checked and the box still up; and Cancel answering
+ * 0x10 with the last error left alone, the fake desktop gone. A timer of the
+ * owner's looks at the box and cancels it, as Q80RISK's did; Yes is pressed in
+ * app_shell_exit_asks.c. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -294,8 +294,8 @@ void mainCRTStartup(void)
     if (chosen) {
         checks |= APP_EXIT_BOX_CHOICE;
     }
-    if (looked == 1 && answer == 0x10 && GetLastError() == 0 && FindWindowA(FAKE_DESKTOP, 0) == 0 &&
-        IsWindow(owner)) {
+    if (looked == 1 && answer == 0x10 && GetLastError() == SENTINEL &&
+        FindWindowA(FAKE_DESKTOP, 0) == 0 && IsWindow(owner)) {
         checks |= APP_EXIT_BOX_CANCEL;
     }
 

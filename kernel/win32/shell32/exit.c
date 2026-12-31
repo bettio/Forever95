@@ -12,8 +12,10 @@
  * SHELL32 #60 ExitWindowsDialog, which Windows 95 exports by ordinal only: the
  * Shut Down box TASKMAN's File > Shutdown Windows opens (ADR-203). The screen
  * is dimmed behind it by a window of the caller's, its "fake desktop", and the
- * box is over it; both are as Q80RISK measured them ("80R:" below). What the
- * box says is this system's own.
+ * box is over it; both are as Q80RISK measured them ("80R:" below). After Yes
+ * a thread of its own asks every window whether the session may end, while
+ * the caller goes on, and the dimming goes as soon as a program has something
+ * to ask (Q121SHD, ADR-828). What the box says is this system's own.
  */
 
 #include "shell32.h"
@@ -24,10 +26,15 @@
 #include "gui_gateway.h"
 #include "gui_window.h"
 #include "init_services.h"
+#include "kernel32.h"
 #include "libk.h"
+#include "process.h"
+#include "shell32_code.h"
+#include "sysdll_image.h"
 #include "system_dlls.h"
 #include "thread.h"
 #include "user32.h"
+#include "user32_code.h"
 #include "user32_internal.h"
 #include "user_startup.h"
 
@@ -68,57 +75,45 @@
 static const uint8_t dimming[GFX_PATTERN_SIZE] = {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA};
 #define DIMMING_ROP 0x000A0329U
 
-#define EWX_LOGOFF 0x0000U
-#define EWX_SHUTDOWN 0x0001U
-#define EWX_REBOOT 0x0002U
-
-/* What the session is to end in, chosen as Yes was pressed. */
-typedef struct ExitChoice
-{
-    uint32_t flags;
-    bool dos;
-} ExitChoice;
-
-/* A fake desktop of any process's: while one is up, no other box opens (80R:109). */
-static bool fake_desktop_up(void)
+/*
+ * The topmost fake desktop: of any process's with no @p pid, or else of that
+ * process's own, one that no box is over (PROVISIONAL: a second box opened
+ * while a question of the first asking is still up). 0 for none.
+ */
+static uint32_t find_fake_desktop(uint32_t pid)
 {
     GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window;
 
-    for (uint32_t depth = 0;; depth++) {
-        const GuiWindow *window = gui_window_at_depth(windows, depth);
-
-        if (window == NULL) {
-            return false;
-        }
-
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
         const GuiClass *window_class =
             gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom,
                                 window->class_instance);
 
-        if (window_class != NULL && libk_strcasecmp(window_class->name, FAKE_DESKTOP_CLASS) == 0) {
-            return true;
+        if (window_class != NULL && libk_strcasecmp(window_class->name, FAKE_DESKTOP_CLASS) == 0 &&
+            (pid == 0 || (window->owner_pid == pid && (window->style & WS_DISABLED) == 0))) {
+            return window->hwnd;
         }
     }
+
+    return 0;
 }
 
 /*
  * The fake desktop's class, as SHELL32 registers it for the caller: no
- * background, the arrow, and a procedure that draws nothing, which is
- * DefWindowProcA's (PROVISIONAL: Windows 95's own also closes it when the
- * activation leaves for a window it does not own). A second registration
+ * background, the arrow, and a procedure of its own. A second registration
  * finds it there.
  */
 static void register_fake_desktop(const GuiCall *call)
 {
     GuiClass entry;
-    uint32_t procedure = 0;
     const SysDllImage *user32 = system_dll_named("USER32.DLL");
 
-    if (user32 == NULL || !system_dll_export(user32, "DefWindowProcA", &procedure)) {
+    if (user32 == NULL) {
         return;
     }
     memset(&entry, 0, sizeof(entry));
-    entry.wndproc = procedure;
+    entry.wndproc = sysdll_image_user_code_address(user32, USER32_CODE_FAKE_DESKTOP_PROC);
     entry.instance = SHELL32_IMAGE_BASE;
     entry.cursor = gui_cursor_system(GUI_IDC_ARROW);
     (void) gui_class_register(&user32_desktop()->classes, call->context.pid, FAKE_DESKTOP_CLASS,
@@ -128,7 +123,9 @@ static void register_fake_desktop(const GuiCall *call)
 /*
  * The fake desktop covers the screen, topmost, and is shown, brought to the
  * front and dimmed with every other pixel black (80R:88: 0x9C000000 once
- * the box disables it, 0x88).
+ * the box disables it, 0x88). It has nothing to paint after that: a paint
+ * under the box, empty as it is, would make what the box keeps of the screen
+ * stale, and the box's own picture would stay behind it.
  */
 static uint32_t fake_desktop(GuiCall *call)
 {
@@ -169,7 +166,38 @@ static uint32_t fake_desktop(GuiCall *call)
         user32_end_paint(call, hdc);
     }
 
+    GuiWindow *window = user32_window(fake);
+
+    if (window != NULL) {
+        user32_validate(window, gui_screen_rect(), false);
+    }
+
     return fake;
+}
+
+/*
+ * It draws nothing, and stays active while every program agrees without a
+ * word, the pointer over it an hourglass. Once a window that it does not own
+ * is active instead, a program's question or another program, it goes, and
+ * what it dimmed is there again (Q121SHD q1, two, latex, ptr1).
+ */
+uint32_t shell32_fake_desktop_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                        uint32_t wparam, uint32_t lparam)
+{
+    if (message == WM_ACTIVATE && (wparam & 0xFFFFU) == WA_INACTIVE) {
+        const GuiWindow *active = user32_window(lparam);
+
+        if (active == NULL || active->owner_hwnd != hwnd) {
+            (void) user32_post_window(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+    /* Its box disables it, and over that the pointer stays an arrow. */
+    if (message == WM_SETCURSOR && (user32_window(hwnd)->style & WS_DISABLED) == 0) {
+        user32_set_cursor(call, gui_cursor_system(IDC_WAIT));
+        return TRUE;
+    }
+
+    return user32_def_window_proc(call, hwnd, message, wparam, lparam);
 }
 
 /* The first radio button checked, so a tab stop too (80R:93-99). */
@@ -189,17 +217,18 @@ static bool checked(const GuiCall *call, uint32_t box, uint32_t id)
 }
 
 /*
- * Yes ends the session as the button checked says: shut down, restart, or log
- * off; Restart with Shift held starts the shell again, which is a log off here
- * (PROVISIONAL: nothing here presses it with Shift held), and MS-DOS mode
- * restarts the machine: into DOS when F95 started the kernel from it
- * (ADR-450), as a plain restart otherwise, there being no MS-DOS to go to
- * (ADR-203). Help does nothing (PROVISIONAL: help files are not read).
+ * Yes ends the session as the button checked says, and the context takes that
+ * as an INIT_SESSION_* value: shut down, restart, or log off; Restart with
+ * Shift held starts the shell again, which is a log off here (PROVISIONAL:
+ * nothing here presses it with Shift held), and MS-DOS mode restarts the
+ * machine: into DOS when F95 started the kernel from it (ADR-450), as a plain
+ * restart otherwise, there being no MS-DOS to go to (ADR-203). Help does
+ * nothing (PROVISIONAL: help files are not read).
  */
 static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code,
                          void *context)
 {
-    ExitChoice *choice = context;
+    uint32_t *how = context;
     bool shift = (user32_desktop()->key_state[VK_SHIFT] & GUI_KEY_DOWN) != 0;
 
     (void) code;
@@ -211,35 +240,87 @@ static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_
         return false;
     }
 
-    choice->flags = EWX_SHUTDOWN;
+    *how = INIT_SESSION_SHUT_DOWN;
     if (checked(call, box, ID_RESTART)) {
-        choice->flags = shift ? EWX_LOGOFF : EWX_REBOOT;
+        *how = shift ? INIT_SESSION_LOG_OFF : INIT_SESSION_RESTART;
     } else if (checked(call, box, ID_DOS)) {
-        choice->flags = EWX_REBOOT;
-        choice->dos = true;
+        *how = init_services_dos_start() ? INIT_SESSION_RESTART_DOS : INIT_SESSION_RESTART;
     } else if (checked(call, box, ID_LOG_OFF)) {
-        choice->flags = EWX_LOGOFF;
+        *how = INIT_SESSION_LOG_OFF;
     }
     user32_box_end(box, IDOK);
 
     return true;
 }
 
-static const User32BoxHandler exit_handler = {exit_made, exit_command, NULL, NULL};
+/*
+ * Another window that comes to the front, a program's or the one Alt+Tab goes
+ * to, is a No (Q121SHD alttab): it has the screen to itself. A box that has
+ * its answer already keeps it.
+ */
+static bool exit_message(const GuiCall *call, uint32_t box, uint32_t message, uint32_t wparam,
+                         uint32_t lparam, void *context, uint32_t *result_out)
+{
+    (void) call;
+    (void) lparam;
+    (void) context;
+    (void) result_out;
+
+    if (message == WM_ACTIVATE && (wparam & 0xFFFFU) == WA_INACTIVE) {
+        user32_box_end(box, IDCANCEL);
+    }
+
+    return false;
+}
+
+static const User32BoxHandler exit_handler = {exit_made, exit_command, exit_message, NULL};
+
+/* Whether there was room for the thread that asks every window and ends the session. */
+static bool ask_from_a_thread(uint32_t how)
+{
+    const SysDllImage *shell32 = system_dll_named("SHELL32.DLL");
+    DWORD thread =
+        shell32 != NULL
+            ? k32_CreateThread(NULL, 0,
+                               sysdll_image_user_code_address(shell32, SHELL32_CODE_END_SESSION),
+                               (void *) (uintptr_t) how, 0, NULL)
+            : 0;
+
+    return thread != 0 && k32_CloseHandle(thread);
+}
+
+/*
+ * The asking thread has no window of its own, so every one is asked, the
+ * caller's too. Where one says no before anything else is in front, the fake
+ * desktop is still up: it goes now, and the window under it is active again
+ * (Q121SHD no).
+ */
+void shell32_end_session(uint32_t how)
+{
+    if (user32_exit_windows_as(0, how)) {
+        return;
+    }
+
+    uint32_t fake = find_fake_desktop(process_id(process_current()));
+
+    if (fake != 0) {
+        (void) user32_post_window(fake, WM_CLOSE, 0, 0);
+    }
+}
 
 /*
  * A call made while a fake desktop is up answers 0 at once (80R:109). The box
  * is centred over the fake desktop that owns it, the first radio button
  * checked and focused, Yes its default (80R:89-108). Cancelled, it hides the
- * fake desktop and answers 0x10, with the last error 0 (80R:110-112); the fake
- * desktop, which Windows 95 closes as the activation leaves it, is gone with
- * the call. Yes ends the session with the fake desktop still up; should a
- * window not let it end, the fake desktop goes and the call answers 1
- * (PROVISIONAL). hwndOwner is not looked at.
+ * fake desktop and answers 0x10, the last error left alone (80R:110-112,
+ * Q121SHD latex, alttab); the fake desktop is gone with the call. Yes answers
+ * 1 at once, with the last error 0, the fake desktop still up and the pointer
+ * an hourglass, while a thread of the caller's process asks the windows
+ * (Q121SHD callq, ptr1). hwndOwner is not looked at.
  */
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
 {
-    ExitChoice choice = {EWX_SHUTDOWN, false};
+    uint32_t how = INIT_SESSION_SHUT_DOWN;
     GuiCall call;
     uint32_t fake = 0;
     uint32_t answer = 0;
@@ -248,7 +329,7 @@ DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
 
     gui_gateway_enter(&call, GuiOpMessageBox);
 
-    if (!fake_desktop_up()) {
+    if (find_fake_desktop(0) == 0) {
         fake = fake_desktop(&call);
     }
     if (fake != 0) {
@@ -278,7 +359,7 @@ DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
             .default_id = IDOK,
             .focus_id = ID_SHUT_DOWN,
             .handler = &exit_handler,
-            .context = &choice,
+            .context = &how,
         };
 
         answer = user32_system_box(&call, fake, &layout);
@@ -289,18 +370,14 @@ DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
     if (fake == 0) {
         return 0;
     }
-    if (answer == IDOK && (choice.dos && init_services_dos_start()
-                               ? user32_exit_windows_as(choice.flags, INIT_SESSION_RESTART_DOS)
-                               : user32_exit_windows(choice.flags))) {
+    if (answer == IDOK && ask_from_a_thread(how)) {
+        thread_set_last_error(0);
         return 1;
     }
 
     /* What hiding it answers is what the call answers when cancelled (PROVISIONAL). */
-    answer = answer == IDOK ? 1U : (uint32_t) u32_ShowWindow(fake, SW_HIDE);
+    answer = (uint32_t) u32_ShowWindow(fake, SW_HIDE);
     (void) u32_DestroyWindow(fake);
-    if (answer != 1U) {
-        thread_set_last_error(0);
-    }
 
     return answer;
 }

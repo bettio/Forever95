@@ -9,3 +9,5 @@ WaitForSingleObject@8
 CloseHandle@4
 GetLastError@0
 SetLastError@4
+ResumeThread@4
+TerminateThread@8

@@ -17,6 +17,7 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "shell32.h"
 #include "system_dlls.h"
 #include "text.h"
 #include "user32_code.h"
@@ -1864,6 +1865,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_MDI_CLIENT:
             result = user32_mdi_client_procedure(&call, arguments[0], arguments[1], arguments[2],
                                                  arguments[3]);
+            break;
+        case USER32_CLASS_FAKE_DESKTOP:
+            result = shell32_fake_desktop_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                    arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_message_box(arguments[0])) {

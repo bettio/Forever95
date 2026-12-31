@@ -9041,6 +9041,7 @@ static void run_end_session_checks(const SuiteContext *context)
         {"end_session_told", APP_END_SESSION_TOLD},
         {"end_session_shut_down", APP_END_SESSION_SHUT_DOWN},
         {"end_session_goes_on", APP_END_SESSION_GOES_ON},
+        {"end_session_asker_ended", APP_END_SESSION_ASKER_ENDED},
         {"end_session_stack_balance", APP_END_SESSION_STACK_BALANCE},
     };
 

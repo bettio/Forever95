@@ -483,6 +483,14 @@ extern "C" {
 #define SYSCALL_SHELL_FOLDER_LIST 0xF0D1
 
 /*
+ * The thread that ExitWindowsDialog leaves behind to ask every window whether
+ * the session may end (ADR-828), from SHELL32's own code: ECX how it is to
+ * end, an INIT_SESSION_* value. It comes back where a window said no;
+ * otherwise the process ends with the others.
+ */
+#define SYSCALL_SHELL_END_SESSION 0xF120
+
+/*
  * The end of an exception no frame took, the code in ECX and the record in
  * EDX: the process ends with -1, as Windows 95's base frame ends it, with
  * USER_EXCEPTION's line (ADR-247, ADR-263).

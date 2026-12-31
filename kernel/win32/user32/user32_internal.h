@@ -2217,16 +2217,11 @@ void user32_box_end(uint32_t box, uint32_t answer);
 void user32_message_box_prepare(const uint32_t arguments[4]);
 
 /**
- * @brief End the session as ExitWindowsEx does (ADR-203)
+ * @brief End the session as ExitWindowsEx's flags ask the windows, telling
+ *        init it ends as @p how says (an INIT_SESSION_* value; ADR-203)
  *
  * @return false when a window would not let it end; otherwise the caller's
- *         process ends with the others once its call returns
- */
-bool user32_exit_windows(uint32_t flags);
-
-/**
- * @brief End the session as ExitWindowsEx's flags ask the windows, telling
- *        init it ends as @p how says (an INIT_SESSION_* value)
+ *         process ends here with the others, and only init's call comes back
  */
 bool user32_exit_windows_as(uint32_t flags, uint32_t how);
 

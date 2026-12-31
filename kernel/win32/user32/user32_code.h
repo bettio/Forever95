@@ -44,7 +44,8 @@
 #define USER32_CODE_DESKTOP_TEXT 0x148
 #define USER32_CODE_TREE_PROC 0x150
 #define USER32_CODE_MDI_CLIENT_PROC 0x160
-#define USER32_CODE_SIZE 0x170
+#define USER32_CODE_FAKE_DESKTOP_PROC 0x170
+#define USER32_CODE_SIZE 0x180
 
 /* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
 #define USER32_SYSCALL_WVSPRINTFA 0x1059
@@ -61,6 +62,8 @@
 #define USER32_CLASS_MENU 9
 #define USER32_CLASS_TREE 10
 #define USER32_CLASS_MDI_CLIENT 11
+/* SHELL32's window that dims the screen, a class each program that needs it registers. */
+#define USER32_CLASS_FAKE_DESKTOP 12
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113

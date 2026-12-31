@@ -12,8 +12,10 @@
  * is asked WM_QUERYENDSESSION and agrees; the third, a third thread's, answers
  * 0, and one behind it is not asked. All three are then told WM_ENDSESSION
  * with FALSE, the call answers FALSE with the last error 1, and nothing ends.
- * A log off's lParam is ENDSESSION_LOGOFF, a shut down's 0. It reports what it
- * found in its exit status (ADR-029); Windows 95 finds the same.
+ * A log off's lParam is ENDSESSION_LOGOFF, a shut down's 0. A thread that is
+ * ended while it asks stands in nobody's way: the next call asks again. It
+ * reports what it found in its exit status (ADR-029); Windows 95 finds the
+ * same.
  */
 
 #include "app_checks.h"
@@ -54,6 +56,8 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                   void *lpParameter,
                                                   unsigned long dwCreationFlags,
                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
+__declspec(dllimport) int __stdcall TerminateThread(void *hThread, unsigned long dwExitCode);
 __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
                                                   int bInitialState, const char *lpName);
 __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
@@ -90,6 +94,7 @@ __declspec(dllimport) int __stdcall ExitWindowsEx(unsigned int uFlags, unsigned 
 #define ENDSESSION_LOGOFF 0x80000000UL
 #define EWX_LOGOFF 0U
 #define EWX_SHUTDOWN 1U
+#define CREATE_SUSPENDED 4UL
 #define WAIT_MS 5000UL
 #define HWND_TOPMOST ((void *) -1)
 /* SWP_NOSIZE, SWP_NOMOVE and SWP_NOACTIVATE. */
@@ -112,6 +117,8 @@ static Told told_behind;
 /* The windows of the threads that are asked, the lowest first. */
 static void *asked[3];
 static void *ready;
+/* A thread that is to end as soon as it asks. */
+static void *asker;
 static unsigned long before_call;
 static int stack_balanced = 1;
 
@@ -141,6 +148,10 @@ static Told *told_of(void *hwnd)
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
+    if (message == WM_QUERYENDSESSION && asker != 0) {
+        TerminateThread(asker, 0);
+        return 1;
+    }
     if (message == WM_QUERYENDSESSION || message == WM_ENDSESSION) {
         note(told_of(hwnd), message, wparam, lparam);
         return message == WM_QUERYENDSESSION && hwnd != asked[1];
@@ -186,6 +197,13 @@ static unsigned long __stdcall asked_thread(void *parameter)
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
     }
+    return 0;
+}
+
+static unsigned long __stdcall asking_thread(void *parameter)
+{
+    (void) parameter;
+    (void) ExitWindowsEx(EWX_LOGOFF, 0);
     return 0;
 }
 
@@ -254,6 +272,17 @@ void mainCRTStartup(void)
         checks |= APP_END_SESSION_SHUT_DOWN;
     }
 
+    /* The caller's own window would be asked first by another thread: it goes before that. */
+    DestroyWindow(own);
+    asker = CreateThread(0, 0, asking_thread, 0, CREATE_SUSPENDED, &id);
+    ResumeThread(asker);
+    answer = asker != 0 && WaitForSingleObject(asker, WAIT_MS) == 0;
+    CloseHandle(asker);
+    asker = 0;
+    if (answer && ExitWindowsEx(EWX_SHUTDOWN, 0) == 0 && all_kept(0)) {
+        checks |= APP_END_SESSION_ASKER_ENDED;
+    }
+
     answer = 1;
     for (at = 0; at < 3; at++) {
         PostMessageA(asked[at], WM_CLOSE, 0, 0);
@@ -264,7 +293,6 @@ void mainCRTStartup(void)
         checks |= APP_END_SESSION_GOES_ON;
     }
     CloseHandle(ready);
-    DestroyWindow(own);
     if (stack_balanced) {
         checks |= APP_END_SESSION_STACK_BALANCE;
     }

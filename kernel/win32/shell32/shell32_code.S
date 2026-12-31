@@ -131,6 +131,13 @@ shell32_code:
     .set method, 0
     SHELL32_LIST_METHODS(LIST_METHOD)
 
+/* DWORD ThreadProc(DWORD how) */
+.org SHELL32_CODE_END_SESSION, 0xCC
+    movl 4(%esp), %ecx
+    movl $SYSCALL_SHELL_END_SESSION, %eax
+    int $IDT_SYSCALL_VECTOR
+    ret $4
+
 .org SHELL32_CODE_SIZE, 0xCC
 .globl shell32_code_end
 shell32_code_end:

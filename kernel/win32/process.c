@@ -1874,6 +1874,12 @@ void process_exit(uint32_t code)
     process_detached();
 }
 
+void process_exit_with_session(void)
+{
+    current()->exit_code = SESSION_END_EXIT_CODE;
+    process_detached();
+}
+
 void process_end_thread(uint32_t code)
 {
     if (!thread_others_live(current(), thread_current())) {

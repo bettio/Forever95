@@ -68,6 +68,8 @@
 #define SHELL32_CODE_FOLDER_METHOD_COUNT 13
 #define SHELL32_CODE_LIST_METHODS 0x244
 #define SHELL32_CODE_LIST_METHOD_COUNT 7
-#define SHELL32_CODE_SIZE 0x2D0
+/* Where the thread that asks whether the session may end starts (ADR-828). */
+#define SHELL32_CODE_END_SESSION 0x2D0
+#define SHELL32_CODE_SIZE 0x2E0
 
 #endif /* _SHELL32_CODE_H_ */

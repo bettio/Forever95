@@ -14,6 +14,7 @@ extern "C" {
 #include "abi.h"
 #include "file_path.h"
 #include "fs_protocol.h"
+#include "gui_gateway.h"
 #include "idlist.h"
 #include "phys.h"
 #include "shell32_registry.h"
@@ -224,6 +225,21 @@ void WINAPI sh32_SHFree(DWORD pv);
 DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
                              const char *lpszTitle, const char *lpszDesc, DWORD uFlags);
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner);
+
+/**
+ * @brief The procedure of the window that dims the screen behind the Shut Down
+ *        box: it goes once another window than its own is active (ADR-828)
+ */
+uint32_t shell32_fake_desktop_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                        uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief SYSCALL_SHELL_END_SESSION: ask every window whether the session may
+ *        end, and end it, or take the dimming away where one says no
+ *
+ * @param how An INIT_SESSION_* value
+ */
+void shell32_end_session(uint32_t how);
 
 DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, char *lpResult);
 BOOL WINAPI sh32_Shell_NotifyIconA(DWORD dwMessage, const void *lpData);

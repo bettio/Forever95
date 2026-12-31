@@ -15572,10 +15572,12 @@ if(FOREVER95_GUI)
     # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU, which
     # the reference machine had from an earlier run of TASKMAN's Run box
     # (SHOTST) and a fresh registry here lacks; the screenshots' files, which
-    # need a file system; and the default printer the reference machine had,
-    # where this one has none. Left out: the desktop's ArrangeIconicWindows,
-    # which the probe skipped where Program Manager was minimized and runs here
-    # (B5). Masked: the screenshots' checksums and the times.
+    # need a file system, and with them the last error that the probe's timer
+    # leaves in the middle of the Shut Down box; and the default printer the
+    # reference machine had, where this one has none. Left out: the desktop's
+    # ArrangeIconicWindows, which the probe skipped where Program Manager was
+    # minimized and runs here (B5). Masked: the screenshots' checksums and the
+    # times.
     set(q80risk_replace
         "|rkey|k=before|r=0" "|rkey|k=before|r=2"
         "|t1=am, folder, or document,|t2= and Windows will open i"
@@ -15588,6 +15590,7 @@ if(FOREVER95_GUI)
         "|t0=Restart this computer in|t1= &MS-DOS mode"
         "|t1=log on as a different us|t2=er?" "|t1=start a fresh session ag|t2=ain"
         "|file=1|" "|file=0|"
+        "|ret|f=x|r=0x00000010|err=0|" "|ret|f=x|r=0x00000010|err=5|"
         "|ret|f=pd|r=0x00000001|err=kept|" "|ret|f=pd|r=0x00000000|err=kept|"
         "|pdr|ext=0x00000000|dm=set|dn=set" "|pdr|ext=0x00001008|dm=null|dn=null")
     forever95_add_w95t_test(Q80RISK
@@ -27112,8 +27115,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL32 #60 ExitWindowsDialog, imported by its ordinal as TASKMAN imports
     # it: the fake desktop, Windows 95's Shut Down box over it, a nested call
-    # and a cancel (Q80RISK exit). Yes would end the session: the runtime
-    # tests below end it through ExitWindowsEx instead.
+    # and a cancel (Q80RISK exit).
     forever95_build_pe_fixture(
         NAME app_shell_exit_box
         SOURCE app_shell_exit_box.c
@@ -27239,6 +27241,69 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Shut Down with programs that have something to say (ADR-828): one that
+    # comes to the front takes the box away, the box's Yes answers at once, a
+    # question is in front with the dimming gone, a refusal brings the program
+    # back, and the shell goes on meanwhile. At the last Yes everybody agrees,
+    # and the session ends with the program.
+    forever95_build_pe_library(
+        NAME EXITASKS.DLL
+        SOURCE lib_exit_asks.c
+        EXPORTS lib_exit_asks.def
+        DEF kernel32_lib_exit_asks.def
+        ENTRY _DllMain@12
+        IMAGE_BASE 0x10200000
+        OUT_VARIABLE exit_asks_library)
+
+    forever95_build_pe_fixture(
+        NAME app_shell_exit_asks
+        SOURCE app_shell_exit_asks.c
+        DEF kernel32_shell_exit_asks.def
+        LIBRARIES user32_shell_exit_asks.def gdi32_shell_exit_asks.def shell32_exit_box.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_exit_asks_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.exit_asks
+        SUITE w95t.run
+        APP "${shell_exit_asks_fixture}"
+        LIBRARIES "${exit_asks_library}"
+        LABELS "gui;dll;process"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: two programs 1\r"
+            "APP_STDOUT: the pointer an arrow beside the box 1\r"
+            "APP_STDOUT: a program that comes to the front takes the box away 1\r"
+            "APP_STDOUT: the dimming too 1\r"
+            "APP_STDOUT: Yes answers at once, the dimming still up 1\r"
+            "APP_STDOUT: a question is in front, the dimming gone 1\r"
+            "APP_STDOUT: cancelled, every program is told that the session goes on 1\r"
+            "APP_STDOUT: the shell's window too, asked by another thread 1\r"
+            "APP_STDOUT: a second call meanwhile refused, its last error left alone 1\r"
+            "APP_STDOUT: and the program is in front 1\r"
+            "APP_STDOUT: Yes answers at once again 1\r"
+            "APP_STDOUT: one that refuses without a word ends the asking 1\r"
+            "APP_STDOUT: the shell's window behind it is told all the same 1\r"
+            "APP_STDOUT: the dimming goes, and the program is in front 1\r"
+            "APP_STDOUT: Yes answers at once though one takes its time 1\r"
+            "APP_STDOUT: the screen dimmed where the box was too 1\r"
+            "APP_STDOUT: the pointer an hourglass 1\r"
+            "APP_STDOUT: as it moves too 1\r"
+            "APP_STDOUT: until it refuses 1\r"
+            "APP_STDOUT: Yes answers at once a third time 1\r"
+            "APP_STDOUT: two questions, one after the other, each in front 1\r"
+            "APP_STDOUT: Yes answers at once a last time 1\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the session has ended"
+            "a library hears that its process ends"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ExitWindowsEx refused by a window: all but the caller's are told that the
     # session goes on, and nothing ends (ADR-203, ADR-828).
     forever95_build_pe_fixture(
@@ -27261,6 +27326,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: end_session_told PASS"
             "CHECK: end_session_shut_down PASS"
             "CHECK: end_session_goes_on PASS"
+            "CHECK: end_session_asker_ended PASS"
             "CHECK: end_session_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"

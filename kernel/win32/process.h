@@ -1088,6 +1088,12 @@ WaitQueue *process_ended_queue(Win32Process *process);
 void process_exit(uint32_t code);
 
 /**
+ * @brief Terminate the process with the session that it ended: none of its
+ *        DLLs hears of it, as none of any other's does (Q121END)
+ */
+__attribute__((noreturn)) void process_exit_with_session(void);
+
+/**
  * @brief End the running thread with a status, and its process with it if
  *        no other thread of the process is left
  *

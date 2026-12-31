@@ -108,6 +108,16 @@ static void list_told(GuiWindows *windows, const GuiWindowList *asked, GuiWindow
     }
 }
 
+/* The thread that asks, until every window has been told what came of it; 0 for none. */
+static uint32_t asking_tid;
+
+static bool being_asked(void)
+{
+    const Thread *asking = asking_tid != 0 ? thread_find(asking_tid) : NULL;
+
+    return asking != NULL && asking->state != ThreadTerminated;
+}
+
 /*
  * The windows are asked WM_QUERYENDSESSION from the top down, each on its own
  * thread, its lParam ENDSESSION_LOGOFF for a log off and 0 for a shut down;
@@ -116,7 +126,8 @@ static void list_told(GuiWindows *windows, const GuiWindowList *asked, GuiWindow
  * process, and the last error is 1 where it goes on (Q92END, Q97END2,
  * Q100END). The calling thread's own are neither asked nor told. EWX_FORCE
  * asks and tells nobody. The Shut Down box's MS-DOS mode asks as a restart
- * does, and tells init the machine restarts into DOS (ADR-450).
+ * does, and tells init the machine restarts into DOS (ADR-450). While one
+ * thread asks, another's call is refused at once (Q121SHD late).
  */
 bool user32_exit_windows_as(uint32_t flags, uint32_t how)
 {
@@ -124,7 +135,12 @@ bool user32_exit_windows_as(uint32_t flags, uint32_t how)
     bool refused = false;
     uint32_t lparam = how == INIT_SESSION_LOG_OFF ? ENDSESSION_LOGOFF : 0;
 
+    if (being_asked()) {
+        return false;
+    }
+
     gui_gateway_enter(&call, GuiOpSendMessage);
+    asking_tid = call.context.tid;
 
     if ((flags & EWX_FORCE) == 0) {
         GuiWindows *windows = &user32_desktop()->windows;
@@ -143,6 +159,7 @@ bool user32_exit_windows_as(uint32_t flags, uint32_t how)
         }
     }
 
+    asking_tid = 0;
     gui_gateway_leave(&call);
 
     if (refused) {
@@ -152,24 +169,16 @@ bool user32_exit_windows_as(uint32_t flags, uint32_t how)
 
     init_services_end_session(how);
     if (!init_services_is_init()) {
-        process_exit(0);
+        process_exit_with_session();
     }
 
     return true;
 }
 
-bool user32_exit_windows(uint32_t flags)
-{
-    return user32_exit_windows_as(flags, how_of(flags));
-}
-
-/*
- * The caller's process ends with the others, as ExitProcess would end it,
- * once the call has answered TRUE. dwReserved is not looked at.
- */
+/* The call comes back only where the session goes on (Q121END). dwReserved is not looked at. */
 BOOL WINAPI u32_ExitWindowsEx(UINT uFlags, DWORD dwReserved)
 {
     (void) dwReserved;
 
-    return user32_exit_windows(uFlags) ? TRUE : FALSE;
+    return user32_exit_windows_as(uFlags, how_of(uFlags)) ? TRUE : FALSE;
 }

@@ -711,6 +711,10 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
         return;
     }
 
+    case SYSCALL_SHELL_END_SESSION:
+        shell32_end_session(frame->ecx);
+        return;
+
     case SYSCALL_CLASS_PROCEDURE: {
         /* The procedure may send to the program's windows, which calls back into it. */
         Thread *thread = thread_current();

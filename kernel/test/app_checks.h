@@ -2508,6 +2508,7 @@
 #define APP_END_SESSION_SHUT_DOWN 0x0004
 #define APP_END_SESSION_GOES_ON 0x0008
 #define APP_END_SESSION_STACK_BALANCE 0x0010
+#define APP_END_SESSION_ASKER_ENDED 0x0020
 
 /* gui.arrange, one bit per check the program arranging Q80SHL's windows makes. */
 #define APP_ARRANGE_CASCADE 0x0001
