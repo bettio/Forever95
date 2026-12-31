@@ -8,7 +8,8 @@
  * TOOLHELP's modules and global blocks, as this task has them: the system's
  * modules first, KERNEL before all, then its libraries, then its own; and the
  * blocks of its global heap, a module's segments known by their numbers.
- * Windows 95 lists every task's together (run.w16_modules).
+ * On Windows 95 the walks go over every task's together, as its documentation
+ * has it.
  */
 
 #include "w16_handlers.h"

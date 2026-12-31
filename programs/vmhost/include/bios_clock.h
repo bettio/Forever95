@@ -8,9 +8,10 @@
  * The BIOS's clock, INT 1Ah, as DOSHOST and W16HOST both answer it: a count
  * of ticks from midnight on, 18.2065 a second, and the clock chip's date and
  * time in BCD. All of it is DOS's own time, as Windows 95 has it for a DOS
- * box and for a Windows program alike: one that sets the count sets the PC's
- * time (run.dos_setclock, run.w16_clocks). A DOS program can read the count
- * in the BIOS's data area as well, and there the two are one. Portable C.
+ * box and for a Windows program alike, a chip that was set aside (bios_clock.c):
+ * one that sets the count sets the PC's time (run.dos_setclock, run.w16_clocks).
+ * A DOS program can read the count in the BIOS's data area as well, and there
+ * the two are one. Portable C.
  */
 
 #ifndef _VMHOST_BIOS_CLOCK_H_

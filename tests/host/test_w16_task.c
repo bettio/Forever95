@@ -48,8 +48,8 @@ static bool never(void *context, const char *module, uint32_t module_length, uin
 
 static const W16Imports imports = {never, NULL};
 
-/* Q101TASK's shape: 260h bytes of data, a 4000h stack and a 1000h heap, started with two words
- * after two blanks. */
+/* Q101TASK's shape: 260h bytes of data, a 4000h stack and a 1000h heap. It is started with two
+ * words here, after two blanks where Q101TASK had one. */
 static bool started(void)
 {
     NeImageSpec spec;

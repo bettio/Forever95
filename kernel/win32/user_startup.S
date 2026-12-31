@@ -810,7 +810,7 @@ seh_unwind_guard:
  * What is not in the table is left to the kernel, by the call that the export
  * was before: a section past the table's end, and a structure that names none.
  * For that Windows 95 raises an access violation that the program can take. It
- * keeps EDX, whatever the section was (Q133).
+ * keeps EDX (Q133), and so does this, whatever the section was.
  */
 .org USER_STARTUP_ENTER_SECTION, 0xCC
     movl 4(%esp), %eax
@@ -856,9 +856,10 @@ seh_unwind_guard:
 
 /*
  * LeaveCriticalSection. A thread that does not have the section changes
- * nothing. The owner is taken out before the count goes down: the moment it
- * has, another thread may be in and have put itself there. ECX and EDX are
- * kept, as Windows 95 keeps them (Q133).
+ * nothing, where Windows 95 takes its leave for the owner's (Q134). The owner
+ * is taken out before the count goes down: the moment it has, another thread
+ * may be in and have put itself there. ECX and EDX are kept, as Windows 95
+ * keeps them where nobody waits (Q133).
  */
 .org USER_STARTUP_LEAVE_SECTION, 0xCC
     movl 4(%esp), %eax

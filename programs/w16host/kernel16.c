@@ -164,8 +164,6 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses, and the
- * system's. */
 /*
  * GetInstanceData(hInstance, npbData, cbData): the bytes copied from an
  * instance's data to the same place in the program's own. A task is alone in
@@ -180,6 +178,8 @@ cpu_next_t k16_GetInstanceData(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses, and the
+ * system's. */
 cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
 {
     uint16_t handle = w16_arg16(host, regs, 0);

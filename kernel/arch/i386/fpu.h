@@ -77,8 +77,9 @@ fpu_error_t fpu_error(void);
  * @brief Take back the errors that a state holds unmasked, so that the program
  *        goes on with it past them
  *
- * On Windows 95 a program goes on whose handler changed nothing; here the
- * instruction it goes on at would raise the same error for ever.
+ * On Windows 95 a program goes on whose handler changed nothing (as seen on
+ * QEMU's processor, the only one asked); here the instruction it goes on at
+ * would raise the same error for ever.
  */
 void fpu_state_go_on(FpuState *state);
 

@@ -113,7 +113,7 @@ cpu_next_t kb16_GetKeyNameText(W16Host *host, GuestRegs *regs)
     int length = 0;
 
     if (name != NULL) {
-        /* USER32 ends no name that it cuts, so it is told of a byte less. */
+        /* Our USER32 leaves a name that it cuts without its NUL, so it is told of a byte less. */
         length = size > 1 ? GetKeyNameTextA((LONG) w16_arg32(host, regs, 6), name, size - 1) : 0;
         name[length] = '\0';
     }

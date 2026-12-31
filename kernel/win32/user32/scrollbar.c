@@ -66,7 +66,8 @@ static int32_t length_of(const GuiWindow *window)
 
 /*
  * The track the parent's brush asks for. The halftone's checkerboard is laid
- * from the DC's origin, its colours the DC's text and background (where a
+ * from the DC's origin, its colours the DC's text and background (seen on
+ * Windows 95 with the system's face and white alone; where a
  * press holds a page, the frame's held colours); a solid brush fills it
  * between two-pixel sides, and no brush gets the frame's own track (Q32SBAR,
  * brush_def, brush_red and brush_zero; a solid brush's held page is

@@ -14,8 +14,8 @@
  * is in front with the dimming gone. While one takes its time, the screen is
  * dimmed where the box was too, and the pointer is an hourglass. Before all
  * that one of them comes to the front while the box is up, which is a No.
- * Each line says what is looked at,
- * and 1 where it is so, and Windows 95 says the same. In the last part
+ * Each line says what is looked at, and 1 where it is so, and Windows 95 says
+ * the same of all but the last part, which was not run there. In that one
  * everybody agrees, and the session ends with it: a DLL that all three have
  * would say so if it heard of that, and on Windows 95 none does (Q121END).
  */

@@ -11,10 +11,10 @@
  * told them: each kind once, then the ways to go on from one, and last a thread
  * that ends with one. Every line has what the record and the CONTEXT hold,
  * addresses as offsets into the case's code; Windows 95 prints the same
- * (Q132X87). Where the program was as it was told is left out: there it is one
- * instruction later, for the error comes as an interrupt. A machine of QEMU's
- * tells Windows 95 of the first one alone, so there each has a machine of its
- * own.
+ * (Q132X87). Where the program was as it was told is left out: there it is at
+ * the coprocessor's next instruction, for the error comes as an interrupt. A
+ * machine of QEMU's tells Windows 95 of the first one alone, so there each has
+ * a machine of its own.
  */
 
 #include "app_support.h"

@@ -536,7 +536,7 @@ static bool counts_by_color(uint16_t index)
 
 /*
  * STAND-IN: GDI32 answers nothing yet for what a display can draw (28 to 36)
- * nor for how its pixels lie (40 to 44), by which Visual Basic divides.
+ * nor for how its pixels lie (40 to 44), by which Visual Basic's runtime divides.
  */
 static uint16_t display_answer(HDC dc, uint16_t index)
 {

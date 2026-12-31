@@ -324,7 +324,7 @@ static void place_parts(const GuiCall *call, uint32_t hwnd, bool list_too)
 /*
  * A CBS_SIMPLE box given another size gives its list the room under its field
  * at once, cut to whole rows (Q100LIST, cs2: placed 150 high, its list 121),
- * and its width. A program that makes the box end where its list does, as
+ * and the box's width. A program that makes the box end where its list does, as
  * Visual Basic's does, reads the list's place back in its own WM_SIZE.
  */
 static void fit_simple_list(const GuiCall *call, uint32_t hwnd)

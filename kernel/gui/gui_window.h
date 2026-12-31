@@ -719,7 +719,8 @@ typedef enum
  * any of the family that lies over its owner (Q121ORD).
  *
  * A window goes topmost with those it owns, behind a topmost one too, and
- * stops being so with its whole family.
+ * stops being so with its whole family. Where a family is topmost only in
+ * part, Windows 95 mixes it with the others and is not followed (Q121ORD).
  *
  * @param after For GuiPlaceBehind, another top-level window
  * @return What the first of them goes behind, 0 for nothing at all: @p after,

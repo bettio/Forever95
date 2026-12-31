@@ -8464,10 +8464,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # What the calls that KERNEL32 does by itself keep of the registers, and the
     # exceptions a program's own frame hears of for a structure that is no
-    # section or a pointer to nothing: the lines are Windows 95's (Q133). Where
-    # the pointer is null it names no address, FFFFFFFF, and we name 0, as at any
-    # other access there. An instruction that reads and writes, as INC does, is a
-    # write to a PC's processor and to Windows 95, but a read to QEMU's own.
+    # section or a pointer to nothing: the lines are Windows 95's (Q133, Q135,
+    # Q42SYS), but for three of our own. Where the pointer is null it names no
+    # address, FFFFFFFF, and we name 0, as at any other access there. An
+    # instruction that reads and writes, as INC does, is a write to a PC's
+    # processor and to Windows 95, but a read to QEMU's own.
     forever95_build_pe_fixture(
         NAME app_quick_calls
         SOURCE app_quick_calls.c
@@ -15821,9 +15822,10 @@ if(FOREVER95_GUI)
 
     # Q80RISK, the same program's risky cases: the Run box, the Shut Down box,
     # ArrangeIconicWindows on the desktop and PrintDlgA's default printer.
-    # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU, which
-    # the reference machine had from an earlier run of TASKMAN's Run box
-    # (SHOTST) and a fresh registry here lacks; the screenshots' files, which
+    # Replaced: our words in both boxes, at Windows 95's lengths but for one
+    # title; RunMRU, which the reference machine had from an earlier run of
+    # TASKMAN's Run box (SHOTST) and a fresh registry here lacks; the
+    # screenshots' files, which
     # need a file system, and with them the last error that the probe's timer
     # leaves in the middle of the Shut Down box; and the default printer the
     # reference machine had, where this one has none. Left out: the desktop's
@@ -23155,7 +23157,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # What answers a box with OK alone, whose button is numbered IDCANCEL: not
-    # a posted IDOK (Q119BOX plain), but its keys, a click and its close box.
+    # a posted IDOK (Q119BOX plain), but its keys and a click (Q21MBOX), and
+    # its close box (PROVISIONAL).
     forever95_build_pe_fixture(
         NAME app_gui_box_answers
         SOURCE app_gui_box_answers.c

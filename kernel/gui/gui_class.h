@@ -18,8 +18,8 @@ extern "C" {
 
 /*
  * Window classes. Windows 95 keeps a program's classes to its own process:
- * two processes may each register the same name, and neither can create a
- * window from the other's (Q08SCOPE). Names are compared ignoring ASCII case
+ * two processes may each register the same name, and a program cannot create a
+ * window from its child's (Q08SCOPE). Names are compared ignoring ASCII case
  * (Q07HANDL). The system's own classes, BUTTON and STATIC, sit beside these
  * with no owner: every process can create their windows, and a class a
  * process registers under one of their names is the one it gets.

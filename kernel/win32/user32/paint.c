@@ -3154,8 +3154,8 @@ BOOL WINAPI u32_LockWindowUpdate(DWORD hWndLock)
 }
 
 /*
- * A window's DC is given back by any thread of the program, and with any
- * window's handle, or NULL, beside it (Q113ODC other, wrong_window). A handle
+ * A window's DC is given back by any thread of the program, and with NULL for
+ * the window (Q113ODC other, wrong_window), or any window's handle. A handle
  * that names no window, and a DC the window system did not hand out, a memory
  * DC or CreateDCA's, answer 0 (PROVISIONAL); a gone window's own DC goes all
  * the same, since here it outlived the window. Windows 95 would take another

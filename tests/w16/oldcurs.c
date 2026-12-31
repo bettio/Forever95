@@ -6,7 +6,7 @@
 
 /*
  * The system's cursors by number, the two that only Windows 3.x's programs
- * ask for among them, and which of those of today each is drawn like.
+ * ask for among them, and which of those of today the first is drawn like.
  */
 #include "kit.h"
 

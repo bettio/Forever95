@@ -17,7 +17,8 @@
  * What the loader adds to the word at a floating-point place where the PC has
  * a coprocessor. Compilers write the instructions themselves: each behind an
  * FWAIT, which becomes a NOP, and a wait of its own as NOP, FWAIT, which
- * becomes INT 3Dh, the wait that WIN87EM serves.
+ * becomes INT 3Dh, the wait that WIN87EM serves. Windows 95 was asked with
+ * other bytes at such places too: it adds, whatever stands there (2026-12-31).
  */
 #define PLACE_INSTRUCTION 0xFFF5U
 #define PLACE_WAIT 0xA23DU

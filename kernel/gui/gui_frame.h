@@ -101,7 +101,9 @@ uint32_t gui_frame_top_level_style(uint32_t style);
  * WS_EX_WINDOWEDGE is Windows 95's to set, whatever the program gives: a
  * window with WS_EX_DLGMODALFRAME has it, and so has one with a dialog frame, a
  * sizing frame or a caption (Q01CREAT), but for WS_EX_STATICEDGE, which takes
- * its place there. No other has: a border alone does not bring it (Q26RBTN).
+ * its place there. A window that is neither a pop-up nor a child has it always,
+ * and a border alone does not bring it (Q26RBTN). Asked of Windows 95 for 952
+ * windows on 2026-12-31 (gui.frame_styles).
  */
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 

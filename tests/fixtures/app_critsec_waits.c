@@ -131,7 +131,7 @@ static volatile unsigned long let_in;
 
 static void *threads[THREADS + 1];
 
-/* Windows 95's CreateThread refuses to go without a place for the ID. */
+/* Without a place for the ID this program stood still on Windows 95 (Q100END's needed none). */
 static unsigned long thread_id;
 
 static void yield(void)

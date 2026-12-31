@@ -1098,8 +1098,8 @@ static int32_t system_character_width(void)
 
 /*
  * In a program for Windows 3.x a box makes itself a pixel larger on every side
- * than it was asked for (Q121LBL). A combo box's list is where it should be:
- * on Windows 95 the combo box allows for that.
+ * than it was asked for (Q121LBL). A combo box's list is not: it is where one
+ * in a program for 4.0 is, and as wide (user.list_rows_310).
  */
 static void grow_as_made(const GuiCall *call, uint32_t hwnd)
 {

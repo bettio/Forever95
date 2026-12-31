@@ -13,7 +13,8 @@
  * are left after a "/". Then a window that is no longer always on top and is to
  * be active, alone and with another in a deferral, over one that stays so. Last
  * the same for a window with one of its own, and all the ways to put either
- * somewhere without the other. Windows 95 prints the same lines.
+ * somewhere without the other. Windows 95 prints the same lines, three of them
+ * with a little more at the end.
  *
  *   a<(c,13)   WM_WINDOWPOSCHANGING, behind c, the flags in hexadecimal
  *   a>(c,1813) WM_WINDOWPOSCHANGED

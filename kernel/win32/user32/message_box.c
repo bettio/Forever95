@@ -471,7 +471,8 @@ static int32_t dialog_units(int32_t pixels, int32_t base)
 }
 
 /*
- * The box, laid out as Windows 95 builds it. Across, it is reckoned in pixels,
+ * The box, laid out as Windows 95 builds it, but for some texts with tabs or
+ * blanks at a line's end. Across, it is reckoned in pixels,
  * and each place and width is then made the nearest dialog unit of its font,
  * MS Sans Serif 8 (6 by 13), for the dialog that is made of them, which maps
  * them back as MapDialogRect does (asked of Windows 95 on 2026-12-30: 540
@@ -1157,7 +1158,8 @@ static bool text_of(char *dest, uint32_t size, uint32_t instance, uint32_t text)
  * MessageBoxA with an icon of the program's, a number for its help and whom
  * Help calls. A structure of another size, no text and an icon that is not
  * the program's own, a system one with no instance among them, make no box
- * and leave the last error alone (Q119BOX). The language changes nothing.
+ * and leave the last error alone (Q119BOX). The language is not looked at
+ * (PROVISIONAL).
  */
 LONG WINAPI u32_MessageBoxIndirectA(const MSGBOXPARAMSA *lpMsgBoxParams)
 {

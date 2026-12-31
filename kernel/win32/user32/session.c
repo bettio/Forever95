@@ -175,7 +175,10 @@ bool user32_exit_windows_as(uint32_t flags, uint32_t how)
     return true;
 }
 
-/* The call comes back only where the session goes on (Q121END). dwReserved is not looked at. */
+/*
+ * The call comes back only where the session goes on (Q121END, a shut down).
+ * dwReserved is not looked at.
+ */
 BOOL WINAPI u32_ExitWindowsEx(UINT uFlags, DWORD dwReserved)
 {
     (void) dwReserved;

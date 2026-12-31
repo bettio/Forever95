@@ -467,8 +467,9 @@ static cpu_next_t os_fault_answer(void *context, uint32_t vector, GuestRegs *reg
 
 /*
  * A fault in the task's code. The program's own routine for them hears of it
- * by the name that Windows 95 has for it, a null selector's a general
- * protection fault wherever the processor looked at no selector.
+ * by the name that Windows 95 has for it (run.w16_faultcall), a null selector's
+ * a general protection fault wherever the processor looked at no selector
+ * (PROVISIONAL).
  */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
@@ -657,8 +658,8 @@ static void os_yield(void *context)
 /*
  * Until the new program lets others run, waits for a message or ends. What it
  * asks this program's windows meanwhile is answered inside the call, as there.
- * Windows waits for as long as it takes, here half a minute at most
- * (PROVISIONAL).
+ * Windows 95 waited as long as the program worked (0.4 s were tried), here it
+ * is half a minute at most (PROVISIONAL).
  */
 static void wait_until_begun(const PROCESS_INFORMATION *process)
 {

@@ -7,7 +7,8 @@
 /*
  * LZEXPAND's unpacker on its own: what a header says, single bytes and runs,
  * taken in pieces of any size, past the window's end and out of the blanks it
- * begins with; and the names a packed file goes by, as Windows 95 gave them.
+ * begins with; and the names a packed file goes by, as Windows 95 gave them
+ * (those in a folder with a dot were not asked).
  */
 #include "host_test.h"
 

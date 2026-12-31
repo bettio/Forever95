@@ -426,7 +426,7 @@ static void test_context_help(void)
 
 /*
  * A static edge is one pixel outside a border and a client edge, a sunken line
- * all round (Q39ODRAW kinds: SS_SUNKEN's 156 pixels round 50x30).
+ * all round (Q39ODRAW kinds: SS_SUNKEN's ink reaches all of 50x30).
  */
 static void test_static_edge(void)
 {

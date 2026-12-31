@@ -85,7 +85,7 @@ bool gui_shell_listed(const GuiWindow *window, const GuiWindow *owner);
  * so that a program's button is pushed while a box of the program's is active
  * too. A program made for Windows 3.x says its own window first only where
  * the one at the end has no such frame, and says nothing where it has none
- * either.
+ * either, or 0 for a tool window.
  *
  * @param owner The window that owns it, or NULL
  * @param top The window at the end of its owners, itself with none

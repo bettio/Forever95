@@ -42,7 +42,7 @@
 #define TAG_EMPTY 3U
 #define NO_ANSWER 0xFFFFU
 
-/* __FPMATH's numbers. */
+/* __FPMATH's numbers, each asked of Windows 95 (run.w16_fpmath, and the handler's run.w16_fperror). */
 typedef enum
 {
     FloatBegin,
@@ -291,7 +291,7 @@ static void set_frame(GuestRegs *regs)
 /*
  * The program's handler entered, for the first of the errors that wait; the
  * others are forgotten. Its stack is as Windows 95's library leaves it, which
- * a handler may go by: the INT 3Dh's return address and flags, the frame of
+ * a handler may go by (run.w16_fperror): the INT 3Dh's return address and flags, the frame of
  * the library's entry with the program's AX, and within it the one that
  * called the handler. DS stays the program's, where Windows 95's is the
  * library's own. A handler may leave for good, by a stack of its own.

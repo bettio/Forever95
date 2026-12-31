@@ -22,7 +22,7 @@ extern "C" {
  * and never forgotten. Pure, so the host tests it.
  *
  * On Windows 95 a message's number was above the class atom made just before
- * it, the shell having named many messages first (Q25NLS class=higher); here
+ * it (Q25NLS class=higher), presumably as the shell names many first; here
  * the numbers start 256 past the first class atom. Beyond that many names a
  * class's atom can be some message's number, as it can be there (Q121CLS both).
  */

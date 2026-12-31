@@ -9,8 +9,8 @@
  * process here (ADR-276), so the others are the programs KERNEL32's snapshot
  * has, each named by its process's number, as GetWindowTask names it, with no
  * module, stack or queue to tell of; the program's own task comes last, whole.
- * Windows 95 lists its 32-bit programs so too, their stacks as 0
- * (run.w16_tasks). And TerminateApp, which ends one.
+ * Windows 95 lists its 32-bit programs too, their stacks as 0, but each with a
+ * module and a queue (Q130TSK). And TerminateApp, which ends one.
  */
 
 #include "w16_win32.h"

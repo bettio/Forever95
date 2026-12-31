@@ -35,8 +35,7 @@ extern "C" {
 #define GUI_LB_ERR (-1)
 #define GUI_LB_ERRSPACE (-2)
 
-/* The most items a box takes, and the longest text of one: Windows 95's items are counted in 16
- * bits, with a sign. */
+/* The most items a box takes, and the longest text of one (PROVISIONAL). */
 #define GUI_LISTBOX_ITEMS_MOST 32767U
 #define GUI_LISTBOX_ITEM_TEXT_MOST 0xFFFFU
 

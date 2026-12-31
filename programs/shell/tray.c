@@ -216,8 +216,8 @@ static BOOL made_before_95(HWND window)
 
 /*
  * Whether a window that was there before the taskbar has a button: when it is
- * owned by nobody and no tool window (85T, SA), with a title or none, as
- * Paint's View Bitmap (SHOTSPA8, PA39); any other that asks for it with
+ * owned by nobody and no tool window (85T, SA), with a title or none
+ * (user.task_windows); any other that asks for it with
  * WS_EX_APPWINDOW (95B); and one of a program for Windows 3.x by its frame
  * and its owner's (Q121BAR). Of every later one the notices say so.
  */

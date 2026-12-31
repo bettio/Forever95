@@ -330,8 +330,8 @@ void process_set_made_for(Win32Process *process, uint32_t version);
 
 /**
  * @brief The same of the module a window or a class names as its instance:
- *        a DLL's own, or the program's for no instance and for one that is no
- *        module here, as a 16-bit library's is not (Q121BAR)
+ *        a DLL's own, or the program's for no instance (Q121BAR) and for one
+ *        that is no module here, as a 16-bit library's is not
  */
 uint32_t process_instance_made_for(Win32Process *process, uint32_t instance);
 
@@ -1122,7 +1122,7 @@ void process_exit(uint32_t code);
 
 /**
  * @brief Terminate the process with the session that it ended: none of its
- *        DLLs hears of it, as none of any other's does (Q121END)
+ *        DLLs hears of it, as none of any other's does (Q121END, a shut down)
  */
 __attribute__((noreturn)) void process_exit_with_session(void);
 

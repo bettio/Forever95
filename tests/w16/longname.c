@@ -154,7 +154,7 @@ int w16_main(void)
     one("gone", &r);
     (void) call(&r, 0x71FF, 0, 0, folder, 0, NULL);
     one("other", &r);
-    /* What only Windows 95's own DOS has: a FAT32 drive's space, and a volume's serial number. */
+    /* A FAT32 drive's space, which Windows 95's own DOS tells, and a volume's serial number. */
     r.ax = 0x7303;
     r.bx = 0;
     r.cx = sizeof(space);

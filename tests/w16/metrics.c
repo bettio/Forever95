@@ -18,7 +18,7 @@
 
 const char w16_name[] = METRICS_NAME;
 
-/* Windows 95's, which the 3.1 headers lack. */
+/* Later ones than the 3.1 headers have. */
 #define SPI_GETWORKAREA 48
 #define ALL_METRICS 80
 #define ARRANGE 56

@@ -9,10 +9,10 @@
  *
  * The calls that KERNEL32 does in the program's own ring: what they leave in the
  * registers, and what becomes of a structure that is no section, or of a pointer
- * to nothing, when the program has a frame of its own. Each line is one that
- * Windows 95 gave to the same question (Q133), but for the registers it changes
- * itself: what those hold afterwards nothing can go by, so nothing is said of
- * them.
+ * to nothing, when the program has a frame of its own. But for three of our
+ * own, each line is one that Windows 95 gave to such a question (Q133, Q135,
+ * Q42SYS). Of the registers that it changes itself nothing is said: nothing can
+ * go by what those hold afterwards.
  */
 
 #include "app_support.h"
@@ -287,8 +287,8 @@ static void ask_locks(void)
     ask_enter("enter_deleted", &section);
     ask_leave("leave_deleted", &section);
     /*
-     * Two that have the mark of a section and are none. Windows 95 looks where
-     * they point, and what it finds there is chance: these answers are ours.
+     * Two that have the mark of a section and are none. These answers are ours:
+     * for the nameless one Windows 95 raises a read of no address (Q133).
      */
     ask_enter("enter_old_copy", &copy);
     nameless.DebugInfo = (void *) SET_UP;

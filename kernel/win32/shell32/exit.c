@@ -178,8 +178,9 @@ static uint32_t fake_desktop(GuiCall *call)
 /*
  * It draws nothing, and stays active while every program agrees without a
  * word, the pointer over it an hourglass. Once a window that it does not own
- * is active instead, a program's question or another program, it goes, and
- * what it dimmed is there again (Q121SHD q1, two, latex, ptr1).
+ * is active instead, a program's question, it goes, and what it dimmed is
+ * there again (Q121SHD q1, two, latex, ptr1; PROVISIONAL where another program
+ * comes up without one).
  */
 uint32_t shell32_fake_desktop_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                         uint32_t wparam, uint32_t lparam)
@@ -326,8 +327,8 @@ void shell32_end_session(uint32_t how)
  * fake desktop and answers 0x10, the last error left alone (80R:110-112,
  * Q121SHD latex, alttab); the fake desktop is gone with the call. Yes answers
  * 1 at once, with the last error 0, the fake desktop still up and the pointer
- * an hourglass, while a thread of the caller's process asks the windows
- * (Q121SHD callq, ptr1). hwndOwner is not looked at.
+ * an hourglass, while another thread asks the windows (Q121SHD callq, ptr1),
+ * here one of the caller's process. hwndOwner is not looked at.
  */
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
 {

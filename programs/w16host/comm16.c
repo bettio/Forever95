@@ -9,8 +9,8 @@
  * is loaded when a program first asks, as VER loads VERSION.DLL (ADR-891). The
  * words of a 16-bit structure are widened into COMDLG32's; its texts and its
  * buffers are the program's own memory and are used where they lie. The boxes
- * for files are the old-style ones, with short names in capitals, as Windows
- * 95's COMMDLG shows them to 16-bit programs. A hook, and an owner told of a
+ * for files are the old-style ones, with short names, handed back in capitals,
+ * as Windows 95's COMMDLG does for 16-bit programs. A hook, and an owner told of a
  * box, see the program's structure wherever COMDLG32 shows its own
  * (gui.w16_cdlg).
  */

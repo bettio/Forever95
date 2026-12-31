@@ -13,9 +13,9 @@
  * exact to the millisecond (private call 0xF042).
  *
  * All of a program's timeSetEvent timers call back on one thread of WINMM's,
- * one after another, the one due first before the others, as on Windows 95: no
- * callback ever runs beside another, which programs may count on, and one that
- * takes its time holds up the rest. A periodic timer that has fallen behind
+ * one after another, as on Windows 95: no callback ever runs beside another,
+ * which programs may count on, and one that takes its time holds up the rest.
+ * Of two that are due, the one due first is first. A periodic timer that has fallen behind
  * calls back once for each period, at once, so that it is called back as often
  * as its period says. The thread comes with the first timer, at Windows 95's
  * priority, and stays for the next ones.

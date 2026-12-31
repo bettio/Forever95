@@ -208,8 +208,8 @@ static RECT points_box(uint32_t count)
 }
 
 /*
- * The points the program gave, and the rectangle that holds them. The upper
- * half of a coordinate counts for nothing on Windows 95.
+ * The points the program gave, and the rectangle that holds them. Only the
+ * lower half of a coordinate counts (PROVISIONAL).
  */
 static bool read_points(const POINT *given, uint32_t count, RECT *box_out)
 {
@@ -522,7 +522,7 @@ static int64_t fixed_of(uint32_t bits)
 static int32_t transformed(int64_t of_x, int64_t of_y, int64_t moved, POINT point)
 {
     int64_t half = (int64_t) 1 << (TRANSFORM_FRACTION - 1);
-    /* 16 bits each, as every coordinate of GDI's on Windows 95, so that no sum overflows. */
+    /* 16 bits each, so that no sum overflows. */
     int64_t sum = of_x * (int16_t) point.x + of_y * (int16_t) point.y + moved + half;
     int64_t whole = sum >> TRANSFORM_FRACTION;
 

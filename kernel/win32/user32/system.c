@@ -428,7 +428,7 @@ bool user32_message_names_boot(PhysAllocator *allocator)
 
 /*
  * A name's number is the same for every program and every call, whatever
- * its case; "" has none and leaves the last error as it was (Q25NLS). The
+ * its case; "" has none and is no error (Q25NLS). The
  * numbers are in Windows 95's range, above the first class atoms, though which
  * number a name gets depends on what was registered before it.
  */

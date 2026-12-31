@@ -34,7 +34,7 @@ typedef bool (*gui_usable_fn)(const GuiWindow *window);
  * One that is destroyed or hidden gives its place to
  *  - its owner, if it is a popup;
  *  - else the window that was active before it, minimized or not;
- *  - else another window of the same owner;
+ *  - else another window of its owner's, if it has one and is no popup;
  *  - else the next one down the order, from below it and its owners when it is
  *    destroyed, from the top of its band when it is hidden, and then from the
  *    top. Tool windows and its owners are passed over, a minimized one is not;

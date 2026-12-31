@@ -20,8 +20,9 @@ cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs)
 /*
  * GetFreeSystemResources(fuSysResource): how much is free, in hundredths, of
  * USER's and GDI's heaps together (0), GDI's (1) and USER's (2), 64 KB each on
- * Windows 95. There are none such here to fill: what Windows 95 answers at
- * rest, whatever the program makes.
+ * Windows 95. There are none such here to fill, so a program hears what
+ * Windows 95 was seen to answer at rest, whatever it makes (gui.w16_amounts
+ * holds that each is over 90).
  */
 cpu_next_t u16_GetFreeSystemResources(W16Host *host, GuestRegs *regs)
 {

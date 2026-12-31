@@ -648,9 +648,8 @@ static bool takes_whole_screen(const GuiWindow *window)
  * active one (gui_shell_active); with none, with 0, or nothing at all.
  *
  * A window over the whole screen is told with the code's high bit set, 0x8004,
- * which Explorer's taskbar takes to go under it: Paint's View Bitmap covered
- * the taskbar on Windows 95 (SHOTSPA8, PA39). PROVISIONAL: it is told so while
- * that window or one it owns is active.
+ * while it or one it owns is active (PROVISIONAL), and the taskbar goes under
+ * it: Paint's View Bitmap covered the taskbar on Windows 95 (SHOTSPA8, PA39).
  */
 static void tell_shell_activated(uint32_t hwnd)
 {

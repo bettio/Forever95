@@ -20,7 +20,7 @@ extern "C" {
  * A DC's path: the points of its figures, in the DC's device coordinates,
  * between BeginPath and what uses them (Q119PTH). It lies in one block of
  * memory, whose owner gives it a larger one when gui_path_add says that it is
- * full. Coordinates are 16 bits wide, as all of GDI's on Windows 95.
+ * full. Coordinates are 16 bits wide.
  */
 
 typedef struct GuiPathPoint

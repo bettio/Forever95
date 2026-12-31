@@ -31,8 +31,9 @@
  * thread is held (Q54PROC); any other flag is refused (spec section 12.1,
  * ADR-062).
  *
- * Windows 95 refuses a NULL lpThreadId. Nothing measured that, so it is
- * accepted here, as later Windows versions do.
+ * By its documentation Windows 95 refuses a NULL lpThreadId, but it made
+ * Q100END's thread without one. So it is accepted here, as by later Windows
+ * versions.
  */
 DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
                               void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId)

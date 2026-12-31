@@ -21,8 +21,8 @@
  * A DC's path (ADR-814). From BeginPath to EndPath, lines, polygons and
  * curves add their points to it and draw nothing; what Windows 95 leaves out
  * of a path, a Rectangle, an Ellipse or a RoundRect, is not drawn either
- * (Q119PTH figures). Text and blits are drawn as ever here, which is not
- * Windows 95's way: nothing that draws with them looks for a path.
+ * (Q119PTH figures). Text is drawn as ever here, which is not Windows 95's
+ * way, and so are blits: nothing that draws with them looks for a path.
  *
  * The path lies in physical memory of its own, named in the DC, twice as
  * large each time it fills up. It goes when it is used, when another begins
@@ -102,7 +102,7 @@ void gdi32_path_moved(const GuiDc *dc)
     }
 }
 
-/* A path begun again starts empty (Q119PTH begin again). */
+/* BeginPath with a path open is no error (Q119PTH begin again), and starts an empty one. */
 BOOL WINAPI g32_BeginPath(DWORD hdc)
 {
     GuiCall call;
@@ -198,9 +198,10 @@ BOOL WINAPI g32_WidenPath(DWORD hdc)
 /*
  * What the DC's ended path fills, by its polygon fill mode, every figure
  * closed, in device coordinates: a figure of one line fills nothing, and that
- * is an empty region. The path is gone then. An open one stays, and it, none
- * and an empty one answer NULL, the last error left alone (Q119PTH). So does
- * one of more points than a polygon may have (PROVISIONAL).
+ * is an empty region. An open one stays, and it, none and an empty one answer
+ * NULL, the last error left alone (Q119PTH). The path is gone once it has been
+ * used, and one of more points than a polygon may have answers NULL too
+ * (PROVISIONAL, both).
  */
 DWORD WINAPI g32_PathToRegion(DWORD hdc)
 {

@@ -474,8 +474,8 @@ static void draw_push(const GuiEdgePlace *place, RECT rect, uint32_t state)
  * the square less its two edge pixels, rounded down, and its base as wide as
  * that twice over plus one; four deep in a 16 or 17 pixel cell (Q23SCROL), two
  * in a 10 pixel one and three in a 15 pixel one (Q32SBAR, h_30, h_20, h_t10,
- * v_20). Those four cells hold the factor only between 28.6% and 30.7%; a
- * 12 pixel cell would tell 29% from 30% (PROVISIONAL). Across, it sits at the
+ * v_20). Those four cells hold the factor only between 28.6% and 30.7%; in a
+ * 12 pixel cell Windows 95's is three deep, and ours two. Across, it sits at the
  * middle of the square, which has what is left over of the cell on both sides
  * and an odd pixel after it: in cells 17, 19 and up to 25 across, of 16 along,
  * a pixel before the cell's own middle (asked of Windows 95, 2026-12-30).
