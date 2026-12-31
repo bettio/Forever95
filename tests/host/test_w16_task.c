@@ -48,7 +48,8 @@ static bool never(void *context, const char *module, uint32_t module_length, uin
 
 static const W16Imports imports = {never, NULL};
 
-/* Q101TASK's shape: 260h bytes of data, a 4000h stack and a 1000h heap, started "first second". */
+/* Q101TASK's shape: 260h bytes of data, a 4000h stack and a 1000h heap, started with two words
+ * after two blanks. */
 static bool started(void)
 {
     NeImageSpec spec;
@@ -72,7 +73,7 @@ static bool started(void)
 
     return size != 0 && w16_ne_read(file, size, &ne) == W16NeOk &&
            w16_load(&global, &ne, &imports, &loaded) == W16LoadOk &&
-           w16_task_lay(&global, &ne, &loaded, " first second", 13, strings, sizeof(strings), 1,
+           w16_task_lay(&global, &ne, &loaded, "  first second", 14, strings, sizeof(strings), 1,
                         &task);
 }
 
@@ -110,8 +111,8 @@ static void test_psp(void)
 {
     static const uint8_t handles[] = {0x01, 0x01, 0x01, 0x00, 0x02, 0xFF, 0xFF};
     static const uint8_t far_call[] = {0x9A, 0xF0, 0xFE, 0x1D, 0xF0};
-    static const char tail[] = "\x0C"
-                               "first second";
+    static const char tail[] = "\x0D"
+                               " first second";
     uint16_t environment = 0;
     uint16_t jft = 0;
 
@@ -123,7 +124,7 @@ static void test_psp(void)
     host_expect("20 handles", cpu_read16(&vm, task.psp, 0x32, &jft) && jft == 20);
     host_expect("DOS 7.10", bytes_at(task.psp, 0x40, "\x07\x0A", 2));
     host_expect("INT 21h; RETF at 50h", bytes_at(task.psp, 0x50, "\xCD\x21\xCB", 3));
-    host_expect("the tail: no leading blank, NUL-ended",
+    host_expect("the tail: less one blank, NUL-ended",
                 bytes_at(task.psp, 0x80, tail, sizeof(tail)));
 }
 

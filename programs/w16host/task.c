@@ -119,7 +119,8 @@ bool w16_task_lay(W16Global *global, const W16Ne *ne, const W16Loaded *loaded, c
 {
     uint16_t psp_handle = w16_global_alloc(global, 0, W16_PSP_SIZE);
 
-    while (tail_length != 0 && (tail[0] == ' ' || tail[0] == '\t')) {
+    /* The one blank behind the program's name is not the tail's; any more are. */
+    if (tail_length != 0 && (tail[0] == ' ' || tail[0] == '\t')) {
         tail++;
         tail_length--;
     }
