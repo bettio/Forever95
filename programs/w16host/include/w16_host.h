@@ -359,8 +359,6 @@ struct W16Host
     bool dispatching;
     /* How often a window of the task's was told that a menu opened, and not yet that it closed. */
     uint32_t menus_open;
-    /* The program is ending the session: its own windows are not asked. */
-    bool leaving;
     /* The 32-bit procedure a message is being converted for; 0 for one that is sent. */
     uint32_t called_proc;
     /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */

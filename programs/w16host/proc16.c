@@ -183,9 +183,6 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
     GuestRegs regs = {0};
 
     note_menu(host, message);
-    if (host->leaving && (message == WM_QUERYENDSESSION || message == WM_ENDSESSION)) {
-        return 1;
-    }
     regs.ss = host->vm->stack_ss;
     regs.esp = host->vm->stack_esp;
     regs.eax = dgroup;

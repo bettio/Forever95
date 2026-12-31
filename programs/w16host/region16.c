@@ -80,8 +80,8 @@ static void polygons_free(Polygons *polygons)
     polygons->points = NULL;
 }
 
-/* What @p out gets is the caller's to free. False for none, for one of a single point, and for
- * bad pointers. */
+/* What @p out gets is the caller's to free. False for none and for bad pointers; one of a single
+ * point GDI32 refuses. */
 static bool polygons_at(W16Host *host, uint32_t points_far, uint32_t counts_far, int count,
                         Polygons *out)
 {
@@ -95,7 +95,7 @@ static bool polygons_at(W16Host *host, uint32_t points_far, uint32_t counts_far,
     for (int i = 0; i < count; i++) {
         int one = word_at(counts + 2 * i);
 
-        if (one < 2 || total + (uint32_t) one > POINTS_MOST) {
+        if (total + (uint32_t) one > POINTS_MOST) {
             return false;
         }
         total += (uint32_t) one;

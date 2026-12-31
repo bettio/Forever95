@@ -68,14 +68,10 @@ static HMENU menu_arg(W16Host *host, GuestRegs *regs, uint32_t at)
 cpu_next_t u16_ExitWindows(W16Host *host, GuestRegs *regs)
 {
     uint16_t code = w16_arg16(host, regs, 2);
-    BOOL done;
-
-    host->leaving = true;
-    done = ExitWindowsEx(code == EW_RESTARTWINDOWS ? EWX_LOGOFF
-                         : code == EW_REBOOTSYSTEM ? EWX_REBOOT
-                                                   : EWX_SHUTDOWN,
-                         0);
-    host->leaving = false;
+    BOOL done = ExitWindowsEx(code == EW_RESTARTWINDOWS ? EWX_LOGOFF
+                              : code == EW_REBOOTSYSTEM ? EWX_REBOOT
+                                                        : EWX_SHUTDOWN,
+                              0);
 
     return answer_word(regs, done ? 1U : 0U);
 }
