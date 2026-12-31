@@ -7,8 +7,9 @@
 /*
  * GDI's origins and extents for 16-bit code, over GDI32's. Each call comes
  * twice in Win16: the old form answers the pair it replaced in DX:AX; the
- * newer writes that same pair where it is asked to, and answers TRUE
- * whatever became of it (run.w16_coords).
+ * newer writes that same pair where it is asked to and answers TRUE, or FALSE
+ * and nothing written where there is no DC. What only reads a DC answers TRUE
+ * and zeros even then (run.w16_coords).
  */
 
 #include "w16_win32.h"
@@ -19,50 +20,59 @@
 /* The points LPtoDP takes over at once. */
 #define POINTS_PIECE 32U
 
-/* An origin or an extent set: the pair before in @p pair_out, left alone when it could not be. */
-typedef void (*PairCall)(HDC hdc, int x, int y, POINT *pair_out);
+/* An origin or an extent set: the pair before in @p pair_out, left alone when it could not be; what
+ * the newer form answers. */
+typedef BOOL (*PairCall)(HDC hdc, int x, int y, POINT *pair_out);
 
 static int int_at(W16Host *host, GuestRegs *regs, uint32_t at)
 {
     return (int16_t) w16_arg16(host, regs, at);
 }
 
-static void set_window_org(HDC hdc, int x, int y, POINT *pair_out)
+static BOOL set_window_org(HDC hdc, int x, int y, POINT *pair_out)
 {
-    (void) SetWindowOrgEx(hdc, x, y, pair_out);
+    return SetWindowOrgEx(hdc, x, y, pair_out);
 }
 
-static void set_viewport_org(HDC hdc, int x, int y, POINT *pair_out)
+static BOOL set_viewport_org(HDC hdc, int x, int y, POINT *pair_out)
 {
-    (void) SetViewportOrgEx(hdc, x, y, pair_out);
+    return SetViewportOrgEx(hdc, x, y, pair_out);
 }
 
-static void offset_window_org(HDC hdc, int x, int y, POINT *pair_out)
+static BOOL offset_window_org(HDC hdc, int x, int y, POINT *pair_out)
 {
-    (void) OffsetWindowOrgEx(hdc, x, y, pair_out);
+    return OffsetWindowOrgEx(hdc, x, y, pair_out);
 }
 
-static void move_to(HDC hdc, int x, int y, POINT *pair_out)
+static BOOL move_to(HDC hdc, int x, int y, POINT *pair_out)
 {
-    (void) MoveToEx(hdc, x, y, pair_out);
+    return MoveToEx(hdc, x, y, pair_out);
 }
 
-static void set_window_ext(HDC hdc, int x, int y, POINT *pair_out)
+/* GDI32 refuses a zero extent as Windows 95 does: a window's by a pair of zeros and TRUE, a
+ * viewport's by FALSE. */
+static BOOL set_window_ext(HDC hdc, int x, int y, POINT *pair_out)
 {
     SIZE size = {0, 0};
 
-    if (SetWindowExtEx(hdc, x, y, &size)) {
-        *pair_out = (POINT) {size.cx, size.cy};
+    if (!SetWindowExtEx(hdc, x, y, &size)) {
+        return FALSE;
     }
+    *pair_out = (POINT) {size.cx, size.cy};
+
+    return TRUE;
 }
 
-static void set_viewport_ext(HDC hdc, int x, int y, POINT *pair_out)
+static BOOL set_viewport_ext(HDC hdc, int x, int y, POINT *pair_out)
 {
     SIZE size = {0, 0};
 
-    if (SetViewportExtEx(hdc, x, y, &size)) {
-        *pair_out = (POINT) {size.cx, size.cy};
+    if (!SetViewportExtEx(hdc, x, y, &size)) {
+        return FALSE;
     }
+    *pair_out = (POINT) {size.cx, size.cy};
+
+    return TRUE;
 }
 
 static void put_word(uint8_t *at, LONG value)
@@ -81,7 +91,7 @@ static cpu_next_t old_form(W16Host *host, GuestRegs *regs, PairCall call)
 {
     POINT pair = {0, 0};
 
-    call(w16_hdc_arg(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0), &pair);
+    (void) call(w16_hdc_arg(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0), &pair);
     answer_packed(regs, &pair);
 
     return CpuGoOn;
@@ -109,7 +119,10 @@ static cpu_next_t new_form(W16Host *host, GuestRegs *regs, PairCall call)
 {
     POINT pair = {0, 0};
 
-    call(w16_hdc_arg(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4), &pair);
+    if (!call(w16_hdc_arg(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4), &pair)) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
 
     return answer_pair(host, regs, pair.x, pair.y);
 }
@@ -253,9 +266,12 @@ cpu_next_t g16_ScaleViewportExtEx(W16Host *host, GuestRegs *regs)
 {
     SIZE size = {0, 0};
 
-    (void) ScaleViewportExtEx(w16_hdc_arg(host, regs, 12), int_at(host, regs, 10),
-                              int_at(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4),
-                              &size);
+    if (!ScaleViewportExtEx(w16_hdc_arg(host, regs, 12), int_at(host, regs, 10),
+                            int_at(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4),
+                            &size)) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
 
     return answer_pair(host, regs, size.cx, size.cy);
 }

@@ -6,9 +6,10 @@
 
 /*
  * GDI's origins and extents, each in its old form, which answers the pair
- * before in a long, and in the newer one, which writes it; points taken to
- * the device's; regions made from rectangles, moved and filled; arcs and
- * pies; and the raster operation read back.
+ * before in a long, and in the newer one, which writes it; the newer ones
+ * given no DC, or a pen for one; points taken to the device's; regions made
+ * from rectangles, moved and filled; arcs and pies; and the raster operation
+ * read back.
  */
 #include "kit.h"
 
@@ -52,6 +53,28 @@ static void old_forms(HDC hdc)
     w16_flush();
 }
 
+/* The newer forms with @p hdc, which is no DC: how many answer TRUE, and whether one wrote. */
+static void without_dc(const char *tag, HDC hdc)
+{
+    POINT point = {77, 77};
+    SIZE size = {77, 77};
+    int answers = SetWindowOrgEx(hdc, 1, 2, &point) + SetViewportOrgEx(hdc, 1, 2, &point) +
+                  OffsetWindowOrgEx(hdc, 1, 2, &point) + MoveToEx(hdc, 1, 2, &point) +
+                  SetWindowExtEx(hdc, 1, 2, &size) + SetViewportExtEx(hdc, 1, 2, &size) +
+                  SetWindowExtEx(hdc, 0, 0, &size) + ScaleViewportExtEx(hdc, 1, 1, 1, 1, &size);
+
+    w16_line(tag);
+    w16_dec("set", answers);
+    w16_dec("x", point.x);
+    w16_dec("cx", size.cx);
+    answers = GetWindowOrgEx(hdc, &point) + GetCurrentPositionEx(hdc, &point) +
+              GetWindowExtEx(hdc, &size) + GetViewportExtEx(hdc, &size);
+    w16_dec("read", answers);
+    w16_dec("x", point.x);
+    w16_dec("cx", size.cx);
+    w16_flush();
+}
+
 static void new_forms(HDC hdc)
 {
     POINT point;
@@ -69,6 +92,8 @@ static void new_forms(HDC hdc)
     size_of("scaled", GetViewportExtEx(hdc, &size), &size);
     size_of("nought", SetWindowExtEx(hdc, 0, 5, &size), &size);
     size_of("kept", GetWindowExtEx(hdc, &size), &size);
+    size.cx = size.cy = -7;
+    size_of("nought_view", SetViewportExtEx(hdc, 5, 0, &size), &size);
     point.x = point.y = -7;
     point_of("window_org", SetWindowOrgEx(hdc, 11, 12, &point), &point);
     point_of("window_move", OffsetWindowOrgEx(hdc, -1, 5, &point), &point);
@@ -83,6 +108,8 @@ static void new_forms(HDC hdc)
     w16_flush();
     size.cx = size.cy = -7;
     size_of("bad", GetWindowExtEx(NULL, &size), &size);
+    without_dc("no_dc", NULL);
+    without_dc("pen", (HDC) GetStockObject(BLACK_PEN));
 }
 
 static void to_device(HDC hdc)
