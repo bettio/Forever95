@@ -20,6 +20,9 @@
     X(13, SETVIEWPORTORG, W16Pascal, 6, g16_SetViewportOrg)                                        \
     X(14, SETVIEWPORTEXT, W16Pascal, 6, g16_SetViewportExt)                                        \
     X(15, OFFSETWINDOWORG, W16Pascal, 6, g16_OffsetWindowOrg)                                      \
+    X(16, SCALEWINDOWEXT, W16Pascal, 10, g16_ScaleWindowExt)                                       \
+    X(17, OFFSETVIEWPORTORG, W16Pascal, 6, g16_OffsetViewportOrg)                                  \
+    X(18, SCALEVIEWPORTEXT, W16Pascal, 10, g16_ScaleViewportExt)                                   \
     X(19, LINETO, W16Pascal, 6, g16_LineTo)                                                        \
     X(20, MOVETO, W16Pascal, 6, g16_MoveTo)                                                        \
     X(21, EXCLUDECLIPRECT, W16Pascal, 10, g16_ExcludeClipRect)                                     \
@@ -58,6 +61,7 @@
     X(64, CREATERECTRGN, W16Pascal, 8, g16_CreateRectRgn)                                          \
     X(65, CREATERECTRGNINDIRECT, W16Pascal, 4, g16_CreateRectRgnIndirect)                          \
     X(66, CREATESOLIDBRUSH, W16Pascal, 4, g16_CreateSolidBrush)                                    \
+    X(67, DPTOLP, W16Pascal, 8, g16_DPtoLP)                                                        \
     X(68, DELETEDC, W16Pascal, 2, g16_DeleteDC)                                                    \
     X(69, DELETEOBJECT, W16Pascal, 2, g16_DeleteObject)                                            \
     X(70, ENUMFONTS, W16Pascal, 14, g16_EnumFonts)                                                 \
@@ -77,6 +81,9 @@
     X(91, GETTEXTEXTENT, W16Pascal, 8, g16_GetTextExtent)                                          \
     X(92, GETTEXTFACE, W16Pascal, 8, g16_GetTextFace)                                              \
     X(93, GETTEXTMETRICS, W16Pascal, 6, g16_GetTextMetrics)                                        \
+    X(94, GETVIEWPORTEXT, W16Pascal, 2, g16_GetViewportExt)                                        \
+    X(95, GETVIEWPORTORG, W16Pascal, 2, g16_GetViewportOrg)                                        \
+    X(96, GETWINDOWEXT, W16Pascal, 2, g16_GetWindowExt)                                            \
     X(97, GETWINDOWORG, W16Pascal, 2, g16_GetWindowOrg)                                            \
     X(99, LPTODP, W16Pascal, 8, g16_LPtoDP)                                                        \
     X(100, LINEDDA, W16Pascal, 16, g16_LineDDA)                                                    \
@@ -97,6 +104,8 @@
     X(156, CREATEDISCARDABLEBITMAP, W16Pascal, 6, g16_CreateDiscardableBitmap)                     \
     X(159, GETMETAFILEBITS, W16Pascal, 2, g16_GetMetaFileBits)                                     \
     X(160, SETMETAFILEBITS, W16Pascal, 2, g16_SetMetaFileBits)                                     \
+    X(162, GETBITMAPDIMENSION, W16Pascal, 2, g16_GetBitmapDimension)                               \
+    X(163, SETBITMAPDIMENSION, W16Pascal, 6, g16_SetBitmapDimension)                               \
     X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
     X(175, ENUMMETAFILE, W16Pascal, 12, g16_EnumMetaFile)                                          \
     X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
@@ -127,8 +136,10 @@
     X(470, GETCURRENTPOSITIONEX, W16Pascal, 6, g16_GetCurrentPositionEx)                           \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)                              \
     X(472, GETVIEWPORTEXTEX, W16Pascal, 6, g16_GetViewportExtEx)                                   \
+    X(473, GETVIEWPORTORGEX, W16Pascal, 6, g16_GetViewportOrgEx)                                   \
     X(474, GETWINDOWEXTEX, W16Pascal, 6, g16_GetWindowExtEx)                                       \
     X(475, GETWINDOWORGEX, W16Pascal, 6, g16_GetWindowOrgEx)                                       \
+    X(476, OFFSETVIEWPORTORGEX, W16Pascal, 10, g16_OffsetViewportOrgEx)                            \
     X(477, OFFSETWINDOWORGEX, W16Pascal, 10, g16_OffsetWindowOrgEx)                                \
     X(478, SETBITMAPDIMENSIONEX, W16Pascal, 10, g16_SetBitmapDimensionEx)                          \
     X(479, SETVIEWPORTEXTEX, W16Pascal, 10, g16_SetViewportExtEx)                                  \
@@ -136,6 +147,7 @@
     X(481, SETWINDOWEXTEX, W16Pascal, 10, g16_SetWindowExtEx)                                      \
     X(482, SETWINDOWORGEX, W16Pascal, 10, g16_SetWindowOrgEx)                                      \
     X(483, MOVETOEX, W16Pascal, 10, g16_MoveToEx)                                                  \
-    X(484, SCALEVIEWPORTEXTEX, W16Pascal, 14, g16_ScaleViewportExtEx)
+    X(484, SCALEVIEWPORTEXTEX, W16Pascal, 14, g16_ScaleViewportExtEx)                              \
+    X(485, SCALEWINDOWEXTEX, W16Pascal, 14, g16_ScaleWindowExtEx)
 
 #endif /* _W16HOST_G16_REGISTRY_H_ */

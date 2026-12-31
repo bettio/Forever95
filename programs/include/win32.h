@@ -1831,7 +1831,12 @@ __declspec(dllimport) BOOL WINAPI GetWindowExtEx(HDC hdc, SIZE *lpsize);
 __declspec(dllimport) BOOL WINAPI GetViewportExtEx(HDC hdc, SIZE *lpsize);
 __declspec(dllimport) BOOL WINAPI ScaleViewportExtEx(HDC hdc, int xn, int dx, int yn, int yd,
                                                      SIZE *lpsz);
+__declspec(dllimport) BOOL WINAPI ScaleWindowExtEx(HDC hdc, int xn, int xd, int yn, int yd,
+                                                   SIZE *lpsz);
+__declspec(dllimport) BOOL WINAPI OffsetViewportOrgEx(HDC hdc, int x, int y, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI GetViewportOrgEx(HDC hdc, POINT *lppoint);
 __declspec(dllimport) BOOL WINAPI LPtoDP(HDC hdc, POINT *lppt, int c);
+__declspec(dllimport) BOOL WINAPI DPtoLP(HDC hdc, POINT *lppt, int c);
 __declspec(dllimport) BOOL WINAPI Arc(HDC hdc, int x1, int y1, int x2, int y2, int x3, int y3,
                                       int x4, int y4);
 __declspec(dllimport) BOOL WINAPI Pie(HDC hdc, int left, int top, int right, int bottom, int xr1,

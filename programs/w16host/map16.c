@@ -17,12 +17,17 @@
 #include "dos_calls.h"
 
 #define POINT16_BYTES 4U
-/* The points LPtoDP takes over at once. */
+/* The points LPtoDP and DPtoLP take over at once. */
 #define POINTS_PIECE 32U
 
 /* An origin or an extent set: the pair before in @p pair_out, left alone when it could not be; what
  * the newer form answers. */
 typedef BOOL (*PairCall)(HDC hdc, int x, int y, POINT *pair_out);
+/* An extent scaled, the one before in @p size_out; an origin or an extent read; points turned. */
+typedef BOOL(WINAPI *ScaleCall)(HDC hdc, int xn, int xd, int yn, int yd, SIZE *size_out);
+typedef BOOL(WINAPI *OriginCall)(HDC hdc, POINT *point_out);
+typedef BOOL(WINAPI *ExtentCall)(HDC hdc, SIZE *size_out);
+typedef BOOL(WINAPI *PointsCall)(HDC hdc, POINT *points, int count);
 
 static int int_at(W16Host *host, GuestRegs *regs, uint32_t at)
 {
@@ -42,6 +47,11 @@ static BOOL set_viewport_org(HDC hdc, int x, int y, POINT *pair_out)
 static BOOL offset_window_org(HDC hdc, int x, int y, POINT *pair_out)
 {
     return OffsetWindowOrgEx(hdc, x, y, pair_out);
+}
+
+static BOOL offset_viewport_org(HDC hdc, int x, int y, POINT *pair_out)
+{
+    return OffsetViewportOrgEx(hdc, x, y, pair_out);
 }
 
 static BOOL move_to(HDC hdc, int x, int y, POINT *pair_out)
@@ -81,23 +91,32 @@ static void put_word(uint8_t *at, LONG value)
     at[1] = (uint8_t) ((uint32_t) value >> 8);
 }
 
-static void answer_packed(GuestRegs *regs, const POINT *pair)
+/* A pair in the old form's way, x in AX and y in DX. */
+static cpu_next_t answer_packed(GuestRegs *regs, LONG x, LONG y)
 {
-    w16_set_dx_ax(regs, ((uint32_t) pair->x & DOS_OFFSET_MASK) | (uint32_t) pair->y << 16);
+    w16_set_dx_ax(regs, ((uint32_t) x & DOS_OFFSET_MASK) | (uint32_t) y << 16);
+
+    return CpuGoOn;
 }
 
-/* The old form, (hdc, x, y): the pair before, x in AX and y in DX. */
+static cpu_next_t answer_false(GuestRegs *regs)
+{
+    w16_set_ax(regs, 0);
+
+    return CpuGoOn;
+}
+
+/* The old form, (hdc, x, y): the pair before. */
 static cpu_next_t old_form(W16Host *host, GuestRegs *regs, PairCall call)
 {
     POINT pair = {0, 0};
 
     (void) call(w16_hdc_arg(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0), &pair);
-    answer_packed(regs, &pair);
 
-    return CpuGoOn;
+    return answer_packed(regs, pair.x, pair.y);
 }
 
-/* The pair written where the last argument says, if anywhere, and TRUE. */
+/* The pair in the newer form's way, written where the last argument says, if anywhere, and TRUE. */
 static cpu_next_t answer_pair(W16Host *host, GuestRegs *regs, LONG x, LONG y)
 {
     uint32_t far = w16_arg32(host, regs, 0);
@@ -119,12 +138,56 @@ static cpu_next_t new_form(W16Host *host, GuestRegs *regs, PairCall call)
 {
     POINT pair = {0, 0};
 
-    if (!call(w16_hdc_arg(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4), &pair)) {
-        w16_set_ax(regs, 0);
-        return CpuGoOn;
-    }
+    return call(w16_hdc_arg(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4), &pair)
+               ? answer_pair(host, regs, pair.x, pair.y)
+               : answer_false(regs);
+}
 
-    return answer_pair(host, regs, pair.x, pair.y);
+/* What the DC at @p at has: its origin or its extent, 0 and 0 when it is none. */
+static POINT origin_of(W16Host *host, GuestRegs *regs, uint32_t at, OriginCall call)
+{
+    POINT point = {0, 0};
+
+    (void) call(w16_hdc_arg(host, regs, at), &point);
+
+    return point;
+}
+
+static SIZE extent_of(W16Host *host, GuestRegs *regs, uint32_t at, ExtentCall call)
+{
+    SIZE size = {0, 0};
+
+    (void) call(w16_hdc_arg(host, regs, at), &size);
+
+    return size;
+}
+
+/* An extent times xNum over xDenom and yNum over yDenom, by (hdc, xNum, xDenom, yNum, yDenom), the
+ * last @p at bytes up: the one before in @p size_out; false when it cannot be. */
+static bool scaled(W16Host *host, GuestRegs *regs, uint32_t at, ScaleCall call, SIZE *size_out)
+{
+    *size_out = (SIZE) {0, 0};
+
+    return call(w16_hdc_arg(host, regs, at + 8U), int_at(host, regs, at + 6U),
+                int_at(host, regs, at + 4U), int_at(host, regs, at + 2U), int_at(host, regs, at),
+                size_out) != FALSE;
+}
+
+static cpu_next_t scale_old(W16Host *host, GuestRegs *regs, ScaleCall call)
+{
+    SIZE size;
+
+    (void) scaled(host, regs, 0, call, &size);
+
+    return answer_packed(regs, size.cx, size.cy);
+}
+
+static cpu_next_t scale_new(W16Host *host, GuestRegs *regs, ScaleCall call)
+{
+    SIZE size;
+
+    return scaled(host, regs, 4, call, &size) ? answer_pair(host, regs, size.cx, size.cy)
+                                              : answer_false(regs);
 }
 
 static HGDIOBJ bitmap_at(W16Host *host, const GuestRegs *regs, uint32_t at)
@@ -137,12 +200,9 @@ cpu_next_t g16_GetBitmapDimensionEx(W16Host *host, GuestRegs *regs)
 {
     SIZE size = {0, 0};
 
-    if (!GetBitmapDimensionEx(bitmap_at(host, regs, 4), &size)) {
-        w16_set_ax(regs, 0);
-        return CpuGoOn;
-    }
-
-    return answer_pair(host, regs, size.cx, size.cy);
+    return GetBitmapDimensionEx(bitmap_at(host, regs, 4), &size)
+               ? answer_pair(host, regs, size.cx, size.cy)
+               : answer_false(regs);
 }
 
 /* SetBitmapDimensionEx(hbm, nX, nY, lpSize): the one before where lpSize says. */
@@ -150,13 +210,30 @@ cpu_next_t g16_SetBitmapDimensionEx(W16Host *host, GuestRegs *regs)
 {
     SIZE size = {0, 0};
 
-    if (!SetBitmapDimensionEx(bitmap_at(host, regs, 8), int_at(host, regs, 6),
-                              int_at(host, regs, 4), &size)) {
-        w16_set_ax(regs, 0);
-        return CpuGoOn;
-    }
+    return SetBitmapDimensionEx(bitmap_at(host, regs, 8), int_at(host, regs, 6),
+                                int_at(host, regs, 4), &size)
+               ? answer_pair(host, regs, size.cx, size.cy)
+               : answer_false(regs);
+}
 
-    return answer_pair(host, regs, size.cx, size.cy);
+/* The old form of both: the size before, or the one it has. */
+cpu_next_t g16_SetBitmapDimension(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = {0, 0};
+
+    (void) SetBitmapDimensionEx(bitmap_at(host, regs, 4), int_at(host, regs, 2),
+                                int_at(host, regs, 0), &size);
+
+    return answer_packed(regs, size.cx, size.cy);
+}
+
+cpu_next_t g16_GetBitmapDimension(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = {0, 0};
+
+    (void) GetBitmapDimensionEx(bitmap_at(host, regs, 0), &size);
+
+    return answer_packed(regs, size.cx, size.cy);
 }
 
 cpu_next_t g16_SetWindowOrg(W16Host *host, GuestRegs *regs)
@@ -184,6 +261,11 @@ cpu_next_t g16_OffsetWindowOrg(W16Host *host, GuestRegs *regs)
     return old_form(host, regs, offset_window_org);
 }
 
+cpu_next_t g16_OffsetViewportOrg(W16Host *host, GuestRegs *regs)
+{
+    return old_form(host, regs, offset_viewport_org);
+}
+
 cpu_next_t g16_SetWindowOrgEx(W16Host *host, GuestRegs *regs)
 {
     return new_form(host, regs, set_window_org);
@@ -209,75 +291,102 @@ cpu_next_t g16_OffsetWindowOrgEx(W16Host *host, GuestRegs *regs)
     return new_form(host, regs, offset_window_org);
 }
 
+cpu_next_t g16_OffsetViewportOrgEx(W16Host *host, GuestRegs *regs)
+{
+    return new_form(host, regs, offset_viewport_org);
+}
+
 cpu_next_t g16_MoveToEx(W16Host *host, GuestRegs *regs)
 {
     return new_form(host, regs, move_to);
 }
 
+/* What a DC has: (hdc) in the old form, (hdc, lpPair) in the newer one. */
 cpu_next_t g16_GetWindowOrg(W16Host *host, GuestRegs *regs)
 {
-    POINT at = {0, 0};
+    POINT point = origin_of(host, regs, 0, GetWindowOrgEx);
 
-    (void) GetWindowOrgEx(w16_hdc_arg(host, regs, 0), &at);
-    answer_packed(regs, &at);
-
-    return CpuGoOn;
+    return answer_packed(regs, point.x, point.y);
 }
 
-/* GetViewportExtEx(hdc, lpSize) and GetWindowExtEx(hdc, lpSize). */
-cpu_next_t g16_GetCurrentPositionEx(W16Host *host, GuestRegs *regs)
+cpu_next_t g16_GetViewportOrg(W16Host *host, GuestRegs *regs)
 {
-    POINT point = {0, 0};
+    POINT point = origin_of(host, regs, 0, GetViewportOrgEx);
 
-    (void) GetCurrentPositionEx(w16_hdc_arg(host, regs, 4), &point);
+    return answer_packed(regs, point.x, point.y);
+}
 
-    return answer_pair(host, regs, point.x, point.y);
+cpu_next_t g16_GetWindowExt(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = extent_of(host, regs, 0, GetWindowExtEx);
+
+    return answer_packed(regs, size.cx, size.cy);
+}
+
+cpu_next_t g16_GetViewportExt(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = extent_of(host, regs, 0, GetViewportExtEx);
+
+    return answer_packed(regs, size.cx, size.cy);
 }
 
 cpu_next_t g16_GetWindowOrgEx(W16Host *host, GuestRegs *regs)
 {
-    POINT point = {0, 0};
-
-    (void) GetWindowOrgEx(w16_hdc_arg(host, regs, 4), &point);
+    POINT point = origin_of(host, regs, 4, GetWindowOrgEx);
 
     return answer_pair(host, regs, point.x, point.y);
 }
 
-cpu_next_t g16_GetViewportExtEx(W16Host *host, GuestRegs *regs)
+cpu_next_t g16_GetViewportOrgEx(W16Host *host, GuestRegs *regs)
 {
-    SIZE size = {0, 0};
+    POINT point = origin_of(host, regs, 4, GetViewportOrgEx);
 
-    (void) GetViewportExtEx(w16_hdc_arg(host, regs, 4), &size);
+    return answer_pair(host, regs, point.x, point.y);
+}
 
-    return answer_pair(host, regs, size.cx, size.cy);
+cpu_next_t g16_GetCurrentPositionEx(W16Host *host, GuestRegs *regs)
+{
+    POINT point = origin_of(host, regs, 4, GetCurrentPositionEx);
+
+    return answer_pair(host, regs, point.x, point.y);
 }
 
 cpu_next_t g16_GetWindowExtEx(W16Host *host, GuestRegs *regs)
 {
-    SIZE size = {0, 0};
-
-    (void) GetWindowExtEx(w16_hdc_arg(host, regs, 4), &size);
+    SIZE size = extent_of(host, regs, 4, GetWindowExtEx);
 
     return answer_pair(host, regs, size.cx, size.cy);
 }
 
-/* ScaleViewportExtEx(hdc, xNum, xDenom, yNum, yDenom, lpSize). */
+cpu_next_t g16_GetViewportExtEx(W16Host *host, GuestRegs *regs)
+{
+    SIZE size = extent_of(host, regs, 4, GetViewportExtEx);
+
+    return answer_pair(host, regs, size.cx, size.cy);
+}
+
+cpu_next_t g16_ScaleWindowExt(W16Host *host, GuestRegs *regs)
+{
+    return scale_old(host, regs, ScaleWindowExtEx);
+}
+
+cpu_next_t g16_ScaleWindowExtEx(W16Host *host, GuestRegs *regs)
+{
+    return scale_new(host, regs, ScaleWindowExtEx);
+}
+
+cpu_next_t g16_ScaleViewportExt(W16Host *host, GuestRegs *regs)
+{
+    return scale_old(host, regs, ScaleViewportExtEx);
+}
+
 cpu_next_t g16_ScaleViewportExtEx(W16Host *host, GuestRegs *regs)
 {
-    SIZE size = {0, 0};
-
-    if (!ScaleViewportExtEx(w16_hdc_arg(host, regs, 12), int_at(host, regs, 10),
-                            int_at(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4),
-                            &size)) {
-        w16_set_ax(regs, 0);
-        return CpuGoOn;
-    }
-
-    return answer_pair(host, regs, size.cx, size.cy);
+    return scale_new(host, regs, ScaleViewportExtEx);
 }
 
-/* LPtoDP(hdc, lpPoints, nCount): each point of 16-bit code's array, in place. */
-cpu_next_t g16_LPtoDP(W16Host *host, GuestRegs *regs)
+/* (hdc, lpPoints, nCount): each point of 16-bit code's array turned, in place. */
+static cpu_next_t turn_points(W16Host *host, GuestRegs *regs, PointsCall call)
 {
     int count = int_at(host, regs, 0);
     uint32_t far = w16_arg32(host, regs, 2);
@@ -299,7 +408,7 @@ cpu_next_t g16_LPtoDP(W16Host *host, GuestRegs *regs)
             points[index].x = (int16_t) (in[0] | in[1] << 8);
             points[index].y = (int16_t) (in[2] | in[3] << 8);
         }
-        done = done && LPtoDP(hdc, points, (int) piece);
+        done = done && call(hdc, points, (int) piece);
         for (uint32_t index = 0; index < piece; index++) {
             put_word(bytes + index * POINT16_BYTES, points[index].x);
             put_word(bytes + index * POINT16_BYTES + 2U, points[index].y);
@@ -310,4 +419,14 @@ cpu_next_t g16_LPtoDP(W16Host *host, GuestRegs *regs)
     w16_set_ax(regs, done ? 1U : 0U);
 
     return CpuGoOn;
+}
+
+cpu_next_t g16_LPtoDP(W16Host *host, GuestRegs *regs)
+{
+    return turn_points(host, regs, LPtoDP);
+}
+
+cpu_next_t g16_DPtoLP(W16Host *host, GuestRegs *regs)
+{
+    return turn_points(host, regs, DPtoLP);
 }

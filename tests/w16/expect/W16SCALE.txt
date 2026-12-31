@@ -1,0 +1,16 @@
+=W16SCALE:start|org=00000000|answer=1|x=0|y=0|window=00010001|view=00010001|same=1
+=W16SCALE:moved|old=FFEC000A|answer=1|x=15|y=-14|none=1
+=W16SCALE:origin|org=00BBFFAC|answer=1|x=-84|y=187|window=00010001|view=00010001|same=1
+=W16SCALE:text|window=00010001|view=00010001
+=W16SCALE:text_now|org=00BBFFAC|answer=1|x=-84|y=187|window=00010001|view=00010001|same=1
+=W16SCALE:scaled|window=00C80064|view=FE70012C|answer=1|cx=150|cy=-250
+=W16SCALE:scaled_now|org=00BBFFAC|answer=1|x=-84|y=187|window=FD12012C|view=FFC70064|same=1
+=W16SCALE:nowhere|answer=1|null_dc=00000000|null_ex=0|cx=77|view_ex=0|cx=77
+=W16SCALE:nowhere_moved|old=00000000|answer=0|x=77
+=W16SCALE:last|org=00BBFFAC|answer=1|x=-84|y=187|window=FF060096|view=FFC70064|same=1
+=W16SCALE:no_dc|org=00000000|answer=1|x=0|y=0|window=00000000|view=00000000|same=1
+=W16SCALE:points|answer=1|x=5|y=6|x=16|y=16|x=-7|y=8|none=1
+=W16SCALE:many|right=70|back=1|x=1480|y=-2710
+=W16SCALE:bitmap|first=00000000|before=00000000|now=FFFE012C|answer=1|cx=300|cy=-2|again=FFFE012C
+=W16SCALE:no_bitmap|get=00000000|set=00000000
+=W16SCALE:end|done=1

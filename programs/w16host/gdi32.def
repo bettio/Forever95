@@ -116,3 +116,7 @@ GetBitmapDimensionEx@8
 SetBitmapDimensionEx@16
 EnumFontFamiliesA@16
 RectInRegion@8
+OffsetViewportOrgEx@16
+ScaleWindowExtEx@24
+GetViewportOrgEx@8
+DPtoLP@12
