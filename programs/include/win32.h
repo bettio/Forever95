@@ -1736,6 +1736,7 @@ __declspec(dllimport) void *WINAPI MapViewOfFile(HANDLE hFileMappingObject, DWOR
                                                  DWORD dwNumberOfBytesToMap);
 __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle,
                                                 DWORD dwProcessId);
+__declspec(dllimport) BOOL WINAPI TerminateProcess(HANDLE hProcess, UINT uExitCode);
 
 /* What the 16-bit host takes besides: the calls behind a 16-bit program's own (programs/w16host/). */
 #define ERROR_FILE_EXISTS 80UL

@@ -203,7 +203,7 @@ static BOOL make_entries(void)
         host.registries[module] = &w16_registries[module];
     }
 
-    return cpu_entries_make(&vm, W16_ENTRY_INDEX(W16_ENTRY_THUNKS, 0), W16_PROCS16,
+    return cpu_entries_make(&vm, W16_ENTRY_INDEX(W16_ENTRY_THUNKS, 0), W16_ENTRY_FAULT_BACK + 1U,
                             &host.thunk_entries)
                ? TRUE
                : FALSE;
@@ -412,20 +412,17 @@ static cpu_next_t stop_at_fault(Vm *machine, const GuestRegs *regs, fault16_kind
 }
 
 /*
- * A fault in the task's code: a handler the task set for it with INT 21h's
- * 25h comes first, as Windows keeps a task's INT 0 its own (ADR-297; the
- * frame it gets is PROVISIONAL, B8). Then Windows 95's fault table
- * (ADR-959): a question, the white box, goes on past the instruction when
- * Ignore is chosen; what the table ends the task with, or Close, shows the
- * fatal box first.
+ * A fault in the task's code that TOOLHELP told nobody of, or whose routine
+ * would not have it: a handler the task set for it with INT 21h's 25h comes
+ * first, as Windows keeps a task's INT 0 its own (ADR-297; the frame it gets
+ * is PROVISIONAL, B8). Then Windows 95's fault table (ADR-959): a question,
+ * the white box, goes on past the instruction when Ignore is chosen; what the
+ * table ends the task with, or Close, shows the fatal box first.
  */
-static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
+static cpu_next_t answer_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
     cpu_next_t next;
 
-    if (event->vector == FAULT16_COPROCESSOR && w16_float_error(&host, regs)) {
-        return CpuGoOn;
-    }
     if (dos_own_fault(machine, event, regs, &next)) {
         return next;
     }
@@ -439,6 +436,41 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
     }
 
     return stop_at_fault(machine, regs, answer.kind, event->vector);
+}
+
+static cpu_next_t os_fault_answer(void *context, uint32_t vector, GuestRegs *regs)
+{
+    const CpuEvent event = {.vector = vector};
+
+    (void) context;
+
+    return answer_fault(&vm, &event, regs);
+}
+
+/*
+ * A fault in the task's code. The program's own routine for them hears of it
+ * by the name that Windows 95 has for it, a null selector's a general
+ * protection fault wherever the processor looked at no selector.
+ */
+static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
+{
+    static const uint16_t numbers[] = {
+        [Fault16PageFault] = 14,  [Fault16GeneralProtection] = 13, [Fault16InvalidInstruction] = 6,
+        [Fault16DivideError] = 0, [Fault16StackFault] = 12,
+    };
+
+    if (event->vector == FAULT16_COPROCESSOR && w16_float_error(&host, regs)) {
+        return CpuGoOn;
+    }
+    if (host.fault_routine != 0) {
+        Fault16Event fault = fault_event(machine, event, regs);
+
+        if (w16_fault_told(&host, regs, numbers[fault16_answer(&fault).kind])) {
+            return CpuGoOn;
+        }
+    }
+
+    return answer_fault(machine, event, regs);
 }
 
 static const CpuCallouts callouts = {
@@ -1162,6 +1194,7 @@ static const W16Os w16_os = {
     .message_box = os_message_box,
     .shell_about = os_shell_about,
     .white_box = os_white_box,
+    .fault_answer = os_fault_answer,
     .exit = os_exit,
     .fault = os_fault,
     .is_window = os_is_window,

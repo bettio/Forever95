@@ -40,6 +40,8 @@ typedef enum
 /* The 16-bit procedures USER32 may call, and the 32-bit ones 16-bit code may. */
 #define W16_PROCS32 256U
 #define W16_PROCS16 256U
+/* The THUNK block's entry past them, which a routine told of a fault returns to (told16.c). */
+#define W16_ENTRY_FAULT_BACK W16_PROCS16
 
 /*
  * The THUNK block's module number in an entry's index: the last of the sixteen

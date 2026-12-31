@@ -618,6 +618,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_ne.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/load16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_load.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/told16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/lz.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_lz.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/system16.c"
@@ -34927,6 +34928,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         GLOBALFIRST TOOLHELP GLOBALNEXT TOOLHELP GLOBALINFO TOOLHELP TIMERCOUNT
                         TOOLHELP SYSTEMHEAPINFO TOOLHELP
                 OUT_VARIABLE w16_modul_program)
+            forever95_build_ne_fixture(
+                NAME W16FTOLD SOURCES faultcall.c faultcall_a.asm
+                IMPORTS INTERRUPTREGISTER TOOLHELP INTERRUPTUNREGISTER TOOLHELP
+                OUT_VARIABLE w16_ftold_program)
+            forever95_build_ne_fixture(
+                NAME W16TERM SOURCES termapp.c
+                IMPORTS TERMINATEAPP TOOLHELP
+                OUT_VARIABLE w16_term_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37823,6 +37832,47 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # TOOLHELP's InterruptRegister: a program told of its own faults, a division by zero, a
+            # bad selector and an instruction there is not, which goes on past them or leaves by
+            # Throw.
+            forever95_add_runtime_test(
+                NAME run.w16_faultcall
+                APP "${w16_ftold_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FTOLD.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # TOOLHELP's TerminateApp: a program ends itself with no box, and never comes back from
+            # it.
+            forever95_add_runtime_test(
+                NAME run.w16_termapp
+                APP "${w16_term_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16TERM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 255"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

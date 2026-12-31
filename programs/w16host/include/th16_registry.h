@@ -8,7 +8,8 @@
  * TOOLHELP's built entries, as KERNEL's are listed (k16_registry.h), each with
  * the bytes its arguments take: the walk over the tasks and the memory's
  * figures (tool16.c), the modules, the global blocks and what is said of the
- * whole (walk16.c). The rest end the task as any entry not built does.
+ * whole (walk16.c), and a program told of its faults or ended (told16.c). The rest end the task as
+ * any entry not built does.
  */
 #ifndef _W16HOST_TH16_REGISTRY_H_
 #define _W16HOST_TH16_REGISTRY_H_
@@ -29,6 +30,9 @@
     X(65, TASKFINDHANDLE, W16Pascal, 6, th16_TaskFindHandle)                                       \
     X(71, SYSTEMHEAPINFO, W16Pascal, 4, th16_SystemHeapInfo)                                       \
     X(72, MEMMANINFO, W16Pascal, 4, th16_MemManInfo)                                               \
+    X(75, INTERRUPTREGISTER, W16Pascal, 6, th16_InterruptRegister)                                 \
+    X(76, INTERRUPTUNREGISTER, W16Pascal, 2, th16_InterruptUnRegister)                             \
+    X(77, TERMINATEAPP, W16Pascal, 4, th16_TerminateApp)                                           \
     X(80, TIMERCOUNT, W16Pascal, 4, th16_TimerCount)
 
 #endif /* _W16HOST_TH16_REGISTRY_H_ */

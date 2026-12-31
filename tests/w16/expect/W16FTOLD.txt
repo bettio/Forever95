@@ -1,0 +1,8 @@
+=W16FTOLD:register|done=1|again=0
+=W16FTOLD:divide|came=0|calls=1|number=0|cs=1|ax=0064|flags=1|ds=1|ss=1|return=1
+=W16FTOLD:selector|came=0|calls=1|number=13|cs=1|ax=1234|flags=1|ds=1|ss=1|return=1
+=W16FTOLD:undefined|came=0|calls=1|number=6|cs=1|ax=0000|flags=1|ds=1|ss=1|return=1
+=W16FTOLD:thrown|came=1|calls=1|number=0|cs=1|ax=0064|flags=1|ds=1|ss=1|return=1
+=W16FTOLD:divide2|came=0|calls=1|number=0|cs=1|ax=0064|flags=1|ds=1|ss=1|return=1
+=W16FTOLD:unregister|done=1|again=0
+=W16FTOLD:end|done=1

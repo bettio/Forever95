@@ -678,6 +678,16 @@ cpu_next_t th16_TaskFirst(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_MemManInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_TerminateApp(W16Host *host, GuestRegs *regs);
+/* A program told of its faults (told16.c). */
+cpu_next_t th16_InterruptRegister(W16Host *host, GuestRegs *regs);
+cpu_next_t th16_InterruptUnRegister(W16Host *host, GuestRegs *regs);
+/* Whether @p task, or NULL for the caller's own, is this program's. */
+bool w16_task_is_own(const W16Host *host, uint16_t task);
+/* The fault at @p regs told to the task's routine, which @p regs then enter; false for none. */
+bool w16_fault_told(W16Host *host, GuestRegs *regs, uint16_t number);
+/* The routine has returned without taking the fault. */
+cpu_next_t w16_fault_back(W16Host *host, GuestRegs *regs);
 /* The modules and the global blocks (walk16.c). */
 cpu_next_t th16_GlobalHandleToSel(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_GlobalFirst(W16Host *host, GuestRegs *regs);

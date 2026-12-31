@@ -10,12 +10,20 @@
  * has, each named by its process's number, as GetWindowTask names it, with no
  * module, stack or queue to tell of; the program's own task comes last, whole.
  * Windows 95 lists its 32-bit programs so too, their stacks as 0
- * (run.w16_tasks).
+ * (run.w16_tasks). And TerminateApp, which ends one.
  */
 
 #include "w16_win32.h"
 
 #include "dos_calls.h"
+
+#define PROCESS_TERMINATE 0x0001UL
+/* TerminateApp's flag for an end without a word. */
+#define NO_UAE_BOX 1U
+#define ENDED_TITLE "Program Error"
+#define ENDED_TEXT                                                                                 \
+    "This program has to be closed.\n"                                                             \
+    "If this keeps happening, tell the people who made it."
 
 /* TASKENTRY, by its fields' places. */
 #define PROCESS_QUERY_INFORMATION 0x0400UL
@@ -265,6 +273,33 @@ cpu_next_t k16_IsTask(W16Host *host, GuestRegs *regs)
 
     w16_set_ax(regs, own || process != NULL ? 1U : 0U);
     if (process != NULL) {
+        (void) CloseHandle(process);
+    }
+
+    return CpuGoOn;
+}
+
+/*
+ * TerminateApp(hTask, wFlags): the task ends there and then, or another
+ * program; a box says so first, unless the flag asks for none.
+ */
+cpu_next_t th16_TerminateApp(W16Host *host, GuestRegs *regs)
+{
+    static const uint16_t codes[3] = {SEB_CLOSE | SEB_DEFBUTTON, 0, 0};
+    uint16_t flags = w16_arg16(host, regs, 0);
+    uint16_t task = w16_arg16(host, regs, 2);
+
+    if (w16_task_is_own(host, task)) {
+        if ((flags & NO_UAE_BOX) == 0) {
+            (void) w16_white_box(host, ENDED_TITLE, ENDED_TEXT, codes);
+        }
+        return w16_end(host, W16_EXIT_FATAL);
+    }
+
+    HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, task);
+
+    if (process != NULL) {
+        (void) TerminateProcess(process, W16_EXIT_FATAL);
         (void) CloseHandle(process);
     }
 

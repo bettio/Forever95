@@ -87,7 +87,20 @@ static void said(void *context, const char *name)
     (void) name;
 }
 
+static uint32_t fault_vector;
+static GuestRegs fault_regs;
+
+static cpu_next_t fault_answer(void *context, uint32_t vector, GuestRegs *regs)
+{
+    (void) context;
+    fault_vector = vector;
+    fault_regs = *regs;
+
+    return CpuStop;
+}
+
 static const W16Os os = {
+    .fault_answer = fault_answer,
     .stub = said,
     .is_window = is_window,
     .find_window = find_window,
@@ -136,6 +149,56 @@ static void start(void)
     vm.stack_esp = 0x0800;
     calls = 0;
     defaults = 0;
+}
+
+/*
+ * A fault told to the program's own routine: the routine is entered on the
+ * faulting code's stack, over its return address, AX, the number and an
+ * interrupt's three words; and once it has returned, the fault is as it was
+ * and is answered as one that nobody takes.
+ */
+static void test_fault_told(void)
+{
+    static const uint16_t frame[] = {
+        8 + W16_ENTRY_FAULT_BACK * 6U, 0x003F, 0x0064, 13, 0, 0x1234, 0x000F, 0x0246};
+    GuestRegs regs = {0};
+    GuestRegs before;
+
+    start();
+    regs.ss = stack;
+    regs.esp = 0x0700;
+    regs.cs = 0x000F;
+    regs.eip = 0x1234;
+    regs.eflags = 0x0246;
+    regs.eax = 0xABCD0064U;
+    before = regs;
+    host_expect("with no routine nobody is told", !w16_fault_told(&host, &regs, 13));
+    host.fault_routine = 0x00170300;
+    host_expect("told", w16_fault_told(&host, &regs, 13));
+    host_expect_u32("at the routine", (uint32_t) regs.cs << 16 | regs.eip, 0x00170300);
+    host_expect_u32("eight words further down", regs.esp, 0x06F0);
+    for (uint32_t at = 0; at < sizeof(frame) / sizeof(frame[0]); at++) {
+        uint16_t word = 0;
+
+        (void) cpu_read16(&vm, stack, 0x06F0 + at * 2U, &word);
+        host_expect_u32("a word of what it finds", word, frame[at]);
+    }
+
+    /* RETF has taken the return address; what the routine did to AX does not count. */
+    regs.esp += 4U;
+    regs.eax = 0xABCD5555U;
+    regs.cs = 0x003F;
+    regs.eip = 0;
+    host_expect("back, it is answered",
+                w16_thunk_entry(&host, W16_ENTRY_FAULT_BACK, &regs) == CpuStop);
+    host_expect_u32("by its number", fault_vector, 13);
+    host_expect("where and as it was", memcmp(&fault_regs, &before, sizeof(before)) == 0);
+
+    regs = before;
+    regs.esp = 6;
+    before = regs;
+    host_expect("no room for the words: nobody is told", !w16_fault_told(&host, &regs, 13));
+    host_expect("and nothing changes", memcmp(&regs, &before, sizeof(before)) == 0);
 }
 
 /* One thunk a procedure and kind, made once; a thunk handed back is unwrapped, both ways. */
@@ -374,6 +437,7 @@ static void test_thunk_entry(void)
 
 void test_w16_proc(void)
 {
+    test_fault_told();
     test_thunks();
     test_call();
     test_shown_thunk();

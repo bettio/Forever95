@@ -243,6 +243,8 @@ typedef struct
     /* The white box, system-modal (ADR-294): its buttons by their SEB_ codes, 0 for none; the
      * slot of the one chosen. */
     int (*white_box)(void *context, const char *title, const char *text, const uint16_t *codes);
+    /* What a fault in the task's code comes to when nothing of the program's takes it. */
+    cpu_next_t (*fault_answer)(void *context, uint32_t vector, GuestRegs *regs);
     /* The process ended with @p code, or by the exception a fault of @p vector raises; neither
      * returns but in the host's tests. */
     void (*exit)(void *context, uint32_t code);
@@ -368,6 +370,8 @@ struct W16Host
     uint32_t module32;
     /* A fault's box is up: the task's stack is under the fault, so no 16-bit code runs (ADR-295). */
     bool boxing;
+    /* The routine TOOLHELP tells of the task's faults, 0 for none (told16.c). */
+    uint32_t fault_routine;
     /* The next paragraph GlobalDOSAlloc hands out, 0 before the first (ADR-297). */
     uint16_t dos_paragraph;
     /* WIN87EM (ADR-890): whether a module wants it, its routines' code block (0 until the first

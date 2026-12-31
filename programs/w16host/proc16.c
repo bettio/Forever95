@@ -262,6 +262,10 @@ uint32_t w16_call_back(const W16Callback *callback, const uint16_t *words, uint3
  */
 cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs)
 {
+    if (index == W16_ENTRY_FAULT_BACK) {
+        return w16_fault_back(host, regs);
+    }
+
     uint32_t proc32 = index < W16_PROCS16 ? host->procs16[index] : 0;
     const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
                                   w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
