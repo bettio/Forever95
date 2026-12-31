@@ -85,10 +85,14 @@ typedef enum
 /* A 16-bit structure's 32-bit copy: the largest, NCCALCSIZE_PARAMS and its WINDOWPOS. */
 #define W16_CONVERTED_BYTES 96U
 
+typedef struct W16Sending W16Sending;
+
 /* A conversion: the message converted, and what its answer needs. */
 typedef struct
 {
     W16Message message;
+    /* The message 16-bit code is sending, when it is the one that was converted back; or NULL. */
+    W16Sending *sent;
     /* What goes back after the call, between the 16-bit copy and the 32-bit one. */
     w16_copy_t copy;
     uint32_t far16;

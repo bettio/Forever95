@@ -204,6 +204,144 @@ static void test_call(void)
     host_expect_u32("no 16-bit code called", fake.taken, 1);
 }
 
+/* What the hook of these tests was shown, how often, what it makes of it and whose the window's
+ * procedure is then. */
+static W16Message shown;
+static uint32_t shows;
+static uint32_t shown_proc;
+static uint32_t left_wparam;
+static uint32_t left_proc;
+
+static uint32_t show(W16Host *machine, GuestRegs *stack_regs, uint32_t hwnd, uint32_t proc,
+                     W16Message *told)
+{
+    (void) machine;
+    (void) stack_regs;
+    (void) hwnd;
+    shows++;
+    shown = *told;
+    shown_proc = proc;
+    if (left_wparam != 0) {
+        told->wparam = left_wparam;
+    }
+
+    return left_proc;
+}
+
+static uint32_t slot_of(uint32_t thunk)
+{
+    return (thunk - THUNKS_BASE) / 16U;
+}
+
+/* A 32-bit procedure behind a thunk, which 16-bit code never notices. */
+static void test_shown_thunk(void)
+{
+    uint32_t thunk;
+    uint32_t window;
+
+    start();
+    thunk = w16_proc_shown(&host, 0x77770000);
+    host_expect_u32("a thunk before it", thunk, THUNKS_BASE);
+    host_expect_u32("made once", w16_proc_shown(&host, 0x77770000), thunk);
+    host_expect_u32("none before that thunk", w16_proc_shown(&host, thunk), thunk);
+    window = w16_proc32(&host, 0x00170100, W16ProcWindow);
+    host_expect_u32("nor before a 16-bit procedure's", w16_proc_shown(&host, window), window);
+    host_expect_u32("16-bit code knows the procedure", w16_proc16(&host, thunk),
+                    w16_proc16(&host, 0x77770000));
+    host_expect_u32("and gives that back",
+                    w16_proc32(&host, w16_proc16(&host, thunk), W16ProcWindow), 0x77770000);
+    host.live_entries = 1;
+    fake.taken = 0;
+    host_expect_u32(
+        "called with no hook, it is the procedure",
+        w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x0401, 0x00051234, 0x11223344),
+        0x5555AAAA);
+    host_expect("as it was called", calls == 1 && call_args[0] == 0x77770000 &&
+                                        call_args[1] == 0x00030286 && call_args[2] == 0x0401 &&
+                                        call_args[3] == 0x00051234 && call_args[4] == 0x11223344);
+    host.live_entries = 0;
+    (void) w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x000F, 0, 0);
+    host_expect("with no entry in progress too", calls == 2 && defaults == 0);
+    host_expect_u32("no 16-bit code called", fake.taken, 0);
+}
+
+/*
+ * What is sent to a window goes past the hook, which may change it, to the
+ * procedure that is the window's then: the same, another, or none any more.
+ * What a loop dispatches does not, nor what a dialog's procedure is asked.
+ */
+static void test_hooked(void)
+{
+    uint32_t thunk;
+    uint32_t control;
+    W16Sending sending = {NULL, {0x0286, 0x0401, 1, 2}, {0x00030286, 0x0401, 1, 2}, false};
+
+    start();
+    thunk = w16_proc32(&host, 0x00170100, W16ProcWindow);
+    control = w16_proc_shown(&host, 0x77770000);
+    host.live_entries = 1;
+    host.show_sent = show;
+    host.sending = &sending;
+    fake.steps = returns;
+    fake.count = 1;
+
+    shows = 0;
+    fake.taken = 0;
+    left_wparam = 0x4321;
+    left_proc = thunk;
+    host_expect_u32("a 16-bit procedure answers",
+                    w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x0402, 0x1234, 7),
+                    0x22221111);
+    host_expect("the hook saw it first", shows == 1 && shown_proc == thunk &&
+                                             shown.hwnd == 0x0286 && shown.message == 0x0402 &&
+                                             shown.wparam == 0x1234 && shown.lparam == 7);
+    host_expect_u32("the procedure has what it left", seen_words[4], 0x4321);
+
+    host.loop_message = (W16Message) {0x00030286, 0x0402, 0x1234, 7};
+    host.dispatching = true;
+    fake.taken = 0;
+    (void) w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x0402, 0x1234, 8);
+    host_expect_u32("another than a loop has taken is shown", shows, 2);
+    fake.taken = 0;
+    (void) w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x0402, 0x1234, 7);
+    host_expect("the one it dispatches is not", shows == 2 && fake.taken == 1);
+    fake.taken = 0;
+    (void) w16_proc_call(&host, slot_of(thunk), 0x00030286, 0x0402, 0x1234, 7);
+    host_expect_u32("the same sent afterwards is", shows, 3);
+
+    calls = 0;
+    fake.taken = 0;
+    left_proc = control;
+    host_expect_u32("a control's answers for itself",
+                    w16_proc_call(&host, slot_of(control), 0x00030286, 0x0402, 0x1234, 7),
+                    0x5555AAAA);
+    host_expect("with what the hook left", calls == 1 && call_args[0] == 0x77770000 &&
+                                               call_args[1] == 0x00030286 &&
+                                               call_args[3] == 0x4321);
+    left_wparam = 0;
+    (void) w16_proc_call(&host, slot_of(control), 0x00030286, 0x0402, 0x00051234, 7);
+    host_expect("or as it was sent", calls == 2 && call_args[3] == 0x00051234);
+    (void) w16_proc_call(&host, slot_of(control), 0x00030286, 0x0401, 1, 2);
+    host_expect("16-bit code did not have what it sends", calls == 3 && !sending.taken);
+    host_expect_u32("none was called", fake.taken, 0);
+
+    left_proc = thunk;
+    (void) w16_proc_call(&host, slot_of(control), 0x00030286, 0x0401, 1, 2);
+    host_expect("a procedure put before the control's has it", fake.taken == 1 && calls == 3);
+    host_expect("which its sender hears of", sending.taken);
+
+    fake.taken = 0;
+    left_proc = 0;
+    host_expect_u32("nobody answers for a window that is gone",
+                    w16_proc_call(&host, slot_of(control), 0x00030286, 0x0402, 0, 0), 0);
+    host_expect("nobody was asked", calls == 3 && fake.taken == 0);
+
+    shows = 0;
+    (void) w16_proc_call(&host, slot_of(w16_proc32(&host, 0x00170200, W16ProcDialog)), 0x00030286,
+                         0x0402, 0, 0);
+    host_expect("a dialog's procedure is asked alone", shows == 0 && fake.taken == 1);
+}
+
 /* A THUNK entry calls its 32-bit procedure with the window widened, and returns as Pascal does. */
 static void test_thunk_entry(void)
 {
@@ -238,5 +376,7 @@ void test_w16_proc(void)
 {
     test_thunks();
     test_call();
+    test_shown_thunk();
+    test_hooked();
     test_thunk_entry();
 }

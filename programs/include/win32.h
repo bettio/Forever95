@@ -1779,8 +1779,12 @@ __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWn
 #define WM_MDICREATE 0x0220U
 #define WH_MSGFILTER (-1)
 #define WH_GETMESSAGE 3
+#define WH_CALLWNDPROC 4
 #define WH_CBT 5
 #define WH_SYSMSGFILTER 6
+/* A hook's code where it has but one, and WH_CBT's for a window that is made. */
+#define HC_ACTION 0
+#define HCBT_CREATEWND 3
 __declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
 __declspec(dllimport) LRESULT WINAPI DefFrameProcA(HWND hWnd, HWND hWndMDIClient, UINT uMsg,
                                                    WPARAM wParam, LPARAM lParam);

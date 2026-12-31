@@ -706,6 +706,16 @@ uint32_t w16_proc32(W16Host *host, uint32_t far16, w16_proc_t kind);
 uint32_t w16_proc16(W16Host *host, uint32_t proc32);
 
 /**
+ * @brief The thunk that stands before 32-bit procedure @p proc32 and shows a
+ * hook what it is sent, made once; @p proc32 itself when it is a thunk, or
+ * with no room for one.
+ */
+uint32_t w16_proc_shown(W16Host *host, uint32_t proc32);
+
+/** @brief Whether two messages are one: their window, their number and both parameters. */
+bool w16_message_same(const W16Message *a, const W16Message *b);
+
+/**
  * @brief A 32-bit message for 16-bit code: converted, its structures and
  * texts copied below @p stack's SP, which it lowers; or one Win16 lacks, or
  * one it cannot convert (no room).
@@ -764,6 +774,12 @@ bool w16_filtered_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t 
 
 /** @brief What a hook left in that MSG16, back in the MSG at @p flat. */
 bool w16_filtered_back(W16Host *host, uint32_t far, uint32_t flat);
+
+/** @brief A WH_CALLWNDPROC hook's CWPSTRUCT of @p message16, below @p stack's SP. */
+bool w16_sent_to16(W16Host *host, const W16Message *message16, GuestRegs *stack, uint32_t *far_out);
+
+/** @brief What the hook left in the CWPSTRUCT at @p far, as the message. */
+void w16_sent_back(W16Host *host, uint32_t far, W16Message *message16);
 
 /**
  * @brief A WH_CBT hook's parameters for 16-bit code, their structures copied

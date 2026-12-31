@@ -79,6 +79,12 @@ bool w16_read_msg(W16Host *host, uint32_t far, MSG *msg)
     return true;
 }
 
+void w16_dispatches(W16Host *host, const MSG *msg)
+{
+    host->loop_message = from_msg(msg).message;
+    host->dispatching = true;
+}
+
 static HWND window_of(W16Host *host, uint16_t low)
 {
     return (HWND) (uintptr_t) w16_window32(host, low);
@@ -172,7 +178,9 @@ cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs)
     message16.message = (uint32_t) msg16[2] | (uint32_t) msg16[3] << 8;
     message16.wparam = 0;
     message16.lparam = 0;
+    w16_dispatches(host, &msg);
     w16_set_dx_ax(regs, w16_answer_to16(host, &message16, (uint32_t) DispatchMessageA(&msg), NULL));
+    host->dispatching = false;
 
     return CpuGoOn;
 }

@@ -12,7 +12,10 @@
  * one: a 32-bit procedure (a system class's, another window's) is given to it
  * as an entry of the host's THUNK block, which calls the 32-bit procedure
  * through CallWindowProcA. A thunk handed back is unwrapped, so a procedure
- * never wears two. Slots are never freed (PROVISIONAL).
+ * never wears two. While the task has a WH_CALLWNDPROC hook, its windows'
+ * 32-bit procedures stand behind thunks as well, which show the hook what is
+ * sent before the procedure has it (hook16.c). Slots are never freed
+ * (PROVISIONAL).
  */
 
 #ifndef _W16HOST_W16_PROC_H_
@@ -29,7 +32,9 @@ typedef enum
 {
     W16ProcWindow,
     W16ProcDialog,
-    W16ProcTimer
+    W16ProcTimer,
+    /* A 32-bit window procedure, what it is sent shown to a hook first. */
+    W16ProcShown
 } w16_proc_t;
 
 /* The 16-bit procedures USER32 may call, and the 32-bit ones 16-bit code may. */
@@ -44,7 +49,7 @@ typedef enum
 
 typedef struct
 {
-    /* The 16-bit procedure, 0 for a free slot. */
+    /* The 16-bit procedure, 0 for a free slot; a 32-bit one is there as its THUNK entry. */
     uint32_t far16;
     uint8_t kind;
 } W16Proc32;

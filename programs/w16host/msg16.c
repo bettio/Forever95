@@ -195,6 +195,7 @@
 #define WINDOWPOS16 14U
 #define MSG32 28U
 #define MSG16 18U
+#define CWP16 10U
 #define MDICREATE32 36U
 #define MDICREATE16 26U
 
@@ -1036,21 +1037,22 @@ static bool asked_inside_combo(W16Host *host, const W16Message *in)
            host->os->combo_hands_on(host->os_context, in->hwnd, in->lparam);
 }
 
-/* Whether 16-bit code is sending @p in, which is then what it sent (run.w16_subclass). */
-static bool sent_by_16(W16Host *host, const W16Message *in, W16Message *out)
+bool w16_message_same(const W16Message *a, const W16Message *b)
 {
-    for (W16Sending *at = host->sending; at != NULL; at = at->outer) {
-        const W16Message *sent = &at->message32;
+    return a->message == b->message && a->hwnd == b->hwnd && a->wparam == b->wparam &&
+           a->lparam == b->lparam;
+}
 
-        if (sent->message == in->message && sent->hwnd == in->hwnd && sent->wparam == in->wparam &&
-            sent->lparam == in->lparam) {
-            *out = at->message16;
-            at->taken = true;
-            return true;
-        }
+/* What 16-bit code is sending, when that is @p in (run.w16_subclass); else NULL. */
+static W16Sending *sent_by_16(W16Host *host, const W16Message *in)
+{
+    W16Sending *at = host->sending;
+
+    while (at != NULL && !w16_message_same(&at->message32, in)) {
+        at = at->outer;
     }
 
-    return false;
+    return at;
 }
 
 w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
@@ -1063,7 +1065,9 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
 
     out->copy = W16CopyNone;
     out->flat32 = lparam;
-    if (sent_by_16(host, in, message)) {
+    out->sent = sent_by_16(host, in);
+    if (out->sent != NULL) {
+        *message = out->sent->message16;
         return W16MessageConverted;
     }
     message->hwnd = w16_window16(host, in->hwnd);
@@ -1843,6 +1847,30 @@ bool w16_filtered_back(W16Host *host, uint32_t far, uint32_t flat)
     put32(msg32 + 24, (uint32_t) changed.y);
 
     return flat_put(host, flat, msg32, sizeof(msg32));
+}
+
+bool w16_sent_to16(W16Host *host, const W16Message *message16, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t sent[CWP16];
+
+    put32(sent + 0, message16->lparam);
+    put16(sent + 4, message16->wparam);
+    put16(sent + 6, message16->message);
+    put16(sent + 8, message16->hwnd);
+
+    return below_stack(host, stack, sent, sizeof(sent), far_out);
+}
+
+void w16_sent_back(W16Host *host, uint32_t far, W16Message *message16)
+{
+    uint8_t sent[CWP16];
+
+    if (cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, sent, sizeof(sent))) {
+        message16->lparam = get32(sent + 0);
+        message16->wparam = get16(sent + 4);
+        message16->message = get16(sent + 6);
+        message16->hwnd = get16(sent + 8);
+    }
 }
 
 /* A CBT hook's codes, by what their parameters carry. */

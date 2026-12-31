@@ -114,14 +114,14 @@ typedef enum
  * A message on its way from 16-bit code, as it was sent and as USER32 has it.
  * A 16-bit procedure that gets it gets it as it was sent, the pointers too.
  */
-typedef struct W16Sending
+struct W16Sending
 {
-    struct W16Sending *outer;
+    W16Sending *outer;
     W16Message message16;
     W16Message message32;
     /* One did, and filled what the message points to itself. */
     bool taken;
-} W16Sending;
+};
 
 /*
  * A text or a buffer that 16-bit code gave for a 32-bit call under way: a
@@ -340,6 +340,18 @@ struct W16Host
     W16Sending *sending;
     /* What it gave for the calls under way, the newest first. */
     const W16Given *given;
+    /*
+     * While the task has a WH_CALLWNDPROC hook (hook16.c): shows it the 16-bit
+     * message @p told, which it may change, before the thunk @p proc32 of @p
+     * hwnd's procedure goes on. The answer is the procedure that is to have the
+     * message, for the hook may have put another there; 0 when the window is gone.
+     */
+    uint32_t (*show_sent)(W16Host *host, GuestRegs *stack, uint32_t hwnd, uint32_t proc32,
+                          W16Message *told);
+    /* The message that a loop has taken from the queue and is about to dispatch: a hook is shown
+     * only what is sent. */
+    W16Message loop_message;
+    bool dispatching;
     /* The 32-bit procedure a message is being converted for; 0 for one that is sent. */
     uint32_t called_proc;
     /* The control whose WM_CTLCOLOR 16-bit code is sending; 0 when it sends none. */

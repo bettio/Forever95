@@ -79,6 +79,13 @@ void w16_ask_icon(HWND hwnd, uint32_t message);
 /* MSG16 at @p far as MSG; false when its message cannot be converted (message16.c). */
 bool w16_read_msg(W16Host *host, uint32_t far, MSG *msg);
 
+/* A loop is about to dispatch @p msg: a hook is not shown it (message16.c). */
+void w16_dispatches(W16Host *host, const MSG *msg);
+
+/* A window's procedure was changed: a WH_CALLWNDPROC hook sees what it is sent all the same
+ * (hook16.c). */
+void w16_watch_window(HWND hwnd);
+
 /*
  * A message 16-bit code sends or posts, converted, its answer in DX:AX:
  * HWND_BROADCAST's to USER32's own; one that cannot be converted, or a post

@@ -329,6 +329,9 @@ cpu_next_t u16_SetWindowLong(W16Host *host, GuestRegs *regs)
         w16_set_dx_ax(regs,
                       w16_proc16(host, (uint32_t) SetWindowLongA(
                                            hwnd, index, (LONG) w16_proc32(host, value, kind))));
+        if (index == GWL_WNDPROC) {
+            w16_watch_window(hwnd);
+        }
     } else {
         w16_set_dx_ax(regs, (uint32_t) SetWindowLongA(hwnd, index, (LONG) value));
     }

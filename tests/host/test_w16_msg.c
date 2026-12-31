@@ -748,8 +748,37 @@ static void test_sent_by_16(void)
     host_expect_u32("its number", converted.message.message, 0x0408);
     host_expect_u32("its very pointer", converted.message.lparam, 0x012F0040);
     host_expect("nothing to copy", converted.copy == W16CopyNone);
-    host_expect("told to its sender alone", outer.taken && !inner.taken);
+    host_expect("told which sending it is", converted.sent == &outer);
+    host_expect("a message nobody sends",
+                w16_message_to16(&host, &sent16, &converted, NULL) == W16MessageConverted &&
+                    converted.sent == NULL);
     host.sending = NULL;
+}
+
+/* A WH_CALLWNDPROC hook's structure: the four values from the last to the first, and back. */
+static void test_sent_to_a_hook(void)
+{
+    const W16Message message = {0x0286, 0x0405, 0x1234, 0x56789ABC};
+    static const uint8_t left[10] = {1, 0, 2, 0, 3, 0, 4, 0, 5, 0};
+    W16Message back = message;
+    GuestRegs regs = {0};
+    uint32_t far = 0;
+
+    start();
+    regs.ss = stack;
+    regs.esp = 0x0800;
+    host_expect("put below the stack", w16_sent_to16(&host, &message, &regs, &far));
+    host_expect_u32("ten bytes of it", regs.esp, 0x0800 - 10U);
+    host_expect_u32("where it is", far, (uint32_t) stack << 16 | (0x0800U - 10U));
+    host_expect_u32("lParam's low word", word_at(far, 0), 0x9ABC);
+    host_expect_u32("lParam's high word", word_at(far, 2), 0x5678);
+    host_expect_u32("wParam", word_at(far, 4), 0x1234);
+    host_expect_u32("the message", word_at(far, 6), 0x0405);
+    host_expect_u32("the window", word_at(far, 8), 0x0286);
+    (void) cpu_write(&vm, stack, far & 0xFFFFU, left, sizeof(left));
+    w16_sent_back(&host, far, &back);
+    host_expect_u32("what the hook left as lParam", back.lparam, 0x00020001);
+    host_expect("and as the others", back.wparam == 3 && back.message == 4 && back.hwnd == 5);
 }
 
 /* A list's chosen items come back as many as it has, past them the program's numbers stay. */
@@ -791,5 +820,6 @@ void test_w16_msg(void)
     test_handed_on();
     test_indexes();
     test_sent_by_16();
+    test_sent_to_a_hook();
     test_chosen_items();
 }
