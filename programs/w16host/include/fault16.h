@@ -22,6 +22,8 @@ extern "C" {
 #define FAULT16_STACK 12U
 #define FAULT16_GENERAL_PROTECTION 13U
 #define FAULT16_PAGE 14U
+/** The coprocessor's error, which WIN87EM answers before the table is asked (float16.c). */
+#define FAULT16_COPROCESSOR 16U
 
 /** A fault in 16-bit code: the processor's event and the instruction it stopped at. */
 typedef struct

@@ -421,6 +421,9 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
     cpu_next_t next;
 
+    if (event->vector == FAULT16_COPROCESSOR && w16_float_error(&host, regs)) {
+        return CpuGoOn;
+    }
     if (dos_own_fault(machine, event, regs, &next)) {
         return next;
     }

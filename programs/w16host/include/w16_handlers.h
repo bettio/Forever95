@@ -888,6 +888,13 @@ bool w16_float_start(W16Host *host, const GuestRegs *stack);
  */
 bool w16_float_wait(W16Host *host, GuestRegs *regs);
 
+/**
+ * @brief An error the processor raised at @p regs: the task goes on there, or
+ * at the instruction that made it, with the coprocessor's own answer. False
+ * when no module of the task's has WIN87EM.
+ */
+bool w16_float_error(W16Host *host, GuestRegs *regs);
+
 /*
  * What Windows 95 tells a 16-bit program (W1, Q101VERS): Windows 3.95 on DOS
  * 7.10, and the flags of enhanced mode in protected mode on a 486 with a

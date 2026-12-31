@@ -24,6 +24,7 @@
 
 #include <stddef.h>
 
+#include "decode16.h"
 #include "dos_calls.h"
 
 /* What a task's coprocessor starts with, and what of a program's word it is given. */
@@ -68,6 +69,9 @@ typedef enum
 #define CODE_TAKE 49U
 #define CODE_TOLD 75U
 #define CODE_RESUME 79U
+#define CODE_MASK 86U
+/* What the loader leaves of a wait before an instruction. */
+#define NOP 0x90U
 
 static const uint8_t float_code[] = {
     /* CODE_START, a coprocessor as new, then its control word, AX. */
@@ -164,6 +168,43 @@ static const uint8_t float_code[] = {
     0x5D, /* pop bp */
     0x4D, /* dec bp */
     0xCF, /* iret */
+    /* CODE_MASK, every error masked: into BX the control word before, into AX the status, and into
+     * CX:DX where the last instruction is. */
+    0x55, /* push bp */
+    0x89,
+    0xE5, /* mov bp, sp */
+    0x83,
+    0xEC,
+    0x0E, /* sub sp, 14 */
+    0xD9,
+    0x76,
+    0xF2, /* fnstenv [bp-14] */
+    0x8B,
+    0x5E,
+    0xF2, /* mov bx, [bp-14] */
+    0x83,
+    0x4E,
+    0xF2,
+    0x3F, /* or word [bp-14], 3Fh */
+    0x81,
+    0x66,
+    0xF4,
+    0x7F,
+    0x7F, /* and word [bp-12], 7F7Fh: no error waits */
+    0xD9,
+    0x66,
+    0xF2, /* fldenv [bp-14] */
+    0x8B,
+    0x46,
+    0xF4, /* mov ax, [bp-12] */
+    0x8B,
+    0x56,
+    0xF8, /* mov dx, [bp-8] */
+    0x8B,
+    0x4E,
+    0xFA, /* mov cx, [bp-6] */
+    0xC9, /* leave */
+    0xCB, /* retf */
 };
 
 /*
@@ -303,6 +344,54 @@ bool w16_float_wait(W16Host *host, GuestRegs *regs)
     }
 
     return enter_handler(host, regs);
+}
+
+/* Whether nothing but what the loader left of waits lies between two places of the code. */
+static bool only_waits(Vm *vm, uint16_t cs, uint32_t from, uint32_t to)
+{
+    uint8_t code = NOP;
+
+    while (from < to && code == NOP && cpu_read(vm, cs, from, &code, 1)) {
+        from++;
+    }
+
+    return from == to && code == NOP;
+}
+
+/*
+ * A processor may raise what a program unmasked by a control word of its own,
+ * at the next instruction that waits. It answers a masked error as Windows
+ * 95's library answers one, so all are masked from there on (taken_control),
+ * and the status tells of it later. An instruction that the error kept from
+ * its result runs again, where the program has done nothing since; PROVISIONAL
+ * where it has: the program goes on without the result.
+ */
+bool w16_float_error(W16Host *host, GuestRegs *regs)
+{
+    GuestRegs call = *regs;
+    GuestRegs made = *regs;
+    Decode16Instruction instruction;
+    uint32_t raised;
+
+    if (host->float_block == 0 || !run_code(host, &call, CODE_MASK)) {
+        return false;
+    }
+    raised = call.eax & ~call.ebx & ERRORS;
+    made.eip = call.edx & DOS_OFFSET_MASK;
+    /* Newer processors keep no selector with it. */
+    if (((call.ecx & DOS_OFFSET_MASK) != 0 && (call.ecx & DOS_OFFSET_MASK) != regs->cs) ||
+        !decode_at(host->vm, &made, &instruction)) {
+        return true;
+    }
+    if ((raised & (ERROR_INVALID | ERROR_DENORMAL | ERROR_ZERO_DIVIDE)) == 0 &&
+        (instruction.operand_count == 0 || !instruction.operands[0].write)) {
+        return true;
+    }
+    if (only_waits(host->vm, regs->cs, made.eip + instruction.length, regs->eip)) {
+        regs->eip = made.eip;
+    }
+
+    return true;
 }
 
 static bool restart(W16Host *host, const GuestRegs *stack)

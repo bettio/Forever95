@@ -7,7 +7,9 @@
 /*
  * WIN87EM's errors over a coprocessor of the test's own, which the library's
  * 16-bit routines are played on: how a wait tells one to the program's handler,
- * and what the library's calls do to one before that.
+ * what the library's calls do to one before that, and where the program goes on
+ * after one that the processor raised, which QEMU's processor never does while
+ * the kernel leaves NE clear.
  */
 
 #include "host_test.h"
@@ -33,12 +35,15 @@ static CpuSegments segments;
 static W16Global global;
 static W16Host host;
 static Vm vm;
+static uint16_t code;
 
-/* The coprocessor: its words, and how many routines ran on it. */
+/* The coprocessor: its words, where its last instruction is, and how many routines ran on it. */
 static struct
 {
     uint16_t control;
     uint16_t status;
+    uint16_t cs;
+    uint16_t ip;
     uint32_t runs;
 } coprocessor;
 
@@ -62,6 +67,12 @@ static void play(Vm *machine, GuestRegs *regs)
     } else if (bytes[9] == 0xD9) {
         regs->edx = coprocessor.status;
         regs->ecx = 0xFFFFU;
+    } else if (bytes[9] == 0x8B) {
+        regs->eax = coprocessor.status & 0x7F7FU;
+        regs->ebx = coprocessor.control;
+        regs->ecx = coprocessor.cs;
+        regs->edx = coprocessor.ip;
+        coprocessor.control |= 0x3FU;
     } else {
         host_expect("a routine the test knows", false);
     }
@@ -103,7 +114,8 @@ static void started(GuestRegs *regs)
     memset(regs, 0, sizeof(*regs));
     regs->ss = segment();
     regs->esp = STACK_TOP;
-    regs->cs = segment();
+    code = segment();
+    regs->cs = code;
     regs->eip = 0x0100;
     host_expect("the library starts", w16_float_start(&host, regs));
     host_expect_u32("with every error masked", coprocessor.control, 0x133F);
@@ -219,8 +231,57 @@ static void test_calls(void)
     host_expect_u32("but not in the library's status", host.float_errors, 0);
 }
 
+/* FDIV qword [bx], two NOPs, FSTP qword [bx], as the loader leaves them; or @p bytes there. */
+#define FAILED_IP 0x0100U
+#define NEXT_IP 0x0104U
+
+static uint32_t goes_on(const char *bytes, uint16_t control, uint16_t status, uint16_t cs)
+{
+    GuestRegs regs;
+
+    started(&regs);
+    (void) cpu_write(&vm, code, FAILED_IP, bytes, 6);
+    regs.eip = NEXT_IP;
+    coprocessor.control = control;
+    coprocessor.status = status;
+    coprocessor.cs = cs == 0 ? 0 : (uint16_t) (cs == 1 ? code : cs);
+    coprocessor.ip = FAILED_IP;
+    host_expect("the library answers", w16_float_error(&host, &regs));
+    host_expect_u32("every error masked now", coprocessor.control & 0x3FU, 0x3FU);
+
+    return regs.eip;
+}
+
+static void test_raised(void)
+{
+    static const char divided[] = "\xDC\x37\x90\x90\xDD\x1F";
+    static const char worked_on[] = "\xDC\x37\x8B\xDA\xDD\x1F";
+    static const char stored[] = "\xDD\x1F\x90\x90\xDD\x07";
+    GuestRegs regs;
+
+    host_expect_u32("a division that has no result runs again",
+                    goes_on(divided, 0x1332, ZERO_DIVIDE, 1), FAILED_IP);
+    host_expect_u32("where the processor names no selector too",
+                    goes_on(divided, 0x1332, ZERO_DIVIDE, 0), FAILED_IP);
+    host_expect_u32("not where it names another's", goes_on(divided, 0x1332, ZERO_DIVIDE, 0x0F),
+                    NEXT_IP);
+    host_expect_u32("nor once the program did more", goes_on(worked_on, 0x1332, ZERO_DIVIDE, 1),
+                    NEXT_IP);
+    host_expect_u32("nor where only an older, masked error is there",
+                    goes_on(divided, 0x1336, ZERO_DIVIDE | OVERFLOW, 1), NEXT_IP);
+    host_expect_u32("a store that overflowed runs again", goes_on(stored, 0x1332, OVERFLOW, 1),
+                    FAILED_IP);
+    host_expect_u32("the status keeps the error", coprocessor.status, OVERFLOW);
+
+    started(&regs);
+    host.float_block = 0;
+    host_expect("without the library it is no business of its", !w16_float_error(&host, &regs));
+    host_expect_u32("and nothing ran", coprocessor.runs, 0);
+}
+
 void test_w16_float(void)
 {
     test_wait();
     test_calls();
+    test_raised();
 }
