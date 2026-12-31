@@ -930,6 +930,26 @@ static bool whole_rows(const GuiWindow *window)
     return (window->style & (LBS_NOINTEGRALHEIGHT | GUI_LBS_OWNERDRAWVARIABLE)) == 0;
 }
 
+/*
+ * What a height is cut to: whole rows and the box's edges. In a program for
+ * Windows 3.x the edges count as room for rows (Q121LBX, Q132LBH), so that a
+ * box can come out higher than it was asked for; but one that its rows fill as
+ * it is stays so, however low they are (Q121LBL). @p spare is what of the
+ * height is no such room.
+ */
+static int32_t cut_height(const GuiWindow *window, int32_t height, int32_t spare,
+                          int32_t item_height)
+{
+    int32_t edges = window->window.bottom - window->window.top - client_height(window);
+    int32_t room = height - edges;
+
+    if (window->before_95 && item_height > 0 && room % item_height != 0) {
+        room = height - spare;
+    }
+
+    return edges + gui_listbox_integral_height(room > 0 ? room : 0, item_height);
+}
+
 int32_t user32_listbox_cut_height(uint32_t hwnd, int32_t height)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -939,10 +959,23 @@ int32_t user32_listbox_cut_height(uint32_t hwnd, int32_t height)
         return height;
     }
 
-    int32_t frame = window->window.bottom - window->window.top - client_height(window);
-    int32_t inside = height > frame ? height - frame : 0;
+    return cut_height(window, height, 0, box->list->item_height);
+}
 
-    return frame + gui_listbox_integral_height(inside, box->list->item_height);
+/*
+ * How much higher a box of a program for Windows 3.x stands than Windows 95
+ * has it: a dialog here gives it a client edge for its border, 4 pixels and
+ * not 2 (create_controls).
+ */
+static int32_t edge_over_border(const GuiWindow *window)
+{
+    if (window == NULL || !window->before_95 || (window->ex_style & WS_EX_CLIENTEDGE) == 0) {
+        return 0;
+    }
+
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+
+    return parent != NULL && parent->dialog_base_x != 0 ? 2 : 0;
 }
 
 /*
@@ -951,9 +984,10 @@ int32_t user32_listbox_cut_height(uint32_t hwnd, int32_t height)
  * cut only when it is made and from the WM_SIZE it posts itself, not as its
  * combo box places it, and is painted again when that cuts it (Q33COMBO,
  * dlg: cs's list placed 80 high with the dialog's font, cut to 69 at its
- * `G SIZE`, then `G PAINT`).
+ * `G SIZE`, then `G PAINT`). @p spare is how much of the box's own height is
+ * no room for rows.
  */
-static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
+static void fit(const GuiCall *call, uint32_t hwnd, bool cut, int32_t spare)
 {
     const GuiWindow *window = user32_window(hwnd);
     ListBox *box = box_of(hwnd);
@@ -966,12 +1000,13 @@ static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
     int32_t item_height = box->list->item_height;
 
     if (cut && whole_rows(window)) {
-        int32_t whole = gui_listbox_integral_height(height, item_height);
+        int32_t tall = window->window.bottom - window->window.top;
+        int32_t whole = cut_height(window, tall, spare, item_height);
 
-        if (whole != height) {
+        if (whole != tall) {
             RECT placed = window->window;
 
-            placed.bottom -= height - whole;
+            placed.bottom += whole - tall;
             /* A combo box's list repaints itself alone: what it uncovers stays as it is. */
             uint32_t redraw = box->combo != 0 ? SWP_NOREDRAW : 0;
 
@@ -1061,6 +1096,25 @@ static int32_t system_character_width(void)
     return gui_font_base_width(&face);
 }
 
+/*
+ * In a program for Windows 3.x a box makes itself a pixel larger on every side
+ * than it was asked for (Q121LBL). A combo box's list is where it should be:
+ * on Windows 95 the combo box allows for that.
+ */
+static void grow_as_made(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || !window->before_95 || (window->style & LBS_COMBOBOX) != 0) {
+        return;
+    }
+
+    RECT grown = {window->window.left - 1, window->window.top - 1, window->window.right + 1,
+                  window->window.bottom + 1};
+
+    user32_place_window(call, hwnd, grown, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -1101,7 +1155,8 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
         gui_listbox_set_column_width(box->list,
                                      LISTBOX_COLUMN_CHARACTERS * system_character_width());
         box->bars = window->style & (WS_VSCROLL | WS_HSCROLL);
-        fit(call, hwnd, true);
+        grow_as_made(call, hwnd);
+        fit(call, hwnd, true, 0);
 
         const GuiWindow *made = user32_window(hwnd);
 
@@ -1118,8 +1173,9 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
 /*
  * A font makes the rows as high as it is, and the box fits itself to them
- * from the height it has (Q35FONT ctlh: 50, 41, then 22); an owner-drawn
- * box keeps the heights its owner gave.
+ * from the height it has (Q35FONT ctlh: 50, 41, then 22), but in a program
+ * for Windows 3.x, where only the WM_SIZE it posts as it is made does, and a
+ * later move (Q121LBX); an owner-drawn box keeps the heights its owner gave.
  */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
@@ -1144,7 +1200,7 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
      * list 80 high when the font came, 69 after `G SIZE`).
      */
     if (box->combo == 0) {
-        fit(call, hwnd, true);
+        fit(call, hwnd, !window->before_95, 0);
     }
     if (redraw != 0) {
         invalidate(hwnd);
@@ -2455,7 +2511,7 @@ static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, int32_t i
         return to_result(answer);
     }
     (void) gui_listbox_set_item_height(box->list, 0, (int32_t) height);
-    fit(call, hwnd, box->combo == 0);
+    fit(call, hwnd, box->combo == 0, 0);
     /*
      * A list box is painted in its new rows only when it next paints (Q38LBOX,
      * n_top: no WM_PAINT after LB_SETITEMHEIGHT); a combo box's list at once.
@@ -2840,7 +2896,9 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         bool dropped = box != NULL && box->combo != 0 && user32_combo_dropped(box->combo) &&
                        !user32_combo_simple(box->combo);
 
-        fit(call, hwnd, !dropped && (box == NULL || box->combo == 0 || lparam == 0));
+        /* One without a size is the one it posted itself. */
+        fit(call, hwnd, !dropped && (box == NULL || box->combo == 0 || lparam == 0),
+            lparam == 0 ? edge_over_border(user32_window(hwnd)) : 0);
         /*
          * A list box's size, the one it posts itself included, owes a paint
          * without an erase (Q38LBOX, settle: G SIZE, then G PAINT asking once).
