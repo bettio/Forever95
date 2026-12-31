@@ -12,8 +12,10 @@
  * that thunk, passing every message on: at WM_INITDIALOG it sets the icons
  * of the template's SS_ICON statics from the module, since USER32 finds
  * icons in PE resources only, and hands the dialog to the thunk. A dialog
- * has the 4.0 look every program's has (PROVISIONAL: Windows 95 gives a
- * 3.10 program's its bold font and old frame; queued).
+ * of a class of the program's may have no procedure (run.w16_dlgclass): then
+ * none stands in front either, unless its template has icons. A dialog has
+ * the 4.0 look every program's has (PROVISIONAL: Windows 95 gives a 3.10
+ * program's its bold font and old frame; queued).
  */
 
 #include "w16_template.h"
@@ -58,7 +60,7 @@ static BOOL WINAPI start_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM
         (void) SetWindowLongA(dialog, DWL_DLGPROC, (LONG) (uintptr_t) start->proc);
     }
 
-    return start->proc(dialog, message, wparam, lparam);
+    return start->proc != NULL ? start->proc(dialog, message, wparam, lparam) : FALSE;
 }
 
 /*
@@ -72,6 +74,7 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
     DialogStart start = {host, instance, {{{0, 0}}, 0}, NULL, starting};
     uint16_t outer_instance = host->creating_instance;
     uint32_t module = 0;
+    DLGPROC first;
     int32_t answer;
 
     if (template16 == NULL || !w16_module32(host, instance, &module) ||
@@ -79,15 +82,16 @@ static int32_t make_dialog(W16Host *host, uint16_t instance, const uint8_t *temp
         return modal ? -1 : 0;
     }
     start.proc = (DLGPROC) (uintptr_t) w16_proc32(host, proc16, W16ProcDialog);
-    if (start.proc == NULL) {
+    if (start.proc == NULL && proc16 != 0) {
         return modal ? -1 : 0;
     }
+    first = start.proc != NULL || start.found.icon_count != 0 ? start_dialog : NULL;
     starting = &start;
     host->creating_instance = instance;
     answer = modal ? DialogBoxIndirectParamA((HINSTANCE) (uintptr_t) module, rewritten, parent,
-                                             start_dialog, param)
+                                             first, param)
                    : (int32_t) (uintptr_t) CreateDialogIndirectParamA(
-                         (HINSTANCE) (uintptr_t) module, rewritten, parent, start_dialog, param);
+                         (HINSTANCE) (uintptr_t) module, rewritten, parent, first, param);
     host->creating_instance = outer_instance;
     starting = start.outer;
 

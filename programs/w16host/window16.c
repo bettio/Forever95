@@ -178,8 +178,11 @@ cpu_next_t u16_IsWindow(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* DefWindowProc(hWnd, msg, wParam, lParam): DefWindowProcA's answer to the message converted. */
-cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
+typedef LRESULT(WINAPI *DefaultCall)(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+
+/* (hWnd, msg, wParam, lParam): the answer of USER32's default procedure to the message converted.
+ */
+static cpu_next_t answer_by(W16Host *host, GuestRegs *regs, DefaultCall call)
 {
     const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
                                   w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
@@ -191,14 +194,25 @@ cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
 
     const W16Message *m = &converted.message;
 
-    w16_set_dx_ax(regs,
-                  w16_answer_to16(host, &message16,
-                                  (uint32_t) DefWindowProcA((HWND) (uintptr_t) m->hwnd, m->message,
-                                                            m->wparam, (LPARAM) m->lparam),
-                                  &converted));
+    w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
+                                        (uint32_t) call((HWND) (uintptr_t) m->hwnd, m->message,
+                                                        m->wparam, (LPARAM) m->lparam),
+                                        &converted));
     w16_ask_icon((HWND) (uintptr_t) m->hwnd, m->message);
 
     return CpuGoOn;
+}
+
+cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
+{
+    return answer_by(host, regs, DefWindowProcA);
+}
+
+/* What a dialog of a class of the program's own hands on: to its dialog procedure, then USER32's.
+ */
+cpu_next_t u16_DefDlgProc(W16Host *host, GuestRegs *regs)
+{
+    return answer_by(host, regs, DefDlgProcA);
 }
 
 /* Whether @p proc is that of a control of USER32's which does not look at WM_PAINT's DC. */
@@ -293,12 +307,17 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* Whether a window is a dialog, whose DWL_DLGPROC is a procedure: elsewhere index 4 is data. */
-static bool is_dialog(HWND hwnd)
+/* Whether a window is a dialog, whose DWL_DLGPROC is a procedure: one of USER32's class, or of the
+ * program's own when a dialog's procedure is there. Elsewhere index 4 is data. */
+static bool is_dialog(W16Host *host, HWND hwnd)
 {
     char name[8];
+    uint32_t slot;
 
-    return GetClassNameA(hwnd, name, sizeof(name)) != 0 && lstrcmpiA(name, "#32770") == 0;
+    return (GetClassNameA(hwnd, name, sizeof(name)) != 0 && lstrcmpiA(name, "#32770") == 0) ||
+           (host->os->proc32_slot(host->os_context, (uint32_t) GetWindowLongA(hwnd, DWL_DLGPROC),
+                                  &slot) &&
+            host->procs32[slot].kind == W16ProcDialog);
 }
 
 /* GetWindowLong(hWnd, nIndex): GWL_WNDPROC as 16-bit code calls it; any other as it is. */
@@ -308,7 +327,7 @@ cpu_next_t u16_GetWindowLong(W16Host *host, GuestRegs *regs)
     HWND hwnd = window_of(host, w16_arg16(host, regs, 2));
     uint32_t value = (uint32_t) GetWindowLongA(hwnd, index);
 
-    w16_set_dx_ax(regs, index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(hwnd))
+    w16_set_dx_ax(regs, index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(host, hwnd))
                             ? w16_proc16(host, value)
                             : value);
 
@@ -323,7 +342,7 @@ cpu_next_t u16_SetWindowLong(W16Host *host, GuestRegs *regs)
     int16_t index = (int16_t) w16_arg16(host, regs, 4);
     HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
 
-    if (index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(hwnd))) {
+    if (index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(host, hwnd))) {
         w16_proc_t kind = index == GWL_WNDPROC ? W16ProcWindow : W16ProcDialog;
 
         w16_set_dx_ax(regs,

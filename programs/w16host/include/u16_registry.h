@@ -226,6 +226,7 @@
     X(291, SETWINDOWSHOOKEX, W16Pascal, 10, u16_SetWindowsHookEx)                                  \
     X(292, UNHOOKWINDOWSHOOKEX, W16Pascal, 4, u16_UnhookWindowsHookEx)                             \
     X(293, CALLNEXTHOOKEX, W16Pascal, 12, u16_CallNextHookEx)                                      \
+    X(308, DEFDLGPROC, W16Pascal, 10, u16_DefDlgProc)                                              \
     X(319, SCROLLWINDOWEX, W16Pascal, 22, u16_ScrollWindowEx)                                      \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
     X(358, ISMENU, W16Pascal, 2, u16_IsMenu)                                                       \

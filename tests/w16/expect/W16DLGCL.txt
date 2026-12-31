@@ -1,0 +1,17 @@
+=W16DLGCL:with|who=class|msg=0110|wp=0000|who=dialog|msg=0110|wp=0000|made=1|name=W16OwnBox|words=0|own=0|proc=1
+=W16DLGCL:put|was=1|is=1
+=W16DLGCL:default|who=class|msg=0400|wp=0000|who=dialog|msg=0400|wp=0000|answer=534B0005
+=W16DLGCL:change|who=class|msg=0401|wp=0006|who=dialog|msg=0401|wp=0006|answer=00000001
+=W16DLGCL:result|who=class|msg=0409|wp=1234|who=dialog|msg=0409|wp=1234|answer=12345678
+=W16DLGCL:nobodys|who=class|msg=040A|wp=1234|who=dialog|msg=040A|wp=1234|answer=00000000
+=W16DLGCL:close|who=class|msg=0010|wp=0000|who=dialog|msg=0010|wp=0000|answer=00000000
+=W16DLGCL:posted|who=class|msg=0111|wp=0002|who=dialog|msg=0111|wp=0002|word=77|gone=1
+=W16DLGCL:without|made=1|name=W16OwnBox|words=0|own=0|proc=1
+=W16DLGCL:put|was=1|is=1
+=W16DLGCL:default|who=class|msg=0400|wp=0000|answer=534B0005
+=W16DLGCL:change|who=class|msg=0401|wp=0006|answer=00000001
+=W16DLGCL:result|who=class|msg=0409|wp=1234|answer=00000000
+=W16DLGCL:nobodys|who=class|msg=040A|wp=1234|answer=00000000
+=W16DLGCL:close|who=class|msg=0010|wp=0000|answer=00000000
+=W16DLGCL:posted|who=class|msg=0111|wp=0002|word=77|gone=1
+=W16DLGCL:end|done=1
