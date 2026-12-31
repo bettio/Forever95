@@ -613,10 +613,70 @@ static void os_debug_string(void *context, const char *text)
     OutputDebugStringA(text);
 }
 
+/*
+ * 16-bit Windows gives a new program the processor until it lets others run
+ * for the first time or ends, and only then do WinExec and LoadModule come
+ * back (gui.w16_loadmod). Each program is a process here, so it says when that
+ * is by an event named after its process, which whichever is first makes.
+ */
+static HANDLE begun_event(DWORD process)
+{
+    char name[] = "W16HOST begun 00000000";
+
+    for (uint32_t at = sizeof(name) - 2U; process != 0; at--) {
+        name[at] = "0123456789ABCDEF"[process & 15U];
+        process >>= 4;
+    }
+
+    return CreateEventA(0, TRUE, FALSE, name);
+}
+
+static void os_lets_run(void *context)
+{
+    /* Kept until the process ends, for the one that started it to find. */
+    static HANDLE begun;
+
+    (void) context;
+    if (begun == 0) {
+        begun = begun_event(GetCurrentProcessId());
+        (void) SetEvent(begun);
+    }
+}
+
 static void os_yield(void *context)
 {
-    (void) context;
+    os_lets_run(context);
     Sleep(0);
+}
+
+/* How often it is asked whether the new program waits for a message, and how long at most. */
+#define BEGIN_LOOK 20U
+#define BEGIN_MOST 30000U
+#define NO_MESSAGE 0xFFFFU
+
+/*
+ * Until the new program lets others run, waits for a message or ends. What it
+ * asks this program's windows meanwhile is answered inside the call, as there.
+ * Windows waits for as long as it takes, here half a minute at most
+ * (PROVISIONAL).
+ */
+static void wait_until_begun(const PROCESS_INFORMATION *process)
+{
+    HANDLE waits[2] = {process->hProcess, begun_event(process->dwProcessId)};
+    DWORD start = GetTickCount();
+    MSG msg;
+
+    while (GetTickCount() - start < BEGIN_MOST) {
+        DWORD came = MsgWaitForMultipleObjects(2, waits, FALSE, BEGIN_LOOK, QS_SENDMESSAGE);
+
+        if (came == WAIT_OBJECT_0 + 2U) {
+            /* A look for a message there is none of: only what was sent is delivered. */
+            (void) PeekMessageA(&msg, 0, NO_MESSAGE, NO_MESSAGE, PM_NOREMOVE | PM_NOYIELD);
+        } else if (came != WAIT_TIMEOUT || WaitForInputIdle(process->hProcess, 0) == 0) {
+            break;
+        }
+    }
+    CloseHandle(waits[1]);
 }
 
 static DWORD boot_module(const char *name, uint8_t *buffer, DWORD size)
@@ -764,6 +824,9 @@ static bool os_start_program(void *context, const char *path, char *command, uin
     CloseHandle(process.hThread);
     *process_out = (uint32_t) process.hProcess;
     *kind_out = program_kind(path);
+    if (*kind_out == W16ChildWin16) {
+        wait_until_begun(&process);
+    }
 
     return true;
 }
@@ -1191,6 +1254,7 @@ static const W16Os w16_os = {
     .profile_write = os_profile_write,
     .debug_string = os_debug_string,
     .yield = os_yield,
+    .lets_run = os_lets_run,
     .read_file = os_read_file,
     .free_file = os_free_file,
     .memory = os_memory,

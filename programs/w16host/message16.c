@@ -130,6 +130,7 @@ cpu_next_t u16_PeekMessage(W16Host *host, GuestRegs *regs)
     MSG msg;
     BOOL got;
 
+    host->os->lets_run(host->os_context);
     for (;;) {
         got = PeekMessageA(&msg, hwnd, first, last, flags);
         if (got && (w16_kept_back(&msg) || w16_late_message(&msg, (flags & PM_REMOVE16) != 0))) {

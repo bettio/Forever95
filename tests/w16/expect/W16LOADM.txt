@@ -1,6 +1,20 @@
 =W16LOADM:second|length=6|tail= s one|show=7
 =W16LOADM:started|instance=1|usage=1
 =W16LOADM:second|length=6|tail= s two|show=8
+=W16LOADM:begins|done=1
+=W16LOADM:back|done=1
+=W16LOADM:goes_on|done=1
+=W16LOADM:begins|done=1
+=W16LOADM:back|done=1
+=W16LOADM:goes_on|done=1
+=W16LOADM:begins|done=1
+=W16LOADM:back|done=1
+=W16LOADM:goes_on|done=1
+=W16LOADM:begins|done=1
+=W16LOADM:asked|what=41
+=W16LOADM:answered|by=42
+=W16LOADM:goes_on|done=1
+=W16LOADM:back|done=1
 =W16LOADM:missing|file=2|directory=3
 =W16LOADM:all|answer=1|path=*.*|place=c:\w16list|count=3|0=one.txt|1=three.doc|2=two.txt
 =W16LOADM:text|answer=1|path=*.TXT|place=c:\w16list|count=2|0=one.txt|1=two.txt

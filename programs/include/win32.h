@@ -1549,6 +1549,7 @@ __declspec(dllimport) void WINAPI SHFree(void *pv);
 #define QS_SENDMESSAGE 0x0040U
 #define WAIT_OBJECT_0 0x00000000UL
 #define PM_NOREMOVE 0x0000U
+#define PM_NOYIELD 0x0002U
 #define MF_ENABLED 0x0000U
 #define MF_BYPOSITION 0x0400U
 #define WM_INITMENUPOPUP 0x0117U
@@ -1645,6 +1646,7 @@ __declspec(dllimport) BOOL WINAPI GetDiskFreeSpaceExA(const char *lpDirectoryNam
                                                       ULARGE_INTEGER *lpFreeBytesAvailableToCaller,
                                                       ULARGE_INTEGER *lpTotalNumberOfBytes,
                                                       ULARGE_INTEGER *lpTotalNumberOfFreeBytes);
+__declspec(dllimport) DWORD WINAPI WaitForInputIdle(HANDLE hProcess, DWORD dwMilliseconds);
 __declspec(dllimport) DWORD WINAPI MsgWaitForMultipleObjects(DWORD nCount, const HANDLE *pHandles,
                                                              BOOL fWaitAll, DWORD dwMilliseconds,
                                                              DWORD dwWakeMask);

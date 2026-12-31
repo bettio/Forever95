@@ -6,8 +6,9 @@
 
 /*
  * A program started by LoadModule, with the tail and the way to show it that
- * its block gives, and by WinExec with a blank too many; a dialog's list
- * filled from a directory; and where VER says that a setup is to put a file.
+ * its block gives, and by WinExec with a blank too many: it runs first, until
+ * it lets others run or ends, however long that takes. A dialog's list filled
+ * from a directory; and where VER says that a setup is to put a file.
  */
 #include "kit.h"
 
@@ -26,12 +27,29 @@ typedef struct
 static HWND list;
 static HWND place;
 
-/* The program that is started: what it was given, and then it ends. */
+/* Time gone by with no call that lets another program run. */
+static void work(void)
+{
+    DWORD start = GetTickCount();
+
+    while (GetTickCount() - start < 300) {
+    }
+}
+
+static void say(const char *tag)
+{
+    w16_line(tag);
+    w16_dec("done", 1);
+    w16_flush();
+}
+
+/* The program that is started: what it was given, once it has worked a while, and then it ends. */
 static int second(const BYTE FAR *tail)
 {
     char text[40];
     int at;
 
+    work();
     for (at = 0; at < tail[0] && at < 38; at++) {
         text[at] = (char) tail[at + 1];
     }
@@ -45,6 +63,54 @@ static int second(const BYTE FAR *tail)
     return 0;
 }
 
+/*
+ * The same, but it lets others run before its work: by Yield, where it looks
+ * for a message, where it waits for one, or for an answer of the first program's.
+ */
+static int letting_go(char how)
+{
+    MSG msg;
+
+    say("begins");
+    switch (how) {
+    case 'y':
+        Yield();
+        break;
+    case 'p':
+        PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE);
+        break;
+    case 'w':
+        SetTimer(NULL, 1, 100, NULL);
+        GetMessage(&msg, NULL, 0, 0);
+        break;
+    case 'a':
+        w16_line("answered");
+        w16_dec("by", (int) SendMessage(FindWindow(w16_name, NULL), WM_USER, 41, 0L));
+        w16_flush();
+        break;
+    default:
+        /* No word of ours: not to start itself again and again. */
+        return 1;
+    }
+    work();
+    say("goes_on");
+
+    return 0;
+}
+
+LRESULT FAR PASCAL __export W16LoadProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_USER) {
+        w16_line("asked");
+        w16_dec("what", (int) wparam);
+        w16_flush();
+
+        return (LRESULT) wparam + 1;
+    }
+
+    return DefWindowProc(hwnd, message, wparam, lparam);
+}
+
 static void wait_for(HINSTANCE started)
 {
     while ((UINT) started >= 32 && GetModuleUsage(started) != 0) {
@@ -52,8 +118,26 @@ static void wait_for(HINSTANCE started)
     }
 }
 
-static void modules(LPCSTR own)
+/* A new program that lets go once it has begun: the call comes back there. */
+static void lets_go(LPCSTR own, LPCSTR word)
 {
+    char line[160];
+    HINSTANCE started;
+    MSG msg;
+
+    lstrcpy(line, own);
+    lstrcat(line, word);
+    started = (HINSTANCE) WinExec(line, SW_SHOWNA);
+    say("back");
+    while ((UINT) started >= 32 && GetModuleUsage(started) != 0) {
+        PeekMessage(&msg, NULL, 0, 0, PM_REMOVE);
+    }
+}
+
+static void modules(HINSTANCE instance, LPCSTR own)
+{
+    WNDCLASS wc = {0};
+    HWND hwnd;
     char line[160];
     char command[] = "\x06 s one";
     UINT show[2] = {2, SW_SHOWMINNOACTIVE};
@@ -72,6 +156,16 @@ static void modules(LPCSTR own)
     lstrcpy(line, own);
     lstrcat(line, "  s two");
     wait_for((HINSTANCE) WinExec(line, SW_SHOWNA));
+    wc.lpfnWndProc = W16LoadProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = w16_name;
+    RegisterClass(&wc);
+    hwnd = CreateWindow(w16_name, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, instance, NULL);
+    lets_go(own, "  yields");
+    lets_go(own, "  peeks");
+    lets_go(own, "  waits");
+    lets_go(own, "  asks");
+    DestroyWindow(hwnd);
     bad = (UINT) LoadModule("C:\\NOWHERE.EXE", &block);
     w16_line("missing");
     w16_dec("file", bad);
@@ -157,8 +251,11 @@ int w16_main(void)
     if (tail[0] > 2 && tail[2] == 's') {
         return second(tail);
     }
+    if (tail[0] > 2) {
+        return letting_go((char) tail[2]);
+    }
     GetModuleFileName(instance, own, sizeof(own));
-    modules(own);
+    modules(instance, own);
     call.ax = 0x3900;
     call.dx = (WORD) (void NEAR *) "C:\\W16LIST";
     call.ds = w16_ds();

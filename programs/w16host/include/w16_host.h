@@ -213,6 +213,8 @@ typedef struct
     /* A debug string, where KERNEL32's go; and the processor given up a moment. */
     void (*debug_string)(void *context, const char *text);
     void (*yield)(void *context);
+    /* The program lets others run and goes on: one that started it, and waits, goes on too. */
+    void (*lets_run)(void *context);
     /* A file's bytes, read whole into memory of the host's, and given back. */
     bool (*read_file)(void *context, const char *path, const uint8_t **bytes_out,
                       uint32_t *size_out);
