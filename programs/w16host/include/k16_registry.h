@@ -47,6 +47,7 @@
     X(50, GETPROCADDRESS, W16Pascal, 6, k16_GetProcAddress)                                        \
     X(51, MAKEPROCINSTANCE, W16Pascal, 6, k16_MakeProcInstance)                                    \
     X(52, FREEPROCINSTANCE, W16Pascal, 4, k16_FreeProcInstance)                                    \
+    X(54, GETINSTANCEDATA, W16Pascal, 6, k16_GetInstanceData)                                      \
     X(55, CATCH, W16Pascal, 4, k16_Catch)                                                          \
     X(56, THROW, W16Register, 0, k16_Throw)                                                        \
     X(57, GETPROFILEINT, W16Pascal, 10, k16_GetProfileInt)                                         \
@@ -70,11 +71,14 @@
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
     X(92, GETTEMPDRIVE, W16Pascal, 2, k16_GetTempDrive)                                            \
+    X(93, GETCODEHANDLE, W16Pascal, 4, k16_GetCodeHandle)                                          \
     X(95, LOADLIBRARY, W16Pascal, 4, k16_LoadLibrary)                                              \
     X(96, FREELIBRARY, W16Pascal, 2, k16_FreeLibrary)                                              \
     X(97, GETTEMPFILENAME, W16Pascal, 12, k16_GetTempFileName)                                     \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
     X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
+    X(111, GLOBALWIRE, W16Pascal, 2, k16_GlobalWire)                                               \
+    X(112, GLOBALUNWIRE, W16Pascal, 2, k16_GlobalUnWire)                                           \
     X(115, OUTPUTDEBUGSTRING, W16Pascal, 4, k16_OutputDebugString)                                 \
     X(127, GETPRIVATEPROFILEINT, W16Pascal, 14, k16_GetPrivateProfileInt)                          \
     X(128, GETPRIVATEPROFILESTRING, W16Pascal, 22, k16_GetPrivateProfileString)                    \

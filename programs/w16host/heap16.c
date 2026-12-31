@@ -11,6 +11,8 @@
 #include "w16_local.h"
 
 #define SEGMENT_OF_CALLER 0xFFFFU
+/* The locks that GlobalFlags counts. */
+#define LOCKS_MASK 0xFFU
 
 /* GlobalDOSAlloc's nominal first megabyte: its first paragraph, and the one it cannot reach. */
 #define DOS_PARAGRAPH_FIRST 0x2000U
@@ -83,6 +85,32 @@ cpu_next_t k16_GlobalFix(W16Host *host, GuestRegs *regs)
 cpu_next_t k16_GlobalUnfix(W16Host *host, GuestRegs *regs)
 {
     w16_global_fix(host->global, w16_arg16(host, regs, 0), false);
+
+    return CpuGoOn;
+}
+
+/* GlobalWire(hMem): the block's address, held as GlobalFix holds it: nothing moves here, so none
+ * need go low in memory. */
+cpu_next_t k16_GlobalWire(W16Host *host, GuestRegs *regs)
+{
+    uint16_t block = w16_arg16(host, regs, 0);
+    uint32_t selector = w16_global_handle(host->global, block) >> 16;
+
+    w16_global_fix(host->global, block, true);
+    w16_set_dx_ax(regs, selector << 16);
+
+    return CpuGoOn;
+}
+
+/* GlobalUnWire(hMem): -1 once nothing holds the block any more, else 0 (run.w16_wired). */
+cpu_next_t k16_GlobalUnWire(W16Host *host, GuestRegs *regs)
+{
+    uint16_t block = w16_arg16(host, regs, 0);
+    bool there = w16_global_handle(host->global, block) != 0;
+
+    w16_global_fix(host->global, block, false);
+    w16_set_ax(regs,
+               there && (w16_global_flags(host->global, block) & LOCKS_MASK) == 0 ? 0xFFFFU : 0U);
 
     return CpuGoOn;
 }

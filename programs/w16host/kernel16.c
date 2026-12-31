@@ -166,6 +166,20 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
 
 /* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses, and the
  * system's. */
+/*
+ * GetInstanceData(hInstance, npbData, cbData): the bytes copied from an
+ * instance's data to the same place in the program's own. A task is alone in
+ * its process and never hears of another instance (hPrevInstance is 0), so
+ * the one instance there is to copy from is its own.
+ */
+cpu_next_t k16_GetInstanceData(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               w16_arg16(host, regs, 4) == host->task.hinstance ? w16_arg16(host, regs, 0) : 0U);
+
+    return CpuGoOn;
+}
+
 cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
 {
     uint16_t handle = w16_arg16(host, regs, 0);

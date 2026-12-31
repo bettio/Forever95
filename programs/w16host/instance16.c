@@ -12,7 +12,8 @@
  * procedure", eight bytes in a code block of the task's. A library's
  * procedures load their own data segment, so a library's instance answers
  * the procedure itself. A freed thunk is made again for the next instance
- * (the block's size and reuse are PROVISIONAL).
+ * (the block's size and reuse are PROVISIONAL). GetCodeHandle, which looks
+ * through a thunk, is here too.
  */
 
 #include "w16_handlers.h"
@@ -83,6 +84,23 @@ cpu_next_t k16_FreeProcInstance(W16Host *host, GuestRegs *regs)
         (thunk & DOS_OFFSET_MASK) % THUNK_SIZE == 0 && slot < W16_THUNKS) {
         host->thunks_used[slot / 32U] &= ~(1UL << (slot % 32U));
     }
+
+    return CpuGoOn;
+}
+
+/* GetCodeHandle(lpProc): the block of the segment that a procedure is in, its selector in DX; that
+ * of the procedure itself for an instance of it. */
+cpu_next_t k16_GetCodeHandle(W16Host *host, GuestRegs *regs)
+{
+    uint32_t procedure = w16_arg32(host, regs, 0);
+    uint8_t code[THUNK_SIZE];
+
+    if (host->thunk_block != 0 && (procedure >> 16) == w16_global_selector(host->thunk_block) &&
+        cpu_read(host->vm, (uint16_t) (procedure >> 16), procedure & DOS_OFFSET_MASK, code,
+                 sizeof(code))) {
+        procedure = (uint32_t) (code[6] | (uint32_t) code[7] << 8) << 16;
+    }
+    w16_set_dx_ax(regs, w16_global_handle(host->global, (uint16_t) (procedure >> 16)));
 
     return CpuGoOn;
 }

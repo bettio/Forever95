@@ -1,0 +1,6 @@
+=W16WIRED:code|handle=1|locked=1|instance=1|export=1
+=W16WIRED:wired|there=1|same=1|flags=0001|again=1|off=0|flags=0001|off2=-1|flags=0000|off3=-1
+=W16WIRED:loose|there=1|flags=0101|off=-1|flags=0100|off2=-1
+=W16WIRED:no_block|wire=0|unwire=0
+=W16WIRED:data|own=16|text=own data|nought=0|none=0|text=own data
+=W16WIRED:end|done=1

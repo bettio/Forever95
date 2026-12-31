@@ -34505,6 +34505,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16MENUM SOURCES menumore.c
                 IMPORTS ENDMENU USER
                 OUT_VARIABLE w16_menum_program)
+            forever95_build_ne_fixture(NAME W16WIRED SOURCES wired.c OUT_VARIABLE w16_wired_program)
             forever95_build_ne_fixture(
                 NAME W16EXITW SOURCES exitwin.c
                 OUT_VARIABLE w16_exitw_program)
@@ -37082,6 +37083,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MENUM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The block of a function's code, blocks wired and let go, and an instance's own data.
+            forever95_add_runtime_test(
+                NAME run.w16_wired
+                APP "${w16_wired_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WIRED.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
