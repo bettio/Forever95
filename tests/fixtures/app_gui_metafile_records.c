@@ -350,6 +350,58 @@ static void objects(void)
     DeleteObject(font);
 }
 
+/*
+ * An object that is no longer selected is deleted in the records too, and its
+ * place is the next one's. One that is selected leaves no record, keeps its
+ * place, and is what the next of its kind answers. A stock object stays as it
+ * is, and so does all of it where nothing is named.
+ */
+static void deleted_ones(void)
+{
+    static const LOGPALETTE4 four = {
+        0x300, 4, {{1, 2, 3, 0}, {4, 5, 6, 0}, {7, 8, 9, 0}, {10, 11, 12, 0}}};
+    void *pen = CreatePen(0, 1, 0x112233UL);
+    void *next_pen = CreatePen(0, 2, 0x445566UL);
+    void *brush = CreateSolidBrush(0x778899UL);
+    void *next_brush = CreateSolidBrush(0xAABBCCUL);
+    void *palette = CreatePalette(&four);
+    void *next_palette = CreatePalette(&four);
+    void *font = CreateFontA(-12, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "MS Sans Serif");
+    void *next_font = CreateFontA(-16, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "MS Sans Serif");
+
+    begin();
+    first = pen;
+    second = brush;
+    (void) SelectObject(meta, pen);
+    (void) SelectObject(meta, brush);
+    (void) SelectPalette(meta, palette, 0);
+    answers("DeleteObject of the brush, selected", DeleteObject(brush));
+    answers("DeleteObject of the palette, selected", DeleteObject(palette));
+    answers_with("SelectObject of the next brush", SelectObject(meta, next_brush));
+    first = palette;
+    answers_with("SelectPalette of the next", SelectPalette(meta, next_palette, 0));
+    first = pen;
+    answers_with("SelectObject of the next pen", SelectObject(meta, next_pen));
+    answers("DeleteObject of the pen, not selected", DeleteObject(pen));
+    second = next_pen;
+    answers_with("SelectObject of the black pen", SelectObject(meta, GetStockObject(BLACK_PEN)));
+    answers("DeleteObject of the black pen, selected", DeleteObject(GetStockObject(BLACK_PEN)));
+    answers("DeleteObject of nothing", DeleteObject(0));
+    answers_with("SelectObject of the next pen", SelectObject(meta, next_pen));
+    answers("DeleteObject of the black pen, not selected",
+            DeleteObject(GetStockObject(BLACK_PEN)));
+    answers("DeleteObject of the next pen, selected", DeleteObject(next_pen));
+    answers_with("SelectObject of the black pen", SelectObject(meta, GetStockObject(BLACK_PEN)));
+    first = font;
+    (void) SelectObject(meta, font);
+    answers("DeleteObject of the font, selected", DeleteObject(font));
+    answers_with("SelectObject of the next font", SelectObject(meta, next_font));
+    finish();
+    DeleteObject(next_font);
+    DeleteObject(next_brush);
+    DeleteObject(next_palette);
+}
+
 /* Whatever it asks a device, a metafile keeps it. */
 static void escapes(void)
 {
@@ -373,6 +425,7 @@ void mainCRTStartup(void)
     points_and_pixels();
     palettes();
     objects();
+    deleted_ones();
     escapes();
     put("end");
     end_line();

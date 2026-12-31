@@ -71,6 +71,8 @@
 #define OBJ_BRUSH_TYPE 2U
 #define OBJ_FONT_TYPE 6U
 #define COPY_CHUNK 512U
+/* No object's handle: a slot whose object was deleted while it was selected. */
+#define SLOT_OF_A_DELETED 1U
 /* Which escape it is and how many bytes it gives, before those. */
 #define ESCAPE_HEAD 4U
 
@@ -774,7 +776,10 @@ bool gdi32_metafile_escape(DWORD hdc, LONG escape, LONG length, const void *lpDa
 
 /*
  * An object deleted while a metafile DC's records hold it is deleted in them
- * too, its slot free again for the next (PROVISIONAL: Q100META).
+ * too, its slot free again for the next. But one that is selected there leaves
+ * no record: its slot stays taken, and it is still what the next of its kind
+ * answers (Q100MRSK delopen, Q121MFR). A stock object never goes, and leaves
+ * none either.
  */
 void gdi32_metafile_forget(DWORD object)
 {
@@ -785,8 +790,9 @@ void gdi32_metafile_forget(DWORD object)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     GlobalMemory *global = process_global_memory();
+    bool goes = gui_gdi_get(&user32_desktop()->gdi, object) != NULL;
 
-    while (global != NULL &&
+    while (goes && global != NULL &&
            (meta = gui_gdi_next_owned(&user32_desktop()->gdi, &cursor, GuiGdiMetafileDc,
                                       call.context.pid)) != NULL) {
         MetafileState state;
@@ -794,22 +800,17 @@ void gdi32_metafile_forget(DWORD object)
         if (!state_read(global, meta->metafile.state, &state)) {
             continue;
         }
+
+        bool selected = object == state.font || object == state.pen || object == state.brush ||
+                        object == state.palette;
+
         for (uint32_t slot = 0; slot < METAFILE_SLOTS; slot++) {
             const uint32_t index[] = {slot};
 
             if (state.objects[slot] == object &&
-                append(global, &meta->metafile, META_DELETEOBJECT, index, 1)) {
-                state.objects[slot] = 0;
+                (selected || append(global, &meta->metafile, META_DELETEOBJECT, index, 1))) {
+                state.objects[slot] = selected ? SLOT_OF_A_DELETED : 0;
             }
-        }
-        if (state.font == object) {
-            state.font = 0;
-        }
-        if (state.pen == object) {
-            state.pen = 0;
-        }
-        if (state.brush == object) {
-            state.brush = 0;
         }
         (void) state_write(global, meta->metafile.state, &state);
     }

@@ -197,7 +197,8 @@ static unsigned int parameter_of(unsigned int index, unsigned int word)
 
 /*
  * The calls RichEdit makes, each its own record in order: a font made once
- * into slot 0, selected twice; the texts with their rectangle and advances.
+ * into slot 0, selected twice, and deleted while it is, of which nothing is
+ * kept; the texts with their rectangle and advances.
  */
 static int records_right(void)
 {
@@ -205,7 +206,7 @@ static int records_right(void)
         META_SETBKMODE,        META_SAVEDC,        META_INTERSECTCLIPRECT, META_SETTEXTALIGN,
         META_CREATEFONTINDIRECT, META_SELECTOBJECT, META_SETTEXTCOLOR,     META_SETBKCOLOR,
         META_EXTTEXTOUT,       META_SELECTOBJECT,  META_TEXTOUT,           META_RESTOREDC,
-        META_SCALEWINDOWEXT,   META_DELETEOBJECT,
+        META_SCALEWINDOWEXT,
     };
     static const long advances[2] = {9, 7};
     RECT box = {1, 2, 30, 20};
@@ -243,7 +244,7 @@ static int records_right(void)
     /* TextOutA's count, its padded text, then y and x; the restore's -1; the scale's four. */
     right = right && parameter_of(10, 0) == 3 && parameter_of(10, 1) == ('a' | ('b' << 8)) &&
             parameter_of(10, 3) == 6 && parameter_of(10, 4) == 5 && parameter_of(11, 0) == 0xFFFF &&
-            parameter_of(12, 0) == 4 && parameter_of(12, 3) == 1 && parameter_of(13, 0) == 0;
+            parameter_of(12, 0) == 4 && parameter_of(12, 3) == 1;
     DeleteMetaFile(metafile);
 
     return right;
