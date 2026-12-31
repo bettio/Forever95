@@ -1053,7 +1053,10 @@ static uint32_t on_make_child(const GuiCall *call, uint32_t hwnd, uint32_t lpara
     return user32_create_window(call, &request);
 }
 
-/* What a child has whatever it asks for, and the only window styles it may ask for besides. */
+/*
+ * What a child has whatever it asks for, and the only window styles it may ask
+ * for besides those of its class (Q121MDI).
+ */
 #define CHILD_STYLE (WS_CHILD | WS_CLIPSIBLINGS)
 #define CHILD_ALWAYS (CHILD_STYLE | WS_VISIBLE | WS_OVERLAPPEDWINDOW)
 #define CHILD_MAY                                                                                  \
@@ -1069,7 +1072,10 @@ static uint32_t child_style(const GuiWindow *client, uint32_t asked)
     return (asked & (CHILD_MAY | CLASS_STYLES)) | CHILD_ALWAYS;
 }
 
-/* The place and the sizes a child leaves to its client, each size by itself (Q40MDI places). */
+/*
+ * The place and the sizes that a child leaves to its client (Q40MDI places),
+ * each size by itself, one of 0 too (Q121MDI).
+ */
 static void place_child(const GuiWindow *client, const User32Create *asked, User32Create *request)
 {
     RECT place =
@@ -1117,7 +1123,7 @@ bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, Us
     request->mdi = told;
     place_child(client, asked, request);
 
-    /* A client that takes any style takes no pop-up. */
+    /* A client that takes any style takes no pop-up, and its maximized child stays so (Q121MDI). */
     if ((request->style & WS_POPUP) != 0) {
         request->window_class = NULL;
         return true;
@@ -1125,9 +1131,9 @@ bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, Us
 
     /*
      * The maximized child goes back where it was before a shown one is made
-     * (Q41MDIB max_new), whose class is looked for after that: the program may
-     * have dropped it, or registered it anew, as it heard of the other's size
-     * (Q121CLS mdi).
+     * (Q41MDIB max_new), undrawn where that is maximized too (Q121MDI). The new
+     * one's class is looked for after that: the program may have dropped it, or
+     * registered it anew, as it heard of the other's size (Q121CLS mdi).
      */
     if (maximized != 0 && (request->style & WS_VISIBLE) != 0) {
         bool unseen = (request->style & WS_MAXIMIZE) != 0;

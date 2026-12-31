@@ -23040,6 +23040,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What the client makes of what a child asks for: each style bit in both
+    # kinds of client, a pop-up, a maximized child before it, and the sizes that
+    # it leaves open. The lines are Windows 95's (Q121MDI).
+    forever95_build_pe_fixture(
+        NAME app_user_mdi_asked
+        SOURCE app_user_mdi_asked.c
+        DEF kernel32_user_mdi_asked.def
+        LIBRARIES user32_user_mdi_asked.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_mdi_asked_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.mdi_asked
+        SUITE w95t.run
+        APP "${user_mdi_asked_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_mdi_asked.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.mdi_frame
         APP "${gui_mdi_fixture}"
