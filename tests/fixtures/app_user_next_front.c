@@ -10,9 +10,10 @@
  * Which window comes to the front when the front one goes: the one that was
  * active before it, and where that has gone too, as a dialog does, the topmost
  * that can, whether it is the same program's or another's and whichever was
- * used last. The program starts itself with "/other" for the other program's
- * two windows. Each line says what is looked at, and 1 where it is so, and
- * Windows 95 says the same.
+ * used last; but none that is disabled, by its own program or by another. The
+ * program starts itself with "/other" for the other program's two windows. Each
+ * line says what is looked at, and 1 where it is so, and Windows 95 says the
+ * same.
  */
 
 #include "app_support.h"
@@ -95,6 +96,8 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 
@@ -233,6 +236,24 @@ static void the_topmost(void)
     DestroyWindow(front);
 }
 
+/* EnableWindow is for any program's windows, and one that is disabled is passed over. */
+static void a_disabled_one(void)
+{
+    void *front;
+    int answers;
+
+    bring_up(ours);
+    bring_up(others[1]);
+    bring_up(others[0]);
+    front = front_after_one_gone();
+    answers = EnableWindow(others[0], 0) == 0 && !IsWindowEnabled(others[0]);
+    DestroyWindow(front);
+    say("another program's topmost, disabled from here, is passed over",
+        front != 0 && answers && in_front(others[1]));
+    answers = EnableWindow(others[0], 1) != 0 && IsWindowEnabled(others[0]);
+    say("and enabled again", answers);
+}
+
 static void other_program(void)
 {
     MSG message;
@@ -292,6 +313,7 @@ void mainCRTStartup(void)
     say("another program's windows", others[0] != 0 && others[1] != 0);
     the_one_before();
     the_topmost();
+    a_disabled_one();
     PostMessageA(others[0], WM_ENOUGH, 0, 0);
     WaitForSingleObject(other, PATIENCE);
     CloseHandle(other);

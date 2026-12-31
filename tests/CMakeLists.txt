@@ -27488,6 +27488,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: not its own that was used last and is the lowest 1\r"
             "APP_STDOUT: its own where that is topmost 1\r"
             "APP_STDOUT: the same for a front window that hides 1\r"
+            "APP_STDOUT: another program's topmost, disabled from here, is passed over 1\r"
+            "APP_STDOUT: and enabled again 1\r"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

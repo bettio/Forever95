@@ -12,4 +12,6 @@ PostMessageA@16
 FindWindowA@8
 GetForegroundWindow@0
 SetForegroundWindow@4
+EnableWindow@8
+IsWindowEnabled@4
 SetWindowPos@28

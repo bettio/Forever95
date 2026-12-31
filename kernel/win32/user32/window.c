@@ -6507,6 +6507,8 @@ BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, 
  * (Q19DRAW). Disabling a window cancels any mode it is in, then tells it
  * and takes the capture back from it; enabling it only tells it. A disabled child lets the pointer
  * through to its parent, and a disabled top-level window gets none (input.c).
+ * Another program's window is disabled as one's own (Q121BGT), and told by
+ * notices (PROVISIONAL: Windows 95 waits until it has answered).
  */
 bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
 {
@@ -6526,7 +6528,7 @@ bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
          * but not a control of it: the Open box's list keeps it while
          * SHELL32's box asks, and has it again after (99K:198-228).
          */
-        user32_send(call, hwnd, WM_CANCELMODE, 0, 0, NULL);
+        user32_tell(call, hwnd, WM_CANCELMODE, 0, 0);
         if (!was_disabled && state->focus == hwnd) {
             user32_set_focus(call, 0);
         }
@@ -6536,11 +6538,11 @@ bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
             if (state->capture == hwnd) {
                 state->capture = 0;
             }
-            user32_send(call, hwnd, WM_ENABLE, FALSE, 0, NULL);
+            user32_tell(call, hwnd, WM_ENABLE, FALSE, 0);
         }
     } else if (was_disabled) {
         window->style &= ~WS_DISABLED;
-        user32_send(call, hwnd, WM_ENABLE, TRUE, 0, NULL);
+        user32_tell(call, hwnd, WM_ENABLE, TRUE, 0);
     }
 
     return was_disabled;
@@ -6553,10 +6555,7 @@ BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable)
 
     gui_gateway_enter(&call, GuiOpEnableWindow);
 
-    const GuiWindow *window = user32_window(hWnd);
-
-    if (window != NULL && window->owner_tid == call.context.tid &&
-        user32_enable_window(&call, hWnd, bEnable != FALSE)) {
+    if (user32_enable_window(&call, hWnd, bEnable != FALSE)) {
         was_disabled = (BOOL) (WS_DISABLED >> 24);
     }
 
