@@ -28,9 +28,9 @@ const char dos_name[] = "INSTEP";
 #define WATCHED_TICKS 100U
 #define SELDOM_TICKS 60U
 #define LOCKED_ROUNDS 30U
-/* What the ports of a round take of the count, begun with less than that left of it. */
+/* What the ports of a round take of the count, half of it where they go fast, begun with less left. */
 #define DRIVER_COUNTS 2000U
-#define LEFT_MOST 900U
+#define LEFT_MOST 600U
 #define LEFT_LEAST 100U
 /* Any port will do. */
 #define SPEAKER_PORT 0x61U
