@@ -807,6 +807,13 @@ static void settle_event(const GuestRegs *regs, CpuEvent *native, const CpuEvent
     }
 }
 
+/* Whether @p regs lead to what is no code, where a PC of today runs nothing and a 486 does. */
+static bool runs_data(const GuestRegs *regs)
+{
+    return regs->eip <= code_end(regs->cs) &&
+           segment_base(regs->cs) + regs->eip - DATA_BASE < NATIVE_SIZE - AREA_SIZE;
+}
+
 /*
  * Whether the case is none to compare: it loads, or asks about, a segment of
  * Linux's, or an entry of ours where Linux has one of its own; it goes to run
@@ -840,8 +847,7 @@ static bool is_nothing_to_compare(const Case *drawn, const GuestRegs *native,
     }
     if (is_linux_selector(native->cs) || is_linux_selector(native->ss) ||
         is_linux_selector(native->ds) || is_linux_selector(native->es) ||
-        is_linux_selector(native->fs) || is_linux_selector(native->gs) ||
-        CPU_SELECTOR_INDEX(native->cs) == SegmentCodeData ||
+        is_linux_selector(native->fs) || is_linux_selector(native->gs) || runs_data(native) ||
         (event->vector == 13U && is_linux_selector((uint16_t) event->error)) ||
         (native_event->vector == 13U && is_linux_selector((uint16_t) native_event->error)) ||
         (native->eip != 0 && native->eip - 1U > code_end(native->cs)) ||
