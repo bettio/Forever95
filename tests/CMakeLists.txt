@@ -7724,6 +7724,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME sched.park_storm
         APP "${park_storm_fixture}"
+        REAL_TIME "interrupts keep step with its rounds on the guest's own time, and it never waits"
         TIMEOUT 120
         LABELS "sched;thread"
         EXPECT
