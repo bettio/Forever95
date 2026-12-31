@@ -122,6 +122,8 @@ User32Desktop *user32_desktop(void)
         gui_defers_init(&desktop->defers);
         gui_hooks_init(&desktop->hooks);
         gui_shell_hooks_init(&desktop->shell_hooks);
+        gui_classes_init(&desktop->classes);
+        gui_classes_grow_by(&desktop->classes, frame_table_room, frames);
         user32_register_system_classes(&desktop->classes);
 
         /* The screen is the desktop's surface, 640x480 unless a display server set another. */

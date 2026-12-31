@@ -6,6 +6,8 @@
 
 #include "host_test.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "gui_class.h"
@@ -37,7 +39,7 @@ static void test_class_scope(void)
 {
     GuiClass entry = describe(0x401000);
 
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
 
     uint16_t atom = gui_class_register(&classes, PID_A, "W95T_U09", &entry);
 
@@ -78,7 +80,7 @@ static void test_system_classes(void)
     GuiClass system = describe(0xBFF60100);
     GuiClass own = describe(0x401000);
 
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
 
     uint16_t button = gui_class_register(&classes, GUI_CLASS_SYSTEM, "BUTTON", &system);
 
@@ -111,7 +113,7 @@ static void test_unnamed_class(void)
     GuiClass system = describe(0xBFF60160);
     GuiClass comctl32 = describe(0x40712345);
 
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
     system.unnamed = true;
     comctl32.style = GUI_CLASS_GLOBAL;
     comctl32.instance = 0x40700000;
@@ -153,7 +155,7 @@ static void test_class_modules(void)
     comctl32.instance = 0xBF700000;
     comctl32.style = GUI_CLASS_GLOBAL;
 
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
 
     uint16_t atom = gui_class_register(&classes, PID_A, "SysListView32", &program);
 
@@ -181,10 +183,12 @@ static void test_class_modules(void)
                     0xBF701000);
     host_expect("a class to change is the module's",
                 gui_class_owned(&classes, PID_A, atom, 0x7FE90000)->wndproc == 0x7FE91000);
+    host_expect("  or, for a module that has none, the one registered first",
+                gui_class_owned(&classes, PID_A, atom, 0x10000000)->wndproc == 0x401000);
     host_expect("not another process's",
                 gui_class_find(&classes, PID_B, "SysListView32", 0x00400000) == NULL);
 
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
     (void) gui_class_register(&classes, PID_A, "SysListView32", &comdlg32);
     host_expect("with no global one, another module finds nothing",
                 gui_class_find(&classes, PID_A, "SysListView32", 0x00400000) == NULL &&
@@ -206,7 +210,7 @@ static void test_class_forget(void)
 
     program.instance = 0x00400000;
     dll.instance = 0x7FB00000;
-    memset(&classes, 0, sizeof(classes));
+    gui_classes_init(&classes);
 
     uint16_t atom = gui_class_register(&classes, PID_A, "RICHEDIT", &dll);
 
@@ -242,25 +246,151 @@ static void test_class_forget(void)
     (void) gui_class_register(&classes, PID_A, "SysTabControl32", &global);
     found = gui_class_registered(&classes, PID_A, "SysTabControl32", 0, 0x00400000);
     host_expect("a global one, from any module", found != NULL && found->wndproc == 0xBF701000);
+
+    uint16_t next = gui_class_register(&classes, PID_A, "NEXT", &program);
+
+    (void) gui_class_register_atom(&classes, PID_A, "NUMBERED", &program, 0x0089);
+    gui_class_forget(&classes, gui_class_registered(&classes, PID_A, NULL, 0x0089, 0x00400000));
+    host_expect_u32("a number that was no name's atom is none afterwards either",
+                    gui_class_register(&classes, PID_A, "AFTER", &program), next + 1U);
 }
 
-static void test_class_full(void)
+/* Memory for the parts the table of classes grows by, counted. */
+static uint32_t class_rooms;
+
+static void *class_room(void *old, size_t old_bytes, size_t bytes, size_t *size_out, void *context)
 {
-    GuiClass entry = describe(1);
+    (void) old_bytes;
+    (void) context;
+    if (bytes == 0) {
+        free(old);
+        class_rooms--;
+        return NULL;
+    }
+    host_expect("a part is a few frames", bytes <= GUI_CLASS_PART_BYTES);
+    *size_out = GUI_CLASS_PART_BYTES;
+    class_rooms++;
+
+    return calloc(1, GUI_CLASS_PART_BYTES);
+}
+
+static uint16_t register_numbered(uint32_t owner_pid, const char *form, uint32_t number)
+{
+    GuiClass entry = describe(0x400000 + number);
     char name[16];
 
-    memset(&classes, 0, sizeof(classes));
+    (void) snprintf(name, sizeof(name), form, number);
 
-    for (uint32_t index = 0; index < GUI_CLASS_CAPACITY; index++) {
-        name[0] = 'C';
-        name[1] = (char) ('A' + index / 26);
-        name[2] = (char) ('A' + index % 26);
-        name[3] = '\0';
-        gui_class_register(&classes, PID_A, name, &entry);
+    return gui_class_register(&classes, owner_pid, name, &entry);
+}
+
+static const GuiClass *find_numbered(uint32_t owner_pid, uint32_t number)
+{
+    char name[16];
+
+    (void) snprintf(name, sizeof(name), "CLASS%05u", number);
+
+    return gui_class_find(&classes, owner_pid, name, 0);
+}
+
+/*
+ * As many classes as programs register, where there is memory: each found by
+ * its name and by its atom, a name's atom one for all of them and no other
+ * name's, and none moved by those that come after it. What one program leaves
+ * is given back, and nothing of another's with it.
+ */
+static void test_class_many(void)
+{
+    enum
+    {
+        Many = 4000,
+        Shared = 1000
+    };
+
+    gui_classes_init(&classes);
+    for (uint32_t number = 0; number < GUI_CLASS_FIRST; number++) {
+        host_expect("room for the first", register_numbered(PID_A, "Class%05u", number) != 0);
+    }
+    host_expect_u32("with no memory to grow by, no more",
+                    register_numbered(PID_A, "Class%05u", GUI_CLASS_FIRST), 0);
+    host_expect_u32("all of them go", gui_class_release_owner(&classes, PID_A), GUI_CLASS_FIRST);
+
+    gui_classes_init(&classes);
+    gui_classes_grow_by(&classes, class_room, NULL);
+    class_rooms = 0;
+    for (uint32_t number = 0; number < Many; number++) {
+        host_expect_u32("a class more, with the first atom that no class holds",
+                        register_numbered(PID_A, "Class%05u", number),
+                        GUI_CLASS_ATOM_BASE + number);
     }
 
-    host_expect_u32("the table fills", gui_class_live(&classes), GUI_CLASS_CAPACITY);
-    host_expect_u32("then refuses", gui_class_register(&classes, PID_A, "LAST", &entry), 0);
+    const GuiClass *first = find_numbered(PID_A, 0);
+
+    for (uint32_t number = 0; number < Shared; number++) {
+        host_expect_u32("another program's of that name, with its atom",
+                        register_numbered(PID_B, "claSS%05u", number),
+                        GUI_CLASS_ATOM_BASE + number);
+    }
+    host_expect_u32("all are held", gui_class_live(&classes), Many + Shared);
+    host_expect_u32("  in as few parts as hold them", class_rooms,
+                    (Many + Shared - GUI_CLASS_FIRST + GUI_CLASS_PART - 1U) / GUI_CLASS_PART);
+    host_expect("  and none has moved", find_numbered(PID_A, 0) == first);
+    for (uint32_t number = 0; number < Many; number++) {
+        const GuiClass *found = find_numbered(PID_A, number);
+
+        host_expect("found by its name", found != NULL && found->owner_pid == PID_A &&
+                                             found->wndproc == 0x400000 + number);
+        host_expect("  and by its atom",
+                    gui_class_find_atom(&classes, PID_A, (uint16_t) (GUI_CLASS_ATOM_BASE + number),
+                                        0) == found);
+        host_expect("  the other program's own, or none",
+                    number < Shared ? find_numbered(PID_B, number) != NULL &&
+                                          find_numbered(PID_B, number)->owner_pid == PID_B
+                                    : find_numbered(PID_B, number) == NULL);
+    }
+
+    for (uint32_t number = 0; number < Many; number += 3U) {
+        gui_class_forget(&classes, find_numbered(PID_A, number));
+    }
+    for (uint32_t number = 0; number < Many; number++) {
+        host_expect("forgotten, and no other",
+                    (find_numbered(PID_A, number) == NULL) == (number % 3U == 0));
+    }
+    host_expect_u32("a new name gets the first atom that no program has any more",
+                    register_numbered(PID_A, "New%05u", 0), GUI_CLASS_ATOM_BASE + 1002U);
+    host_expect_u32("  the next one the next", register_numbered(PID_A, "New%05u", 1),
+                    GUI_CLASS_ATOM_BASE + 1005U);
+    host_expect_u32("a name the other program has kept its atom",
+                    register_numbered(PID_A, "Class%05u", 300), GUI_CLASS_ATOM_BASE + 300U);
+
+    host_expect_u32("a program's end takes its classes", gui_class_release_owner(&classes, PID_A),
+                    Many - (Many + 2U) / 3U + 3U);
+    host_expect("  and no other's",
+                gui_class_live(&classes) == Shared && find_numbered(PID_B, Shared - 1U) != NULL);
+    host_expect_u32("the other's end", gui_class_release_owner(&classes, PID_B), Shared);
+    host_expect_u32("  leaves no memory", class_rooms, 0);
+    host_expect_u32("  and every atom free", register_numbered(PID_A, "New%05u", 2),
+                    GUI_CLASS_ATOM_BASE);
+    (void) gui_class_release_owner(&classes, PID_A);
+}
+
+/* The most there can be, each with an atom of its own, and one more. */
+static void test_class_full(void)
+{
+    uint32_t held = 0;
+    uint16_t last = 0;
+
+    gui_classes_init(&classes);
+    gui_classes_grow_by(&classes, class_room, NULL);
+    for (uint16_t atom = 0; (atom = register_numbered(PID_A, "Class%05u", held)) != 0; held++) {
+        last = atom;
+    }
+    host_expect_u32("the table fills", held, GUI_CLASS_MOST);
+    host_expect_u32("  and the atoms with it", last, GUI_CLASS_ATOM_LAST);
+    gui_class_forget(&classes, find_numbered(PID_A, 77));
+    host_expect_u32("one goes, and a new name has its place and its atom",
+                    register_numbered(PID_A, "New%05u", 0), GUI_CLASS_ATOM_BASE + 77U);
+    (void) gui_class_release_owner(&classes, PID_A);
 }
 
 /* An HWND is never 0, never a multiple of 4, and names nothing once destroyed. */
@@ -1324,6 +1454,7 @@ void test_gui_window(void)
     test_unnamed_class();
     test_class_modules();
     test_class_forget();
+    test_class_many();
     test_class_full();
     test_window_handles();
     test_slot_reuse();

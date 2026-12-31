@@ -692,6 +692,7 @@
 #define GUI_GIVEN_DC_SUITE "gui.given_dc"
 #define GUI_EMPTY_BAR_SUITE "gui.empty_bar"
 #define GUI_FRAME_STYLES_SUITE "gui.frame_styles"
+#define GUI_MANY_CLASSES_SUITE "gui.many_classes"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13776,6 +13777,18 @@ static const StatusCheck gui_frame_styles_checks[] = {
 #define GUI_FRAME_STYLES_CHECKS_LEN                                                                \
     (sizeof(gui_frame_styles_checks) / sizeof(gui_frame_styles_checks[0]))
 
+static const StatusCheck gui_many_classes_checks[] = {
+    {"gui_many_classes_registered", APP_GUI_MANY_CLASSES_REGISTERED},
+    {"gui_many_classes_found", APP_GUI_MANY_CLASSES_FOUND},
+    {"gui_many_classes_windows", APP_GUI_MANY_CLASSES_WINDOWS},
+    {"gui_many_classes_gone", APP_GUI_MANY_CLASSES_GONE},
+    {"gui_many_classes_programs", APP_GUI_MANY_CLASSES_PROGRAMS},
+    {"gui_many_classes_kept", APP_GUI_MANY_CLASSES_KEPT},
+};
+
+#define GUI_MANY_CLASSES_CHECKS_LEN                                                                \
+    (sizeof(gui_many_classes_checks) / sizeof(gui_many_classes_checks[0]))
+
 static const StatusCheck gui_box_answers_checks[] = {
     {"gui_box_answers_posted_ok_stays", APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS},
     {"gui_box_answers_posted_ok", APP_GUI_BOX_ANSWERS_POSTED_OK},
@@ -17908,6 +17921,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_empty_bar_checks, GUI_EMPTY_BAR_CHECKS_LEN);
     } else if (strcmp(name, GUI_FRAME_STYLES_SUITE) == 0) {
         run_gui_status_checks(context, gui_frame_styles_checks, GUI_FRAME_STYLES_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MANY_CLASSES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_many_classes_checks, GUI_MANY_CLASSES_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {

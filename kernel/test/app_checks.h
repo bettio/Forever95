@@ -4624,4 +4624,12 @@
 #define APP_GUI_FRAME_STYLES_CHILD 0x0004
 #define APP_GUI_FRAME_STYLES_OVERLAPPED 0x0008
 
+/* gui.many_classes: thousands of window classes, and hundreds more in other programs. */
+#define APP_GUI_MANY_CLASSES_REGISTERED 0x0001
+#define APP_GUI_MANY_CLASSES_FOUND 0x0002
+#define APP_GUI_MANY_CLASSES_WINDOWS 0x0004
+#define APP_GUI_MANY_CLASSES_GONE 0x0008
+#define APP_GUI_MANY_CLASSES_PROGRAMS 0x0010
+#define APP_GUI_MANY_CLASSES_KEPT 0x0020
+
 #endif /* _APP_CHECKS_H_ */

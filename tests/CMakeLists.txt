@@ -22410,6 +22410,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Three thousand window classes in one program, and with half of them left
+    # hundreds more in each of four programs beside it (ADR-826).
+    forever95_build_pe_fixture(
+        NAME app_gui_many_classes
+        SOURCE app_gui_many_classes.c
+        DEF kernel32_gui_many_classes.def
+        LIBRARIES user32_gui_many_classes.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_many_classes_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.many_classes
+        APP "${gui_many_classes_fixture}"
+        LABELS "gui;win32;process"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.many_classes"
+            "CHECK: gui_many_classes_registered PASS"
+            "CHECK: gui_many_classes_found PASS"
+            "CHECK: gui_many_classes_windows PASS"
+            "CHECK: gui_many_classes_gone PASS"
+            "CHECK: gui_many_classes_programs PASS"
+            "CHECK: gui_many_classes_kept PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

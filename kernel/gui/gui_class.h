@@ -14,6 +14,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "object_pool.h"
+
 /*
  * Window classes. Windows 95 keeps a program's classes to its own process:
  * two processes may each register the same name, and neither can create a
@@ -26,14 +28,23 @@ extern "C" {
  * instance, unless it is CS_GLOBALCLASS: two DLLs of one process may each
  * register SysListView32 (Windows 95's COMCTL32, globally, and our COMDLG32,
  * for itself), and each module's windows are made from the class it means.
+ *
+ * The table grows with what programs register (ADR-826): one made with Visual
+ * Basic has some forty classes from its start, and Windows 95 took 3,116 from
+ * a program before it refused one (Q121CLS many). A class never moves, so a
+ * pointer to one is good until the class goes. What bounds the table is the
+ * atoms, for each name has one.
  */
-#define GUI_CLASS_CAPACITY 128U
+#define GUI_CLASS_MOST 0x4000U
+/* The classes there is always room for: the system's own and a small program's. */
+#define GUI_CLASS_FIRST 32U
 #define GUI_CLASS_NAME_SIZE 64U
 /* The most class extra bytes kept; a class asking for more has only these. */
 #define GUI_CLASS_EXTRA_SIZE 32U
 
-/* Atoms come from the range Windows gives string atoms, 0xC000 upwards. */
+/* Atoms come from the range Windows gives string atoms. */
 #define GUI_CLASS_ATOM_BASE 0xC000U
+#define GUI_CLASS_ATOM_LAST 0xFFFFU
 
 /* The owner of a system class. */
 #define GUI_CLASS_SYSTEM 0U
@@ -41,9 +52,22 @@ extern "C" {
 /* CS_GLOBALCLASS: the class serves every module of its process. */
 #define GUI_CLASS_GLOBAL 0x4000U
 
+#define GUI_OBJECT_CLASS 1U
+
+/*
+ * What a class is looked for by. Each way has chains of its own through the
+ * table, so that a search meets few classes however many there are.
+ */
+typedef enum
+{
+    GuiClassByName,
+    GuiClassByAtom
+} gui_class_way_t;
+#define GUI_CLASS_WAYS 2U
+#define GUI_CLASS_CHAINS 256U
+
 typedef struct GuiClass
 {
-    bool used;
     uint32_t owner_pid;
     uint16_t atom;
     char name[GUI_CLASS_NAME_SIZE];
@@ -75,19 +99,45 @@ typedef struct GuiClass
      * window does (ADR-240: SHELL32's tree, which only COMCTL32 gives programs).
      */
     bool unnamed;
+    /* The table's own: which object of the pool it is, and what follows it in its two chains. */
+    ObjectPoolRef ref;
+    struct GuiClass *next[GUI_CLASS_WAYS];
 } GuiClass;
+
+/* A part the table grows by: the classes that four frames hold with their slots. */
+#define GUI_CLASS_PART_BYTES 0x4000U
+#define GUI_CLASS_PART                                                                             \
+    ((uint32_t) (GUI_CLASS_PART_BYTES / (sizeof(GuiClass) + sizeof(ObjectPoolSlot))))
+#define GUI_CLASS_PARTS ((GUI_CLASS_MOST - GUI_CLASS_FIRST + GUI_CLASS_PART - 1U) / GUI_CLASS_PART)
 
 typedef struct GuiClassTable
 {
-    GuiClass classes[GUI_CLASS_CAPACITY];
+    ObjectPool pool;
+    ObjectPoolSlot slots[GUI_CLASS_FIRST];
+    GuiClass storage[GUI_CLASS_FIRST];
+    ObjectPoolPart parts[GUI_CLASS_PARTS];
+    GuiClass *chains[GUI_CLASS_WAYS][GUI_CLASS_CHAINS];
+    /* Where the search for a free atom begins: every one before it is some class's. */
+    uint16_t free_atom;
 } GuiClassTable;
 
 /**
- * @brief Register a class under an atom of its own, in the last free slot
+ * @brief Empty the table, which holds GUI_CLASS_FIRST classes until it is told where memory is
+ */
+void gui_classes_init(GuiClassTable *table);
+
+/**
+ * @brief Let the table grow, a part at a time, each given back once its last class goes
  *
- * For a class whose atom is a number, as Windows 95's dialog class is
- * #32770, so the atoms the slots give programs' classes stay where they
- * were (Q07HANDL).
+ * @param room Gives a part its memory, 0 bytes taking it back (frame_table_room)
+ */
+void gui_classes_grow_by(GuiClassTable *table, object_pool_room_fn room, void *room_context);
+
+/**
+ * @brief Register a class under an atom of its own
+ *
+ * For a class whose atom is a number, as Windows 95's dialog class is #32770.
+ * The atoms that names are given stay as they were (Q07HANDL).
  */
 uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const char *name,
                                  const GuiClass *description, uint16_t atom);
@@ -100,7 +150,7 @@ uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const
  * @return The class's atom, or 0 when the process already has that class (a
  * global one of that name for a global class, a local one of that name and
  * instance for a local class), the name is empty or too long, or the table is
- * full
+ * full or finds no memory to grow by
  */
 uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char *name,
                             const GuiClass *description);
