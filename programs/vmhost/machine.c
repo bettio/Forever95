@@ -40,6 +40,7 @@
 #define VECTOR_TIMER 0x08U
 #define VECTOR_KEYBOARD 0x09U
 #define VECTOR_USER_TICK 0x1CU
+#define VECTOR_COPROCESSOR 0x75U
 
 #define DATA_SEGMENT 0x0040U
 #define DATA_TICKS 0x006CU
@@ -47,6 +48,11 @@
 
 #define DIVIDE_ERROR 0U
 #define GENERAL_PROTECTION 13U
+#define COPROCESSOR_ERROR 16U
+
+#define OPCODE_FWAIT 0x9BU
+/* In the coprocessor's status word: it holds an error that the program does not mask. */
+#define STATUS_ERROR 0x0080U
 
 /* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
 #define FLUSH_INTERVAL 55U
@@ -65,6 +71,9 @@
 #define SERVICE_MOUSE_RETURNED 0x04U
 #define SERVICE_BREAK_RETURNED 0x05U
 #define SERVICE_XMS 0x06U
+#define SERVICE_ERROR_RETURNED 0x0BU
+
+_Static_assert(SERVICE_ERROR_RETURNED > PACKET_SERVICE_DONE, "07h to 0Ah are the packet driver's");
 
 /*
  * 0200 INT 08h: push ax; hlt, SERVICE_TICK, which is the BIOS's STI too;
@@ -80,6 +89,10 @@
  * 0245 INT 23h's return: hlt, SERVICE_BREAK_RETURNED
  * 0247 the extended memory driver's entry: jmp 024C; nop, nop, nop;
  * 024C hlt, SERVICE_XMS; retf
+ * 024F an error of the coprocessor's: int 75h; hlt,
+ *      SERVICE_ERROR_RETURNED; iret
+ * 0254 INT 75h: push ax; xor al, al; out F0h, al; mov al, 20h;
+ *      out A0h, al; out 20h, al; pop ax; int 2; iret
  *
  * The driver's jump over three bytes is the specification's: a program that
  * hooks the driver writes a far jump of its own there.
@@ -103,6 +116,8 @@ static const uint8_t rom[] = {
     0xF4, SERVICE_BREAK_RETURNED,
     0xEB, 0x03, 0x90, 0x90, 0x90,
     0xF4, SERVICE_XMS, 0xCB,
+    0xCD, VECTOR_COPROCESSOR, 0xF4, SERVICE_ERROR_RETURNED, 0xCF,
+    0x50, 0x30, 0xC0, 0xE6, 0xF0, 0xB0, 0x20, 0xE6, 0xA0, 0xE6, 0x20, 0x58, 0xCD, 0x02, 0xCF,
 };
 /* clang-format on */
 
@@ -110,6 +125,8 @@ static const uint8_t rom[] = {
 #define ROM_USER_TICK 0x020BU
 #define ROM_KEYBOARD 0x020CU
 #define ROM_MOUSE 0x0225U
+#define ROM_ERROR 0x024FU
+#define ROM_COPROCESSOR 0x0254U
 
 /* One VM a process, and so one machine. */
 static Machine *the_machine;
@@ -216,23 +233,6 @@ static uint32_t deadline(const Machine *machine, uint32_t now)
     return now + longest;
 }
 
-/*
- * The interrupt that is due, if the guest's are on: a DPMI client's by its
- * host's way in, which real mode's vectors are not, any other's as a
- * processor in real mode takes it.
- */
-static void deliver(Machine *machine, Vm *vm, GuestRegs *regs)
-{
-    uint8_t vector;
-
-    if (machine->dpmi != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
-        pc_pending(&machine->pc, &vector) && dpmi_deliver(machine->dpmi, vm, regs, vector)) {
-        pc_acknowledge(&machine->pc);
-    } else if (vm->mode == CpuModeReal) {
-        (void) pc_deliver(&machine->pc, vm, regs);
-    }
-}
-
 /* A routine of the ROM's that calls a handler of the program's, which is real-mode code. */
 static bool enter_routine(Machine *machine, Vm *vm, GuestRegs *regs, uint16_t offset)
 {
@@ -242,6 +242,53 @@ static bool enter_routine(Machine *machine, Vm *vm, GuestRegs *regs, uint16_t of
 
     return machine->dpmi != NULL &&
            dpmi_enter_real(machine->dpmi, vm, regs, MACHINE_ROM_SEGMENT, offset);
+}
+
+/*
+ * The coprocessor's interrupt goes through the ROM, which says when its
+ * handler has come back.
+ */
+static bool deliver_error(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    uint16_t ss = regs->ss;
+    uint32_t esp = regs->esp;
+
+    if (!enter_routine(machine, vm, regs, ROM_ERROR)) {
+        return false;
+    }
+    machine->error = MachineErrorTold;
+    machine->error_ss = ss;
+    machine->error_esp = esp;
+
+    return true;
+}
+
+/*
+ * The interrupt that is due, if the guest's are on: a DPMI client's by its
+ * host's way in, which real mode's vectors are not, any other's as a
+ * processor in real mode takes it. False when none was entered.
+ */
+static bool deliver(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    uint8_t vector;
+    bool entered;
+
+    if ((regs->eflags & CPU_FLAG_INTERRUPT) == 0 || !pc_pending(&machine->pc, &vector)) {
+        return false;
+    }
+    if (vector == VECTOR_COPROCESSOR) {
+        entered = deliver_error(machine, vm, regs);
+    } else {
+        entered = machine->dpmi != NULL && dpmi_deliver(machine->dpmi, vm, regs, vector);
+        if (!entered && vm->mode == CpuModeReal) {
+            return pc_deliver(&machine->pc, vm, regs);
+        }
+    }
+    if (entered) {
+        pc_acknowledge(&machine->pc);
+    }
+
+    return entered;
 }
 
 /* Whether a handler may be called now: with the guest's interrupts on and none in service. */
@@ -283,6 +330,14 @@ static void halt_on(Machine *machine, Vm *vm, GuestRegs *regs, uint32_t now)
     }
 }
 
+/* Whether the coprocessor holds an error that the program does not mask. */
+static bool error_is_there(Vm *vm)
+{
+    uint16_t status;
+
+    return cpu_coprocessor_status(vm, &status) && (status & STATUS_ERROR) != 0;
+}
+
 /* After an event: the timer up to now, what is due delivered, the next step bounded. */
 static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 {
@@ -311,7 +366,10 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     if (machine->halted) {
         halt_on(machine, vm, regs, now);
     }
-    deliver(machine, vm, regs);
+    if (machine->error != MachineErrorNone && !error_is_there(vm)) {
+        machine->error = MachineErrorNone;
+    }
+    (void) deliver(machine, vm, regs);
     if (mouse_waits(machine, regs, now) && enter_routine(machine, vm, regs, ROM_MOUSE)) {
         mouse_entered(machine->mouse, now);
     } else if (packet_waits(machine, vm, regs) &&
@@ -357,6 +415,8 @@ static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
         mouse_returned(machine->mouse);
     } else if (service == SERVICE_XMS && machine->xms != NULL) {
         xms_call(machine->xms, vm, regs);
+    } else if (service == SERVICE_ERROR_RETURNED) {
+        machine->error = MachineErrorLeft;
     } else if (service >= PACKET_SERVICE_CALL && service <= PACKET_SERVICE_DONE &&
                machine->packet != NULL) {
         packet_service(machine->packet, vm, regs, service);
@@ -519,6 +579,55 @@ static bool past_control(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 }
 
 /*
+ * Whether the coprocessor's error is one whose handler has come, and is not
+ * another that came after it. A handler may clear the error and leave by a
+ * jump, with nothing seen of either here: then the program is back on its own
+ * stack, no deeper than where the first one came.
+ */
+static bool error_is_known(const Machine *machine, const Vm *vm, const GuestRegs *regs)
+{
+    uint32_t mask = cpu_segment_big(vm, regs->ss) ? UINT32_MAX : OFFSET_MASK;
+
+    return machine->error == MachineErrorLeft ||
+           (machine->error == MachineErrorTold &&
+            (regs->ss != machine->error_ss ||
+             (regs->esp & mask) < (machine->error_esp & mask)));
+}
+
+/*
+ * An error of the coprocessor's that the program does not mask is interrupt 13
+ * on a PC, never the processor's exception (ADR-830, D3NPX). The coprocessor
+ * goes on once port F0h is written, whether the error was cleared or not, and
+ * with the interrupts off or this one shut out Windows 95 lets the program go
+ * on too.
+ * Here each instruction that waits for the coprocessor faults as long as the
+ * error is there. So the interrupt is asked for, and where it does not come,
+ * or has come already, the program goes on past the instruction: past an
+ * FWAIT with the error still there to be read, as on Windows 95, and at any
+ * other with the error cleared, which a PC does not do.
+ */
+static void coprocessor_error(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    uint32_t eip = cpu_offset(vm, regs->eip);
+    uint8_t opcode = 0;
+
+    if (!error_is_known(machine, vm, regs)) {
+        pc_raise(&machine->pc, PC_IRQ_COPROCESSOR);
+        if (deliver(machine, vm, regs)) {
+            return;
+        }
+    } else if (machine->error == MachineErrorLeft) {
+        /* Past this instruction alone: the program may clear the error, and have another. */
+        machine->error = MachineErrorNone;
+    }
+    if (cpu_read(vm, regs->cs, eip, &opcode, 1) && opcode == OPCODE_FWAIT) {
+        regs->eip = cpu_offset(vm, eip + 1U);
+    } else {
+        cpu_coprocessor_clear(vm);
+    }
+}
+
+/*
  * A divide error goes through the vector table, IP at the instruction, as a
  * 386 in real mode takes it: to the program's handler, or to DOS's stub,
  * which DOSHOST answers as Windows 95's DOS box did (ADR-307). Any other
@@ -532,6 +641,10 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
     cpu_next_t next;
 
     if (clock->fault != NULL && clock->fault(clock->context, vm, &fault, regs)) {
+        return settle(vm, regs, CpuGoOn);
+    }
+    if (fault.vector == COPROCESSOR_ERROR) {
+        coprocessor_error(the_machine, vm, regs);
         return settle(vm, regs, CpuGoOn);
     }
     if (dpmi != NULL && dpmi_fault(dpmi, vm, &fault, regs, &next)) {
@@ -579,6 +692,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->halted = false;
     machine->off = false;
     machine->count_set = false;
+    machine->error = MachineErrorNone;
     machine->counts = counts_of(machine);
     clock_moved(machine);
     machine->flushed = look_at_clocks(machine);
@@ -590,6 +704,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
         !set_vector(vm, VECTOR_TIMER, ROM_TIMER) ||
         !set_vector(vm, VECTOR_USER_TICK, ROM_USER_TICK) ||
         !set_vector(vm, VECTOR_KEYBOARD, ROM_KEYBOARD) ||
+        !set_vector(vm, VECTOR_COPROCESSOR, ROM_COPROCESSOR) ||
         !write_ticks(vm, ticks_since_midnight % BIOS_DAY_TICKS)) {
         return false;
     }

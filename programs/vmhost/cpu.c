@@ -354,6 +354,13 @@ bool cpu_coprocessor_status(Vm *vm, uint16_t *status_out)
     return true;
 }
 
+void cpu_coprocessor_clear(Vm *vm)
+{
+    if (vm->backend->coprocessor_clear != NULL) {
+        vm->backend->coprocessor_clear(vm);
+    }
+}
+
 bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value)
 {
     return push(vm, regs, value, 2);

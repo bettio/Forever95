@@ -1221,6 +1221,16 @@ static void test_dpmi_entered_from_real(void)
     regs = real;
     host_expect("a device's", dpmi_deliver(&dpmi, &vm, &regs, 0x1B));
     host_expect_u32("off whatever they were", regs.eflags & CPU_FLAG_INTERRUPT, 0);
+
+    /* The coprocessor's, which the ROM makes for an error, goes to the client's handler too. */
+    regs.ss = dpmi.client->stack_selector;
+    regs.esp = DPMI_STACK_SIZE;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    regs = real;
+    dpmi_handler_set(dpmi.client, 0x75, (DpmiAddress) {0x4322, client.cs});
+    dpmi_int(0x75, &regs);
+    host_expect("in protected mode", vm.mode == CpuModeProtected);
+    host_expect_u32("at the coprocessor's handler", regs.eip, 0x4322);
 }
 
 /* INT 23h's stub in real mode, now that the client has a handler: then on from its IRET. */

@@ -22,6 +22,7 @@
 #define BREAKPOINT 3U
 #define OVERFLOW 4U
 #define USER_TICK 0x1CU
+#define COPROCESSOR 0x75U
 #define DEVICES_END 0x10U
 #define SLAVE_DEVICES 0x70U
 #define SLAVE_DEVICES_END 0x78U
@@ -103,7 +104,8 @@ bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *nex
  *
  * In real mode only INT 1Ch is a client's: the BIOS makes it at each tick,
  * and Windows 95 gives it to the protected-mode handler first (D3INT). INT
- * 23h and 24h come there too, by the vectors the host took at the switch.
+ * 75h is the coprocessor's interrupt, which the ROM passes on so. INT 23h and
+ * 24h come there too, by the vectors the host took at the switch.
  */
 bool dpmi_interrupt(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out)
 {
@@ -113,7 +115,8 @@ bool dpmi_interrupt(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_nex
                         : dpmi_software(dpmi, vm, vector, regs);
         return true;
     }
-    if (vector != USER_TICK || dpmi->client == NULL || !dpmi_handled(dpmi->client, vector) ||
+    if ((vector != USER_TICK && vector != COPROCESSOR) || dpmi->client == NULL ||
+        !dpmi_handled(dpmi->client, vector) ||
         !dpmi_enter_handler(dpmi, vm, regs, vector, regs->eflags & CPU_FLAG_INTERRUPT)) {
         return false;
     }

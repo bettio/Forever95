@@ -28,6 +28,7 @@ extern "C" {
 #define PC_IRQ_KEYBOARD 1U
 #define PC_IRQ_CASCADE 2U
 #define PC_IRQ_MOUSE 12U
+#define PC_IRQ_COPROCESSOR 13U
 
 /* One 8259A interrupt controller. */
 typedef struct

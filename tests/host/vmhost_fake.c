@@ -171,9 +171,32 @@ static bool entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntrie
     return true;
 }
 
-static const CpuBackend fake_backend = {
-    take_step,      copy_out, copy_in, segments_set, segments_clear, memory_reserve, memory_commit,
-    memory_release, host_at,  NULL,    entries_make, memory_free,    memory_shrink,  NULL};
+static uint16_t coprocessor_status(Vm *vm)
+{
+    return fake_of(vm)->coprocessor;
+}
+
+/* FNCLEX leaves the stack's top and the conditions. */
+static void coprocessor_clear(Vm *vm)
+{
+    fake_of(vm)->coprocessor &= 0x7F00U;
+}
+
+static const CpuBackend fake_backend = {.step = take_step,
+                                        .read = copy_out,
+                                        .write = copy_in,
+                                        .segments_set = segments_set,
+                                        .segments_clear = segments_clear,
+                                        .memory_reserve = memory_reserve,
+                                        .memory_commit = memory_commit,
+                                        .memory_release = memory_release,
+                                        .host_at = host_at,
+                                        .entries_make = entries_make,
+                                        .memory_free = memory_free,
+                                        .memory_shrink = memory_shrink};
+
+/* The same with a coprocessor, for vmhost_fake_coprocessor. */
+static CpuBackend with_coprocessor;
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {
@@ -188,6 +211,7 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     fake->clears = 0;
     fake->refuse_sets = false;
     fake->only_given = false;
+    fake->coprocessor = 0;
     fake->steps = steps;
     fake->count = count;
     fake->taken = 0;
@@ -205,6 +229,15 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     vm->stack_esp = 0;
     vm->depth = 0;
     vm->interrupts = true;
+}
+
+void vmhost_fake_coprocessor(Vm *vm, uint16_t status)
+{
+    with_coprocessor = fake_backend;
+    with_coprocessor.coprocessor_status = coprocessor_status;
+    with_coprocessor.coprocessor_clear = coprocessor_clear;
+    vm->backend = &with_coprocessor;
+    fake_of(vm)->coprocessor = status;
 }
 
 void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,

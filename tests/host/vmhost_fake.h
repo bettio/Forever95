@@ -60,6 +60,8 @@ typedef struct
     bool refuse_sets;
     /* Protected-mode code too finds in the arena what was handed out, and nothing past it. */
     bool only_given;
+    /* The coprocessor's status word, once there is one. */
+    uint16_t coprocessor;
     const VmhostFakeStep *steps;
     uint32_t count;
     uint32_t taken;
@@ -75,6 +77,12 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
  */
 void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,
                                  const VmhostFakeStep *steps, uint32_t count);
+
+/**
+ * @brief Give @p vm a coprocessor that can be read from outside, @p status its
+ *        status word: without this the backend says that it has none
+ */
+void vmhost_fake_coprocessor(Vm *vm, uint16_t status);
 
 #ifdef __cplusplus
 }

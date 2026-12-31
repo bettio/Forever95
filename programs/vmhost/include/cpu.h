@@ -155,6 +155,8 @@ typedef struct
     /* The coprocessor's status word as guest code left it, read while none runs; NULL where nothing
      * can read it from outside. */
     uint16_t (*coprocessor_status)(Vm *vm);
+    /* The errors that it holds forgotten, as FNCLEX does; NULL where nothing asks. */
+    void (*coprocessor_clear)(Vm *vm);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -438,6 +440,9 @@ cpu_run_t cpu_call_far(Vm *vm, GuestRegs *regs, uint16_t cs, uint16_t ip, const 
  * @return False when the backend cannot tell without running guest code
  */
 bool cpu_coprocessor_status(Vm *vm, uint16_t *status_out);
+
+/** @brief The coprocessor's errors forgotten, in a callout, where the backend can */
+void cpu_coprocessor_clear(Vm *vm);
 
 /**
  * @brief Run guest code from @p regs, serving each event, until a callout stops it

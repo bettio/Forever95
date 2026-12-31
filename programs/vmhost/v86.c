@@ -337,6 +337,23 @@ static uint32_t memory_free(Vm *vm)
     return status.dwAvailPhys - status.dwAvailPhys / LEFT_TO_OTHERS;
 }
 
+/* The guest runs on this thread, so its coprocessor is the thread's: neither of these waits. */
+static uint16_t coprocessor_status(Vm *vm)
+{
+    uint16_t status;
+
+    (void) vm;
+    __asm__ __volatile__("fnstsw %0" : "=m"(status));
+
+    return status;
+}
+
+static void coprocessor_clear(Vm *vm)
+{
+    (void) vm;
+    __asm__ __volatile__("fnclex");
+}
+
 static const CpuBackend v86_backend = {.step = run_step,
                                        .read = read_guest,
                                        .write = write_guest,
@@ -347,7 +364,9 @@ static const CpuBackend v86_backend = {.step = run_step,
                                        .memory_release = memory_release,
                                        .host_at = host_at,
                                        .memory_free = memory_free,
-                                       .memory_shrink = memory_shrink};
+                                       .memory_shrink = memory_shrink,
+                                       .coprocessor_status = coprocessor_status,
+                                       .coprocessor_clear = coprocessor_clear};
 
 static void fill_bytes(uint32_t linear, uint8_t byte, uint32_t count)
 {

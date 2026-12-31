@@ -705,8 +705,12 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
         dos->faulted = true;
         dos->fault_vector = 0;
         return CpuStop;
-    /* DOS's handlers for these are an IRET; 28h is what a program calls while it waits for a key. */
+    /*
+     * DOS's handlers for these are an IRET; 28h is what a program calls while it waits for a key,
+     * and 2 is where the BIOS takes an error of the coprocessor's.
+     */
     case 0x01:
+    case 0x02:
     case 0x03:
     case 0x04:
     case 0x28:

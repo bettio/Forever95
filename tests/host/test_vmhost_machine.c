@@ -10,7 +10,8 @@
  * host call raising the data area's count, its EOI through DOS's port
  * callout, a program's HLT waiting for the next tick, a sped-up timer's
  * share of a tick, one due with the interrupts off, midnight, INT 1Ah's
- * clock, INT 11h, 12h and 15h, and a step for a sound card that plays.
+ * clock, INT 11h, 12h and 15h, a step for a sound card that plays, and an
+ * error of the coprocessor's, from its interrupt to where the program goes on.
  */
 #include "host_test.h"
 
@@ -624,6 +625,182 @@ static void test_control(void)
     host_expect("no other fault at one is passed over", dos.faulted && dos.fault_vector == 6);
 }
 
+/* Division by zero, not masked, with the summary and the busy bit; and the same one cleared. */
+#define DIVIDED_BY_ZERO 0xB884U
+#define CLEARED 0x3800U
+/* The coprocessor's routine in the ROM, and past its HLT; INT 75h's own. */
+#define ROM_ERROR 0x024FU
+#define ROM_ERROR_RETURNED 0x0252U
+#define ROM_INT_75 0x0254U
+#define FWAIT 0x9BU
+#define ANOTHER 0xD9U
+
+/* The program at PSP:0100, FWAIT and then an instruction of the coprocessor's, with an error. */
+static void start_with_error(GuestRegs *regs)
+{
+    start(NULL, 0, regs);
+    fake.memory[PSP * 16U + 0x0100U] = FWAIT;
+    fake.memory[PSP * 16U + 0x0101U] = ANOTHER;
+    vmhost_fake_coprocessor(&vm, DIVIDED_BY_ZERO);
+}
+
+static bool error_faults(GuestRegs *regs)
+{
+    static const CpuEvent event = {16, 0, 0};
+
+    return machine_callouts.fault(&vm, &event, regs) == CpuGoOn;
+}
+
+/* The two controllers' interrupts in service: the slave's in the high byte. */
+static uint32_t in_service(void)
+{
+    uint8_t master = 0;
+    uint8_t slave = 0;
+
+    host_expect("the master asked",
+                machine_port_out(&machine, 0x20, 0x0B) && machine_port_in(&machine, 0x20, &master));
+    host_expect("the slave asked",
+                machine_port_out(&machine, 0xA0, 0x0B) && machine_port_in(&machine, 0xA0, &slave));
+
+    return (uint32_t) master | ((uint32_t) slave << 8);
+}
+
+/* A handler's EOI to both, and its IRET to the ROM's routine, which runs on to its HLT. */
+static void handler_returns(GuestRegs *regs)
+{
+    host_expect("the slave's EOI", machine_port_out(&machine, 0xA0, 0x20));
+    host_expect("the master's", machine_port_out(&machine, 0x20, 0x20));
+    regs->cs = MACHINE_ROM_SEGMENT;
+    regs->eip = ROM_ERROR_RETURNED;
+    regs->eflags = 0;
+    regs->esp = 0xFFFE - 6U;
+    host_expect("the ROM's call", machine_callouts.halt(&vm, regs) == CpuGoOn);
+    host_expect_u32("its IRET next", regs->eip, ROM_ERROR_RETURNED + 1U);
+    regs->cs = PSP;
+    regs->eip = word_at(PSP * 16U + 0xFFFEU - 6U);
+    regs->eflags = CPU_FLAG_INTERRUPT;
+    regs->esp = 0xFFFE;
+}
+
+static void test_error_told(void)
+{
+    GuestRegs regs;
+
+    start_with_error(&regs);
+    host_expect_u32("INT 75h the ROM's", word_at(0x75 * 4), ROM_INT_75);
+    host_expect_u32("its segment", word_at(0x75 * 4 + 2), MACHINE_ROM_SEGMENT);
+    host_expect("an error", error_faults(&regs));
+    host_expect_u32("its interrupt, through the ROM", regs.eip, ROM_ERROR);
+    host_expect_u32("in the ROM's segment", regs.cs, MACHINE_ROM_SEGMENT);
+    host_expect("with the interrupts off", (regs.eflags & CPU_FLAG_INTERRUPT) == 0);
+    host_expect_u32("back to the FWAIT", word_at(PSP * 16U + 0xFFFEU - 6U), 0x0100);
+    host_expect_u32("in service", in_service(), 0x2004);
+    host_expect_u32("the error there for its handler", fake.coprocessor, DIVIDED_BY_ZERO);
+
+    /* A handler that waits for the coprocessor before it has cleared the error goes on. */
+    regs.cs = PSP;
+    regs.eip = 0x0100;
+    regs.esp = 0xFFFE - 12U;
+    host_expect("in the handler", error_faults(&regs));
+    host_expect_u32("past the FWAIT", regs.eip, 0x0101);
+    host_expect_u32("the error still there", fake.coprocessor, DIVIDED_BY_ZERO);
+
+    /* It leaves the error: the program goes on past the FWAIT, and can read it. */
+    handler_returns(&regs);
+    host_expect("the same error", error_faults(&regs));
+    host_expect_u32("no interrupt: past the FWAIT", regs.eip, 0x0101);
+    host_expect_u32("in the program", regs.cs, PSP);
+    host_expect_u32("the error still there", fake.coprocessor, DIVIDED_BY_ZERO);
+    host_expect_u32("nothing in service", in_service(), 0);
+
+    /* What waits next asks again, and goes on without it. */
+    host_expect("at another instruction", error_faults(&regs));
+    host_expect_u32("the interrupt", regs.eip, ROM_ERROR);
+    handler_returns(&regs);
+    host_expect("the same error", error_faults(&regs));
+    host_expect_u32("at the instruction still", regs.eip, 0x0101);
+    host_expect_u32("the error cleared for it", fake.coprocessor, CLEARED);
+}
+
+static void test_error_cleared(void)
+{
+    GuestRegs regs;
+
+    /* The handler clears it, and the next error is told as the first was. */
+    start_with_error(&regs);
+    host_expect("an error", error_faults(&regs));
+    fake.coprocessor = CLEARED;
+    handler_returns(&regs);
+    fake.coprocessor = DIVIDED_BY_ZERO;
+    host_expect("another", error_faults(&regs));
+    host_expect_u32("its interrupt", regs.eip, ROM_ERROR);
+
+    /* It clears it and leaves by a jump, back on the program's stack: another is told. */
+    start_with_error(&regs);
+    host_expect("an error", error_faults(&regs));
+    host_expect("ended",
+                machine_port_out(&machine, 0xA0, 0x20) && machine_port_out(&machine, 0x20, 0x20));
+    regs.cs = PSP;
+    regs.eip = 0x0100;
+    regs.esp = 0xFFFE;
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    host_expect("another", error_faults(&regs));
+    host_expect_u32("its interrupt", regs.eip, ROM_ERROR);
+
+    /* From a deeper stack too, once an event has seen that the first is gone. */
+    start_with_error(&regs);
+    host_expect("an error", error_faults(&regs));
+    host_expect("ended",
+                machine_port_out(&machine, 0xA0, 0x20) && machine_port_out(&machine, 0x20, 0x20));
+    regs.cs = PSP;
+    regs.eip = 0x0100;
+    regs.esp = 0xFF00;
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    fake.coprocessor = CLEARED;
+    host_expect("an event", machine_callouts.stopped(&vm, 0, &regs) == CpuGoOn);
+    fake.coprocessor = DIVIDED_BY_ZERO;
+    host_expect("another", error_faults(&regs));
+    host_expect_u32("its interrupt", regs.eip, ROM_ERROR);
+}
+
+/* With the interrupts off, or this one shut out, the program goes on, and has it later. */
+static void test_error_waits(void)
+{
+    GuestRegs regs;
+
+    start_with_error(&regs);
+    regs.eflags = 0;
+    host_expect("an error", error_faults(&regs));
+    host_expect_u32("past the FWAIT", regs.eip, 0x0101);
+    host_expect_u32("the error still there", fake.coprocessor, DIVIDED_BY_ZERO);
+    host_expect("a step until they are on", (regs.eflags & CPU_FLAG_WINDOW) != 0);
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    host_expect("on", machine_callouts.stopped(&vm, 0, &regs) == CpuGoOn);
+    host_expect_u32("the interrupt", regs.eip, ROM_ERROR);
+    host_expect_u32("back to where it was", word_at(PSP * 16U + 0xFFFEU - 6U), 0x0101);
+
+    start_with_error(&regs);
+    host_expect("shut out", machine_port_out(&machine, 0xA1, 0xAE));
+    host_expect("an error", error_faults(&regs));
+    host_expect_u32("past the FWAIT", regs.eip, 0x0101);
+    host_expect("let in", machine_port_out(&machine, 0xA1, 0x8E));
+    host_expect("an event", machine_callouts.stopped(&vm, 0, &regs) == CpuGoOn);
+    host_expect_u32("the interrupt", regs.eip, ROM_ERROR);
+
+    /* A tick that is due comes first, and then the error's own. */
+    start_with_error(&regs);
+    pc_raise(&machine.pc, PC_IRQ_TIMER);
+    host_expect("an error", error_faults(&regs));
+    host_expect_u32("the tick's handler", regs.eip, MACHINE_ROM_START);
+    host_expect("ended", machine_port_out(&machine, 0x20, 0x20));
+    regs.cs = PSP;
+    regs.eip = 0x0100;
+    regs.esp = 0xFFFE;
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    host_expect("the error again", error_faults(&regs));
+    host_expect_u32("its interrupt", regs.eip, ROM_ERROR);
+}
+
 void test_vmhost_machine(void)
 {
     test_tick();
@@ -637,4 +814,7 @@ void test_vmhost_machine(void)
     test_bios();
     test_divide();
     test_control();
+    test_error_told();
+    test_error_cleared();
+    test_error_waits();
 }

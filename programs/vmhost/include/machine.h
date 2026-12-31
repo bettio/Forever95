@@ -41,6 +41,16 @@ extern "C" {
 /* The extended memory driver's entry, which INT 2Fh 4310h names (ADR-335). */
 #define MACHINE_ROM_XMS 0x0247U
 
+/* What has become of an error of the coprocessor's that the program does not mask. */
+typedef enum
+{
+    MachineErrorNone,
+    /* The interrupt for it has come, and its handler has not come back. */
+    MachineErrorTold,
+    /* The handler has come back, and the coprocessor has the error still. */
+    MachineErrorLeft
+} machine_error_t;
+
 /* The host's time and its idle wait. */
 typedef struct
 {
@@ -83,6 +93,10 @@ typedef struct
     /* A tick count that was set, which the data area has from its next tick on. */
     bool count_set;
     uint32_t count;
+    /* The coprocessor's error, and the program's stack as its interrupt came. */
+    machine_error_t error;
+    uint16_t error_ss;
+    uint32_t error_esp;
     /* When the host was last asked to flush. */
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */
