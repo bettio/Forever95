@@ -233,6 +233,8 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
 #define GUI_BUTTON_DEFAULT 0x2U
 /* It is a program's for Windows 3.x (GuiWindow.before_95). */
 #define GUI_BUTTON_BEFORE_95 0x4U
+/* A check box that looks like one (BS_PUSHLIKE) and is checked. */
+#define GUI_BUTTON_CHECKED 0x8U
 
 /**
  * @brief Draw a push button's face and its 3-D edges over @p rect
@@ -241,15 +243,24 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
  * the inner one light and shadow grey. Pushed, the edges are sunken. The
  * default button has a black frame around all of that (Q10CHILD, Q12BUTN,
  * Q16EDIT). In a program for Windows 3.x the two edges' colours above and left
- * are the other way round (Q121LOK).
+ * are the other way round (Q121LOK). A checked one is sunken too, its face a
+ * checkerboard with the highlight (Q121PLK).
  *
  * @param look GUI_BUTTON_* flags
  */
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, uint32_t look);
 
-/** @brief The dots of the push button @p rect's focus, all along @p focus's edges (Q12BUTN,
- * Q16EDIT) */
-void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus);
+/**
+ * @brief The dots of the push button @p rect's focus, all along @p focus's
+ *        edges (Q12BUTN, Q16EDIT)
+ *
+ * Black on the face. On a checked one's board they fall on the highlight, and
+ * are what is left of that without the face's colour (Q121PLK).
+ *
+ * @param look What gui_paint_button drew it with
+ */
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus,
+                            uint32_t look);
 
 /**
  * @brief Draw a check box's box, or a radio button's circle, with its top

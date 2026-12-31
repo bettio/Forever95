@@ -808,7 +808,7 @@ static void test_button(void)
 
     reset();
     gui_paint_button(&surface, &visible, rect, 0);
-    gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129});
+    gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129}, 0);
     expect_pixel("the focus rectangle has a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
@@ -819,7 +819,7 @@ static void test_button(void)
 
     reset();
     gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DEFAULT);
-    gui_paint_button_focus(&surface, &visible, rect, (RECT) {104, 104, 236, 128});
+    gui_paint_button_focus(&surface, &visible, rect, (RECT) {104, 104, 236, 128}, 0);
     expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
     expect_pixel("dotted", 106, 104, LIGHT);
     expect_pixel("down its left side", 104, 105, BLACK);
@@ -842,6 +842,17 @@ static void test_button(void)
     gui_paint_button(&surface, &visible, rect,
                      GUI_BUTTON_DOWN | GUI_BUTTON_DEFAULT | GUI_BUTTON_BEFORE_95);
     expect_pixel("3.x: a held default one keeps its line of shadow", 101, 101, SHADOW);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_CHECKED);
+    expect_pixel("checked, its edges are sunken", 100, 100, BLACK);
+    expect_pixel("both", 101, 101, SHADOW);
+    expect_pixel("its face a checkerboard from its corner", 102, 102, LIGHT);
+    expect_pixel("with white", 103, 102, WHITE);
+    gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129},
+                           GUI_BUTTON_CHECKED);
+    expect_pixel("the focus's dots are on the white", 104, 103, 0x003F3F3F);
+    expect_pixel("and only there", 105, 103, LIGHT);
 
     GuiRegion corner;
 

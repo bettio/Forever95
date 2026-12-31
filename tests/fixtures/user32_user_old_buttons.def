@@ -10,3 +10,5 @@ GetDC@4
 ReleaseDC@8
 GetSysColor@4
 DrawFrameControl@16
+EnableWindow@8
+SetFocus@4

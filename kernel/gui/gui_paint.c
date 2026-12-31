@@ -710,7 +710,9 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, uint32_t 
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
     bool down = (look & GUI_BUTTON_DOWN) != 0;
-    uint32_t state = GUI_DFCS_BUTTONPUSH | (down ? GUI_DFCS_PUSHED : 0U);
+    bool checked = (look & GUI_BUTTON_CHECKED) != 0;
+    uint32_t state =
+        GUI_DFCS_BUTTONPUSH | (down ? GUI_DFCS_PUSHED : 0U) | (checked ? GUI_DFCS_CHECKED : 0U);
     RECT inside = rect;
 
     if ((look & GUI_BUTTON_DEFAULT) != 0) {
@@ -721,8 +723,8 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, uint32_t 
     (void) gui_edge_frame_control(surface, &limit, &inside, GUI_DFC_BUTTON, state);
     if ((look & GUI_BUTTON_BEFORE_95) != 0 && (state & GUI_DFCS_FLAT) == 0) {
         /* DrawFrameControl's edges are soft whoever calls it; an old program's are not. */
-        (void) gui_edge_draw(surface, &limit, &inside, down ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED,
-                             GUI_BF_RECT);
+        (void) gui_edge_draw(surface, &limit, &inside,
+                             down || checked ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_RECT);
     }
 }
 
@@ -734,14 +736,18 @@ void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, 
     }
 }
 
-void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus)
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus,
+                            uint32_t look)
 {
+    GfxColor dots = (look & GUI_BUTTON_CHECKED) == 0 ? gui_system_color(GUI_COLOR_BTNTEXT)
+                                                     : gui_system_color(GUI_COLOR_BTNHIGHLIGHT) ^
+                                                           gui_system_color(GUI_COLOR_BTNFACE);
+
     for (uint32_t index = 0; index < visible->count; index++) {
         GfxRect limit = to_gfx(gui_rect_intersect(
             gui_rect_intersect(visible->rects[index], screen_of(surface)), rect));
 
-        dotted_rect(surface, &limit, to_gfx(focus), rect.left, rect.top,
-                    gui_system_color(GUI_COLOR_BTNTEXT));
+        dotted_rect(surface, &limit, to_gfx(focus), rect.left, rect.top, dots);
     }
 }
 

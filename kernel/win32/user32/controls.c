@@ -72,6 +72,7 @@
 
 /* A check box's or a radio button's check, the low two bits of its state. */
 #define BST_CHECK_MASK 0x0003U
+#define BST_INDETERMINATE 0x0002U
 
 #define BM_GETCHECK 0x00F0U
 #define BM_SETCHECK 0x00F1U
@@ -698,6 +699,12 @@ static bool is_check(uint32_t type)
     return type == BS_CHECKBOX || type == BS_AUTOCHECKBOX || is_radio(type) || is_three_state(type);
 }
 
+/* One that looks and is drawn like a push button, which stays down while it is checked. */
+static bool is_push_like(const GuiWindow *window)
+{
+    return is_check(button_type(window)) && (window->style & GUI_BS_PUSHLIKE) != 0;
+}
+
 /*
  * An owner-drawn button asks for colours, then has its parent draw it: all
  * of it for a paint, its focus for a change of focus, its being pushed in or
@@ -829,9 +836,9 @@ static GuiButton button_shape(const GuiWindow *window, const GfxFace *face)
     uint32_t type = button_type(window);
 
     return (GuiButton) {
-        .kind = type == BS_GROUPBOX ? GuiButtonGroup
-                : is_check(type)    ? GuiButtonMarked
-                                    : GuiButtonPush,
+        .kind = type == BS_GROUPBOX                       ? GuiButtonGroup
+                : is_check(type) && !is_push_like(window) ? GuiButtonMarked
+                                                          : GuiButtonPush,
         .style = window->style,
         .is_default = type == BS_DEFPUSHBUTTON,
         .before_95 = window->before_95,
@@ -924,7 +931,9 @@ static void draw_button_content(GfxSurface *surface, const GuiRegion *clip, cons
 /*
  * A push button is drawn in the system's colours, as Windows 95's ignore the
  * brush, its text cut to inside its edges (PROVISIONAL). Pushed, it shows a
- * pixel further down and right.
+ * pixel further down and right. A check box that looks like one is down while
+ * it is checked, but its text only while it is pushed; in its third state the
+ * text is gray (Q121PLK).
  */
 static void push_content(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
                          const GuiDc *dc, GfxColor ground)
@@ -936,22 +945,25 @@ static void push_content(GfxSurface *surface, const GuiRegion *visible, const Gu
     uint32_t look = (pushed ? GUI_BUTTON_DOWN : 0U) |
                     (button.is_default ? GUI_BUTTON_DEFAULT : 0U) |
                     (button.before_95 ? GUI_BUTTON_BEFORE_95 : 0U);
+    uint32_t check = is_push_like(window) ? window->control_state & BST_CHECK_MASK : 0;
     RECT place;
     bool shows = place_button_content(window, &button, &face, &place);
 
     (void) ground;
+    look |= check != 0 ? GUI_BUTTON_CHECKED : 0U;
     gui_region_inside(&inside, visible, button_on_screen(window, gui_button_box(&button)));
     gui_paint_button(surface, visible, window->client, look);
     if (shows) {
         if (pushed) {
             place = gui_rect_offset(place, 1, 1);
         }
-        draw_button_content(surface, &inside, window, dc, &face, button_on_screen(window, place),
-                            gui_system_color(GUI_COLOR_BTNTEXT));
+        draw_button_content(
+            surface, &inside, window, dc, &face, button_on_screen(window, place),
+            gui_system_color(check == BST_INDETERMINATE ? GUI_COLOR_GRAYTEXT : GUI_COLOR_BTNTEXT));
     }
     if (shows && (window->control_state & BST_FOCUS) != 0) {
         gui_paint_button_focus(surface, visible, window->client,
-                               button_on_screen(window, gui_button_focus(&button, place)));
+                               button_on_screen(window, gui_button_focus(&button, place)), look);
     }
 }
 
@@ -1049,8 +1061,9 @@ static GfxColor ask_button_ground(const GuiCall *call, uint32_t hwnd, uint32_t h
 static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action,
                            bool given)
 {
-    uint32_t type = button_type(user32_window(hwnd));
-    bool on_ground = is_check(type) || type == BS_GROUPBOX;
+    const GuiWindow *asking = user32_window(hwnd);
+    uint32_t type = button_type(asking);
+    bool on_ground = (is_check(type) && !is_push_like(asking)) || type == BS_GROUPBOX;
 
     if (type == BS_OWNERDRAW) {
         draw_owner_button(call, hwnd, hdc, action);

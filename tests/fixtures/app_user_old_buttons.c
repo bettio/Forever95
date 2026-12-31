@@ -13,6 +13,9 @@
  * 3.10, and Windows 95 prints the same lines for both. A corner is told by its
  * pixels: # the darkest edge, d the shadow, g the face, l the light, W the
  * highlight; the words by the columns of their first and last black pixel.
+ * Then the check boxes and option buttons that look like push buttons
+ * (BS_PUSHLIKE), in each of their states: their corners, a piece of their
+ * face, and where their words are, black or in shadow.
  */
 
 #include "app_support.h"
@@ -48,6 +51,8 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                   long lParam);
@@ -71,7 +76,10 @@ __declspec(dllimport) void *__stdcall CreateFontA(int cHeight, int cWidth, int c
 __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 
 #define WM_SETFONT 0x0030U
+#define BM_SETCHECK 0x00F1U
 #define BM_SETSTATE 0x00F3U
+#define WM_CTLCOLORBTN 0x0135U
+#define WM_CTLCOLORSTATIC 0x0138U
 #define WS_CHILD_VISIBLE 0x50000000UL
 #define WS_POPUP_VISIBLE 0x90000000UL
 #define BS_PUSHBUTTON 0x0000UL
@@ -83,6 +91,7 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define BS_LEFT 0x0100UL
 #define BS_RIGHT 0x0200UL
 #define BS_CENTER 0x0300UL
+#define BS_PUSHLIKE 0x1000UL
 #define BS_MULTILINE 0x2000UL
 #define COLOR_BTNFACE 15
 #define COLOR_BTNSHADOW 16
@@ -97,8 +106,13 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define HEIGHT 40
 #define CORNER 4
 
+/* A dot of the focus over a white pixel: the face's colour taken from it. */
+#define FOCUS_ON_WHITE 0x003F3F3FUL
+
 static void *owner;
-static char line[120];
+/* The last colour message a button's parent got. */
+static unsigned int asked;
+static char line[180];
 static unsigned int line_length;
 
 static void add(const char *text)
@@ -234,9 +248,86 @@ static void words(const char *what, unsigned long style, void *font)
     end_line();
 }
 
+/* The columns and rows that hold a pixel of that colour inside the edges and the focus. */
+static void add_area(void *hdc, const char *what, unsigned long color)
+{
+    int left = -1;
+    int right = -1;
+    int top = -1;
+    int bottom = -1;
+    int y;
+
+    for (y = 5; y < HEIGHT - 5; y++) {
+        int x;
+
+        for (x = 5; x < WIDTH - 5; x++) {
+            if (GetPixel(hdc, x, y) == color) {
+                left = left < 0 || x < left ? x : left;
+                right = x > right ? x : right;
+                top = top < 0 ? y : top;
+                bottom = y;
+            }
+        }
+    }
+    if (left >= 0) {
+        add(what);
+        add_number(left);
+        add("-");
+        add_number(right);
+        add(" by ");
+        add_number(top);
+        add("-");
+        add_number(bottom);
+    }
+}
+
+#define CHECKED 1
+#define THIRD 2
+#define DOWN 0x10
+#define GRAY 0x20
+#define FOCUSED 0x40
+
+static void like_push(const char *what, unsigned long style, int state)
+{
+    void *button = make("HHH", style | BS_PUSHLIKE);
+    void *hdc;
+    int dots = 0;
+    int x;
+
+    SendMessageA(button, BM_SETCHECK, (unsigned int) (state & 3), 0);
+    SendMessageA(button, BM_SETSTATE, (state & DOWN) != 0, 0);
+    EnableWindow(button, (state & GRAY) == 0);
+    if ((state & FOCUSED) != 0) {
+        SetFocus(button);
+    }
+    asked = 0;
+    UpdateWindow(button);
+    hdc = GetDC(button);
+    add(what);
+    add(asked == WM_CTLCOLORBTN ? " (btn):" : asked == WM_CTLCOLORSTATIC ? " (static):" : ":");
+    add_corner(hdc, 0, 0);
+    add_corner(hdc, WIDTH - CORNER, HEIGHT - CORNER);
+    add_corner(hdc, 10, 10);
+    add_area(hdc, ", words ", 0);
+    add_area(hdc, ", in shadow ", GetSysColor(COLOR_BTNSHADOW));
+    for (x = 0; x < WIDTH; x++) {
+        unsigned long color = GetPixel(hdc, x, 3);
+
+        dots += x > 3 && x < WIDTH - 3 && (color == 0 || color == FOCUS_ON_WHITE) ? 1 : 0;
+    }
+    add(dots != 0 ? GetPixel(hdc, 4, 3) == 0 ? ", dots" : ", dots on white" : "");
+    end_line();
+    ReleaseDC(button, hdc);
+    DestroyWindow(button);
+}
+
 static long __stdcall owner_procedure(void *hwnd, unsigned int message, unsigned int wparam,
                                       long lparam)
 {
+    if (message == WM_CTLCOLORBTN || message == WM_CTLCOLORSTATIC) {
+        asked = message;
+    }
+
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
@@ -267,6 +358,19 @@ void mainCRTStartup(void)
     words("the words at the left", BS_CHECKBOX | BS_LEFTTEXT, small);
     words("a check box in the system font", BS_CHECKBOX, 0);
     words("the words at the left", BS_CHECKBOX | BS_LEFTTEXT, 0);
+    like_push("like a push button", BS_CHECKBOX, 0);
+    like_push("down", BS_CHECKBOX, DOWN);
+    like_push("checked", BS_CHECKBOX, CHECKED);
+    like_push("checked and down", BS_CHECKBOX, CHECKED | DOWN);
+    like_push("gray", BS_CHECKBOX, GRAY);
+    like_push("checked and gray", BS_CHECKBOX, CHECKED | GRAY);
+    like_push("focus", BS_CHECKBOX, FOCUSED);
+    like_push("checked, focus", BS_CHECKBOX, CHECKED | FOCUSED);
+    like_push("the third state", BS_3STATE, THIRD);
+    like_push("the third state, down", BS_3STATE, THIRD | DOWN);
+    like_push("an option button checked", BS_AUTORADIOBUTTON, CHECKED);
+    like_push("words at the left", BS_CHECKBOX | BS_LEFTTEXT, 0);
+    like_push("aligned to the right", BS_CHECKBOX | BS_RIGHT, 0);
     DeleteObject(small);
     DestroyWindow(owner);
     ExitProcess(0);

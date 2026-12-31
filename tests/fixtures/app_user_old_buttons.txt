@@ -10,3 +10,16 @@
 =the words at the left: 03-24, left 03-24, middle 26-47, right 49-70, lines 03-67, long 03-76
 =a check box in the system font: 20-47, left 20-47, middle 39-66, right 59-86, lines 20-57, long 20-87
 =the words at the left: 03-30, left 03-30, middle 22-49, right 42-69, lines 03-40, long 03-76
+=like a push button (btn): WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/#### gggg/gggg/gggg/gggg, words 31-58 by 14-23
+=down (btn): ####/#ddd/#dgg/#dgg gglW/gglW/lllW/WWWW gggg/gggg/gggg/gggg, words 32-59 by 15-24
+=checked (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, words 31-58 by 14-23
+=checked and down (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, words 32-59 by 15-24
+=gray (btn): WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/#### gggg/gggg/gggg/gggg, in shadow 31-58 by 14-23
+=checked and gray (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, in shadow 31-58 by 14-23
+=focus (btn): WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/#### gggg/gggg/gggg/gggg, words 31-58 by 14-23, dots
+=checked, focus (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, words 31-58 by 14-23, dots on white
+=the third state (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, in shadow 31-58 by 14-23
+=the third state, down (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, in shadow 32-59 by 15-24
+=an option button checked (btn): ####/#ddd/#dgW/#dWg gWlW/WglW/lllW/WWWW gWgW/WgWg/gWgW/WgWg, words 31-58 by 14-23
+=words at the left (btn): WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/#### gggg/gggg/gggg/gggg, words 31-58 by 14-23
+=aligned to the right (btn): WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/#### gggg/gggg/gggg/gggg, words 57-84 by 14-23

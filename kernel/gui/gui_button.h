@@ -31,6 +31,7 @@ extern "C" {
 #define GUI_BS_TOP 0x0400U
 #define GUI_BS_BOTTOM 0x0800U
 #define GUI_BS_VCENTER 0x0C00U
+#define GUI_BS_PUSHLIKE 0x1000U
 #define GUI_BS_MULTILINE 0x2000U
 
 /* A check box's and a radio button's mark is this wide and high. */
