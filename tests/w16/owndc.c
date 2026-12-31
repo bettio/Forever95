@@ -7,7 +7,7 @@
 /*
  * A window with a DC of its own: the same at every GetDC and BeginPaint, with
  * what was set in it, drawing after EndPaint and where the window has gone;
- * and a group box painted by its own procedure into the DC it is handed.
+ * and controls painted by their own procedures into the DC they are handed.
  */
 #include "kit.h"
 
@@ -99,14 +99,27 @@ static void moved(HWND hwnd)
     ReleaseDC(NULL, screen);
 }
 
-static int ink(HDC hdc)
+/*
+ * A control's place made white. A brush does it: the reference machine's
+ * display does nothing for WHITENESS.
+ */
+static void whiten(HDC hdc)
+{
+    RECT rc;
+
+    SetRect(&rc, 0, 0, 150, 60);
+    FillRect(hdc, &rc, GetStockObject(WHITE_BRUSH));
+}
+
+/* The pixels of a control that are not white any more, from column @p left on. */
+static int ink(HDC hdc, int left)
 {
     int count = 0;
     int x;
     int y;
 
     for (y = 0; y < 60; y++) {
-        for (x = 0; x < 150; x++) {
+        for (x = left; x < 150; x++) {
             count += GetPixel(hdc, x, y) != RGB(255, 255, 255);
         }
     }
@@ -114,8 +127,40 @@ static int ink(HDC hdc)
     return count;
 }
 
-/* A group box drawn into the DC its procedure is handed, its window's own BeginPaint's. */
-static void given(HWND hwnd, HINSTANCE instance)
+/*
+ * A control drawn into the DC its procedure is handed, one of its window's:
+ * all of it, though it owes the screen nothing, and what it does owe it still
+ * owes afterwards. The message @p add gives it an item; 0 for a control that
+ * has none.
+ */
+static void given(HWND hwnd, HINSTANCE instance, LPCSTR cls, DWORD style, UINT add)
+{
+    HWND control = CreateWindow(cls, "Text", WS_CHILD | WS_VISIBLE | style, 10, 10, 150, 60, hwnd, 5,
+                                instance, NULL);
+    FARPROC proc = (FARPROC) GetWindowLong(control, GWL_WNDPROC);
+    HDC hdc;
+
+    if (add != 0) {
+        SendMessage(control, add, 0, (LPARAM) (LPSTR) "Item");
+    }
+    UpdateWindow(control);
+    hdc = GetDC(control);
+    whiten(hdc);
+    w16_line("given");
+    w16_text("class", cls);
+    CallWindowProc(proc, control, WM_PAINT, (WPARAM) hdc, 0L);
+    w16_dec("painted", ink(hdc, 0) > 20);
+    w16_dec("owes", GetUpdateRect(control, NULL, FALSE) != 0);
+    InvalidateRect(control, NULL, FALSE);
+    CallWindowProc(proc, control, WM_PAINT, (WPARAM) hdc, 0L);
+    w16_dec("still", GetUpdateRect(control, NULL, FALSE) != 0);
+    ReleaseDC(control, hdc);
+    w16_flush();
+    DestroyWindow(control);
+}
+
+/* The same with a DC cut to the left half: a group box's frame stays within it. */
+static void given_half(HWND hwnd, HINSTANCE instance)
 {
     HWND box = CreateWindow("BUTTON", "Text", WS_CHILD | WS_VISIBLE | BS_GROUPBOX, 10, 10, 150, 60,
                             hwnd, 5, instance, NULL);
@@ -124,10 +169,13 @@ static void given(HWND hwnd, HINSTANCE instance)
 
     UpdateWindow(box);
     hdc = GetDC(box);
-    PatBlt(hdc, 0, 0, 150, 60, WHITENESS);
-    w16_line("group");
+    whiten(hdc);
+    IntersectClipRect(hdc, 0, 0, 75, 60);
     CallWindowProc(proc, box, WM_PAINT, (WPARAM) hdc, 0L);
-    w16_dec("painted", ink(hdc) > 20);
+    SelectClipRgn(hdc, NULL);
+    w16_line("half");
+    w16_dec("painted", ink(hdc, 0) > 20);
+    w16_dec("beyond", ink(hdc, 75) != 0);
     ReleaseDC(box, hdc);
     w16_flush();
     DestroyWindow(box);
@@ -166,7 +214,13 @@ int w16_main(void)
     UpdateWindow(hwnd);
     moved(hwnd);
     ValidateRect(hwnd, NULL);
-    given(hwnd, instance);
+    given(hwnd, instance, "BUTTON", BS_GROUPBOX, 0);
+    given(hwnd, instance, "STATIC", SS_LEFT, 0);
+    given(hwnd, instance, "LISTBOX", WS_BORDER, LB_ADDSTRING);
+    given(hwnd, instance, "COMBOBOX", CBS_DROPDOWNLIST, CB_ADDSTRING);
+    given(hwnd, instance, "SCROLLBAR", SBS_HORZ, 0);
+    given(hwnd, instance, "EDIT", WS_BORDER, 0);
+    given_half(hwnd, instance);
     ValidateRect(hwnd, NULL);
     DestroyWindow(hwnd);
     w16_line("end");

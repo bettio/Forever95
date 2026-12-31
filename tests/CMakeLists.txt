@@ -36876,7 +36876,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:")
 
             # A window with a DC of its own, before and after its painting and where
-            # it is moved, and a group box painted into the DC it is handed.
+            # it is moved, and six kinds of controls painted into the DC they are
+            # handed.
             forever95_add_runtime_test(
                 NAME run.w16_owndc
                 APP "${w16_owndc_program}"

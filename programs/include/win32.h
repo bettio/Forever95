@@ -1753,6 +1753,8 @@ __declspec(dllimport) DWORD WINAPI GetMessagePos(void);
 __declspec(dllimport) LONG WINAPI GetMessageTime(void);
 __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, WPARAM wParam,
                                                      LPARAM lParam);
+/* What GetUpdateRgn answers for a region with nothing in it; 0 is an error. */
+#define NULLREGION 1
 __declspec(dllimport) int WINAPI GetUpdateRgn(HWND hWnd, HGDIOBJ hRgn, BOOL bErase);
 __declspec(dllimport) HICON WINAPI CreateIcon(HINSTANCE hInstance, int nWidth, int nHeight,
                                               BYTE cPlanes, BYTE cBitsPixel, const BYTE *lpbANDbits,

@@ -223,23 +223,53 @@ cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* Whether @p proc is that of a control of USER32's which does not look at WM_PAINT's DC. */
+static bool paints_screen_alone(uint32_t proc)
+{
+    static const char *const names[] = {"LISTBOX", "COMBOBOX", "SCROLLBAR"};
+    WNDCLASSA class;
+
+    for (uint32_t index = 0; index < sizeof(names) / sizeof(names[0]); index++) {
+        if (GetClassInfoA(NULL, names[index], &class) &&
+            (uint32_t) (uintptr_t) class.lpfnWndProc == proc) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
  * A program paints a standard control into a DC of its choice: the control's
  * own procedure called with WM_PAINT and that DC, as Visual Basic paints its
- * frames. STAND-IN: USER32's controls but the edit box draw on the screen
- * alone, and only what is owed there. So where the DC is the window's, all of
- * the window is owed once more, and the control draws it there itself.
+ * frames (run.w16_owndc). STAND-IN: USER32's list boxes, combo boxes and
+ * scroll bars draw on the screen alone, and only what is owed there. So where
+ * the DC is the window's, all of the window is owed once more, such a control
+ * draws it there itself, and then the window owes what it owed.
  */
-static uint32_t dc_to_paint(uint32_t hwnd, uint32_t message, uint32_t hdc)
+static uint32_t call_control(W16Host *host, uint32_t proc, const W16Message *m)
 {
-    HWND window = (HWND) (uintptr_t) hwnd;
+    HWND window = (HWND) (uintptr_t) m->hwnd;
+    HGDIOBJ owed;
+    bool owes;
+    uint32_t answer;
 
-    if (message != WM_PAINT || hdc == 0 || WindowFromDC((HDC) (uintptr_t) hdc) != window) {
-        return hdc;
+    if (m->message != WM_PAINT || m->wparam == 0 ||
+        WindowFromDC((HDC) (uintptr_t) m->wparam) != window || !paints_screen_alone(proc)) {
+        return host->os->call_proc(host->os_context, proc, m->hwnd, m->message, m->wparam,
+                                   m->lparam);
     }
-    (void) InvalidateRect(window, NULL, FALSE);
 
-    return 0;
+    owed = CreateRectRgn(0, 0, 0, 0);
+    owes = GetUpdateRgn(window, owed, FALSE) > NULLREGION;
+    (void) InvalidateRect(window, NULL, FALSE);
+    answer = host->os->call_proc(host->os_context, proc, m->hwnd, m->message, 0, m->lparam);
+    if (owes) {
+        (void) InvalidateRgn(window, owed, FALSE);
+    }
+    (void) DeleteObject(owed);
+
+    return answer;
 }
 
 /*
@@ -264,14 +294,9 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
             return w16_unconvertible(host, message16.message);
         }
 
-        const W16Message *m = &converted.message;
-
-        w16_set_dx_ax(
-            regs, w16_answer_to16(host, &message16,
-                                  host->os->call_proc(host->os_context, proc32, m->hwnd, m->message,
-                                                      dc_to_paint(m->hwnd, m->message, m->wparam),
-                                                      m->lparam),
-                                  &converted));
+        w16_set_dx_ax(regs,
+                      w16_answer_to16(host, &message16,
+                                      call_control(host, proc32, &converted.message), &converted));
         return CpuGoOn;
     }
 
