@@ -8,8 +8,9 @@
  * the API it calls.
  *
  * The coprocessor's errors that a program does not mask, as its own handler is
- * told them: each kind once, then the ways to go on from one, and last a thread
- * that ends with one. Every line has what the record and the CONTEXT hold,
+ * told them: each kind once, then the ways to go on from one, one that comes
+ * after another that is masked, which is the one told, and last a thread that
+ * ends with one. Every line has what the record and the CONTEXT hold,
  * addresses as offsets into the case's code; Windows 95 prints the same
  * (Q132X87). Where the program was as it was told is left out: there it is at
  * the coprocessor's next instruction, for the error comes as an interrupt. A
@@ -78,6 +79,10 @@ typedef struct
 #define STATUS_CLEARED 0x80FFUL
 #define UNMASKED 0x0240
 #define MASKED 0x027F
+#define INVALID_MASKED 0x0241
+#define DENORMAL_MASKED 0x0242
+#define DIVISION_MASKED 0x0244
+#define OVERFLOW_MASKED 0x0248
 #define TRIES 4
 
 /* What the handler does about an error. */
@@ -228,6 +233,17 @@ CASE(loads_a_denormal, "fldl _denormal_" STORES)
 CASE(overflows, "fldl _big_\n\tfmull _big_\n\tfstpl _result_" WAITS "fldl _three_")
 CASE(underflows, "fldl _small_\n\tfmull _small_\n\tfstpl _result_" WAITS "fldl _three_")
 CASE(is_inexact, "fld1\n\tfdivl _three_" STORES)
+CASE(divides_after_a_root,
+     "fldl _minus_\n\tfsqrt\n\tfstp %st(0)\n\tfldl _five_\n\tfdivl _zero_" STORES)
+CASE(divides_after_a_denormal,
+     "fldl _denormal_\n\tfstp %st(0)\n\tfldl _five_\n\tfdivl _zero_" STORES)
+CASE(overflows_after_a_denormal, "fldl _denormal_\n\tfstp %st(0)\n\tfldl _big_\n\tfmull _big_\n\t"
+                                 "fstpl _result_" WAITS "fldl _three_")
+CASE(overflows_after_a_division, "fldl _five_\n\tfdivl _zero_\n\tfstp %st(0)\n\tfldl _big_\n\t"
+                                 "fmull _big_\n\tfstpl _result_" WAITS "fldl _three_")
+CASE(underflows_after_an_overflow,
+     "fldl _big_\n\tfmull _big_\n\tfstpl _result_\n\tfldl _small_\n\tfmull _small_\n\t"
+     "fstpl _result_" WAITS "fldl _three_")
 
 static void one(const char *name, void (*what)(void), Way how, unsigned short word)
 {
@@ -286,6 +302,13 @@ static const Attempt attempts[] = {
     {"x/0 cleared by it", divides_by_zero, ClearsIt, UNMASKED},
     {"x/0 left as it is", divides_by_zero, ChangesNothing, UNMASKED},
     {"x/0 masked", divides_by_zero, LeavesTheCase, MASKED},
+    {"x/0 after a root, that masked", divides_after_a_root, LeavesTheCase, INVALID_MASKED},
+    {"x/0 after a denormal, that masked", divides_after_a_denormal, LeavesTheCase, DENORMAL_MASKED},
+    {"overflow after a denormal, that masked", overflows_after_a_denormal, LeavesTheCase,
+     DENORMAL_MASKED},
+    {"overflow after x/0, that masked", overflows_after_a_division, LeavesTheCase, DIVISION_MASKED},
+    {"underflow after overflow, that masked", underflows_after_an_overflow, LeavesTheCase,
+     OVERFLOW_MASKED},
 };
 
 /* A thread that ends with an error that nothing has waited for. */

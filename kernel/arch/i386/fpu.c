@@ -122,29 +122,27 @@ bool fpu_is_present(void)
 fpu_error_t fpu_error(void)
 {
     uint16_t status;
-    uint16_t control;
 
-    /* Neither waits, so neither raises it again. */
-    __asm__ __volatile__("fnstsw %0\n\t"
-                         "fnstcw %1"
-                         : "=m"(status), "=m"(control));
+    /* It does not wait, so it does not raise it again. */
+    __asm__ __volatile__("fnstsw %0" : "=m"(status));
 
-    uint32_t raised = status & ~(uint32_t) control;
-
-    if ((raised & (ERROR_INVALID | ERROR_DENORMAL)) != 0) {
+    if ((status & ERROR_INVALID) != 0) {
         return FpuErrorInvalid;
     }
-    if ((raised & ERROR_ZERO_DIVIDE) != 0) {
+    if ((status & ERROR_ZERO_DIVIDE) != 0) {
         return FpuErrorZeroDivide;
     }
-    if ((raised & ERROR_OVERFLOW) != 0) {
+    if ((status & ERROR_DENORMAL) != 0) {
+        return FpuErrorInvalid;
+    }
+    if ((status & ERROR_OVERFLOW) != 0) {
         return FpuErrorOverflow;
     }
-    if ((raised & ERROR_UNDERFLOW) != 0) {
+    if ((status & ERROR_UNDERFLOW) != 0) {
         return FpuErrorUnderflow;
     }
 
-    return (raised & ERROR_PRECISION) != 0 ? FpuErrorInexact : FpuErrorNone;
+    return (status & ERROR_PRECISION) != 0 ? FpuErrorInexact : FpuErrorNone;
 }
 
 void fpu_state_go_on(FpuState *state)

@@ -3133,9 +3133,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         ALSO_CPU 486
         APP "${FOREVER95_APP_SEH_FLOAT_FIXTURE}"
         STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_seh_float.txt"
-        # One fault for each of the ten that are told.
+        # One fault for each of the fifteen that are told.
         ALLOW_FAULTS "vector=10" "vector=10" "vector=10" "vector=10" "vector=10" "vector=10"
-                     "vector=10" "vector=10" "vector=10" "vector=10"
+                     "vector=10" "vector=10" "vector=10" "vector=10" "vector=10" "vector=10"
+                     "vector=10" "vector=10" "vector=10"
         LABELS "win32"
         EXPECT
             "CHECK: space_destroyed PASS"

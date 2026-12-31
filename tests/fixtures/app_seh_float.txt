@@ -20,4 +20,14 @@
 =   told 1, result 7FF00000 cw 0240
 =x/0 masked: not told
 =   told 0, result 7FF00000 sw 0004 cw 027F
+=x/0 after a root, that masked: C0000090 flags 0 parameters 1 0 at 10 10, cw 0241 sw BC85 tw BFFF cr0 0A live BC85
+=   told 1, result 00000000 sw 3C00 cw 027F
+=x/0 after a denormal, that masked: C000008E flags 0 parameters 1 0 at 0E 0E, cw 0242 sw B886 tw BFFF cr0 0A live B886
+=   told 1, result 00000000 sw 3800 cw 027F
+=overflow after a denormal, that masked: C0000090 flags 0 parameters 1 0 at 14 14, cw 0242 sw 80AA tw FFFF cr0 0A live 80AA
+=   told 1, result 7FF00000 sw 0000 cw 027F
+=overflow after x/0, that masked: C000008E flags 0 parameters 1 0 at 1A 1A, cw 0244 sw 80AC tw FFFF cr0 0A live 80AC
+=   told 1, result 7FF00000 sw 0000 cw 027F
+=underflow after overflow, that masked: C0000091 flags 0 parameters 1 0 at 1E 1E, cw 0248 sw 80B8 tw FFFF cr0 0A live 80B8
+=   told 1, result 00000000 sw 0000 cw 027F
 =after a thread that ended with one: 40000000

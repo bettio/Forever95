@@ -55,11 +55,11 @@ bool fpu_init(void);
  */
 bool fpu_is_present(void);
 
-/* An error of the x87 that a program did not mask, the first of them where there are more. */
+/* An error of the x87's, the first of them where there are more. */
 typedef enum
 {
     FpuErrorNone,
-    /* A denormal operand too, as Windows 95 tells it (Q132X87). */
+    /* A denormal operand too, but that comes after a division by zero (Q132X87). */
     FpuErrorInvalid,
     FpuErrorZeroDivide,
     FpuErrorOverflow,
@@ -68,8 +68,11 @@ typedef enum
 } fpu_error_t;
 
 /**
- * @brief The error that the unit holds and the program did not mask, which
- *        raises #MF at the next instruction that waits (ADR-830)
+ * @brief The error that the unit holds, for one that the program did not mask,
+ *        which raises #MF at the next instruction that waits (ADR-830)
+ *
+ * Windows 95 goes by the status word alone: where a masked error is there too
+ * and comes before the one that raised it, that is the one it tells (Q132X87).
  */
 fpu_error_t fpu_error(void);
 
