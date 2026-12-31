@@ -35,25 +35,47 @@ cpu_next_t u16_GetFreeSystemResources(W16Host *host, GuestRegs *regs)
 
 #define SEGMENT_SIZE 0x10000UL
 
-/* AnsiNext(lpchCurrentChar): the next character's address, or the NUL's. */
+/* The character a far pointer names; false where it names nothing. */
+static bool character_at(W16Host *host, uint32_t far, uint8_t *c)
+{
+    return cpu_read(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, c, 1);
+}
+
+/* AnsiNext(lpchCurrentChar): the one after, or the text's end; 0 where the pointer names nothing.
+ */
 cpu_next_t u16_AnsiNext(W16Host *host, GuestRegs *regs)
 {
     uint32_t far = w16_arg32(host, regs, 0);
-    uint8_t c = 0;
+    uint8_t c;
 
-    (void) cpu_read(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &c, 1);
-    w16_set_dx_ax(regs, c != 0 ? far + 1U : far);
+    if (!character_at(host, far, &c)) {
+        far = 0;
+    } else if (c != 0) {
+        far = (far & 0xFFFF0000U) | ((far + 1U) & 0xFFFFU);
+    }
+    w16_set_dx_ax(regs, far);
 
     return CpuGoOn;
 }
 
-/* AnsiPrev(lpchStart, lpchCurrentChar): the one before, or the start. */
+/*
+ * AnsiPrev(lpchStart, lpchCurrentChar): the one before, within the segment,
+ * unless the two are one and the same. The start is not looked at otherwise:
+ * a program may name one that lies behind (run.w16_charstep). 0 where either
+ * names nothing.
+ */
 cpu_next_t u16_AnsiPrev(W16Host *host, GuestRegs *regs)
 {
     uint32_t start = w16_arg32(host, regs, 4);
     uint32_t current = w16_arg32(host, regs, 0);
+    uint8_t c;
 
-    w16_set_dx_ax(regs, current > start ? current - 1U : start);
+    if (!character_at(host, start, &c) || !character_at(host, current, &c)) {
+        current = 0;
+    } else if (current != start) {
+        current = (current & 0xFFFF0000U) | ((current - 1U) & 0xFFFFU);
+    }
+    w16_set_dx_ax(regs, current);
 
     return CpuGoOn;
 }
