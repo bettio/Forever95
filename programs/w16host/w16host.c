@@ -113,19 +113,31 @@ static void say_constant(w16_module_t module, const W16Export *entry)
     dos_os_stub(&handles, name);
 }
 
-/* An import from a 16-bit library, which is loaded by then. */
+/*
+ * An import from a 16-bit library, which is loaded by then, or from the
+ * program itself: a library may call the one it was written for by its
+ * exports (run.w16_owner).
+ */
 static bool resolve_library(const char *module, uint32_t module_length, uint16_t ordinal,
                             const char *name, uint32_t name_length, W16Target *out)
 {
-    int32_t found = w16_library_imported(&host, module, module_length);
-    const W16Library *library = found >= 0 ? host.libraries[found] : NULL;
+    const W16Ne *image = host.ne;
+    const W16Loaded *segments_of = host.loaded;
 
-    if (library != NULL && ordinal == 0) {
-        ordinal = w16_ne_ordinal_named(&library->ne, name, name_length);
+    if (!w16_is_program(&host, module, module_length)) {
+        int32_t found = w16_library_imported(&host, module, module_length);
+
+        if (found < 0) {
+            return false;
+        }
+        image = &host.libraries[found]->ne;
+        segments_of = &host.libraries[found]->loaded;
+    }
+    if (ordinal == 0) {
+        ordinal = w16_ne_ordinal_named(image, name, name_length);
     }
 
-    return library != NULL && ordinal != 0 &&
-           w16_load_entry(&library->ne, &library->loaded, ordinal, out);
+    return ordinal != 0 && w16_load_entry(image, segments_of, ordinal, out);
 }
 
 /*

@@ -903,6 +903,9 @@ int32_t w16_library_called(const W16Host *host, const char *name, uint32_t lengt
 int32_t w16_library_imported(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
 
+/* Whether @p name is the program's own module, from which its libraries may import. */
+bool w16_is_program(const W16Host *host, const char *name, uint32_t length);
+
 /** @brief The bytes of a segment, by its selector; 0 for one that is none. */
 uint32_t w16_segment_size(W16Host *host, uint16_t selector);
 

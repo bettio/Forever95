@@ -263,6 +263,15 @@ int32_t w16_library_imported(const W16Host *host, const char *name, uint32_t len
     return found;
 }
 
+bool w16_is_program(const W16Host *host, const char *name, uint32_t length)
+{
+    const char *own;
+    uint32_t own_length;
+
+    return w16_ne_module_name(host->ne, &own, &own_length) &&
+           same_name(name, length, own, own_length);
+}
+
 /* The first library that was not found, for the user to be told of (w16host.c). */
 static void note_missing(W16Host *host, const char *module, uint32_t length)
 {
@@ -306,7 +315,7 @@ static bool load_needed(W16Host *host, const W16Ne *ne, W16Library ***needs, uin
         if (!w16_ne_import_module(ne, number, &name, &length)) {
             return false;
         }
-        if (w16_module_named(name, length, &system)) {
+        if (w16_module_named(name, length, &system) || w16_is_program(host, name, length)) {
             continue;
         }
         found = w16_library_imported(host, name, length);
