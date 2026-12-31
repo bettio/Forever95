@@ -384,12 +384,13 @@ typedef struct GuiWindows
     /* The next window's GuiWindow.made. */
     uint32_t next_made;
     /*
-     * A copy of the order for each level of a raise with the owned windows,
-     * and the order and children as they were before a raise that is only
-     * asked about: kept here, off the kernel stack, as neither calls
-     * anything that could raise again.
+     * The order as a family is worked out in it, with the slot of each
+     * window's nearest owner there, and the order and children as they were
+     * before a raise that is only asked about: kept here, off the kernel
+     * stack, as neither calls anything that could change the order again.
      */
-    uint8_t raise_scratch[GUI_WINDOW_OWNED_LEVELS + 1U][GUI_WINDOW_CAPACITY];
+    uint8_t family_order[GUI_WINDOW_CAPACITY];
+    uint16_t family_owner[GUI_WINDOW_CAPACITY];
     uint8_t changes_order[GUI_WINDOW_CAPACITY];
     uint8_t changes_children[GUI_WINDOW_CAPACITY];
     /* Where texts longer than a title are kept: no room until it is given one. */
@@ -689,12 +690,54 @@ uint32_t gui_window_default_place(GuiWindows *windows);
  * @brief Put a window on top of every other in its band, or a child on top of its siblings
  *
  * A window that is not topmost stays under every topmost one. A top-level
- * window goes up with the windows it owns above it, and with
- * whatever owns it below it: the whole group comes to the top, as Windows 95
- * activates an owned window and its owner together (Q24FIND). An owner that is
- * not in the stacking order stays out of it.
+ * window goes up with its family, as gui_window_place() has it: the windows it
+ * owns above it and whatever owns it below, as Windows 95 activates an owned
+ * window and its owner together (Q24FIND). An owner that is not in the
+ * stacking order stays out of it.
  */
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
+
+/* Where a window is put in its order: SetWindowPos's hWndInsertAfter. */
+typedef enum
+{
+    GuiPlaceTop,
+    GuiPlaceBottom,
+    GuiPlaceTopmost,
+    GuiPlaceNotTopmost,
+    GuiPlaceBehind
+} gui_place_t;
+
+/**
+ * @brief The windows that go along when a top-level window is put somewhere in
+ *        the order, from the top down as they lie then; the order is not yet
+ *        changed, but the marks of the topmost band are
+ *
+ * A family is every window with the same one at the end of its owners. It goes
+ * in one piece: over each window those it owns, in the order they have once
+ * the window itself has gone where it is to and its owners have followed it.
+ * But a window that owns nothing goes alone, right behind its owner, or behind
+ * any of the family that lies over its owner (Q121ORD).
+ *
+ * A window goes topmost with those it owns, behind a topmost one too, and
+ * stops being so with its whole family.
+ *
+ * @param after For GuiPlaceBehind, another top-level window
+ * @return What the first of them goes behind, 0 for nothing at all: @p after,
+ *         or the window over the family where that is one of it
+ */
+uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t place,
+                          const GuiWindow *after, GuiWindowList *family);
+
+/**
+ * @brief Put one window right behind another, the ones it owns left where they
+ *        are: a child behind a sibling, a top-level window no further than the
+ *        edge of its band
+ *
+ * @param after The other's handle, or 0 to go over them all, as behind a window
+ *              that is not in the stacking order
+ * @return false when it lay there already
+ */
+bool gui_window_put_behind(GuiWindows *windows, const GuiWindow *window, uint32_t after);
 
 /**
  * @brief Put a window under every other, among its siblings when it is a child
@@ -737,7 +780,14 @@ POINT gui_window_child_icon_place(GuiWindows *windows, const GuiWindow *parent, 
 bool gui_window_topmost(const GuiWindow *window);
 
 /**
- * @brief Marks a top-level window, and the windows it owns, topmost or not
+ * @brief The window that a top-level one goes behind to be on top of its band:
+ *        the last of the topmost, or NULL for one that is topmost too
+ */
+const GuiWindow *gui_window_band_above(const GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Marks a top-level window, and the windows it owns, topmost; or it and
+ *        its whole family not topmost
  *
  * The order is left as it is: gui_window_raise() then puts the window at the
  * top of its band.

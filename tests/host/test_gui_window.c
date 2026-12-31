@@ -763,6 +763,226 @@ static void test_topmost_band(void)
 }
 
 /*
+ * A family placed as Windows 95 places it: t owns o and n, o owns k and j, n
+ * owns i, s owns r, and u, v and w are alone. Each row has the order from the
+ * top, a "*" after a window in the topmost band; the window that SetWindowPos
+ * is asked for and where it puts it (another, ^ the top, _ the bottom, ! the
+ * topmost, ? no longer topmost); and the order that Windows 95 had then, in
+ * random series of such calls (Q121ORD).
+ */
+#define FAMILY 11U
+
+/* clang-format off */
+static const char *const families_placed[] = {
+    "inkjotrsuwv w? inkjotrsuwv", "wvursinjkot tv wvinjkoturs", "jkointwursv ok jkointwursv",
+    "injkrsotuvw ri irsnjkotuvw", "rusvinwkjot wo rusvinkjowt", "ukjointwvrs ki ujkointwvrs",
+    "wusjkvonitr is wusinjkotvr", "uinjkotwrsv nj uinjkotwrsv", "rsjkoiwntvu un rsjkoiwnutv",
+    "wvuinjrskot ok wvuinjkotrs", "wuvinkjotrs nw winkjotuvrs", "jkoiuntwvrs or uwvrinjkots",
+    "wusjkvointr in wusjkvonitr", "uwkjointvrs sw uwrskjointv", "vrsuwinkjot o^ kjointvrsuw",
+    "wvjkointrus rv wvrsjkointu", "injkotvuwrs nt jkointvuwrs", "rswvujkoint nw rswinjkotvu",
+    "wujkoinvtrs nv wuvjkointrs", "wirsnkjotvu io wkjointrsvu", "uvrsinjkotw nj uvrsinjkotw",
+    "vuwsrkjoint t^ kjointvuwsr", "uwrsvinkjot ku ukjointwrsv", "uinjkotwvrs ir uwvrjkoints",
+    "rsjkoiwnutv jo rskojiwnutv", "ursinjkotwv kj ursinjkotwv", "wvursinjkot jt wvursinkjot",
+    "kjointwvurs uj kjuointwvrs", "wrsinkjoutv it wrskjointuv", "inkjotwvrsu us inkjotwvrsu",
+    "wvursinjkot ov wvjkointurs", "wvjkointrsu tv wvjkointrsu", "rswinkjotvu no rswkjointvu",
+    "jkointuwrsv ki jkointuwrsv", "rswuvjkoint nr rinjkotswuv", "rinjkotswuv kn rinkjotswuv",
+    "jkointrsvwu ui jkoiuntrsvw", "inkjotursvw oj inkjotursvw", "inkjotwuvrs ni inkjotwuvrs",
+    "wvkjointurs ok wvkjointurs", "rsinkjotwuv nr rinkjotswuv", "uvwrskjoint js uvwrsjkoint",
+    "inkjotwuvrs ik inkjotwuvrs", "uwrsjkointv r_ uwjkointvrs", "jkointrsuvw ik jkiontrsuvw",
+    "uvwinkjotrs ru ursvwinkjot", "jkointwursv s_ jkointwuvrs", "uwrjkointsv it uwrjkointsv",
+    "jkoirsuntwv wn jkoirsunwtv", "inkjotwvurs s^ rsinkjotwvu", "vinkjotwurs ru vinkjotwurs",
+    "ursjkoinwtv tk ursjkointwv", "rsinkjotuwv jw rsuwinkjotv", "ujkiontrsvw jn uinkjotrsvw",
+    "wvjkointurs rt wvjkointrsu", "wuinkjotrsv so wuinkjorstv", "vruinjkotsw t_ vruswinjkot",
+    "ursinkjotvw nt urskjointvw", "wursvjokint tw wjkointursv", "inukjotrsvw jr urinkjotsvw",
+    "inkjotuwvrs i_ uwvrskjoint", "inkjotursvw on inkjotursvw", "uvkjointwrs st uvkjointrsw",
+    "irwsnjkovtu oi jkointrwsvu", "uwvrinjkots in uwvrnijkots", "uwkjointrsv iv uwrsvkjoint",
+    "uwrsvinjkot os uwrsjkointv", "wvinjkoturs jk wvinkjoturs", "wvursinjkot tn wvursinjkot",
+    "injkotrswvu u_ injkotrswvu", "uvrsinjkotw tk uvrsinjkotw", "uvjkointrsw j_ uvrswinkjot",
+    "ukjointwrsv rs ukjointwsrv", "wuvrinkjots tr wuvrinkjots", "wuvrskjoint u^ uwvrskjoint",
+    "wuvrsjkoint tv wuvjkointrs", "kjointuwvrs v_ kjointuwrsv", "uinjkotrsvw ri uirsnjkotvw",
+    "uwrsvkjoint j_ uwrsvinkjot", "vujkoinwtrs i^ injkotvuwrs", "uwrsjkointv tn uwrsjkointv",
+    "uwvrskjoint ow uwkjointvrs", "wursvinkjot uo wrsvinkjout", "ukjointwvrs oi ukjointwvrs",
+    "uvrsinjkotw rw uvinjkotwrs", "rinjkotsuvw sk injkrsotuvw", "vjkointuwsr ts vuwsjkointr",
+    "winkjrsotuv oi wkjointrsuv", "uinjkotvrsw s^ rsuinjkotvw", "rsuijnkotvw ir rinjkotsuvw",
+    "kjuointwvrs tk kjointuwvrs", "vwurkjoints nv vinkjotwurs", "wrsuvinkjot kr wrkjointsuv",
+    "uwjkointvrs nu uinjkotwvrs", "uwvrskjoint so uwvkjorsint", "uinjkotwrsv i^ injkotuwrsv",
+    "jkointursvw sn jkoinrstuvw", "winkjotuvrs n_ wuvrskjoint", "kjointuvwrs is uvwrskjoint",
+    "uwvrsjkoint k_ uwvrsinjkot", "irsnjkotuvw wr irwsnjkotuv", "wsrinjkotuv vi wsrivnjkotu",
+    "rsinkjotwvu n^ inkjotrswvu", "wvrinjkotus ws vrinjkotusw", "jkoirsunwtv sv jkoiunwtvrs",
+    "kjointwvrsu ur kjointwvrus", "wvrsjkointu k_ wvrsuinjkot", "rswinkjotuv rj winkjrsotuv",
+    "rswinjkotvu t^ injkotrswvu", "wvursinjkot kv wvkjointurs", "v*wurjkoints wr v*urwjkoints",
+    "w*u*r*s*vkjoint s_ w*u*vkjointrs", "i*n*k*j*o*t*rsvwu so i*n*k*j*o*r*s*t*vwu",
+    "r*s*wvinjkuot t! i*n*j*k*o*t*r*s*wvu", "r*u*s*vinkjotw kj r*u*s*vinjkotw",
+    "v*uinjkorstw ts v*ursinjkotw", "u*w*srvinkjot w! w*u*srvinkjot",
+    "s*i*n*k*j*o*t*r*v*w*u i! i*n*k*j*o*t*s*r*v*w*u", "u*inkjotvwrs sk u*inkrsjotvw",
+    "v*r*s*uinjkowt vr r*v*s*uinjkowt", "u*ivnkrsjotw us ivnkrsujotw",
+    "u*inkjotvwrs r? u*inkjotvwrs", "k*j*o*i*n*t*u*w*vrs su k*j*o*i*n*t*u*r*s*w*v",
+    "w*r*usjkointv kt w*r*usinjkotv", "w*s*r*v*i*n*k*j*o*t*u io w*s*r*v*k*j*o*i*n*t*u",
+    "w*uvinjkrsot r_ w*uvinjkotrs", "i*n*k*j*o*r*s*t*vwu i^ i*n*k*j*o*t*r*s*vwu",
+    "k*j*o*v*intuwrs u_ k*j*o*v*intwrsu", "r*v*s*uinjkowt ij r*v*s*uinjkotw",
+    "w*u*r*v*k*j*o*i*n*t*s* jr w*u*r*j*k*o*i*n*t*v*s*", "u*rinkjotsvw ni u*rinkjotsvw",
+    "i*n*k*w*j*o*t*r*s*vu u! u*i*n*k*w*j*o*t*r*s*v", "u*rsjkointwv rn u*jkoinrstwv",
+    "v*r*i*n*k*j*o*t*w*s*u jt v*r*i*n*k*j*o*t*w*s*u", "w*i*r*s*u*njkvot u! u*w*i*r*s*njkvot",
+    "r*s*w*kjointvu iu r*s*w*vukjoint", "w*sruvinjkot u? w*sruvinjkot",
+    "r*i*s*k*j*o*tnwvu u^ r*i*s*k*j*o*utnwv", "v*r*s*i*n*k*j*o*t*uw ws v*r*s*w*i*n*k*j*o*t*u",
+    "u*w*vrsjkoint kt u*w*vrsinjkot", "j*k*o*i*n*t*vuwrs k^ k*j*o*i*n*t*vuwrs",
+    "r*s*w*inkjotvu it r*s*w*kjointvu", "i*n*j*k*o*t*r*s*wvu v! v*i*n*j*k*o*t*r*s*wu",
+    "u*vjkorsintw io u*vjkoirsntw", "u*vwrsinjkot iw u*vwinjkotrs",
+    "w*j*k*ointvrsu s! r*s*w*j*k*ointvu", "u*jkoinwtvrs nv u*wvjkointrs",
+    "k*j*o*i*n*t*w*u*r*s*v nv w*u*r*s*vkjoint", "v*r*i*n*k*j*o*t*w*s*u w^ w*v*r*i*n*k*j*o*t*s*u",
+    "w*ukjointvrs i_ w*uvrskjoint", "u*k*j*o*i*n*t*r*svw o! k*j*o*i*n*t*u*r*svw",
+    "inkjotvwusr v! v*inkjotwusr", "r*s*uwvinjkot u_ r*s*wvinjkotu",
+    "u*w*inkjorstv v! v*u*w*inkjorst", "s*r*uvwiknjot o_ s*r*uvwinkjot",
+    "j*k*o*i*n*t*vuwrs ij j*i*k*o*n*t*vuwrs", "w*r*svinujkot kv w*r*svkjointu",
+    "r*swvuinkjot ot r*swvuinkjot", "w*uvinjkotrs jt w*uvinkjotrs",
+    "r*s*uwinkjotv un r*s*winukjotv", "s*r*v*w*ukjoint in s*r*v*w*ukjonit",
+    "u*i*n*k*w*r*s*j*o*t*v k! k*j*o*i*n*t*u*w*r*s*v", "u*vinkjotwrs tr u*vwrinkjots",
+    "r*sjkoinwtvu k? r*sjkoinwtvu", "i*u*njkotrswv s! r*s*i*u*njkotwv",
+    "w*v*r*i*n*k*j*o*t*s*u nw w*i*n*k*j*o*t*v*r*s*u", "r*usjkointvw nj r*usinjkotvw",
+    "u*vwrsinkjot n^ u*inkjotvwrs", "rsvwuinkjot t! i*n*k*j*o*t*rsvwu",
+    "r*usvwjkoint w! w*r*usvjkoint", "r*s*w*uvinjkot sk w*uvinjkrsot",
+    "k*j*o*v*intwrsu u_ k*j*o*v*intwrsu", "w*rsuvjkoint k_ w*rsuvinjkot",
+    "r*v*s*uinjkotw kt r*v*s*uinjkotw", "k*jointrsvwu s_ k*jointvwurs",
+    "w*u*r*i*n*k*j*o*t*v*s* jv w*u*r*v*i*n*k*j*o*t*s*", "u*rsinkjotvw nr u*rinkjotsvw",
+    "w*u*j*k*r*s*o*i*n*t*v uj w*j*u*k*r*s*o*i*n*t*v", "u*vwinkjotrs sw u*vwrsinkjot",
+    "i*n*k*j*o*t*u*rsvw tw u*rsvwinkjot", "k*j*o*i*n*t*u*r*svw k! k*j*o*i*n*t*u*r*svw",
+    "r*svuiwnjkot wo r*svuinjkowt", "s*r*v*uwkjonit t_ s*r*v*uwkjoint",
+    "srjkoinwtvu u! u*srjkoinwtv", "k*j*o*i*n*t*u*r*svw vt k*j*o*i*n*t*v*u*r*sw",
+    "k*w*u*r*s*i*ntjov vr k*w*u*r*v*s*i*ntjo", "i*r*s*u*njkvotw w! w*i*r*s*u*njkvot",
+    "v*inkjotwusr is v*wuskjointr", "r*s*wvinjkotu uk r*s*wvinjkuot",
+    "k*j*o*i*n*t*u*r*s*w*v tw u*r*s*w*k*j*o*i*n*t*v",
+    "s*r*v*k*j*w*o*i*n*t*u ns s*i*n*k*j*o*t*r*v*w*u", "k*jointvwurs rs k*jointvwusr",
+    "u*r*s*vinkjotw ur r*u*s*vinkjotw", "w*v*ukjointsr k_ w*v*usrinjkot",
+    "w*u*srvinkjot kj w*u*srvinjkot", "v*wuskjointr ir v*wusrkjoint",
+    "w*u*vkjointrs tk w*u*vkjointrs", "w*i*n*k*j*o*t*v*r*s*u ot w*i*n*k*j*o*t*v*r*s*u",
+    "v*j*k*o*i*n*t*wurs ir v*wurjkoints", "w*r*skjointvu w_ r*skjointvuw",
+    "w*i*n*j*k*o*t*u*r*v*s* jr w*u*r*i*n*k*j*o*t*v*s*", "v*urwjkoints tk v*urwjkoints",
+    "w*u*r*svinjkot un w*r*svinujkot", "r*u*s*vinjkotw j_ r*u*s*vwinkjot",
+    "v*r*suwjkoint wo v*r*sujkowint", "u*vkjointrsw su u*r*s*vkjointw",
+    "w*u*j*k*r*s*o*i*n*t*v io w*u*j*k*r*s*o*i*n*t*v",
+    "w*j*u*k*r*s*o*i*n*t*v k! k*j*o*i*n*t*w*u*r*s*v", "j*i*k*o*n*t*vuwrs t! j*k*o*i*n*t*vuwrs",
+    "r*k*j*o*i*n*t*v*suw ti r*k*j*o*i*n*t*v*suw", "u*rsvwinkjot ns u*rsinkjotvw",
+    "w*r*usvjkoint o_ w*r*usvinjkot", "r*s*i*n*j*k*o*t*uwv ni r*s*i*n*j*k*o*t*uwv",
+    "i*nwkjotvurs vr i*nwkjoturvs", "u*vwjkointrs jt u*vwinkjotrs", "u*vwinkjrsot nw u*vwinkjotrs",
+    "r*s*w*inkjotvu tj r*s*w*inkjotvu", "r*s*w*vkjointu o^ r*s*w*kjointvu",
+    "v*i*n*j*k*o*t*r*s*wu it v*j*k*o*i*n*t*r*s*wu", "v*r*s*uinjkotw wo v*r*s*uinjkowt",
+};
+/* clang-format on */
+
+static const char family_names[] = "tonkjisruvw";
+static const char family_owners[] = "-ttoon-s---";
+
+static GuiWindow *named(GuiWindow *const *made, char name)
+{
+    for (uint32_t index = 0; index < FAMILY; index++) {
+        if (family_names[index] == name) {
+            return made[index];
+        }
+    }
+
+    return NULL;
+}
+
+static bool placed_as_measured(GuiWindow *const *made, const char *row)
+{
+    static const char places[] = "^_!?";
+    GuiWindowList family;
+    char order[2 * FAMILY + 1];
+    uint32_t length = 0;
+    uint32_t depth = 0;
+
+    for (uint32_t index = 0; index < FAMILY; index++) {
+        made[index]->ex_style &= ~WS_EX_TOPMOST;
+    }
+    while (*row != ' ') {
+        GuiWindow *window = named(made, *row++);
+
+        windows.order[depth++] = (uint8_t) (window - windows.storage);
+        if (*row == '*') {
+            window->ex_style |= WS_EX_TOPMOST;
+            row++;
+        }
+    }
+
+    GuiWindow *window = named(made, row[1]);
+    const char *place = strchr(places, row[2]);
+    uint32_t behind = gui_window_place(
+        &windows, window, place != NULL ? (gui_place_t) (place - places) : GuiPlaceBehind,
+        named(made, row[2]), &family);
+
+    for (uint32_t index = 0; index < family.count; index++) {
+        const GuiWindow *moved = gui_window_list_at(&windows, &family, index);
+
+        (void) gui_window_put_behind(&windows, moved, behind);
+        behind = moved->hwnd;
+    }
+    for (depth = 0; depth < windows.order_len; depth++) {
+        const GuiWindow *at = gui_window_at_depth(&windows, depth);
+
+        for (uint32_t index = 0; index < FAMILY; index++) {
+            if (made[index] == at) {
+                order[length++] = family_names[index];
+            }
+        }
+        if (gui_window_topmost(at)) {
+            order[length++] = '*';
+        }
+    }
+    order[length] = '\0';
+
+    return strcmp(order, &row[4]) == 0;
+}
+
+static void test_families_placed(void)
+{
+    GuiWindow *made[FAMILY];
+
+    gui_windows_init(&windows);
+    for (uint32_t index = 0; index < FAMILY; index++) {
+        made[index] = gui_window_create(&windows, PID_A, TID_A);
+        if (family_owners[index] != '-') {
+            made[index]->owner_hwnd = named(made, family_owners[index])->hwnd;
+        }
+    }
+    for (uint32_t row = 0; row < sizeof(families_placed) / sizeof(families_placed[0]); row++) {
+        host_expect(families_placed[row], placed_as_measured(made, families_placed[row]));
+    }
+
+    /* What each call answers: whether the window was not there already. */
+    host_expect("behind the one it follows",
+                !gui_window_put_behind(&windows, gui_window_at_depth(&windows, 1),
+                                       gui_window_at_depth(&windows, 0)->hwnd));
+    host_expect("behind the next", gui_window_put_behind(&windows, gui_window_at_depth(&windows, 0),
+                                                         gui_window_at_depth(&windows, 1)->hwnd));
+}
+
+/*
+ * Two windows that own each other, as gui_window_set_owner() lets nobody make
+ * them: a raise comes to an end all the same, inside its list, and leaves each
+ * window in the order once.
+ */
+static void test_owners_in_a_circle(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *one = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *other = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *apart = gui_window_create(&windows, PID_B, TID_A);
+    GuiWindowList family;
+
+    one->owner_hwnd = other->hwnd;
+    other->owner_hwnd = one->hwnd;
+    gui_window_raise(&windows, one);
+    host_expect("the raise ends, with the two over the third",
+                gui_window_at_depth(&windows, 2) == apart &&
+                    gui_window_at_depth(&windows, 3) == NULL &&
+                    gui_window_at_depth(&windows, 0) != gui_window_at_depth(&windows, 1));
+    (void) gui_window_place(&windows, other, GuiPlaceBehind, apart, &family);
+    host_expect("and a placement lists no more than there can be",
+                family.count <= GUI_WINDOW_CAPACITY);
+}
+
+/*
  * Minimized windows fill places of 160x24 from the bottom left of the work
  * area, left to right, then a row up; a place comes free again when its
  * window is no longer minimized.
@@ -1349,6 +1569,24 @@ static void test_menu_window_put_inside(void)
     host_expect("  and is above every window at the next menu", painted_in_turn(opened, 3));
 }
 
+/* A closed menu's window has a handle and no place in the order: behind it is on top. */
+static void test_behind_none_in_the_order(void)
+{
+    memset(&windows, 0, sizeof(windows));
+    gui_windows_init(&windows);
+
+    GuiWindow *closed = gui_window_create_system(&windows);
+    GuiWindow *a = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *b = gui_window_create(&windows, PID_A, TID_A);
+
+    host_expect(
+        "a window put behind it goes on top",
+        gui_window_put_behind(&windows, a, closed->hwnd) && gui_window_at_depth(&windows, 0) == a &&
+            gui_window_at_depth(&windows, 1) == b && gui_window_at_depth(&windows, 2) == NULL);
+    host_expect("and has not moved the next time",
+                !gui_window_put_behind(&windows, a, closed->hwnd));
+}
+
 /* A field small enough to look at every pixel of it. */
 #define FIELD_WIDTH 64
 #define FIELD_HEIGHT 48
@@ -1485,6 +1723,8 @@ void test_gui_window(void)
     test_stacking();
     test_owned_stacking();
     test_topmost_band();
+    test_families_placed();
+    test_owners_in_a_circle();
     test_icon_places();
     test_default_places();
     test_visible_region();
@@ -1496,6 +1736,7 @@ void test_gui_window(void)
     test_owner_made_child();
     test_owner_out_of_order();
     test_menu_window_put_inside();
+    test_behind_none_in_the_order();
     test_below_at();
     test_shapes();
 }

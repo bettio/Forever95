@@ -722,42 +722,307 @@ static const GuiWindow *root_owner(GuiWindows *windows, const GuiWindow *window)
     return root;
 }
 
-/* The window to the top, then each window it owns above it, keeping their order. */
-static void raise_with_owned(GuiWindows *windows, uint32_t slot, uint32_t levels)
+#define NO_SLOT 0xFFFFU
+
+/* The slot of the nearest owner of @p window that is in the stacking order, or NO_SLOT. */
+static uint32_t stacked_owner(GuiWindows *windows, const GuiWindow *window)
 {
-    uint8_t *order = windows->raise_scratch[levels];
-    uint32_t length = windows->order_len;
-    uint32_t hwnd = windows->storage[slot].hwnd;
-
-    unlink(windows, slot);
-    link_on_top(windows, slot);
-    if (levels == 0) {
-        return;
-    }
-
-    memcpy(order, windows->order, length);
-    for (uint32_t depth = length; depth-- > 0;) {
-        if (order[depth] != slot && windows->storage[order[depth]].owner_hwnd == hwnd) {
-            raise_with_owned(windows, order[depth], levels - 1);
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window->owner_hwnd != 0; step++) {
+        window = gui_window_find(windows, window->owner_hwnd);
+        if (window == NULL) {
+            break;
+        }
+        if (gui_window_stacked(windows, window)) {
+            return slot_of(windows, window);
         }
     }
+
+    return NO_SLOT;
+}
+
+/* One slot of a list taken to right behind another, or to its start for NO_SLOT; its new length. */
+static uint32_t move_behind(uint8_t *list, uint32_t length, uint32_t slot, uint32_t after)
+{
+    uint32_t at = 0;
+
+    length = drop(list, length, slot);
+    if (after != NO_SLOT) {
+        while (at < length && list[at] != after) {
+            at++;
+        }
+        at = at < length ? at + 1U : at;
+    }
+    memmove(&list[at + 1U], &list[at], length - at);
+    list[at] = (uint8_t) slot;
+
+    return length + 1U;
+}
+
+static bool owns_any(const GuiWindows *windows, uint32_t slot)
+{
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        if (windows->family_owner[windows->order[depth]] == slot) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The family in @p order from the top down: over each window those it owns, as
+ * they lie there. It comes to an end, for no window is among its own owners
+ * (gui_window_set_owner); the list is not relied on that for its room.
+ */
+static void list_family(const GuiWindows *windows, const uint8_t *order, uint32_t length,
+                        uint32_t root, GuiWindowList *family)
+{
+    uint8_t *slots = family->slots;
+
+    slots[0] = (uint8_t) root;
+    family->count = 1;
+    for (uint32_t at = 1; at-- > 0;) {
+        uint32_t owner = slots[at];
+        uint32_t owned = 0;
+
+        for (uint32_t depth = length; depth-- > 0;) {
+            if (windows->family_owner[order[depth]] == owner &&
+                family->count < GUI_WINDOW_CAPACITY) {
+                memmove(&slots[at + 1U], &slots[at], family->count - at);
+                slots[at] = order[depth];
+                family->count++;
+                owned++;
+            }
+        }
+        /* The lowest of them is next: those over it are looked at after what goes between. */
+        at += owned;
+    }
+}
+
+/* Notes who owns what, of the windows in the order and of @p window. */
+static void note_owners(GuiWindows *windows, const GuiWindow *window)
+{
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        uint32_t slot = windows->order[depth];
+
+        windows->family_owner[slot] = (uint16_t) stacked_owner(windows, &windows->storage[slot]);
+    }
+    windows->family_owner[slot_of(windows, window)] = (uint16_t) stacked_owner(windows, window);
+}
+
+/* The family as it lies once the window has gone behind @p after and its owners have followed. */
+static void gather_family(GuiWindows *windows, const GuiWindow *window, const GuiWindow *after,
+                          GuiWindowList *family)
+{
+    uint8_t *order = windows->family_order;
+    uint32_t slot = slot_of(windows, window);
+    uint32_t length = windows->order_len;
+
+    note_owners(windows, window);
+    memcpy(order, windows->order, length);
+    length = move_behind(order, length, slot, after != NULL ? slot_of(windows, after) : NO_SLOT);
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY; step++) {
+        uint32_t owner = windows->family_owner[slot];
+
+        if (owner == NO_SLOT) {
+            break;
+        }
+        length = move_behind(order, length, owner, slot);
+        slot = owner;
+    }
+    list_family(windows, order, length, slot, family);
+}
+
+const GuiWindow *gui_window_band_above(const GuiWindows *windows, const GuiWindow *window)
+{
+    const GuiWindow *lowest = NULL;
+
+    if (window->parent != 0 || gui_window_topmost(window)) {
+        return NULL;
+    }
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        const GuiWindow *other = &windows->storage[windows->order[depth]];
+
+        if (gui_window_topmost(other)) {
+            lowest = other;
+        }
+    }
+
+    return lowest;
+}
+
+/* The lowest window that is not of @p window's family, or NULL. */
+static const GuiWindow *lowest_other(GuiWindows *windows, const GuiWindow *window)
+{
+    for (uint32_t depth = windows->order_len; depth-- > 0;) {
+        const GuiWindow *other = &windows->storage[windows->order[depth]];
+
+        if (!gui_window_grouped(windows, window, other)) {
+            return other;
+        }
+    }
+
+    return NULL;
+}
+
+/* The window over the highest of @p window's family, or NULL. */
+static const GuiWindow *over_family(GuiWindows *windows, const GuiWindow *window)
+{
+    const GuiWindow *over = NULL;
+
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        const GuiWindow *other = &windows->storage[windows->order[depth]];
+
+        if (gui_window_grouped(windows, window, other)) {
+            break;
+        }
+        over = other;
+    }
+
+    return over;
+}
+
+/*
+ * Whether a window put behind another of its family leaves the rest where it
+ * is: it owns nothing, and goes right behind its owner or stays over it.
+ */
+static bool goes_alone(GuiWindows *windows, const GuiWindow *window, const GuiWindow *after)
+{
+    uint32_t slot = stacked_owner(windows, window);
+    const GuiWindow *owner = slot != NO_SLOT ? &windows->storage[slot] : NULL;
+
+    note_owners(windows, window);
+
+    return owner != NULL && !owns_any(windows, slot_of(windows, window)) &&
+           (after == owner || gui_window_depth(windows, after) < gui_window_depth(windows, owner));
+}
+
+/* The lowest window but this one. */
+static const GuiWindow *lowest_but(const GuiWindows *windows, const GuiWindow *window)
+{
+    for (uint32_t depth = windows->order_len; depth-- > 0;) {
+        const GuiWindow *other = &windows->storage[windows->order[depth]];
+
+        if (other != window) {
+            return other;
+        }
+    }
+
+    return NULL;
+}
+
+uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t place,
+                          const GuiWindow *after, GuiWindowList *family)
+{
+    bool was_topmost = gui_window_topmost(window);
+    const GuiWindow *behind;
+
+    if (place == GuiPlaceTopmost || (place == GuiPlaceBehind && gui_window_topmost(after))) {
+        gui_window_set_topmost(windows, window, true);
+    } else if (place != GuiPlaceTop && was_topmost) {
+        gui_window_set_topmost(windows, window, false);
+    }
+
+    if (place == GuiPlaceNotTopmost && !was_topmost) {
+        /* It stays where it is, and its family gathers there. */
+        uint32_t depth = gui_window_depth(windows, window);
+
+        after = depth != 0 ? gui_window_at_depth(windows, depth - 1U) : NULL;
+    } else if (place == GuiPlaceBottom) {
+        after = lowest_but(windows, window);
+    } else if (place != GuiPlaceBehind) {
+        after = gui_window_band_above(windows, window);
+    }
+
+    gui_window_list_start(windows, family);
+    behind = after;
+    if (place == GuiPlaceBottom) {
+        behind = lowest_other(windows, window);
+    } else if (after != NULL && gui_window_grouped(windows, window, after)) {
+        if (goes_alone(windows, window, after)) {
+            gui_window_list_add(windows, family, window);
+            return after->hwnd;
+        }
+        behind = over_family(windows, window);
+    }
+    gather_family(windows, window, after, family);
+
+    return behind != NULL ? behind->hwnd : 0;
+}
+
+/* The sibling over a child, 0 when it is the first of them. */
+static uint32_t sibling_above(const GuiWindows *windows, const GuiWindow *window)
+{
+    uint32_t above = 0;
+
+    for (uint32_t depth = 0; depth < windows->children_len; depth++) {
+        const GuiWindow *other = &windows->storage[windows->children[depth]];
+
+        if (other == window) {
+            break;
+        }
+        if (other->parent == window->parent) {
+            above = other->hwnd;
+        }
+    }
+
+    return above;
+}
+
+bool gui_window_put_behind(GuiWindows *windows, const GuiWindow *window, uint32_t after)
+{
+    const GuiWindow *other = after != 0 ? gui_window_find(windows, after) : NULL;
+    uint32_t slot = slot_of(windows, window);
+
+    if (window->parent != 0) {
+        uint32_t above = sibling_above(windows, window);
+
+        windows->children_len = move_behind(windows->children, windows->children_len, slot,
+                                            other != NULL ? slot_of(windows, other) : NO_SLOT);
+        return above != after;
+    }
+
+    uint32_t before = gui_window_depth(windows, window);
+    uint32_t edge = 0;
+
+    windows->order_len = drop(windows->order, windows->order_len, slot);
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        if (gui_window_topmost(&windows->storage[windows->order[depth]])) {
+            edge = depth + 1U;
+        }
+    }
+
+    bool behind = other != NULL && gui_window_stacked(windows, other);
+    uint32_t at = behind ? gui_window_depth(windows, other) + 1U : 0;
+
+    /* A topmost one lies no lower than the last of the others, and any other no higher. */
+    if (gui_window_topmost(window) ? at > edge : at < edge) {
+        at = edge;
+    }
+    memmove(&windows->order[at + 1U], &windows->order[at], windows->order_len - at);
+    windows->order[at] = (uint8_t) slot;
+    windows->order_len++;
+
+    return at != before;
 }
 
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
 {
-    uint32_t slot = slot_of(windows, window);
+    GuiWindowList family;
 
     if (window->parent != 0) {
+        uint32_t slot = slot_of(windows, window);
+
         unlink(windows, slot);
         link_child_on_top(windows, slot);
         return;
     }
 
-    const GuiWindow *root = root_owner(windows, window);
-
-    raise_with_owned(windows, slot_of(windows, root), GUI_WINDOW_OWNED_LEVELS);
-    if (root != window) {
-        raise_with_owned(windows, slot, GUI_WINDOW_OWNED_LEVELS);
+    gui_window_list_start(windows, &family);
+    gather_family(windows, window, gui_window_band_above(windows, window), &family);
+    for (uint32_t index = family.count; index-- > 0;) {
+        unlink(windows, family.slots[index]);
+        link_on_top(windows, family.slots[index]);
     }
 }
 
@@ -800,15 +1065,18 @@ static void mark_topmost(GuiWindows *windows, GuiWindow *window, bool topmost, u
 }
 
 /*
- * A window made topmost, or no longer, takes its own windows with it, as
- * Windows 95 documents (PROVISIONAL: never measured). Where it goes is its
- * placement's to say.
+ * A window made topmost takes those it owns with it, and one that is no longer
+ * its whole family (Q121ORD). Where it goes is its placement's to say.
  */
 void gui_window_set_topmost(GuiWindows *windows, GuiWindow *window, bool topmost)
 {
-    if (window->parent == 0) {
-        mark_topmost(windows, window, topmost, GUI_WINDOW_OWNED_LEVELS);
+    if (window->parent != 0) {
+        return;
     }
+    if (!topmost && window->owner_hwnd != 0) {
+        window = &windows->storage[slot_of(windows, root_owner(windows, window))];
+    }
+    mark_topmost(windows, window, topmost, GUI_WINDOW_OWNED_LEVELS);
 }
 
 static bool icon_place_taken(GuiWindows *windows, const GuiWindow *window, POINT place)
