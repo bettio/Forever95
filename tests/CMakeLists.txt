@@ -16740,6 +16740,7 @@ if(FOREVER95_GUI)
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+             "(\\|wf\\|.*\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60
         LABELS win32)
 
