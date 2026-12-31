@@ -34724,6 +34724,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             APP "${dos_d4cmos_program}"
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             GUEST_TIME
+            TIMEOUT 30
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D4CMOS.txt"
             EXPECT
@@ -34766,6 +34767,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             APP "${dos_instep_program}"
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             GUEST_TIME
+            TIMEOUT 30
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/INSTEP.txt"
             EXPECT

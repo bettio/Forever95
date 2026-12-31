@@ -178,19 +178,12 @@ static long items_in(void *folder)
     return list != 0 ? count : -1;
 }
 
-/*
- * The count once the window has read its folder again: given two seconds to
- * start, then as long as a busy machine needs to have @p wanted again.
- */
-static long items_after_refresh(void *folder, long wanted)
+/* The count, given as long as a busy machine needs to have @p wanted. */
+static long items_awaited(void *folder, long wanted)
 {
     unsigned long waited;
     long count = -1;
 
-    CALL(PostMessageA(folder, WM_COMMAND, VIEW_REFRESH, 0));
-    for (waited = 0; waited < 2000UL; waited += POLL_MS) {
-        CALL(Sleep(POLL_MS));
-    }
     for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
         count = items_in(folder);
         if (count == wanted) {
@@ -200,6 +193,19 @@ static long items_after_refresh(void *folder, long wanted)
     }
 
     return count;
+}
+
+/* The count once the window has read its folder again, which it is given two seconds to begin. */
+static long items_after_refresh(void *folder, long wanted)
+{
+    unsigned long waited;
+
+    CALL(PostMessageA(folder, WM_COMMAND, VIEW_REFRESH, 0));
+    for (waited = 0; waited < 2000UL; waited += POLL_MS) {
+        CALL(Sleep(POLL_MS));
+    }
+
+    return items_awaited(folder, wanted);
 }
 
 void mainCRTStartup(void)
@@ -236,7 +242,7 @@ void mainCRTStartup(void)
 
         CALL(SendMessageA(desktop, WM_COPYDATA, 0, (long) &copy));
         folder = shown("CabinetWClass", "Control Panel");
-        if (folder != 0 && items_in(folder) == 1) {
+        if (folder != 0 && items_awaited(folder, 1) == 1) {
             checks |= APP_CPANEL_FOLDER;
         }
         if (folder != 0 && items_after_refresh(folder, 1) == 1) {
