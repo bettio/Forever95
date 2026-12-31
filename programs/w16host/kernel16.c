@@ -418,3 +418,34 @@ cpu_next_t k16_SetHandleCount(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* InquireSystem's questions: how long a tick of its timers is, and what a drive is. */
+#define SYSTEM_TICK 0U
+#define SYSTEM_TICK_MICROSECONDS 55000U
+#define DRIVE_FIXED16 3U
+
+/*
+ * SYSTEM's InquireSystem(nCode, nDrive): a timer's tick, or 3 for a fixed
+ * disk, nDrive 0 for A:. Of any other drive Windows 95 says 0, a diskette's
+ * too (run.w16_sysdrv; PROVISIONAL for a CD-ROM's).
+ */
+cpu_next_t sy16_InquireSystem(W16Host *host, GuestRegs *regs)
+{
+    uint32_t answer = SYSTEM_TICK_MICROSECONDS;
+
+    if (w16_arg16(host, regs, 2) != SYSTEM_TICK) {
+        answer = host->os->drive_type(host->os_context, (uint8_t) w16_arg16(host, regs, 0));
+        answer = answer == DRIVE_FIXED16 ? answer : 0;
+    }
+    w16_set_dx_ax(regs, answer);
+
+    return CpuGoOn;
+}
+
+/* SYSTEM's GetSystemMSecCount(): GetTickCount's count. */
+cpu_next_t sy16_GetSystemMSecCount(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, host->os->tick_count(host->os_context));
+
+    return CpuGoOn;
+}

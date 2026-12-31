@@ -840,6 +840,9 @@ cpu_next_t lz16_LZStart(W16Host *host, GuestRegs *regs);
 cpu_next_t lz16_LZDone(W16Host *host, GuestRegs *regs);
 cpu_next_t lz16_GetExpandedName(W16Host *host, GuestRegs *regs);
 
+cpu_next_t sy16_InquireSystem(W16Host *host, GuestRegs *regs);
+cpu_next_t sy16_GetSystemMSecCount(W16Host *host, GuestRegs *regs);
+
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);

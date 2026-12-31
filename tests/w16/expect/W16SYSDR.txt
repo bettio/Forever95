@@ -1,0 +1,3 @@
+=W16SYSDR:module|there=1|file=SYSTEM.DRV|proc=1
+=W16SYSDR:tick|us=55000|nodrive=0|clock=1
+=W16SYSDR:end|done=1

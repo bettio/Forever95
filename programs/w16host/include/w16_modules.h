@@ -7,11 +7,10 @@
 /*
  * The system modules a 16-bit Windows program imports from, KERNEL, USER,
  * GDI, KEYBOARD, SHELL, SOUND, MMSYSTEM, VER, WINSOCK, WIN87EM, COMMDLG,
- * TOOLHELP, DDEML and LZEXPAND, with every export Windows 95's own have, by ordinal and name
- * (programs/w16host/modules, turned into C by tools/w16_modules.py).
- * They are facts, like the 32-bit registries' ordinals: an export W16HOST.EXE
- * answers is one of these, and one it does not answer still has its name, so
- * that a call to it can say which it was.
+ * TOOLHELP, DDEML, LZEXPAND and SYSTEM, with every export Windows 95's own have, by ordinal and
+ * name (programs/w16host/modules, turned into C by tools/w16_modules.py). They are facts, like the
+ * 32-bit registries' ordinals: an export W16HOST.EXE answers is one of these, and one it does not
+ * answer still has its name, so that a call to it can say which it was.
  */
 #ifndef _W16HOST_W16_MODULES_H_
 #define _W16HOST_W16_MODULES_H_
@@ -39,6 +38,7 @@ typedef enum
     W16ModuleToolhelp,
     W16ModuleDdeml,
     W16ModuleLzexpand,
+    W16ModuleSystem,
     W16ModuleCount
 } w16_module_t;
 

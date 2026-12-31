@@ -139,6 +139,8 @@ W16_WEAK_HANDLER(lz16_LZClose)
 W16_WEAK_HANDLER(lz16_LZStart)
 W16_WEAK_HANDLER(lz16_LZDone)
 W16_WEAK_HANDLER(lz16_GetExpandedName)
+W16_WEAK_HANDLER(sy16_InquireSystem)
+W16_WEAK_HANDLER(sy16_GetSystemMSecCount)
 
 /* VER's (ver16.c, over VERSION.DLL). */
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)

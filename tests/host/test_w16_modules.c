@@ -21,7 +21,7 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 /*
  * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
  * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL, WINSOCK.DLL, WIN87EM.DLL, COMMDLG.DLL,
- * TOOLHELP.DLL, DDEML.DLL and LZEXPAND.DLL export this many names.
+ * TOOLHELP.DLL, DDEML.DLL, LZEXPAND.DLL and SYSTEM.DRV export this many names.
  */
 static void test_counts(void)
 {
@@ -39,6 +39,7 @@ static void test_counts(void)
     host_expect_u32("TOOLHELP", w16_modules[W16ModuleToolhelp].count, 40);
     host_expect_u32("DDEML", w16_modules[W16ModuleDdeml].count, 39);
     host_expect_u32("LZEXPAND", w16_modules[W16ModuleLzexpand].count, 12);
+    host_expect_u32("SYSTEM", w16_modules[W16ModuleSystem].count, 13);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -66,6 +67,7 @@ static void test_ordinals(void)
     host_expect_u32("TaskFindHandle", ordinal_of(W16ModuleToolhelp, "TASKFINDHANDLE"), 65);
     host_expect_u32("DdeInitialize", ordinal_of(W16ModuleDdeml, "DDEINITIALIZE"), 2);
     host_expect_u32("LZCopy", ordinal_of(W16ModuleLzexpand, "LZCOPY"), 1);
+    host_expect_u32("InquireSystem", ordinal_of(W16ModuleSystem, "INQUIRESYSTEM"), 1);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 
