@@ -28230,6 +28230,60 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A push button's edges and the words beside a mark, by the Windows their
+    # program was made for (Q121LOK, Q132LAB). The lines are Windows 95's for
+    # both programs.
+    forever95_build_pe_fixture(
+        NAME app_user_old_buttons
+        SOURCE app_user_old_buttons.c
+        DEF kernel32_user_old_buttons.def
+        LIBRARIES user32_user_old_buttons.def gdi32_user_old_buttons.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE buttons_fixture)
+
+    forever95_build_pe_fixture(
+        NAME app_user_old_buttons_310
+        SOURCE app_user_old_buttons.c
+        DEF kernel32_user_old_buttons.def
+        LIBRARIES user32_user_old_buttons.def gdi32_user_old_buttons.def
+        PROFILE minimal
+        GUI
+        MADE_FOR 3.10
+        OUT_VARIABLE buttons_310_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.button_looks
+        SUITE w95t.run
+        APP "${buttons_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_old_buttons.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME user.button_looks_310
+        SUITE w95t.run
+        APP "${buttons_310_fixture}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_old_buttons_310.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHFileOperationA copying a file onto its own folder (Q100BINC): renamed
     # "Copy of" with FOF_RENAMEONCOLLISION and its one mapping handed back and
     # freed; with no flags DE_SAMEFILE after one error box, the file kept;

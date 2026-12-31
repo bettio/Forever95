@@ -1,0 +1,12 @@
+=a push button: llll/lWWW/lWgg/lWgg ggd#/ggd#/ddd#/####
+=down: dddd/d###/d#gg/d#gg gglW/gglW/lllW/WWWW
+=the default one: ####/#lll/#lWW/#lWg gd##/dd##/####/####
+=down: ####/#ddd/#dgg/#dgg ggd#/ggd#/ddd#/####
+=DrawFrameControl's: WWWW/Wlll/Wlgg/Wlgg ggd#/ggd#/ddd#/####
+=down: ####/#ddd/#dgg/#dgg gglW/gglW/lllW/WWWW
+=a check box: 16-37, left 16-37, middle 40-61, right 65-86, lines 16-80, long 16-89
+=an option button: 16-37, left 16-37, middle 40-61, right 65-86, lines 16-80, long 16-89
+=of three states: 16-37, left 16-37, middle 40-61, right 65-86, lines 16-80, long 16-89
+=the words at the left: 03-24, left 03-24, middle 27-48, right 52-73, lines 03-67, long 03-76
+=a check box in the system font: 16-43, left 16-43, middle 37-64, right 59-86, lines 16-53, long 16-89
+=the words at the left: 03-30, left 03-30, middle 24-51, right 46-73, lines 03-40, long 03-76

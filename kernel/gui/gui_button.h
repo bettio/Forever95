@@ -51,7 +51,12 @@ typedef struct GuiButton
     bool is_default;
     /* From 0, 0: its procedure reckons there, and halves toward 0. */
     RECT client;
-    /* A "0" in its font: half its width stands between a mark and the text's box. */
+    /* It is a program's for Windows 3.x (GuiWindow.before_95). */
+    bool before_95;
+    /*
+     * A "0" in its font: half its width stands between a mark and the text's
+     * box, but in a program for Windows 3.x (Q132LAB).
+     */
     int32_t zero_width;
     int32_t zero_height;
 } GuiButton;

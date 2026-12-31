@@ -834,6 +834,7 @@ static GuiButton button_shape(const GuiWindow *window, const GfxFace *face)
                                     : GuiButtonPush,
         .style = window->style,
         .is_default = type == BS_DEFPUSHBUTTON,
+        .before_95 = window->before_95,
         .client = client_box(window),
         .zero_width = extent_of(face, "0", 1),
         .zero_height = gfx_face_height(face),
@@ -932,12 +933,15 @@ static void push_content(GfxSurface *surface, const GuiRegion *visible, const Gu
     GfxFace face = user32_window_face(window);
     GuiButton button = button_shape(window, &face);
     bool pushed = (window->control_state & BST_PUSHED) != 0;
+    uint32_t look = (pushed ? GUI_BUTTON_DOWN : 0U) |
+                    (button.is_default ? GUI_BUTTON_DEFAULT : 0U) |
+                    (button.before_95 ? GUI_BUTTON_BEFORE_95 : 0U);
     RECT place;
     bool shows = place_button_content(window, &button, &face, &place);
 
     (void) ground;
     gui_region_inside(&inside, visible, button_on_screen(window, gui_button_box(&button)));
-    gui_paint_button(surface, visible, window->client, pushed, button.is_default);
+    gui_paint_button(surface, visible, window->client, look);
     if (shows) {
         if (pushed) {
             place = gui_rect_offset(place, 1, 1);

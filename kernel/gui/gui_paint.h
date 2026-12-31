@@ -228,16 +228,24 @@ void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x,
 void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
                                const GuiRegion *visible);
 
+/* How gui_paint_button's button looks. */
+#define GUI_BUTTON_DOWN 0x1U
+#define GUI_BUTTON_DEFAULT 0x2U
+/* It is a program's for Windows 3.x (GuiWindow.before_95). */
+#define GUI_BUTTON_BEFORE_95 0x4U
+
 /**
  * @brief Draw a push button's face and its 3-D edges over @p rect
  *
  * Raised, the outer edge is white above and left and black below and right,
  * the inner one light and shadow grey. Pushed, the edges are sunken. The
  * default button has a black frame around all of that (Q10CHILD, Q12BUTN,
- * Q16EDIT).
+ * Q16EDIT). In a program for Windows 3.x the two edges' colours above and left
+ * are the other way round (Q121LOK).
+ *
+ * @param look GUI_BUTTON_* flags
  */
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool pushed,
-                      bool is_default);
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, uint32_t look);
 
 /** @brief The dots of the push button @p rect's focus, all along @p focus's edges (Q12BUTN,
  * Q16EDIT) */

@@ -777,7 +777,7 @@ static void test_button(void)
 
     reset();
     gui_region_init(&visible, rect);
-    gui_paint_button(&surface, &visible, rect, false, false);
+    gui_paint_button(&surface, &visible, rect, 0);
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
@@ -787,19 +787,19 @@ static void test_button(void)
     expect_pixel("nothing outside", 99, 99, SENTINEL);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, true, false);
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DOWN);
     expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
     expect_pixel("and its bottom right white", 239, 131, WHITE);
     expect_pixel("the inner top left shadow", 101, 101, SHADOW);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, false, true);
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DEFAULT);
     expect_pixel("a default one's frame is black", 100, 100, BLACK);
     expect_pixel("its edges are inside it", 101, 101, WHITE);
     expect_pixel("all round", 238, 130, BLACK);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, true, true);
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DOWN | GUI_BUTTON_DEFAULT);
     expect_pixel("a held default one keeps its frame", 100, 100, BLACK);
     expect_pixel("with a line of shadow inside", 101, 101, SHADOW);
     expect_pixel("all round it", 238, 130, SHADOW);
@@ -807,7 +807,7 @@ static void test_button(void)
     expect_pixel("to the other corner", 237, 129, LIGHT);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, false, false);
+    gui_paint_button(&surface, &visible, rect, 0);
     gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129});
     expect_pixel("the focus rectangle has a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
@@ -818,17 +818,36 @@ static void test_button(void)
     expect_pixel("not a column before", 104, 128, LIGHT);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, false, true);
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DEFAULT);
     gui_paint_button_focus(&surface, &visible, rect, (RECT) {104, 104, 236, 128});
     expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
     expect_pixel("dotted", 106, 104, LIGHT);
     expect_pixel("down its left side", 104, 105, BLACK);
 
+    reset();
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_BEFORE_95);
+    expect_pixel("3.x: the outer top left is light", 100, 100, LIGHT_3D);
+    expect_pixel("the inner one white", 101, 101, WHITE);
+    expect_pixel("the bottom right as ever", 239, 131, BLACK);
+    expect_pixel("both edges", 238, 130, SHADOW);
+    expect_pixel("the face too", 110, 110, LIGHT);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, GUI_BUTTON_DOWN | GUI_BUTTON_BEFORE_95);
+    expect_pixel("3.x: pushed, the outer top left is shadow", 100, 100, SHADOW);
+    expect_pixel("the inner one black", 101, 101, BLACK);
+    expect_pixel("the bottom right white as ever", 239, 131, WHITE);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect,
+                     GUI_BUTTON_DOWN | GUI_BUTTON_DEFAULT | GUI_BUTTON_BEFORE_95);
+    expect_pixel("3.x: a held default one keeps its line of shadow", 101, 101, SHADOW);
+
     GuiRegion corner;
 
     reset();
     gui_region_init(&corner, (RECT) {100, 100, 120, 110});
-    gui_paint_button(&surface, &corner, rect, false, false);
+    gui_paint_button(&surface, &corner, rect, 0);
     expect_pixel("drawn inside the region", 110, 105, LIGHT);
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
 }

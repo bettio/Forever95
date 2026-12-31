@@ -83,6 +83,13 @@ static void test_marked(void)
     button.style |= GUI_BS_RIGHT;
     expect_rect("or ends at its right", gui_button_place(&button, 40, 14), 42, 1, 82, 15);
 
+    button = button_of(GuiButtonMarked, 0, 100, 16);
+    button.before_95 = true;
+    expect_rect("3.x: its text's box right behind the mark", gui_button_box(&button), 13, 0, 100,
+                16);
+    button.style = GUI_BS_LEFTTEXT;
+    expect_rect("3.x: or up to it", gui_button_box(&button), 0, 0, 87, 16);
+
     button = button_of(GuiButtonMarked, GUI_BS_TOP | GUI_BS_MULTILINE, 100, 40);
     expect_rect("at the top, the mark is in the first line's middle", gui_button_mark(&button), 0,
                 1, 13, 14);

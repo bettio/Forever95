@@ -706,26 +706,31 @@ void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int3
     }
 }
 
-static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, bool pushed, bool is_default)
+static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, uint32_t look)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
-    uint32_t state = GUI_DFCS_BUTTONPUSH | (pushed ? GUI_DFCS_PUSHED : 0U);
+    bool down = (look & GUI_BUTTON_DOWN) != 0;
+    uint32_t state = GUI_DFCS_BUTTONPUSH | (down ? GUI_DFCS_PUSHED : 0U);
     RECT inside = rect;
 
-    if (is_default) {
+    if ((look & GUI_BUTTON_DEFAULT) != 0) {
         gfx_frame_rect(surface, &limit, to_gfx(rect), gui_system_color(GUI_COLOR_3DDKSHADOW));
         inside = (RECT) {rect.left + 1, rect.top + 1, rect.right - 1, rect.bottom - 1};
-        state |= pushed ? GUI_DFCS_FLAT : 0U;
+        state |= down ? GUI_DFCS_FLAT : 0U;
     }
     (void) gui_edge_frame_control(surface, &limit, &inside, GUI_DFC_BUTTON, state);
+    if ((look & GUI_BUTTON_BEFORE_95) != 0 && (state & GUI_DFCS_FLAT) == 0) {
+        /* DrawFrameControl's edges are soft whoever calls it; an old program's are not. */
+        (void) gui_edge_draw(surface, &limit, &inside, down ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED,
+                             GUI_BF_RECT);
+    }
 }
 
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool pushed,
-                      bool is_default)
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, uint32_t look)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
-                  pushed, is_default);
+                  look);
     }
 }
 

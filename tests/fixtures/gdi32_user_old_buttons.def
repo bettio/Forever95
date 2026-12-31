@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetPixel@12
+CreateFontA@56
+DeleteObject@4

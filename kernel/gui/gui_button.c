@@ -120,7 +120,7 @@ RECT gui_button_mark(const GuiButton *button)
 RECT gui_button_box(const GuiButton *button)
 {
     RECT beside_mark = button->client;
-    int32_t mark_room = GUI_BUTTON_MARK_SIZE + button->zero_width / 2;
+    int32_t mark_room = GUI_BUTTON_MARK_SIZE + (button->before_95 ? 0 : button->zero_width / 2);
 
     if ((button->style & GUI_BS_LEFTTEXT) != 0U) {
         beside_mark.right -= mark_room;
