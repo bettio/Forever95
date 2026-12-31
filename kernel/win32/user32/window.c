@@ -2924,6 +2924,9 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
     if (mdi && hwnd != 0) {
         user32_mdi_child_made(call, hwnd, (child.style & WS_VISIBLE) != 0);
+    } else if (mdi && child.mdi_restored != 0) {
+        /* None made, the child it was to cover is maximized again (Q121CLS mdi). */
+        user32_show_command(call, child.mdi_restored, SW_SHOWMAXIMIZED);
     }
 
     return user32_window(hwnd) != NULL ? hwnd : 0;

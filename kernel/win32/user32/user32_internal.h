@@ -2799,6 +2799,8 @@ typedef struct User32Create
     const char *class_name;
     /* An MDI child's: what its CREATESTRUCTA's lpCreateParams points at; or NULL. */
     const MDICREATESTRUCTA *mdi;
+    /* The child that was maximized until this one was asked for; or 0. */
+    uint32_t mdi_restored;
 } User32Create;
 
 /* CreateWindowExA's work; the window, or 0. */
@@ -2817,7 +2819,8 @@ uint32_t user32_mdi_client_procedure(const GuiCall *call, uint32_t hwnd, uint32_
 /**
  * @brief Whether a window about to be made is an MDI client's child, and how it is made then
  *
- * @param[out] request The window as it is made: its styles, its place and its id
+ * @param[out] request The window as it is made: its styles, its place and its
+ *             id, with no class where its class has gone meanwhile
  * @param[out] told What its lpCreateParams points at, which @p request names
  */
 bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, User32Create *request,

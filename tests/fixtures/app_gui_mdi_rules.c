@@ -137,6 +137,7 @@ typedef struct
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) int __stdcall UnregisterClassA(const char *lpClassName, void *hInstance);
 __declspec(dllimport) unsigned int __stdcall RegisterWindowMessageA(const char *lpString);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -215,8 +216,10 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 
 #define WM_CREATE 0x0001U
 #define WM_MOVE 0x0003U
+#define WM_SIZE 0x0005U
 #define WM_WINDOWPOSCHANGING 0x0046U
 #define WM_WINDOWPOSCHANGED 0x0047U
+#define WM_NCCREATE 0x0081U
 #define WM_NCACTIVATE 0x0086U
 #define WM_KEYDOWN 0x0100U
 #define WM_SYSKEYDOWN 0x0104U
@@ -243,6 +246,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define WM_ENTERSIZEMOVE 0x0231U
 #define WM_MDIREFRESHMENU 0x0234U
 #define LB_GETCOUNT 0x018BU
+#define WM_ASKED 0x0500U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_POPUP 0x80000000UL
 #define WS_CHILD 0x40000000UL
@@ -330,6 +334,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define BOX_LIST 100
 #define MANY 11
 #define PARAM 0x5A5AL
+#define LATE_CLASS "F95_RULES_L"
 
 /* What the child watched heard. */
 typedef struct
@@ -362,6 +367,15 @@ static Heard heard;
 static void *refusing;
 /* Set, the child watched lets the queue run the next time it is asked about a placement. */
 static int pumps;
+/* What the child watched does at its next WM_SIZE with the class of the one being made. */
+typedef enum
+{
+    KeepClass,
+    DropClass,
+    ChangeClass
+} class_step_t;
+static class_step_t class_step;
+static int late_refuses;
 /* The places of the bar selected one after the other, a digit each, the system menu's 9. */
 static unsigned long places;
 static long hooked_param;
@@ -470,9 +484,52 @@ static long __stdcall frame_proc(void *hwnd, unsigned int message, unsigned int 
     return answer;
 }
 
+static int register_class(const char *name, void *procedure)
+{
+    WNDCLASSA window_class;
+
+    app_fill(&window_class, 0, sizeof(window_class));
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.hbrBackground = (void *) (COLOR_WINDOW + 1);
+    window_class.lpfnWndProc = procedure;
+    window_class.lpszClassName = name;
+
+    return RegisterClassA(&window_class) != 0;
+}
+
+/* A child that lets itself be made or not. */
+static long __stdcall late_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == WM_NCCREATE && late_refuses) {
+        return 0;
+    }
+
+    return DefMDIChildProcA(hwnd, message, wparam, lparam);
+}
+
+/* The class of that name once it was registered anew. */
+static long __stdcall anew_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    return message == WM_ASKED ? PARAM : DefMDIChildProcA(hwnd, message, wparam, lparam);
+}
+
+static void step_class(void)
+{
+    if (class_step != KeepClass) {
+        UnregisterClassA(LATE_CLASS, GetModuleHandleA(0));
+    }
+    if (class_step == ChangeClass) {
+        register_class(LATE_CLASS, (void *) anew_proc);
+    }
+    class_step = KeepClass;
+}
+
 static void hear(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
     switch (message) {
+    case WM_SIZE:
+        step_class();
+        break;
     case WM_WINDOWPOSCHANGING:
         if (heard.asked++ == 0) {
             heard.first_flags = ((const WINDOWPOS *) lparam)->flags;
@@ -1055,6 +1112,47 @@ static int check_made(void)
     return held;
 }
 
+static void *make_late(void)
+{
+    return CreateMDIWindowA(LATE_CLASS, "late", 0, 0, 0, 200, 100, client, GetModuleHandleA(0), 0);
+}
+
+/*
+ * A new child has the maximized one put back first, and its class is looked
+ * for only then: dropped by the one put back, it makes no window, and
+ * registered anew, it is the new one. With no window made the first child is
+ * maximized again, as Windows 95 leaves it.
+ */
+static int check_late(void)
+{
+    void *first;
+    void *late;
+    int held = 1;
+
+    open_frame(0);
+    first = make("first", 0);
+    ask(WM_MDIMAXIMIZE, first);
+    held &= HELD(register_class(LATE_CLASS, (void *) late_proc));
+    watch(first);
+    class_step = DropClass;
+    held &= HELD(make_late() == 0 && class_step == KeepClass);
+    held &= HELD(IsZoomed(first) && maximized() && active() == first);
+
+    held &= HELD(register_class(LATE_CLASS, (void *) late_proc));
+    late_refuses = 1;
+    held &= HELD(make_late() == 0 && IsZoomed(first) && maximized() && active() == first);
+    late_refuses = 0;
+
+    class_step = ChangeClass;
+    late = make_late();
+    held &= HELD(late != 0 && SendMessageA(late, WM_ASKED, 0, 0) == PARAM);
+    held &= HELD(!IsZoomed(first) && active() == late);
+    close_frame();
+    held &= HELD(UnregisterClassA(LATE_CLASS, GetModuleHandleA(0)));
+
+    return held;
+}
+
 /*
  * A maximized child follows its client's size, is not moved, and has its frame
  * maximized for it; the one activated instead is maximized in its place, if it
@@ -1304,21 +1402,11 @@ static int check_raised(void)
 
 void mainCRTStartup(void)
 {
-    WNDCLASSA window_class;
     unsigned long checks = 0;
 
-    app_fill(&window_class, 0, sizeof(window_class));
-    window_class.hInstance = GetModuleHandleA(0);
-    window_class.hbrBackground = (void *) (COLOR_WINDOW + 1);
-    window_class.lpfnWndProc = (void *) frame_proc;
-    window_class.lpszClassName = "F95_RULES_F";
-    RegisterClassA(&window_class);
-    window_class.lpfnWndProc = (void *) child_proc;
-    window_class.lpszClassName = "F95_RULES_C";
-    RegisterClassA(&window_class);
-    window_class.lpfnWndProc = (void *) other_proc;
-    window_class.lpszClassName = "F95_RULES_O";
-    RegisterClassA(&window_class);
+    register_class("F95_RULES_F", (void *) frame_proc);
+    register_class("F95_RULES_C", (void *) child_proc);
+    register_class("F95_RULES_O", (void *) other_proc);
     shellhook = RegisterWindowMessageA("SHELLHOOK");
     other = CreateWindowExA(0, "F95_RULES_O", "other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 400, 380,
                             200, 80, 0, 0, GetModuleHandleA(0), 0);
@@ -1332,7 +1420,7 @@ void mainCRTStartup(void)
     checks |= check_activated() ? APP_GUI_MDI_RULES_ACTIVATED : 0;
     checks |= check_turns() ? APP_GUI_MDI_RULES_TURNS : 0;
     checks |= check_last() ? APP_GUI_MDI_RULES_LAST : 0;
-    checks |= check_made() ? APP_GUI_MDI_RULES_MADE : 0;
+    checks |= (check_made() & check_late()) ? APP_GUI_MDI_RULES_MADE : 0;
     checks |= check_maximized() ? APP_GUI_MDI_RULES_MAXIMIZED : 0;
     checks |= check_asked() ? APP_GUI_MDI_RULES_ASKED : 0;
     checks |= check_commands() ? APP_GUI_MDI_RULES_COMMANDS : 0;

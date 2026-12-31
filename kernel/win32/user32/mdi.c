@@ -1123,7 +1123,12 @@ bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, Us
         return true;
     }
 
-    /* The maximized child goes back where it was before a shown one is made (Q41MDIB max_new). */
+    /*
+     * The maximized child goes back where it was before a shown one is made
+     * (Q41MDIB max_new), whose class is looked for after that: the program may
+     * have dropped it, or registered it anew, as it heard of the other's size
+     * (Q121CLS mdi).
+     */
     if (maximized != 0 && (request->style & WS_VISIBLE) != 0) {
         bool unseen = (request->style & WS_MAXIMIZE) != 0;
 
@@ -1134,6 +1139,9 @@ bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, Us
         if (unseen) {
             user32_send(call, maximized, WM_SETREDRAW, TRUE, 0, NULL);
         }
+        request->mdi_restored = maximized;
+        request->window_class = user32_find_class(
+            call, (const char *) (uintptr_t) asked->class_address, asked->instance);
         client = client_window(client_hwnd);
     }
     if (client != NULL) {

@@ -1,6 +1,7 @@
 LIBRARY USER32.dll
 EXPORTS
 RegisterClassA@4
+UnregisterClassA@8
 RegisterWindowMessageA@4
 CreateWindowExA@48
 CreateMDIWindowA@40
