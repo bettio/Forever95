@@ -285,6 +285,8 @@ typedef struct
     bool (*time_set)(void *context, const DosTime *time);
     /* The BIOS's count of ticks, where the host keeps its data area; NULL for the time's own. */
     uint32_t (*tick_count)(void *context);
+    /* The PC's name, DOS_MACHINE_NAME bytes: blanks behind it, then a NUL. */
+    bool (*machine_name)(void *context, char *name_out);
     /* The byte a device behind @p port answers; false when no device does. */
     bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
     /* Whether a device behind @p port takes the byte written to it. */
@@ -305,6 +307,8 @@ typedef struct
 
 /* The system file table: AUX, CON and PRN, which the PSP's first handles name, then files. */
 #define DOS_FILES 32U
+/* A PC's name in 5E00h's form: 15 characters and a NUL. */
+#define DOS_MACHINE_NAME 16U
 #define DOS_FILE_CON 1U
 #define DOS_FILE_FIRST 3U
 

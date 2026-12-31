@@ -18,6 +18,13 @@
 #include "dos_calls.h"
 
 #define DRIVES 26U
+/* 5Eh and 5Fh with their subfunctions, and what CX says of a name. */
+#define MACHINE_NAME 0x5E00U
+#define PRINTER_SETUP 0x5E02U
+#define REDIRECTED_ONE 0x5F02U
+#define REDIRECTION_ENDED 0x5F04U
+#define NAME_IS_GIVEN 0x0100U
+#define ERROR_INVALID_PARAMETER 87U
 
 /* The DTA's fields after the search's record (W1: Q101DOS's 4Eh and 4Fh). */
 #define DTA_ATTRIBUTES 0x15U
@@ -771,6 +778,39 @@ static cpu_next_t set_clock(Dos *dos, GuestRegs *regs, bool date)
     return CpuGoOn;
 }
 
+/*
+ * 5Eh and 5Fh, a network's: the PC has a name, and no printer and no drive of
+ * it is a network's (run.w16_machine; PROVISIONAL for a DOS program, and for
+ * the subfunctions not asked about there, which fail as 5F00h does).
+ */
+static cpu_next_t network(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    char name[DOS_MACHINE_NAME];
+
+    switch (regs->eax & DOS_OFFSET_MASK) {
+    case MACHINE_NAME:
+        if (!has(dos->os->machine_name) || !dos->os->machine_name(dos->os_context, name) ||
+            !cpu_write(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, name, sizeof(name))) {
+            return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+        }
+        dos_set_word(&regs->eax, 0);
+        dos_set_word(&regs->ecx, NAME_IS_GIVEN);
+        return dos_succeed(regs);
+
+    case PRINTER_SETUP:
+        return dos_fail(regs, ERROR_INVALID_PARAMETER);
+
+    case REDIRECTED_ONE:
+        return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
+
+    case REDIRECTION_ENDED:
+        return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
+
+    default:
+        return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+    }
+}
+
 bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
 {
     uint8_t function = (uint8_t) ((regs->eax >> 8) & 0xFFU);
@@ -845,6 +885,10 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x5A:
         *next_out = temporary_file(vm, dos, regs);
+        return true;
+    case 0x5E:
+    case 0x5F:
+        *next_out = network(vm, dos, regs);
         return true;
     case 0x71:
         if (al != 0x47) {

@@ -1313,6 +1313,7 @@ static const DosOs w16_dos_os = {
     .memory = dos_os_memory,
     .local_time = dos_os_local_time,
     .time_set = dos_os_time_set,
+    .machine_name = dos_os_machine_name,
     .interrupt = on_dos_interrupt,
     .port_in = on_port_in,
     .port_out = on_port_out,

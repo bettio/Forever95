@@ -75,5 +75,6 @@ void dos_os_find_close(void *context, uint32_t search);
 void *dos_os_memory(void *context, uint32_t bytes);
 void dos_os_local_time(void *context, DosTime *time_out);
 bool dos_os_time_set(void *context, const DosTime *time);
+bool dos_os_machine_name(void *context, char *name_out);
 
 #endif /* _VMHOST_DOS_OS_H_ */

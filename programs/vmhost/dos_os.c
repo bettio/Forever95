@@ -681,6 +681,22 @@ bool dos_os_time_set(void *context, const DosTime *time)
     return SetLocalTime(&given) != 0;
 }
 
+bool dos_os_machine_name(void *context, char *name_out)
+{
+    DWORD size = DOS_MACHINE_NAME;
+
+    (void) context;
+    if (!GetComputerNameA(name_out, &size)) {
+        return false;
+    }
+    while (size < DOS_MACHINE_NAME - 1U) {
+        name_out[size++] = ' ';
+    }
+    name_out[size] = '\0';
+
+    return true;
+}
+
 const DosOs dos_os = {
     .write = dos_os_write,
     .stub = dos_os_stub,
@@ -708,4 +724,5 @@ const DosOs dos_os = {
     .memory = dos_os_memory,
     .local_time = dos_os_local_time,
     .time_set = dos_os_time_set,
+    .machine_name = dos_os_machine_name,
 };

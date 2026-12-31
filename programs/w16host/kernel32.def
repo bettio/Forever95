@@ -99,3 +99,4 @@ AddAtomA@4
 FindAtomA@4
 DeleteAtom@4
 GetAtomNameA@12
+GetComputerNameA@8

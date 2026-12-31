@@ -1,0 +1,6 @@
+=W16MACH:name|ax=0000|cx=0100|carry=0|length=15|named=1|blank=1
+=W16MACH:printer|ax=0057|cx=1234|carry=1|length=19|named=0|blank=0
+=W16MACH:mode|ax=0001|cx=1234|carry=1|length=19|named=0|blank=0
+=W16MACH:list|ax=0012|cx=1234|carry=1|length=19|named=0|blank=0
+=W16MACH:cancel|ax=000F|cx=1234|carry=1|length=19|named=0|blank=0
+=W16MACH:end|done=1

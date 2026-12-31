@@ -669,6 +669,7 @@ typedef struct
 
 __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *lpSystemTime);
 __declspec(dllimport) BOOL WINAPI SetLocalTime(const SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) BOOL WINAPI GetComputerNameA(char *lpBuffer, DWORD *nSize);
 __declspec(dllimport) int WINAPI GetTimeFormatA(DWORD Locale, DWORD dwFlags,
                                                 const SYSTEMTIME *lpTime, const char *lpFormat,
                                                 char *lpTimeStr, int cchTime);

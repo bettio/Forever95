@@ -92,3 +92,4 @@ SetEvent@4
 ResetEvent@4
 GetPrivateProfileIntA@16
 WritePrivateProfileStringA@16
+GetComputerNameA@8
