@@ -332,6 +332,8 @@ struct W16Host
     uint32_t procs16[W16_PROCS16];
     CpuEntries thunk_entries;
     uint32_t live_entries;
+    /* Makes the calls that another thread has asked for (late16.c), NULL while none waits. */
+    void (*volatile late_calls)(W16Host *host, const GuestRegs *stack);
     /* The 16-bit instance a CreateWindow in progress names, for its CREATESTRUCT; 0 for none. */
     uint16_t creating_instance;
     /* The newest call into 16-bit code, and a Throw on its way out of some (catch16.c). */

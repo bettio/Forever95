@@ -759,6 +759,8 @@ cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mciSendCommand(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mciGetErrorString(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timeSetEvent(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timeKillEvent(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mmioAscend(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mmioClose(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_mmioDescend(W16Host *host, GuestRegs *regs);

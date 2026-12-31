@@ -26,6 +26,8 @@
     X(403, WAVEOUTGETERRORTEXT, W16Pascal, 8, mm16_waveOutGetErrorText)                            \
     X(501, WAVEINGETNUMDEVS, W16Pascal, 0, mm16_NoDevices)                                         \
     X(601, TIMEGETSYSTEMTIME, W16Pascal, 6, mm16_timeGetSystemTime)                                \
+    X(602, TIMESETEVENT, W16Pascal, 14, mm16_timeSetEvent)                                         \
+    X(603, TIMEKILLEVENT, W16Pascal, 2, mm16_timeKillEvent)                                        \
     X(604, TIMEGETDEVCAPS, W16Pascal, 6, mm16_timeGetDevCaps)                                      \
     X(605, TIMEBEGINPERIOD, W16Pascal, 2, mm16_timePeriod)                                         \
     X(606, TIMEENDPERIOD, W16Pascal, 2, mm16_timePeriod)                                           \

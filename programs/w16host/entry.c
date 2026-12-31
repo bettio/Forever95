@@ -148,6 +148,9 @@ cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs)
     }
 
     host->live_entries++;
+    if (host->late_calls != NULL) {
+        host->late_calls(host, regs);
+    }
 
     cpu_next_t next = built->handler(host, regs);
 

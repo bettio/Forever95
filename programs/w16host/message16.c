@@ -102,7 +102,7 @@ cpu_next_t u16_GetMessage(W16Host *host, GuestRegs *regs)
 
     for (;;) {
         got = GetMessageA(&msg, hwnd, first, last);
-        if (got != -1 && w16_kept_back(&msg)) {
+        if (got != -1 && (w16_kept_back(&msg) || w16_late_message(&msg, true))) {
             continue;
         }
         if (got == -1 || write_msg16(host, far, &msg)) {
@@ -132,7 +132,7 @@ cpu_next_t u16_PeekMessage(W16Host *host, GuestRegs *regs)
 
     for (;;) {
         got = PeekMessageA(&msg, hwnd, first, last, flags);
-        if (got && w16_kept_back(&msg)) {
+        if (got && (w16_kept_back(&msg) || w16_late_message(&msg, (flags & PM_REMOVE16) != 0))) {
             continue;
         }
         if (!got || write_msg16(host, far, &msg)) {

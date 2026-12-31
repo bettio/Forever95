@@ -35,6 +35,31 @@ void w16_window_made(W16Host *host, HWND hwnd, uint16_t instance);
 W16Class *w16_class_named(W16Host *host, uint32_t class_far, uint32_t module);
 void w16_classes_forget(W16Host *host, uint32_t module);
 
+/*
+ * A call into 16-bit code that another thread asks for, kept until the
+ * program's own makes it (late16.c).
+ */
+typedef struct W16Late
+{
+    struct W16Late *next;
+    bool waits;
+    /* Makes it, on the program's thread and on the 16-bit stack that @p stack names. */
+    void (*make)(W16Host *host, const GuestRegs *stack, struct W16Late *late);
+} W16Late;
+
+/** @brief Ready for such calls, from the program's thread before the first; false without a window. */
+bool w16_late_ready(W16Host *host);
+
+/** @brief Has @p call made at the next chance, once however often it is asked; from any thread. */
+void w16_late_ask(W16Late *call);
+
+/** @brief What the threads share is changed between these two. */
+void w16_late_lock(void);
+void w16_late_unlock(void);
+
+/** @brief A message of the late calls' own window made, and removed unless @p taken; false for another. */
+bool w16_late_message(MSG *message, bool taken);
+
 /* Whether @p message is what is left of a key that a WH_KEYBOARD hook kept back: once (hook16.c). */
 bool w16_kept_back(const MSG *message);
 

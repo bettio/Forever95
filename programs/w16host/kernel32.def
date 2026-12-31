@@ -100,3 +100,6 @@ FindAtomA@4
 DeleteAtom@4
 GetAtomNameA@12
 GetComputerNameA@8
+InitializeCriticalSection@4
+EnterCriticalSection@4
+LeaveCriticalSection@4

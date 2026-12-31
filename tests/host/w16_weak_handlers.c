@@ -52,6 +52,8 @@ W16_WEAK_HANDLER(mm16_mmioDescend)
 W16_WEAK_HANDLER(mm16_mmioOpen)
 W16_WEAK_HANDLER(mm16_mmioRead)
 W16_WEAK_HANDLER(mm16_mmioSeek)
+W16_WEAK_HANDLER(mm16_timeSetEvent)
+W16_WEAK_HANDLER(mm16_timeKillEvent)
 
 /* KEYBOARD's that ask USER32 and KERNEL32 (input16.c). */
 W16_WEAK_HANDLER(kb16_VkKeyScan)

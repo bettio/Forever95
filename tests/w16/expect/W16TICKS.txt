@@ -1,0 +1,10 @@
+=W16TICKS:periodic|set=1
+=W16TICKS:ticked|enough=1|id=1|message=0|user=12345678|rest=1
+=W16TICKS:killed|kill=0
+=W16TICKS:quiet|enough=1|id=1|message=0|user=00000000|rest=1
+=W16TICKS:again|kill=1|nobody=1
+=W16TICKS:once|set=1
+=W16TICKS:both|enough=1|id=1|message=0|user=11112222|rest=1
+=W16TICKS:woken|times=1|id=1
+=W16TICKS:refused|nodelay=0
+=W16TICKS:end|done=1

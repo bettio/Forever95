@@ -34993,6 +34993,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16KHOOK SOURCES keyhook.c
                 IMPORTS KEYBD_EVENT USER
                 OUT_VARIABLE w16_khook_program)
+            # A library with the function that multimedia timers call, and a program that sets them.
+            forever95_build_ne_fixture(
+                NAME W16TICKL LIBRARY SOURCES ticklib.c HEAP 1024 OUT_VARIABLE w16_tickl_library)
+            forever95_build_ne_fixture(
+                NAME W16TICKS SOURCES ticks.c
+                IMPORTS TIMESETEVENT MMSYSTEM TIMEKILLEVENT MMSYSTEM W16TICK W16TICKL W16TICKTOLD
+                        W16TICKL
+                OUT_VARIABLE w16_ticks_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -38315,6 +38323,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16KHOOK.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Multimedia timers: one that repeats, some that come once, one that wakes a window, and
+            # what their function is told.
+            forever95_add_runtime_test(
+                NAME run.w16_ticks
+                APP "${w16_ticks_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_tickl_library}"
+                          "${FOREVER95_WINMM_LIBRARY}"
+                LABELS "runtime;process;win32;win16;gui;sound"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16TICKS.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
