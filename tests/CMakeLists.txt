@@ -34986,6 +34986,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 OUT_VARIABLE w16_oldcr_program)
             forever95_build_ne_fixture(NAME W16LERR SOURCES lasterr.c OUT_VARIABLE w16_lerr_program)
             forever95_build_ne_fixture(NAME W16MACH SOURCES machine.c OUT_VARIABLE w16_mach_program)
+            forever95_build_ne_fixture(
+                NAME W16SYSMN SOURCES sysmenu.c
+                OUT_VARIABLE w16_sysmn_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -38267,6 +38270,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MACH.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The system menus of a window and of one within another, and what becomes of "Switch
+            # To...", which Windows 3.1 has there and a program may put its own entry in the place
+            # of.
+            forever95_add_runtime_test(
+                NAME run.w16_sysmenu
+                APP "${w16_sysmn_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SYSMN.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

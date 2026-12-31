@@ -556,6 +556,18 @@ cpu_next_t u16_AppendMenu(W16Host *host, GuestRegs *regs)
     return answer_word(regs, AppendMenuA(menu_arg(host, regs, 8), flags, id, item) ? 1U : 0U);
 }
 
+/*
+ * An entry of a menu changed. Windows 3.1's system menus have a "Switch
+ * To..." that those of today have not, and programs put an entry of their own
+ * in its place: Windows 95 says that it is done, and does nothing
+ * (run.w16_sysmenu).
+ */
+static BOOL modify_item(HMENU menu, UINT position, uint32_t flags, UINT id, const char *item)
+{
+    return ModifyMenuA(menu, position, flags, id, item) ||
+           (position == SC_TASKLIST && (flags & MF_BYPOSITION) == 0 && IsMenu(menu));
+}
+
 /* InsertMenu and ModifyMenu (hMenu, uPosition, uFlags, uIDNewItem, lpNewItem). */
 static cpu_next_t change_menu(W16Host *host, GuestRegs *regs, bool modify)
 {
@@ -567,7 +579,7 @@ static cpu_next_t change_menu(W16Host *host, GuestRegs *regs, bool modify)
 
     item_of(host, flags, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0), &id, &item);
 
-    return answer_word(regs, (modify ? ModifyMenuA(menu, position, flags, id, item)
+    return answer_word(regs, (modify ? modify_item(menu, position, flags, id, item)
                                      : InsertMenuA(menu, position, flags, id, item))
                                  ? 1U
                                  : 0U);
@@ -612,7 +624,7 @@ cpu_next_t u16_ChangeMenu(W16Host *host, GuestRegs *regs)
     } else if ((change & MF_REMOVE) != 0) {
         done = RemoveMenu(menu, position, flags | MF_BYPOSITION);
     } else if ((change & MF_CHANGE) != 0) {
-        done = ModifyMenuA(menu, position, flags, id, item);
+        done = modify_item(menu, position, flags, id, item);
     } else if ((change & MF_APPEND) != 0) {
         done = AppendMenuA(menu, flags, id, item);
     } else {

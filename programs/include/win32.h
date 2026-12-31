@@ -454,6 +454,7 @@ typedef struct
 #define WM_SYSKEYUP 0x0105
 #define WM_SYSCOMMAND 0x0112
 #define SC_CLOSE 0xF060
+#define SC_TASKLIST 0xF130U
 #define MF_STRING 0x0000U
 #define MF_BYCOMMAND 0x0000U
 #define MF_GRAYED 0x0001U
