@@ -7,7 +7,8 @@
 /*
  * SetClassLong: a class given another procedure, which the windows made from
  * then on have and the ones there keep theirs; a class's own bytes; and what
- * it answers for a wrong window and a wrong index.
+ * it answers for a wrong window and a wrong index. And a class whose name
+ * is given as an atom's number, which Windows 95 does not take.
  */
 #include "kit.h"
 
@@ -56,6 +57,25 @@ static void told(const char *tag, HWND hwnd)
     w16_flush();
 }
 
+static HWND window_of(LPCSTR name)
+{
+    return CreateWindow(name, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, (HINSTANCE) w16_init[5], NULL);
+}
+
+static void by_atom(WNDCLASS *wc)
+{
+    ATOM number = GlobalAddAtom("W16ByAtom");
+
+    wc->cbClsExtra = 0;
+    wc->lpszClassName = MAKEINTATOM(number);
+    w16_line("atom");
+    w16_dec("made", RegisterClass(wc) != 0);
+    w16_dec("name", window_of("W16ByAtom") != NULL);
+    w16_dec("gone", UnregisterClass("W16ByAtom", wc->hInstance));
+    w16_flush();
+    GlobalDeleteAtom(number);
+}
+
 int w16_main(void)
 {
     WNDCLASS wc = {0};
@@ -99,6 +119,7 @@ int w16_main(void)
     told("back", after);
     DestroyWindow(after);
     DestroyWindow(before);
+    by_atom(&wc);
     w16_line("end");
     w16_dec("done", 1);
     w16_flush();
