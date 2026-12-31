@@ -77,7 +77,11 @@
 #define BLOCK_AT (AREA_AT + 2U * ENGINE_PAGE_SIZE)
 #define BLOCK_SIZE 0x40U
 #define HALT 0xF4U
+#define INC_EAX 0x40U
+#define PROTECTION_FAULT 13U
 #define PAGE_FAULT 14U
+/* What a host says of when it does not know what has changed. */
+#define ALL_MEMORY 0xFFFFFFFFU
 #define INSTRUCTION_MOST 15U
 /* PUSHA's, or an ENTER's of 31 levels. */
 #define PUSHED_MOST 132U
@@ -109,6 +113,8 @@ static Way quick;
 /* Which way the quick one is, and its table. */
 static bool is_by_table;
 static uint8_t table[ENGINE_PAGES];
+/* Which of the area's pages the program has no more (test_page_goes()). */
+static uint32_t page_gone = AREA_PAGES;
 static sigjmp_buf outside;
 static volatile uint32_t outside_at;
 static uint32_t random_state;
@@ -132,7 +138,7 @@ static engine_page_t page_of(uint32_t linear)
     uint32_t number = (linear - AREA_AT) / ENGINE_PAGE_SIZE;
 
     if (number >= AREA_PAGES || number == PAGE_CLOSED || number == PAGE_OWN ||
-        number == PAGE_GUARD) {
+        number == PAGE_GUARD || number == page_gone) {
         return EnginePageNone;
     }
 
@@ -860,23 +866,29 @@ static const struct
     {"JECXZ", {0x31, 0xC9, 0xE3, 0xFE}},
     {"a PUSH and a RET", {0x53, 0xC3}},
     {"a CALL that throws its return away", {0xE8, 0x00, 0x00, 0x00, 0x00, 0x58, 0xFF, 0xE3}},
-    /* Of these the quick loop does nothing at all. */
+    /* Of these the quick loop does nothing at all, or only the jump. */
     {"what is left each time", {0xF0, 0xFF, 0x02, 0xEB, 0xFB}},
     {"two of those", {0xF0, 0xFF, 0x02, 0xF0, 0xFF, 0x0A, 0xFF, 0xE3}},
+    {"one whose jump is left too", {0xF0, 0xFF, 0x02, 0x2E, 0xEB, 0xFA}},
 };
+
+static GuestRegs flat_regs(uint32_t eip)
+{
+    return (GuestRegs) {.ebx = CODE_AT,
+                        .edx = BLOCK_AT,
+                        .esp = SOME_STACK,
+                        .eip = eip,
+                        .eflags = FLAG_FIXED,
+                        .cs = USER_CODE,
+                        .ss = USER_DATA,
+                        .ds = USER_DATA,
+                        .es = USER_DATA};
+}
 
 static void test_endless(void)
 {
     for (size_t number = 0; number < sizeof(endless) / sizeof(endless[0]); number++) {
-        GuestRegs regs = {.ebx = CODE_AT,
-                          .edx = BLOCK_AT,
-                          .esp = SOME_STACK,
-                          .eip = CODE_AT,
-                          .eflags = FLAG_FIXED,
-                          .cs = USER_CODE,
-                          .ss = USER_DATA,
-                          .ds = USER_DATA,
-                          .es = USER_DATA};
+        GuestRegs regs = flat_regs(CODE_AT);
         CpuEvent event;
 
         memset(&quick.memory[CODE_AT], HALT, INSTRUCTION_MOST);
@@ -894,34 +906,96 @@ static void test_endless(void)
     }
 }
 
-/* Code runs in a page, and then the page is no more the program's: it is not run again. */
+/* Fewer than a stretch are counted one by one, for a host that wants a single one done. */
+static void test_few(void)
+{
+    static const uint32_t few[] = {1, STRETCH_LEAST - 1U};
+
+    memset(&quick.memory[CODE_AT], INC_EAX, STRETCH_LEAST);
+    for (size_t number = 0; number < sizeof(few) / sizeof(few[0]); number++) {
+        GuestRegs regs = flat_regs(CODE_AT);
+        CpuEvent event;
+
+        host_expect("a few run", tiny386_engine.run(quick.processor, NULL, &regs, few[number],
+                                                    &event) == EngineRan);
+        host_expect_u32("as many as were asked for", regs.eax, few[number]);
+    }
+}
+
+/* Where nothing is the program's: before its first page, where a jump leads, and at address 0. */
+static const struct
+{
+    const char *what;
+    uint32_t at;
+    uint8_t code[8];
+    uint32_t to;
+} edges[] = {
+    {"a short jump before the first page", AREA_AT, {0xEB, 0xFC}, AREA_AT - 2U},
+    {"a near one", AREA_AT, {0xE9, 0xF9, 0xFF, 0xFF, 0xFF}, AREA_AT - 2U},
+    {"a start at address 0", 0, {0}, 0},
+};
+
+static void test_edges(void)
+{
+    for (size_t number = 0; number < sizeof(edges) / sizeof(edges[0]); number++) {
+        GuestRegs regs = flat_regs(edges[number].at);
+        CpuEvent event;
+
+        if (page_of(edges[number].at) != EnginePageNone) {
+            memcpy(&quick.memory[edges[number].at], edges[number].code, sizeof(edges[0].code));
+        }
+        /* It remembers no code from before. */
+        tiny386_engine.changed(quick.processor, 0, ALL_MEMORY);
+        (void) run_quick(&regs, &event);
+        host_expect_u32(edges[number].what, event.vector, PAGE_FAULT);
+        host_expect_u32("its address", event.address, edges[number].to);
+        host_expect_u32("and where it stands", regs.eip, edges[number].to);
+    }
+}
+
+/* The page that goes has pages of the program's on both sides. The code begins before it. */
+#define PAGE_GOING 4U
+#define GOING_AT (AREA_AT + PAGE_GOING * ENGINE_PAGE_SIZE)
+#define BEFORE_IT 4U
+
+/*
+ * Code runs on into a page, and then that page is not the program's any more: it
+ * ends there. The host says so of that page alone, or of all there is.
+ */
 static void test_page_goes(void)
 {
-    uint8_t *entry = &table[CODE_AT / ENGINE_PAGE_SIZE];
-    uint8_t entry_before = entry[0];
-    const GuestRegs before = {.eip = CODE_AT,
-                              .esp = SOME_STACK,
-                              .eflags = FLAG_FIXED | CPU_FLAG_INTERRUPT,
-                              .cs = USER_CODE,
-                              .ss = USER_DATA,
-                              .ds = USER_DATA,
-                              .es = USER_DATA};
-    GuestRegs regs = before;
-    CpuEvent event;
+    static const struct
+    {
+        const char *what;
+        uint32_t linear;
+        uint32_t size;
+    } said[] = {{"of the page", GOING_AT, 1}, {"of all pages", 0, ALL_MEMORY}};
 
-    memset(&quick.memory[CODE_AT], HALT, INSTRUCTION_MOST);
-    (void) run_quick(&regs, &event);
-    host_expect_u32("it runs", event.vector, 13);
-    entry[0] = EngineTableNone;
-    entry[1] = EngineTableFirst;
-    /* The host has another page there by now, with code of its own. */
-    quick.asked = 0;
-    tiny386_engine.changed(quick.processor, CODE_AT, 1);
-    (void) run_quick(&regs, &event);
-    host_expect("the host is asked now", quick.asked != 0);
-    entry[0] = entry_before;
-    entry[1] = EngineTableHere;
-    tiny386_engine.changed(quick.processor, CODE_AT, 1);
+    memset(&quick.memory[GOING_AT - BEFORE_IT], INC_EAX, BEFORE_IT + 1U);
+    memset(&quick.memory[GOING_AT + 1U], HALT, INSTRUCTION_MOST);
+    for (size_t way = 0; way < sizeof(said) / sizeof(said[0]); way++) {
+        GuestRegs regs = flat_regs(GOING_AT - BEFORE_IT);
+        CpuEvent event;
+
+        (void) run_quick(&regs, &event);
+        host_expect_u32("it runs on", event.vector, PROTECTION_FAULT);
+        host_expect_u32("over the page's start", regs.eax, BEFORE_IT + 1U);
+
+        page_gone = PAGE_GOING;
+        fill_table();
+        (void) mprotect(&quick.memory[GOING_AT], ENGINE_PAGE_SIZE, PROT_NONE);
+        tiny386_engine.changed(quick.processor, said[way].linear, said[way].size);
+        regs = flat_regs(GOING_AT - BEFORE_IT);
+        (void) run_quick(&regs, &event);
+        host_expect_u32(said[way].what, event.vector, PAGE_FAULT);
+        host_expect_u32("at its start", event.address, GOING_AT);
+        host_expect_u32("and nothing of it has run", regs.eax, BEFORE_IT);
+
+        page_gone = AREA_PAGES;
+        fill_table();
+        (void) mprotect(&quick.memory[GOING_AT], ENGINE_PAGE_SIZE, PROT_READ | PROT_WRITE);
+        tiny386_engine.changed(quick.processor, GOING_AT, 1);
+    }
 }
 
 static void test_quick_way(uint32_t examples)
@@ -950,6 +1024,8 @@ static void test_quick_way(uint32_t examples)
     test_programs();
     if (is_by_table) {
         test_endless();
+        test_few();
+        test_edges();
         test_page_goes();
     }
     make_same();
