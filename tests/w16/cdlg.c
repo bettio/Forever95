@@ -7,8 +7,9 @@
 /*
  * The common dialogs for 16-bit code. Each box is answered by its own hook,
  * so no key is needed: what the hook is shown, what comes back in each
- * structure and in the program's own buffers, what cancelling says, and what
- * the modeless Find box tells its owner.
+ * structure and in the program's own buffers, what cancelling says, what the
+ * modeless Find box tells its owner, and whether a file box's rows have their
+ * names where the program put a procedure of its own before the list.
  */
 #include "kit.h"
 
@@ -18,6 +19,8 @@ const char w16_name[] = "W16CDLG";
 
 /* The control the file's name is typed in, and the one the text to find is. */
 #define NAME_EDIT 0x0480
+/* The list of the folders. */
+#define FOLDER_LIST 0x0461
 
 static OPENFILENAME ofn;
 static CHOOSECOLOR cc;
@@ -50,6 +53,56 @@ UINT CALLBACK __export W16CDlgHook(HWND dialog, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == name_ok) {
         asked++;
         same_structure += lp == (LPARAM) (LPOPENFILENAME) &ofn && ofn.nFileOffset == 3;
+    }
+
+    return 0;
+}
+
+static FARPROC list_proc;
+static int named;
+
+LRESULT CALLBACK __export W16CDlgList(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    return CallWindowProc(list_proc, hwnd, msg, wp, lp);
+}
+
+/* Whether the second row, a folder in C:, has black in it where its name begins. */
+static int row_named(HWND list)
+{
+    HDC dc = GetDC(list);
+    RECT row;
+    int black = 0;
+    int x, y;
+
+    SendMessage(list, LB_GETITEMRECT, 1, (LPARAM) (LPRECT) &row);
+    for (y = row.top; y < row.bottom; y++) {
+        for (x = 34; x < 64; x++) {
+            black += GetPixel(dc, x, y) == RGB(0, 0, 0);
+        }
+    }
+    ReleaseDC(list, dc);
+
+    return black > 8;
+}
+
+UINT CALLBACK __export W16CDlgRows(HWND dialog, UINT msg, WPARAM wp, LPARAM lp)
+{
+    HWND list = GetDlgItem(dialog, FOLDER_LIST);
+
+    (void) wp;
+    (void) lp;
+    if (msg == WM_INITDIALOG) {
+        list_proc = (FARPROC) SetWindowLong(list, GWL_WNDPROC, (LONG) W16CDlgList);
+        SetTimer(dialog, 1, 50, NULL);
+        return TRUE;
+    }
+    /* The box shows once nothing waits for it. */
+    if (msg == WM_TIMER && IsWindowVisible(list)) {
+        KillTimer(dialog, 1);
+        UpdateWindow(list);
+        named = row_named(list);
+        PostMessage(dialog, WM_COMMAND, IDCANCEL, 0L);
+        return TRUE;
     }
 
     return 0;
@@ -164,6 +217,12 @@ static void files(HWND owner)
     w16_dec("answer", answer);
     w16_hex("error", CommDlgExtendedError(), 4);
     w16_dec("needs", *(WORD *) file);
+    w16_flush();
+    prepare(owner, "w16cdlg.txt");
+    ofn.lpfnHook = W16CDlgRows;
+    w16_line("rows");
+    w16_dec("answer", GetOpenFileName(&ofn));
+    w16_dec("named", named);
     w16_flush();
     OpenFile("C:\\W16CDLG.TXT", &of, OF_DELETE);
 }

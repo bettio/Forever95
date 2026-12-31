@@ -1084,6 +1084,14 @@ static uint32_t os_call_proc(void *context, uint32_t proc, uint32_t hwnd, uint32
                                       (LPARAM) lparam);
 }
 
+static uint32_t os_send(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                        uint32_t lparam)
+{
+    (void) context;
+
+    return (uint32_t) SendMessageA((HWND) (uintptr_t) hwnd, message, wparam, (LPARAM) lparam);
+}
+
 static uint32_t os_default_proc(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
                                 uint32_t lparam)
 {
@@ -1285,6 +1293,7 @@ static const W16Os w16_os = {
     .flat_read = os_flat_read,
     .flat_write = os_flat_write,
     .flat_address = os_flat_address,
+    .send = os_send,
 };
 
 /* An emulator's FWAIT, which a library may call even with a coprocessor in the PC. */

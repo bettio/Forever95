@@ -126,6 +126,19 @@ static bool combo_hands_on(void *context, uint32_t hwnd, uint32_t asker)
     return (hwnd & 0xFFFFU) == 0x0286 && (asker & 0xFFFFU) == 0x0403;
 }
 
+/* What the list in test_row_text says of its rows: the length of row 2 alone. */
+static uint32_t row_length;
+
+static uint32_t send_to(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                        uint32_t lparam)
+{
+    (void) context;
+    (void) hwnd;
+    (void) lparam;
+
+    return (message == 0x018A || message == 0x0149) && wparam == 2 ? row_length : 0xFFFFFFFFU;
+}
+
 static const W16Os os = {.is_window = is_window,
                          .find_window = find_window,
                          .control_of = control_of,
@@ -133,7 +146,8 @@ static const W16Os os = {.is_window = is_window,
                          .combo_hands_on = combo_hands_on,
                          .flat_read = flat_read,
                          .flat_write = flat_write,
-                         .flat_address = flat_address};
+                         .flat_address = flat_address,
+                         .send = send_to};
 
 static void start(void)
 {
@@ -558,6 +572,58 @@ static void test_texts(void)
 }
 
 /*
+ * A row's text that 32-bit code asks of a list with a 16-bit procedure: room
+ * below the stack for as much as the list says, and the text copied back. Not
+ * built: a row that is not there, one longer than any room, one that is data.
+ */
+static void test_row_text(void)
+{
+    char got[16];
+    W16Converted converted;
+    GuestRegs regs;
+    uint32_t far;
+    W16Message in = {0x00030401, 0x0189, 2, 0};
+
+    start();
+    in.lparam = flat_address(NULL, got);
+    memset(got, 'x', sizeof(got));
+    row_length = 6;
+    regs = stack_at(0x0800);
+    host_expect("a row's text converted",
+                w16_message_to16(&host, &in, &converted, &regs) == W16MessageConverted);
+    host_expect_u32("LB_GETTEXT as Win16's", converted.message.message, 0x040A);
+    host_expect_u32("room for the text and its NUL", converted.size, 7);
+    far = converted.message.lparam;
+    (void) cpu_write(&vm, (uint16_t) (far >> 16), far & 0xFFFFU, "folder", 7);
+    host_expect_u32("the row's length answered", w16_answer_to32(&host, &in, 6, &converted), 6);
+    host_expect("the row's text back", strcmp(got, "folder") == 0);
+    host_expect("nothing past its NUL", got[7] == 'x');
+
+    in.hwnd = 0x00030406;
+    in.message = 0x0148;
+    regs = stack_at(0x0800);
+    host_expect("a combo box's row too",
+                w16_message_to16(&host, &in, &converted, &regs) == W16MessageConverted);
+    host_expect_u32("CB_GETLBTEXT as Win16's", converted.message.message, 0x0408);
+
+    in.wparam = 1;
+    regs = stack_at(0x0800);
+    host_expect("no such row",
+                w16_message_to16(&host, &in, &converted, &regs) == W16MessageUnbuilt);
+    in.wparam = 2;
+    row_length = 1024;
+    regs = stack_at(0x0800);
+    host_expect("a row longer than the room",
+                w16_message_to16(&host, &in, &converted, &regs) == W16MessageUnbuilt);
+    row_length = 4;
+    in.hwnd = 0x00030402;
+    in.message = 0x0189;
+    regs = stack_at(0x0800);
+    host_expect("a row of data",
+                w16_message_to16(&host, &in, &converted, &regs) == W16MessageUnbuilt);
+}
+
+/*
  * Controls' messages by their windows' classes: Win16's WM_USER+n as each
  * class's Win32 number; a list's text by its flat address, a list of data's
  * item as it is; EM_SETSEL's pair unpacked; a handle of the edit's own heap
@@ -816,6 +882,7 @@ void test_w16_msg(void)
     test_placement();
     test_texts();
     test_controls();
+    test_row_text();
     test_over_a_control();
     test_handed_on();
     test_indexes();

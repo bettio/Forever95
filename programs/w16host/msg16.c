@@ -917,6 +917,39 @@ static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_contr
 }
 
 /*
+ * A row's text that 32-bit code asks a list for (COMDLG32 one of its boxes'
+ * lists, which the program put a procedure of its own before): room for it
+ * below the stack, as much as the list says that it takes, which the message
+ * after this one asks. It goes back with the answer. A row that is data is
+ * not built.
+ */
+static w16_message_t row_text_to16(W16Host *host, const W16Message *in, w16_control_t control,
+                                   W16Converted *out, GuestRegs *stack)
+{
+    static const uint8_t empty[TEXT_ROOM] = {0};
+    uint32_t length;
+
+    if (given_as(host, in->lparam, &out->message.lparam)) {
+        return W16MessageConverted;
+    }
+    if (control == W16ControlListBoxData || control == W16ControlComboBoxData) {
+        return W16MessageUnbuilt;
+    }
+    length = host->os->send(host->os_context, in->hwnd, in->message + 1U, in->wparam, 0);
+    if (length >= TEXT_ROOM) {
+        return W16MessageUnbuilt;
+    }
+    out->size = length + 1U;
+    if (!below_stack(host, stack, empty, out->size, &out->message.lparam)) {
+        return W16MessageUnbuilt;
+    }
+    out->copy = W16CopyText;
+    out->far16 = out->message.lparam;
+
+    return W16MessageConverted;
+}
+
+/*
  * A control's message from 32-bit code to a 16-bit procedure: Win16's number;
  * a text copied below the stack; anything else that points is not built.
  */
@@ -948,6 +981,7 @@ static w16_message_t control_to16(W16Host *host, const W16Message *in, w16_contr
         return W16MessageConverted;
     case LB_GETTEXT:
     case CB_GETLBTEXT:
+        return row_text_to16(host, in, control, out, stack);
     case EM_GETLINE:
     case EM_GETRECT:
     case EM_SETRECT:

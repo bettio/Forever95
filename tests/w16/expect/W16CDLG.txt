@@ -13,6 +13,7 @@
 =W16CDLG:flags|flags=0000002C|asked=0|same=0
 =W16CDLG:hook|ofn=1|cc=0|cf=0|dialog=1
 =W16CDLG:short|answer=0|error=3003|needs=14
+=W16CDLG:rows|answer=0|named=1
 =W16CDLG:hook|ofn=0|cc=1|cf=0|dialog=1
 =W16CDLG:colour|answer=1|error=0000|result=008000|custom=00000F|flags=0011
 =W16CDLG:hook|ofn=0|cc=1|cf=0|dialog=1
