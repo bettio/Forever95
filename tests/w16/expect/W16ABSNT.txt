@@ -8,6 +8,6 @@
 =W16ABSNT:all|kind=1|box=1|l=0|t=0|r=0|b=0
 =W16ABSNT:still|update=1|bad=0
 =W16ABSNT:frame|kind=3|box=3|l=0|t=0|r=208|b=127
-=W16ABSNT:hole|frame=1|update=0|rest=1
+=W16ABSNT:hole|frame=1|update=0|rest=1|corner=1|edge=0
 =W16ABSNT:clipboard|nobody=0|open=1|closed=0|heap=1|same=1
 =W16ABSNT:end|done=1

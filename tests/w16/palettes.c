@@ -100,6 +100,8 @@ int w16_main(void)
     LOGBRUSH told;
     POINT origin;
     int count = 0;
+    int at;
+    HDC again;
 
     SelectObject(memory, bitmap);
     entries("made", palette, 0, 4);
@@ -160,6 +162,17 @@ int w16_main(void)
     w16_dec("bad", IsGDIObject((HGDIOBJ) 0x7777) != 0);
     DeleteObject(brush);
     w16_dec("deleted", IsGDIObject(brush) != 0);
+    w16_flush();
+
+    /* So many that the last has a number that another had before it. */
+    for (at = 0; at < 1000; at++) {
+        DeleteDC(CreateCompatibleDC(NULL));
+    }
+    again = CreateCompatibleDC(NULL);
+    w16_line("again");
+    w16_dec("dc", IsGDIObject(again) != 0);
+    DeleteDC(again);
+    w16_dec("gone", IsGDIObject(again) != 0);
     w16_flush();
     w16_line("end");
     w16_dec("done", 1);

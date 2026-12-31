@@ -10,4 +10,5 @@
 =W16RIFF:nobody|result=265
 =W16RIFF:seek|to=20|got=5|text=seven|end=55|past=0
 =W16RIFF:gone|close=0|missing=0
+=W16RIFF:outside|parent=265|alone=0
 =W16RIFF:end|done=1

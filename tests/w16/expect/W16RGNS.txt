@@ -6,6 +6,7 @@
 =W16RGNS:open|made=0|kind=0|l=7|t=7|r=7|b=7|in=0|sum=0
 =W16RGNS:lastopen|made=0|kind=0|l=7|t=7|r=7|b=7|in=0|sum=0
 =W16RGNS:firstopen|made=0|kind=0|l=7|t=7|r=7|b=7|in=0|sum=0
+=W16RGNS:apoint|made=0|kind=0|l=7|t=7|r=7|b=7|in=0|sum=0
 =W16RGNS:none|made=0|kind=0|l=7|t=7|r=7|b=7|in=0|sum=0
 =W16RGNS:round|made=1|kind=3|l=1|t=2|r=40|b=27|in=953|sum=2226137
 =W16RGNS:circle|made=1|kind=3|l=-6|t=-4|r=23|b=19|in=537|sum=878929

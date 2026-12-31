@@ -37,6 +37,27 @@ static void make(const char *path)
     _lclose(file);
 }
 
+/* One that says where it ends, and a chunk after that. */
+static void make_ended(const char *path)
+{
+    static const BYTE whole[] = "RIFF\020\0\0\0TESTdata\004\0\0\0fourlast\002\0\0\0ab";
+    HFILE file = _lcreat(path, 0);
+
+    _lwrite(file, whole, sizeof(whole) - 1);
+    _lclose(file);
+}
+
+/* The chunk "last" looked for from the RIFF chunk's first one on. */
+static UINT last_in(HMMIO file, const MMCKINFO *parent)
+{
+    static MMCKINFO last;
+
+    last.ckid = mmioFOURCC('l', 'a', 's', 't');
+    mmioSeek(file, 12, SEEK_SET);
+
+    return mmioDescend(file, &last, parent, MMIO_FINDCHUNK);
+}
+
 int w16_main(void)
 {
     static char path[144];
@@ -87,6 +108,15 @@ int w16_main(void)
     w16_dec("close", mmioClose(file, 0));
     w16_dec("missing", mmioOpen("C:\\NOBODY.WAV", NULL, MMIO_READ) != NULL);
     w16_flush();
+
+    make_ended(path);
+    file = mmioOpen(path, NULL, MMIO_READ | MMIO_ALLOCBUF);
+    mmioDescend(file, &riff, NULL, MMIO_FINDRIFF);
+    w16_line("outside");
+    w16_dec("parent", last_in(file, &riff));
+    w16_dec("alone", last_in(file, NULL));
+    w16_flush();
+    mmioClose(file, 0);
     w16_line("end");
     w16_dec("done", 1);
     w16_flush();

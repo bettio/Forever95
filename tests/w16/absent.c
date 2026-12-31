@@ -133,6 +133,11 @@ int w16_main(void)
     w16_dec("update", RectVisible(dc, &box) != 0);
     SetRect(&box, 130, 23, 160, 60);
     w16_dec("rest", RectVisible(dc, &box) != 0);
+    /* Where the client area lies in the window decides these two. */
+    SetRect(&box, 0, 0, 3, 20);
+    w16_dec("corner", RectVisible(dc, &box) != 0);
+    SetRect(&box, 121, 101, 123, 122);
+    w16_dec("edge", RectVisible(dc, &box) != 0);
     w16_flush();
     ReleaseDC(hwnd, dc);
 

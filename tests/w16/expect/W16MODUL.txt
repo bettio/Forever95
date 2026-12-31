@@ -4,6 +4,8 @@
 =W16MODUL:lower|found=0|own=0|name=-|used=0|path=0
 =W16MODUL:user|found=1|own=0|name=USER|used=1|path=1
 =W16MODUL:nobody|found=0|own=0|name=-|used=0|path=0
+=W16MODUL:longer|found=0|own=0|name=-|used=0|path=0
+=W16MODUL:shorter|found=0|own=0|name=-|used=0|path=0
 =W16MODUL:zero|found=0|own=0|name=-|used=0|path=0
 =W16MODUL:wrong|found=0|own=0|name=-|used=0|path=0
 =W16MODUL:small|found=0|own=0|name=-|used=0|path=0

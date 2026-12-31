@@ -6,7 +6,8 @@
 
 /*
  * Multimedia timers: one that repeats and one that comes once, what their
- * function is told, a window that it wakes, and timers killed, one twice.
+ * function is told, a window that it wakes, timers killed, one twice, and one
+ * that is due again and again while the program computes and calls nothing.
  */
 #include "kit.h"
 
@@ -53,6 +54,33 @@ static void wait(DWORD ms)
     }
 }
 
+/* The same work a turn, with no call in it. */
+static void compute(DWORD turns)
+{
+    volatile WORD at;
+
+    for (; turns != 0; turns--) {
+        for (at = 0; at < 1000; at++) {
+        }
+    }
+}
+
+/* So many turns that they take a tenth of a second at least. */
+static DWORD a_while(void)
+{
+    DWORD turns = 1;
+
+    for (;;) {
+        DWORD start = GetTickCount();
+
+        compute(turns);
+        if (GetTickCount() - start >= 100) {
+            return turns;
+        }
+        turns += turns;
+    }
+}
+
 static void show(const char *tag, UINT id, int least, int most)
 {
     Told told;
@@ -74,6 +102,8 @@ int w16_main(void)
     Told told;
     MSG msg;
     UINT id, other;
+    DWORD turns, start;
+    WORD took;
 
     wc.style = 0;
     wc.lpfnWndProc = window_proc;
@@ -105,6 +135,14 @@ int w16_main(void)
     w16_dec("kill", timeKillEvent(id) != 0);
     w16_dec("nobody", timeKillEvent(0x7777) != 0);
     w16_flush();
+
+    turns = a_while();
+    id = timeSetEvent(10, 5, W16Tick, 0x55556666L, TIME_PERIODIC);
+    start = GetTickCount();
+    compute(turns);
+    took = (WORD) (GetTickCount() - start);
+    timeKillEvent(id);
+    show("busy", id, took / 25, took / 10 + 3);
 
     id = timeSetEvent(30, 5, W16Tick, 0x9ABCDEF0L, TIME_ONESHOT);
     other = timeSetEvent(60, 5, W16Tick, 0x11112222L, TIME_ONESHOT);

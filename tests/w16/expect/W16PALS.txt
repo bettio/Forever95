@@ -10,4 +10,5 @@
 =W16PALS:pattern|made=1|r0=0F0F|r1=8080|r2=C0C0|r3=E0E0|r4=F0F0|r5=F8F8|r6=FCFC|r7=FEFE
 =W16PALS:brush|style=5|bad=0
 =W16PALS:object|brush=1|palette=1|bitmap=1|stock=1|dc=1|null=0|bad=0|deleted=0
+=W16PALS:again|dc=1|gone=0
 =W16PALS:end|done=1

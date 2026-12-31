@@ -98,6 +98,7 @@ int w16_main(void)
     region("open", CreatePolyPolygonRgn(two, open, 2, ALTERNATE));
     region("lastopen", CreatePolyPolygonRgn(closed, last_open, 2, ALTERNATE));
     region("firstopen", CreatePolyPolygonRgn(closed + 1, last_open + 1, 1, ALTERNATE));
+    region("apoint", CreatePolyPolygonRgn(closed, one_more, 3, ALTERNATE));
     region("none", CreatePolyPolygonRgn(closed, counts, 0, ALTERNATE));
     region("round", CreateRoundRectRgn(1, 2, 41, 28, 12, 8));
     region("circle", CreateEllipticRgn(-6, -4, 24, 20));

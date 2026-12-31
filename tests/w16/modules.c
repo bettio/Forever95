@@ -86,6 +86,8 @@ static void modules(HMODULE own)
     show_module("lower", ModuleFindName(&module, "w16modul"), own);
     show_module("user", ModuleFindName(&module, "USER"), own);
     show_module("nobody", ModuleFindName(&module, "NOBODY"), own);
+    show_module("longer", ModuleFindName(&module, "USERS"), own);
+    show_module("shorter", ModuleFindName(&module, "USE"), own);
     show_module("zero", ModuleFindHandle(&module, 0), own);
     show_module("wrong", ModuleFindHandle(&module, (HMODULE) 0x1234), own);
     module.dwSize = 10;
