@@ -1,0 +1,13 @@
+=W16LOADM:second|length=6|tail= s one|show=7
+=W16LOADM:started|instance=1|usage=1
+=W16LOADM:second|length=6|tail= s two|show=8
+=W16LOADM:missing|file=2|directory=3
+=W16LOADM:all|answer=1|path=*.*|place=c:\w16list|count=3|0=one.txt|1=three.doc|2=two.txt
+=W16LOADM:text|answer=1|path=*.TXT|place=c:\w16list|count=2|0=one.txt|1=two.txt
+=W16LOADM:nowhere|answer=0|path=C:\NODIR\*.*|place=c:\w16list|count=2|0=one.txt|1=two.txt
+=W16LOADM:folders|answer=1|path=*.*|place=c:\w16list|count=1|0=[..]
+=W16LOADM:shared|answer=0001|now=|length=1|to=C:\WINDOWS\SYSTEM|length=18
+=W16LOADM:own|answer=0001|now=|length=1|to=C:\W16LIST|length=11
+=W16LOADM:there|answer=0000|now=C:\W16LIST|length=11|to=C:\W16LIST|length=11
+=W16LOADM:windows|answer=0001|now=C:\W16LIST|length=11|to=C:\WINDOWS\SYSTEM|length=18
+=W16LOADM:end|done=1

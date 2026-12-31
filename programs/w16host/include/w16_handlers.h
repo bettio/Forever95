@@ -297,6 +297,7 @@ cpu_next_t k16_GetCodeHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetInstanceData(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalWire(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalUnWire(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_LoadModule(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs);
 cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs);
@@ -568,6 +569,7 @@ cpu_next_t u16_ChangeMenu(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EndMenu(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ExitWindows(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ExitWindowsExec(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DlgDirList(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOem(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_OemToAnsi(W16Host *host, GuestRegs *regs);
 cpu_next_t kb16_AnsiToOemBuff(W16Host *host, GuestRegs *regs);
@@ -705,6 +707,7 @@ cpu_next_t wsk16_WSAStartup(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16_WSACleanup(W16Host *host, GuestRegs *regs);
 cpu_next_t wsk16___WSAFDIsSet(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_VerQueryValue(W16Host *host, GuestRegs *regs);
+cpu_next_t ver16_VerFindFile(W16Host *host, GuestRegs *regs);
 
 /* The task's libraries (module16.c): -1 when none is the one asked for. By its module's name; by
  * that or its file's, as GetModuleHandle finds one; and by a handle. */

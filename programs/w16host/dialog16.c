@@ -400,3 +400,23 @@ cpu_next_t u16_GetNextDlgGroupItem(W16Host *host, GuestRegs *regs)
 {
     return next_item(host, regs, true);
 }
+
+/* DlgDirList(hDlg, lpszPath, nIDListBox, nIDStaticPath, uFileType): the files in the list and the
+ * directory in the static; of the path, in place, the name's pattern is left. */
+cpu_next_t u16_DlgDirList(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 6);
+    uint16_t selector = (uint16_t) (far >> 16);
+    uint32_t length = 0;
+    char *path = cpu_string_at(host->vm, selector, far & DOS_OFFSET_MASK, &length) != NULL
+                     ? cpu_host_at(host->vm, selector, far & DOS_OFFSET_MASK, length + 1U, true)
+                     : NULL;
+
+    w16_set_ax(regs, path != NULL && DlgDirListA(w16_hwnd_arg(host, regs, 10), path,
+                                                 w16_arg16(host, regs, 4), w16_arg16(host, regs, 2),
+                                                 w16_arg16(host, regs, 0)) != 0
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}

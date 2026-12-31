@@ -1793,6 +1793,8 @@ __declspec(dllimport) BOOL WINAPI ChangeClipboardChain(HWND hWndRemove, HWND hWn
 #define HC_ACTION 0
 #define HCBT_CREATEWND 3
 __declspec(dllimport) BOOL WINAPI CallMsgFilterA(MSG *lpMsg, int nCode);
+__declspec(dllimport) int WINAPI DlgDirListA(HWND hDlg, char *lpPathSpec, int nIDListBox,
+                                             int nIDStaticPath, UINT uFileType);
 #define EWX_LOGOFF 0U
 #define EWX_SHUTDOWN 1U
 #define EWX_REBOOT 2U

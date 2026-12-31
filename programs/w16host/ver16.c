@@ -31,6 +31,9 @@ typedef BOOL(WINAPI *InfoProcedure)(const char *name, DWORD handle, DWORD length
 typedef BOOL(WINAPI *QueryProcedure)(const void *block, const char *path, void **value,
                                      UINT *length);
 typedef DWORD(WINAPI *NameProcedure)(DWORD language, char *name, DWORD size);
+typedef DWORD(WINAPI *FindProcedure)(DWORD flags, const char *file, const char *windows,
+                                     const char *program, char *now, UINT *now_length, char *to,
+                                     UINT *to_length);
 
 typedef struct
 {
@@ -39,6 +42,7 @@ typedef struct
     InfoProcedure info;
     QueryProcedure query;
     NameProcedure name;
+    FindProcedure find;
 } Version;
 
 /* One task a process (ADR-276), so one set of calls, loaded once. */
@@ -55,6 +59,7 @@ static const Version *version_calls(void)
             version.info = (InfoProcedure) GetProcAddress(module, "GetFileVersionInfoA");
             version.query = (QueryProcedure) GetProcAddress(module, "VerQueryValueA");
             version.name = (NameProcedure) GetProcAddress(module, "VerLanguageNameA");
+            version.find = (FindProcedure) GetProcAddress(module, "VerFindFileA");
         }
     }
 
@@ -252,6 +257,58 @@ cpu_next_t ver16_VerLanguageName(W16Host *host, GuestRegs *regs)
         (void) cpu_write(host->vm, selector_of(name_far), offset_of(name_far), name, written + 1U);
     }
     w16_set_ax(regs, (uint16_t) length);
+
+    return CpuGoOn;
+}
+
+/* A text that a program may leave out; and where it wants one, with a word for the room there. */
+static const char *text_at(W16Host *host, uint32_t far)
+{
+    uint32_t length = 0;
+
+    return far != 0 ? cpu_string_at(host->vm, selector_of(far), offset_of(far), &length) : NULL;
+}
+
+static char *room_at(W16Host *host, uint32_t text_far, uint32_t length_far, UINT *length_out)
+{
+    uint16_t length = 0;
+
+    if (!cpu_read16(host->vm, selector_of(length_far), offset_of(length_far), &length)) {
+        return NULL;
+    }
+    *length_out = length;
+
+    return cpu_host_at(host->vm, selector_of(text_far), offset_of(text_far),
+                       length != 0 ? length : 1U, true);
+}
+
+/*
+ * VerFindFile(fuFlags, lpszFilename, lpszWinDir, lpszAppDir, lpszCurDir,
+ * lpuCurDirLen, lpszDestDir, lpuDestDirLen): VERSION.DLL's answer, the texts
+ * where the program wants them and the two lengths as words.
+ */
+cpu_next_t ver16_VerFindFile(W16Host *host, GuestRegs *regs)
+{
+    uint32_t to_length_far = w16_arg32(host, regs, 0);
+    uint32_t now_length_far = w16_arg32(host, regs, 8);
+    const char *file = text_at(host, w16_arg32(host, regs, 24));
+    const Version *calls = version_calls();
+    UINT to_length = 0;
+    UINT now_length = 0;
+    char *to = room_at(host, w16_arg32(host, regs, 4), to_length_far, &to_length);
+    char *now = room_at(host, w16_arg32(host, regs, 12), now_length_far, &now_length);
+    DWORD answer = 0;
+
+    if (calls->find != NULL && file != NULL && to != NULL && now != NULL) {
+        answer =
+            calls->find(w16_arg16(host, regs, 28), file, text_at(host, w16_arg32(host, regs, 20)),
+                        text_at(host, w16_arg32(host, regs, 16)), now, &now_length, to, &to_length);
+        (void) cpu_write16(host->vm, selector_of(now_length_far), offset_of(now_length_far),
+                           (uint16_t) now_length);
+        (void) cpu_write16(host->vm, selector_of(to_length_far), offset_of(to_length_far),
+                           (uint16_t) to_length);
+    }
+    w16_set_ax(regs, (uint16_t) answer);
 
     return CpuGoOn;
 }

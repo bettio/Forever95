@@ -83,6 +83,7 @@ W16_WEAK_HANDLER(th16_MemManInfo)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
 W16_WEAK_HANDLER(ver16_GetFileVersionInfo)
 W16_WEAK_HANDLER(ver16_VerLanguageName)
+W16_WEAK_HANDLER(ver16_VerFindFile)
 W16_WEAK_HANDLER(ver16_VerQueryValue)
 
 /* WINSOCK's (winsock16.c, over WSOCK32.DLL). */

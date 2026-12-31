@@ -230,3 +230,4 @@ EnumPropsExA@12
 SetMenuItemBitmaps@20
 keybd_event@16
 ExitWindowsEx@8
+DlgDirListA@20

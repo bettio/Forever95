@@ -94,6 +94,7 @@
     X(96, CHECKRADIOBUTTON, W16Pascal, 8, u16_CheckRadioButton)                                    \
     X(97, CHECKDLGBUTTON, W16Pascal, 6, u16_CheckDlgButton)                                        \
     X(98, ISDLGBUTTONCHECKED, W16Pascal, 4, u16_IsDlgButtonChecked)                                \
+    X(100, DLGDIRLIST, W16Pascal, 12, u16_DlgDirList)                                              \
     X(101, SENDDLGITEMMESSAGE, W16Pascal, 12, u16_SendDlgItemMessage)                              \
     X(102, ADJUSTWINDOWRECT, W16Pascal, 10, u16_AdjustWindowRect)                                  \
     X(103, MAPDIALOGRECT, W16Pascal, 6, u16_MapDialogRect)                                         \
