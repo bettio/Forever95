@@ -62,8 +62,7 @@ typedef struct
      */
     bool redirected;
     bool file_cr;
-    /* DOS's BREAK setting (3300h/3301h), and a Ctrl+Break INT 1Bh marked. */
-    bool break_on;
+    /* A Ctrl+Break that INT 1Bh marked. */
     bool break_pending;
 } DosChars;
 

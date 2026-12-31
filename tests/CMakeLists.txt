@@ -34893,6 +34893,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16CLOCK SOURCES clocks.c
                 OUT_VARIABLE w16_clock_program)
+            forever95_build_ne_fixture(
+                NAME W16BRKFL SOURCES brkflag.c
+                OUT_VARIABLE w16_brkfl_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -37643,6 +37646,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CLOCK.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # DOS's function 33h: BREAK's setting read, set and changed, the drive the PC started
+            # from, the true version, and one past the last.
+            forever95_add_runtime_test(
+                NAME run.w16_break
+                APP "${w16_brkfl_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16BRKFL.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

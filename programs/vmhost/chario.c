@@ -66,7 +66,6 @@ void chars_start(DosChars *chars)
     chars->flushed = false;
     chars->redirected = false;
     chars->file_cr = false;
-    chars->break_on = false;
     chars->break_pending = false;
 }
 
@@ -638,16 +637,6 @@ chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool
         answer = function_of(chars, vm, dos, regs, al);
         chars->flushed = answer == CharsWait;
         return answer;
-    case 0x33:
-        if (al == 0x00) {
-            regs->edx = (regs->edx & 0xFFFFFF00U) | (chars->break_on ? 1U : 0U);
-            return CharsAnswered;
-        }
-        if (al == 0x01) {
-            chars->break_on = (regs->edx & 0xFFU) != 0;
-            return CharsAnswered;
-        }
-        return CharsNotOurs;
     case 0x3F:
         return con ? read_con(chars, vm, dos, regs) : CharsNotOurs;
     default:

@@ -400,6 +400,8 @@ typedef struct
     uint16_t last_error;
     /* VERIFY's setting, which 2Eh sets and 54h reads: writes are checked by nothing here. */
     bool verify;
+    /* BREAK's, which 33h sets and reads: whether every call looks for Ctrl+C, as none does here. */
+    bool break_on;
     /*
      * Whether the box was given the program's standard streams, as a start
      * with redirected handles gives them: their CON is then no console.

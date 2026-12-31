@@ -24,6 +24,8 @@
 /* The last of INT 21h's functions in DOS 7.10. */
 #define LAST_FUNCTION 0x73U
 #define INVALID_HANDLE 6U
+/* C:, which the PC starts from here (PROVISIONAL for one started from a CD). */
+#define START_DRIVE 3U
 #define STDOUT_HANDLE 1U
 #define STDERR_HANDLE 2U
 #define DOLLAR '$'
@@ -491,6 +493,40 @@ uint16_t dos_tail_fcbs(Vm *vm, Dos *dos, uint16_t psp)
                        (second == PARSE_BAD_DRIVE ? 0xFF00U : 0U));
 }
 
+/*
+ * 33h, by AL: BREAK's setting read into DL (0), set from it (1) or changed
+ * for it (2), the drive the PC started from (5), and the true version, 7.10
+ * with DOS in the HMA (6; W1: Q101VERS). One past them changes nothing
+ * (run.w16_break; PROVISIONAL: 7 was asked).
+ */
+static void break_and_version(Dos *dos, GuestRegs *regs)
+{
+    bool was = dos->break_on;
+    uint8_t dl = (uint8_t) regs->edx;
+
+    switch (regs->eax & 0xFFU) {
+    case 0x00:
+        regs->edx = (regs->edx & ~0xFFU) | (was ? 1U : 0U);
+        return;
+    case 0x01:
+        dos->break_on = dl != 0;
+        return;
+    case 0x02:
+        dos->break_on = dl != 0;
+        regs->edx = (regs->edx & ~0xFFU) | (was ? 1U : 0U);
+        return;
+    case 0x05:
+        regs->edx = (regs->edx & ~0xFFU) | START_DRIVE;
+        return;
+    case 0x06:
+        regs->ebx = (regs->ebx & LOW_MASK) | 0x0A07U;
+        regs->edx = (regs->edx & LOW_MASK) | 0x1000U;
+        return;
+    default:
+        return;
+    }
+}
+
 static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     cpu_next_t next;
@@ -558,13 +594,8 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
         return CpuGoOn;
     case 0x59:
         return extended_error(dos, regs);
-    /* The true version, 7.10 with DOS in the HMA (W1: Q101VERS); 33h's others are not built. */
     case 0x33:
-        if (vector != 0x06) {
-            return unbuilt(dos, regs);
-        }
-        regs->ebx = (regs->ebx & LOW_MASK) | 0x0A07U;
-        regs->edx = (regs->edx & LOW_MASK) | 0x1000U;
+        break_and_version(dos, regs);
         return CpuGoOn;
     default:
         return unbuilt(dos, regs);
