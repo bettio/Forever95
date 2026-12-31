@@ -10,6 +10,8 @@ GetActiveWindow@0
 GetDC@4
 ReleaseDC@8
 GetWindowLongA@8
+GetClassLongA@8
+SetClassLongA@12
 SetWindowLongA@12
 SendDlgItemMessageA@20
 GetDlgItemTextA@16

@@ -39,8 +39,8 @@ extern "C" {
 /* The classes there is always room for: the system's own and a small program's. */
 #define GUI_CLASS_FIRST 32U
 #define GUI_CLASS_NAME_SIZE 64U
-/* The most class extra bytes kept; a class asking for more has only these. */
-#define GUI_CLASS_EXTRA_SIZE 32U
+/* The most class extra bytes kept, as for a window's (GUI_WINDOW_EXTRA_SIZE). */
+#define GUI_CLASS_EXTRA_SIZE 40U
 
 /* Atoms come from the range Windows gives string atoms. */
 #define GUI_CLASS_ATOM_BASE 0xC000U

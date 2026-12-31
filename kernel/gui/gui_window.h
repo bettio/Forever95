@@ -70,8 +70,12 @@ extern "C" {
 #define GUI_DIALOG_OWNER_DISABLED 0x8U
 #define GUI_DIALOG_OWN_FONT 0x10U
 
-/* The most extra bytes a window keeps; a dialog's DLGWINDOWEXTRA, 30, fits. */
-#define GUI_WINDOW_EXTRA_SIZE 32U
+/*
+ * The most extra bytes a window keeps: as many as Windows 95 lets a 32-bit
+ * program ask for (Q121CLS extras). A class asking for more has only these;
+ * a 16-bit program's may ask for thousands there (Q121X16).
+ */
+#define GUI_WINDOW_EXTRA_SIZE 40U
 
 /* Pool type of a window; a later group's DCs and brushes get others. */
 #define GUI_OBJECT_WINDOW 1U

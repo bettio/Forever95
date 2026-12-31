@@ -70,6 +70,7 @@ typedef struct
 #define WS_POPUP 0x80000000UL
 #define ERROR_INVALID_WINDOW_HANDLE 1400UL
 #define ERROR_INVALID_INDEX 1413UL
+#define MOST_EXTRA 40
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -94,6 +95,9 @@ __declspec(dllimport) void *__stdcall GetActiveWindow(void);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) unsigned long __stdcall GetClassLongA(void *hWnd, int nIndex);
+__declspec(dllimport) unsigned long __stdcall SetClassLongA(void *hWnd, int nIndex,
+                                                            long dwNewLong);
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
 __declspec(dllimport) long __stdcall SendDlgItemMessageA(void *hDlg, int nIDDlgItem,
                                                         unsigned int Msg, unsigned int wParam,
@@ -164,6 +168,36 @@ static long __stdcall subclass_proc(void *hwnd, unsigned int message, unsigned i
     return ((Procedure) original_procedure)(hwnd, message, wparam, lparam);
 }
 
+/* As many extra bytes as Windows 95 gives a class for itself, and as many for each window of it. */
+static int most_extras(void)
+{
+    WNDCLASSA most = {0};
+    void *instance = GetModuleHandleA(0);
+    void *one;
+    int good = 1;
+    int at;
+
+    most.lpfnWndProc = (void *) window_proc;
+    most.cbClsExtra = MOST_EXTRA;
+    most.cbWndExtra = MOST_EXTRA;
+    most.hInstance = instance;
+    most.lpszClassName = "F95_MOST_EXTRA";
+    good = good && RegisterClassA(&most) != 0;
+    one = CreateWindowExA(0, "F95_MOST_EXTRA", "", WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, 0, 0, instance,
+                          0);
+    for (at = 0; at < MOST_EXTRA; at += 4) {
+        good = good && SetWindowLongA(one, at, 0x1000 + at) == 0 &&
+               SetClassLongA(one, at, 0x2000 + at) == 0;
+    }
+    for (at = 0; at < MOST_EXTRA; at += 4) {
+        good = good && GetWindowLongA(one, at) == 0x1000 + at &&
+               GetClassLongA(one, at) == 0x2000UL + (unsigned long) at;
+    }
+    good = good && GetWindowLongA(one, MOST_EXTRA - 3) == 0;
+
+    return DestroyWindow(one) && good;
+}
+
 static int check_longs(void)
 {
     unsigned long errors[2];
@@ -224,7 +258,7 @@ static int check_longs(void)
 
     DestroyWindow(extra);
 
-    return basics && still_visible && extended && extras && values[0] == 0 &&
+    return basics && still_visible && extended && extras && most_extras() && values[0] == 0 &&
            errors[0] == ERROR_INVALID_INDEX && values[1] == 0 &&
            errors[1] == ERROR_INVALID_WINDOW_HANDLE;
 }
