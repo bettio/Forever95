@@ -173,7 +173,7 @@ static bool entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntrie
 
 static const CpuBackend fake_backend = {
     take_step,      copy_out, copy_in, segments_set, segments_clear, memory_reserve, memory_commit,
-    memory_release, host_at,  NULL,    entries_make, memory_free,    memory_shrink};
+    memory_release, host_at,  NULL,    entries_make, memory_free,    memory_shrink,  NULL};
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {

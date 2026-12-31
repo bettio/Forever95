@@ -881,6 +881,13 @@ void w16_libraries_end(W16Host *host, const GuestRegs *stack);
  */
 bool w16_float_start(W16Host *host, const GuestRegs *stack);
 
+/**
+ * @brief INT 3Dh, a program's wait for the coprocessor, @p regs behind it: an
+ * error its control word does not mask is told to its handler, where @p regs
+ * then are. False when one waits and no handler can take it.
+ */
+bool w16_float_wait(W16Host *host, GuestRegs *regs);
+
 /*
  * What Windows 95 tells a 16-bit program (W1, Q101VERS): Windows 3.95 on DOS
  * 7.10, and the flags of enhanced mode in protected mode on a 486 with a

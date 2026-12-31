@@ -28,6 +28,8 @@
 #define ERROR_SOFTWARE_INTERRUPT 2U
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
+/* The bit of a CONTEXT's flags for the coprocessor's part of it. */
+#define CONTEXT_COPROCESSOR 0x8U
 #define FLAGS_RESUMED 0x0202U
 /*
  * The guest's memory comes in slots of 64 KiB carved from reservations of
@@ -531,6 +533,17 @@ static cpu_run_t run(Vm *vm, GuestRegs *regs)
     return status;
 }
 
+/* The guest runs on this thread, so its coprocessor is the thread's: FNSTSW waits for nothing. */
+static uint16_t coprocessor_status(Vm *vm)
+{
+    uint16_t status;
+
+    (void) vm;
+    __asm__ __volatile__("fnstsw %0" : "=m"(status));
+
+    return status;
+}
+
 static const CpuBackend pm16_backend = {
     .step = never_steps,
     .read = read_linear,
@@ -543,6 +556,7 @@ static const CpuBackend pm16_backend = {
     .host_at = host_at,
     .run = run,
     .entries_make = entries_make,
+    .coprocessor_status = coprocessor_status,
 };
 
 /* A level ends with @p regs as where its guest code was. */
@@ -729,6 +743,8 @@ static int pm16_fault(ExceptionRecord *record, void *frame, Context *context, vo
         cpu_resume_check(level->vm, &regs)) {
         context_of(context, &regs);
         context->EFlags = (regs.eflags & CPU_RESUME_FLAGS) | FLAGS_RESUMED;
+        /* The coprocessor stays as the callouts left it, which may have run guest code on it. */
+        context->ContextFlags &= ~CONTEXT_COPROCESSOR;
         return CONTINUE_EXECUTION;
     }
     copy_regs(&level->regs, &regs);

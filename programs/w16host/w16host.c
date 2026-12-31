@@ -398,6 +398,17 @@ static bool is_ignored(const GuestRegs *regs)
     return w16_white_box(&host, caption, FAULT_QUESTION, codes) == 2;
 }
 
+/* The task's end by a fault of @p vector: the fatal box, then no more of its code. */
+static cpu_next_t stop_at_fault(Vm *machine, const GuestRegs *regs, fault16_kind_t kind,
+                                uint32_t vector)
+{
+    show_fatal(machine, regs, kind);
+    host.dos.faulted = true;
+    host.dos.fault_vector = vector;
+
+    return CpuStop;
+}
+
 /*
  * A fault in the task's code: a handler the task set for it with INT 21h's
  * 25h comes first, as Windows keeps a task's INT 0 its own (ADR-297; the
@@ -421,11 +432,8 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
         fault16_pass_over(&fault, regs);
         return CpuGoOn;
     }
-    show_fatal(machine, regs, answer.kind);
-    host.dos.faulted = true;
-    host.dos.fault_vector = event->vector;
 
-    return CpuStop;
+    return stop_at_fault(machine, regs, answer.kind, event->vector);
 }
 
 static const CpuCallouts callouts = {
@@ -1171,16 +1179,21 @@ static const W16Os w16_os = {
 
 /*
  * INT 2Fh's functions Windows 95 answers a 16-bit program itself, and
- * WIN87EM's INT 3Dh, which does nothing more where there is a coprocessor.
+ * WIN87EM's INT 3Dh, a wait for the coprocessor. An error there that the
+ * program has no handler for is asked about in the white box, as a fault is.
  */
 static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
-    bool waits = vector == FLOAT_WAIT_VECTOR && host.float_block != 0;
-
     (void) context;
-    (void) machine;
-    if (!waits && (vector != 0x2F || !w16_int2f(regs))) {
+    if (vector == FLOAT_WAIT_VECTOR && host.float_block != 0) {
+        *next_out = w16_float_wait(&host, regs) || is_ignored(regs)
+                        ? CpuGoOn
+                        : stop_at_fault(machine, regs, Fault16GeneralProtection,
+                                        FAULT16_GENERAL_PROTECTION);
+        return true;
+    }
+    if (vector != 0x2F || !w16_int2f(regs)) {
         return false;
     }
     *next_out = CpuGoOn;

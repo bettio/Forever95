@@ -152,6 +152,9 @@ typedef struct
     uint32_t (*memory_free)(Vm *vm);
     /* What is at @p linear cut to its first @p size bytes, whole pages: the rest is free again. */
     void (*memory_shrink)(Vm *vm, uint32_t linear, uint32_t size);
+    /* The coprocessor's status word as guest code left it, read while none runs; NULL where nothing
+     * can read it from outside. */
+    uint16_t (*coprocessor_status)(Vm *vm);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -428,6 +431,13 @@ bool cpu_entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *
  */
 cpu_run_t cpu_call_far(Vm *vm, GuestRegs *regs, uint16_t cs, uint16_t ip, const uint16_t *words,
                        uint32_t count);
+
+/**
+ * @brief The coprocessor's status word as guest code left it, in a callout
+ *
+ * @return False when the backend cannot tell without running guest code
+ */
+bool cpu_coprocessor_status(Vm *vm, uint16_t *status_out);
 
 /**
  * @brief Run guest code from @p regs, serving each event, until a callout stops it

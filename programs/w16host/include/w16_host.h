@@ -356,11 +356,13 @@ struct W16Host
     uint16_t dos_paragraph;
     /* WIN87EM (ADR-890): whether a module wants it, its routines' code block (0 until the first
      * one starts it for the task), the control word as the program gave it, and where errors are
-     * to be told. */
+     * to be told; the errors it remembers, and those that wait to be told. */
     bool float_wanted;
     uint16_t float_block;
     uint16_t float_control;
     uint32_t float_handler;
+    uint16_t float_errors;
+    uint16_t float_waiting;
     /*
      * What a registered message's lParam is to 16-bit code: the program's own
      * structure where a common dialog shows its owner COMDLG32's (comm16.c),

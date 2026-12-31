@@ -344,6 +344,16 @@ static bool pop(Vm *vm, GuestRegs *regs, uint32_t *value_out, uint32_t size)
     return true;
 }
 
+bool cpu_coprocessor_status(Vm *vm, uint16_t *status_out)
+{
+    if (vm->backend->coprocessor_status == NULL) {
+        return false;
+    }
+    *status_out = vm->backend->coprocessor_status(vm);
+
+    return true;
+}
+
 bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value)
 {
     return push(vm, regs, value, 2);

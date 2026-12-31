@@ -11,9 +11,13 @@
  * library only keeps, beside it, what a program asked for: the control word
  * as the program gave it, and where errors are told.
  *
+ * An error is told where the program waits for the coprocessor: the loader
+ * makes each such place INT 3Dh (load16.c), and there the program's handler
+ * is called for one that its control word does not mask.
+ *
  * The coprocessor's state is the task's own, so what touches it is 16-bit
  * code that runs in the task, which every backend of the CPU interface can
- * run: six short routines in a code block of the task's.
+ * run: short routines in a code block of the task's.
  */
 
 #include "w16_handlers.h"
@@ -27,6 +31,12 @@
 #define CONTROL_TAKEN 0xFF3CU
 #define CONTROL_ROUNDING 0x0C00U
 #define ERRORS 0x003FU
+#define ERROR_INVALID 0x0001U
+#define ERROR_DENORMAL 0x0002U
+#define ERROR_ZERO_DIVIDE 0x0004U
+/* The errors a program is told, and what its handler finds in AX for the first, a zero divide. */
+#define ERRORS_TOLD 0x003CU
+#define TOLD_ZERO_DIVIDE 0x0083U
 #define STACK_SLOTS 8U
 #define TAG_EMPTY 3U
 #define NO_ANSWER 0xFFFFU
@@ -56,6 +66,8 @@ typedef enum
 #define CODE_STATE 14U
 #define CODE_ROUND 34U
 #define CODE_TAKE 49U
+#define CODE_TOLD 75U
+#define CODE_RESUME 79U
 
 static const uint8_t float_code[] = {
     /* CODE_START, a coprocessor as new, then its control word, AX. */
@@ -139,6 +151,19 @@ static const uint8_t float_code[] = {
     0xFA, /* mov dx, [bp-6] */
     0xC9, /* leave */
     0xCB, /* retf */
+    /* CODE_TOLD, where a program's handler comes back to: DS and the frame before, as they were. */
+    0x1F, /* pop ds */
+    0x5D, /* pop bp */
+    0x4D, /* dec bp */
+    0xCB, /* retf */
+    /* CODE_RESUME, the program goes on behind its INT 3Dh. */
+    0x58, /* pop ax */
+    0x83,
+    0xC4,
+    0x02, /* add sp, 2 */
+    0x5D, /* pop bp */
+    0x4D, /* dec bp */
+    0xCF, /* iret */
 };
 
 /*
@@ -171,10 +196,120 @@ static bool run_code(W16Host *host, GuestRegs *call, uint16_t start)
            CpuRunReturned;
 }
 
+/* The errors in the coprocessor's status, a routine of the task's asked only where it must be. */
+static bool errors_of(W16Host *host, const GuestRegs *stack, uint16_t *errors_out)
+{
+    GuestRegs call = *stack;
+    uint16_t status;
+
+    if (!cpu_coprocessor_status(host->vm, &status)) {
+        if (!run_code(host, &call, CODE_STATE)) {
+            return false;
+        }
+        status = (uint16_t) (call.edx & DOS_OFFSET_MASK);
+    }
+    *errors_out = (uint16_t) (status & ERRORS);
+
+    return true;
+}
+
+/*
+ * The errors made since the last look. On Windows 95 the coprocessor raises
+ * each at once that the program's control word does not mask, the invalid
+ * operation and the denormal always; the library answers it as the
+ * coprocessor answers a masked one, clears the status and remembers it: for
+ * __FPMATH's status, but the invalid operation, and for the next wait those a
+ * program is told. Here every one is masked (taken_control), so they are
+ * found in the status, before anything clears it or asks.
+ */
+static bool note_errors(W16Host *host, const GuestRegs *stack)
+{
+    GuestRegs call = *stack;
+    uint16_t raised = (uint16_t) (~host->float_control | ERROR_INVALID | ERROR_DENORMAL);
+    uint16_t errors;
+
+    if (!errors_of(host, stack, &errors)) {
+        return false;
+    }
+    raised &= errors;
+    if (raised == 0) {
+        return true;
+    }
+    host->float_errors |= (uint16_t) (raised & ~ERROR_INVALID);
+    host->float_waiting |= (uint16_t) (raised & ERRORS_TOLD);
+
+    return run_code(host, &call, CODE_CLEAR);
+}
+
+/* BP where the stack is, as MOV BP,SP. */
+static void set_frame(GuestRegs *regs)
+{
+    regs->ebp = (regs->ebp & ~DOS_OFFSET_MASK) | (regs->esp & DOS_OFFSET_MASK);
+}
+
+/*
+ * The program's handler entered, for the first of the errors that wait; the
+ * others are forgotten. Its stack is as Windows 95's library leaves it, which
+ * a handler may go by: the INT 3Dh's return address and flags, the frame of
+ * the library's entry with the program's AX, and within it the one that
+ * called the handler. DS stays the program's, where Windows 95's is the
+ * library's own. A handler may leave for good, by a stack of its own.
+ */
+static bool enter_handler(W16Host *host, GuestRegs *regs)
+{
+    const uint16_t library = w16_global_selector(host->float_block);
+    const uint16_t ds = regs->ds;
+    GuestRegs entered = *regs;
+    uint16_t told = TOLD_ZERO_DIVIDE;
+    bool pushed;
+
+    for (uint32_t error = ERROR_ZERO_DIVIDE; (host->float_waiting & error) == 0; error <<= 1) {
+        told++;
+    }
+    host->float_waiting = 0;
+
+    pushed = cpu_push16(host->vm, &entered, (uint16_t) regs->eflags) &&
+             cpu_push16(host->vm, &entered, regs->cs) &&
+             cpu_push16(host->vm, &entered, (uint16_t) regs->eip) &&
+             cpu_push16(host->vm, &entered, (uint16_t) (regs->ebp + 1U));
+    set_frame(&entered);
+    pushed = pushed && cpu_push16(host->vm, &entered, ds) &&
+             cpu_push16(host->vm, &entered, (uint16_t) regs->eax) &&
+             cpu_push16(host->vm, &entered, library) &&
+             cpu_push16(host->vm, &entered, CODE_RESUME) &&
+             cpu_push16(host->vm, &entered, (uint16_t) (entered.ebp + 1U));
+    set_frame(&entered);
+    pushed = pushed && cpu_push16(host->vm, &entered, ds) &&
+             cpu_push16(host->vm, &entered, library) && cpu_push16(host->vm, &entered, CODE_TOLD);
+    if (!pushed) {
+        return false;
+    }
+    w16_set_ax(&entered, told);
+    entered.cs = (uint16_t) (host->float_handler >> 16);
+    entered.eip = host->float_handler & DOS_OFFSET_MASK;
+    *regs = entered;
+
+    return true;
+}
+
+bool w16_float_wait(W16Host *host, GuestRegs *regs)
+{
+    if (!note_errors(host, regs) || host->float_waiting == 0) {
+        return true;
+    }
+    if (host->float_handler == 0) {
+        host->float_waiting = 0;
+        return false;
+    }
+
+    return enter_handler(host, regs);
+}
+
 static bool restart(W16Host *host, const GuestRegs *stack)
 {
     GuestRegs call = *stack;
 
+    host->float_errors = 0;
     host->float_control = CONTROL_FIRST;
     call.eax = taken_control(CONTROL_FIRST);
 
@@ -214,8 +349,12 @@ cpu_next_t fp16_FPMath(W16Host *host, GuestRegs *regs)
 
     switch (regs->ebx & DOS_OFFSET_MASK) {
     case FloatBegin:
+        done = note_errors(host, regs) && restart(host, regs);
+        w16_set_ax(regs, 0);
+        break;
     case FloatReset:
     case FloatEnd:
+        /* An error that no wait has taken yet is gone with the rest. */
         done = restart(host, regs);
         w16_set_ax(regs, 0);
         break;
@@ -223,9 +362,10 @@ cpu_next_t fp16_FPMath(W16Host *host, GuestRegs *regs)
         host->float_handler = (regs->edx & DOS_OFFSET_MASK) << 16 | value;
         break;
     case FloatSetControl:
+        done = note_errors(host, regs);
         host->float_control = value;
         call.eax = taken_control(value);
-        done = run_code(host, &call, CODE_CONTROL);
+        done = done && run_code(host, &call, CODE_CONTROL);
         w16_set_ax(regs, value & CONTROL_TAKEN);
         break;
     case FloatGetControl:
@@ -243,11 +383,13 @@ cpu_next_t fp16_FPMath(W16Host *host, GuestRegs *regs)
         w16_set_dx_ax(regs, (call.edx & DOS_OFFSET_MASK) << 16 | (call.eax & DOS_OFFSET_MASK));
         break;
     case FloatStatus:
-        done = run_code(host, &call, CODE_STATE);
-        w16_set_ax(regs, (uint16_t) (call.edx & ERRORS));
+        /* As the coprocessor has it, an invalid operation too until a wait takes it. */
+        done = errors_of(host, regs, &value);
+        w16_set_ax(regs, (uint16_t) (value | host->float_errors));
         break;
     case FloatClear:
-        done = run_code(host, &call, CODE_CLEAR);
+        done = note_errors(host, regs) && run_code(host, &call, CODE_CLEAR);
+        host->float_errors = 0;
         w16_set_ax(regs, 0);
         break;
     case FloatDepth:
