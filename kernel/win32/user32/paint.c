@@ -1248,8 +1248,9 @@ static void dc_done(GuiDc *dc)
 /*
  * The DC a window has for life (CS_OWNDC), or the one that the windows of its
  * class share, which is the window's that asked last (CS_CLASSDC); NULL for
- * any other. It keeps all that a program sets in it. Another program gets none
- * of it (PROVISIONAL).
+ * any other. It keeps all that a program sets in it. Another program gets a DC
+ * of its own here, for each may use its own alone; Windows 95 gives it this one,
+ * as its owner left it.
  */
 static GuiDc *kept_dc(const GuiCall *call, GuiWindow *window)
 {

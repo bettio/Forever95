@@ -349,6 +349,7 @@ static int shared(void)
     void *hwnd = window_of(SHARED, 100);
     void *other = window_of(SHARED, 320);
     void *dc = GetDC(hwnd);
+    RECT box;
     int right;
 
     (void) SetTextColor(dc, FIRST_COLOUR);
@@ -361,7 +362,9 @@ static int shared(void)
     (void) DestroyWindow(hwnd);
     right = GetDC(other) == dc && GetTextColor(dc) == FIRST_COLOUR && right;
     (void) DestroyWindow(other);
+    right = GetClipBox(dc, &box) != 0 && right;
     right = UnregisterClassA(SHARED, GetModuleHandleA(0)) != 0 && right;
+    right = GetClipBox(dc, &box) == 0 && right;
 
     return right;
 }
