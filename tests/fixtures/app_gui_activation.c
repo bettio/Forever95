@@ -13,7 +13,8 @@
  * window or sending it to the bottom keeps it active. With the window active
  * before gone too, the topmost window that is no tool window takes it, and
  * with none left the shell's desktop, as Explorer's did when a program
- * started from the Run box closed (Q95LNCH, Q100RUNB).
+ * started from the Run box closed (Q95LNCH, Q100RUNB); but the taskbar, once
+ * the last window is minimized (Q121ACT).
  *
  * Then how a window comes to have it: one brought to the top is activated
  * before anything of it is drawn, and one pressed on its caption as the press
@@ -514,7 +515,7 @@ void mainCRTStartup(void)
     checks |= check_bounced();
     checks |= check_close_key();
 
-    /* Only the taskbar and a desktop left, a tool window under everything, never active. */
+    /* Only the taskbar and a desktop left, tool windows over and under everything. */
     void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,
                                     0, GetModuleHandleA(0), 0);
 
@@ -525,9 +526,18 @@ void mainCRTStartup(void)
 
     int still_active = GetForegroundWindow() == s;
 
+    DestroyWindow(s);
+    pump();
+
+    int left_to_desktop = GetForegroundWindow() == desktop;
+
+    /* One made after another that is gone then: the window before it would come first. */
+    a = made_active("a", 60);
+    s = made_active("s", 100);
+    DestroyWindow(a);
     ShowWindow(s, SW_MINIMIZE);
     pump();
-    if (still_active && GetForegroundWindow() == desktop) {
+    if (still_active && left_to_desktop && GetForegroundWindow() == taskbar) {
         checks |= APP_GUI_ACTIVATION_DESKTOP;
     }
 

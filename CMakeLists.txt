@@ -509,6 +509,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_text_store.c
         kernel/gui/gui_arrange.c
         kernel/gui/gui_mdi.c
+        kernel/gui/gui_next_active.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_prop.c
         kernel/gui/gui_hook.c

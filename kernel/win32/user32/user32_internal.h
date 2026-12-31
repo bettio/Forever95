@@ -26,6 +26,7 @@ extern "C" {
 #include "gui_input.h"
 #include "gui_keyboard.h"
 #include "gui_menu.h"
+#include "gui_next_active.h"
 #include "gui_paint.h"
 #include "gui_prop.h"
 #include "gui_queue.h"
@@ -918,7 +919,7 @@ void user32_focus_activated(const GuiCall *call, uint32_t hwnd);
 bool user32_focus_is_settled(const GuiCall *call, uint32_t hwnd);
 
 /* The window that takes the foreground when the active one @p leaving gives it up, or 0. */
-uint32_t user32_next_active(uint32_t leaving);
+uint32_t user32_next_active(uint32_t leaving, gui_leaves_t leaves);
 
 /**
  * @brief The QS_ kinds of the system's input for a thread's windows, up to

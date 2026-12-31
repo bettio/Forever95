@@ -586,7 +586,7 @@ DWORD WINAPI u32_SetActiveWindow(DWORD hWnd)
         before = state->active;
     }
     if (hWnd == 0 && before != 0) {
-        hWnd = user32_next_active(before);
+        hWnd = user32_next_active(before, GuiLeavesHidden);
     }
 
     const GuiWindow *window = user32_window(hWnd);

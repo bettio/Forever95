@@ -777,11 +777,14 @@ static void hand_over(const GuiCall *call, uint32_t hwnd, uint32_t later, uint32
     gain_foreground(call, hwnd, previous, previous_tid, how);
 }
 
-/* A window the foreground can go to: shown, enabled, not minimized, and not a dropped list. */
-static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
+/*
+ * A window that the foreground can go to: shown and enabled, minimized or not.
+ * A dropped list, an open menu's window and the system's own are none.
+ */
+static bool can_take_foreground(const GuiWindow *window)
 {
-    return window->hwnd != leaving && window->visible && !is_child(window) &&
-           (window->style & (WS_DISABLED | WS_MINIMIZE)) == 0 && !is_dropped_list(window);
+    return window->visible && !is_child(window) && (window->style & WS_DISABLED) == 0 &&
+           window->owner_tid != 0 && !is_dropped_list(window) && !user32_is_menu_window(window);
 }
 
 /*
@@ -795,56 +798,26 @@ static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
            (owner->style & WS_MINIMIZE) == 0;
 }
 
-/*
- * Who takes the foreground when the active window is destroyed, hidden or
- * minimized. An owned window's owner comes first (Q83ACT's destroyed popup,
- * 83:307-308; Q30DRAW's scr_uncover, whose owner had never been active;
- * PROVISIONAL for hide and minimize). Then the window that was active before
- * it, whatever lies between them in the stack (Q83ACT, every case; Q83TRAY;
- * Q84HOOK; TASKMAN's close), while it can still take it. Otherwise the
- * topmost window that could, owned by nothing and no tool window, whosever it
- * is and whichever was used last (Q121ACT). PROVISIONAL where topmost or
- * minimized windows are there too: Windows 95 looks below the one that goes
- * first, and takes a minimized one there. With none of those the shell's
- * desktop, as Explorer's was when a program started from its Run box closed
- * and the box was gone (Q95LNCH, Q100RUNB), so that the keys still have a
- * window to go to (PROVISIONAL after any other window).
- */
-uint32_t user32_next_active(uint32_t leaving)
+/* Who takes the foreground when the active window goes: the measured rule's (gui_next_active). */
+uint32_t user32_next_active(uint32_t leaving, gui_leaves_t leaves)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *going = user32_window(leaving);
-    const GuiWindow *previous = user32_window(state->previous_active);
+    const GuiWindow *next;
 
-    if (going != NULL) {
-        const GuiWindow *owner = user32_window(going->owner_hwnd);
-
-        if (owner != NULL &&
-            (can_take_foreground(owner, leaving) || ended_dialog_owner(going, owner))) {
-            return owner->hwnd;
-        }
-    }
-    if (previous != NULL && can_take_foreground(previous, leaving)) {
-        return previous->hwnd;
+    if (going == NULL) {
+        return 0;
     }
 
-    uint32_t desktop = 0;
+    const GuiWindow *owner = user32_window(going->owner_hwnd);
 
-    for (uint32_t depth = 0;; depth++) {
-        const GuiWindow *window = gui_window_at_depth(&state->windows, depth);
-
-        if (window == NULL) {
-            return desktop;
-        }
-        if (!can_take_foreground(window, leaving) || window->owner_hwnd != 0) {
-            continue;
-        }
-        if (user32_shell_is_desktop(window->hwnd)) {
-            desktop = window->hwnd;
-        } else if ((window->ex_style & WS_EX_TOOLWINDOW) == 0) {
-            return window->hwnd;
-        }
+    if (leaves != GuiLeavesMinimized && owner != NULL && ended_dialog_owner(going, owner)) {
+        return owner->hwnd;
     }
+    next = gui_next_active(&state->windows, going, user32_window(state->previous_active), leaves,
+                           can_take_foreground);
+
+    return next != NULL ? next->hwnd : 0;
 }
 
 /* The topmost window that could take the foreground but neither of two. */
@@ -951,7 +924,8 @@ static uint32_t others_above(const GuiWindow *window);
  * thread only hears of it when it next looks for a message (PROVISIONAL:
  * never measured across threads).
  */
-static void hand_on_foreground(const GuiCall *call, uint32_t hwnd, uint32_t rounds)
+static void hand_on_foreground(const GuiCall *call, uint32_t hwnd, uint32_t rounds,
+                               gui_leaves_t leaves)
 {
     User32Desktop *state = user32_desktop();
 
@@ -961,7 +935,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd, uint32_t roun
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = user32_next_active(hwnd);
+    uint32_t next = user32_next_active(hwnd, leaves);
 
     lose_foreground(call, hwnd, next);
     if (next == 0) {
@@ -1213,7 +1187,7 @@ void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd)
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = user32_next_active(hwnd);
+    uint32_t next = user32_next_active(hwnd, GuiLeavesMinimized);
 
     lose_foreground(call, hwnd, next);
     if (next != 0) {
@@ -1805,7 +1779,7 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
     User32Desktop *state = user32_desktop();
 
     if (state->active == hwnd) {
-        hand_on_foreground(call, hwnd, 1);
+        hand_on_foreground(call, hwnd, 1, GuiLeavesHidden);
     } else if (state->focus == hwnd) {
         hand_on_focus(call, hwnd, 1);
     }
@@ -2133,7 +2107,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
     }
 
-    hand_on_foreground(call, hwnd, rounds);
+    hand_on_foreground(call, hwnd, rounds, GuiLeavesDestroyed);
     send_destroy(call, hwnd);
     hand_on_focus(call, hwnd, 1);
 

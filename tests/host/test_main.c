@@ -73,6 +73,7 @@ static const Suite suites[] = {
     {"gui_arrange", test_gui_arrange},
     {"gui_screen", test_gui_screen},
     {"gui_mdi", test_gui_mdi},
+    {"gui_next_active", test_gui_next_active},
     {"gui_menu_cascade", test_gui_menu_cascade},
     {"gui_shell_hook", test_gui_shell_hook},
     {"gui_switch", test_gui_switch},

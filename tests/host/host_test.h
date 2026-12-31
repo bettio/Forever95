@@ -98,6 +98,7 @@ void test_gui_atom(void);
 void test_gui_arrange(void);
 void test_gui_screen(void);
 void test_gui_mdi(void);
+void test_gui_next_active(void);
 void test_gui_menu_cascade(void);
 void test_gui_shell_hook(void);
 void test_gui_switch(void);
