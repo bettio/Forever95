@@ -1,0 +1,4 @@
+=W16LERR:nothing|ax=0000|bx=0000|ch=00|cl=1|dx=1|si=1|di=1|ds=1|es=1|carry=0
+=W16LERR:nofile|ax=0002|bx=0803|ch=02|cl=1|dx=1|si=1|di=1|ds=1|es=1|carry=0
+=W16LERR:again|ax=0002|bx=0803|ch=02|cl=1|dx=1|si=1|di=1|ds=1|es=1|carry=0
+=W16LERR:end|done=1

@@ -387,6 +387,8 @@ typedef struct
     uint16_t stub_segment;
     /* A protected-mode program's vectors, selector:offset, 0 for the default. */
     uint32_t vectors[256];
+    /* Whether the program is one of Windows', which DOS answers through Windows. */
+    bool for_windows;
     DosFile files[DOS_FILES];
     /* The disk transfer area, PSP:80h at the start. */
     uint16_t dta_segment;

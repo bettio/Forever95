@@ -280,7 +280,8 @@ void dos_note_failure(Dos *dos, const GuestRegs *regs)
  * 59h: the last failure, which a call that succeeds leaves as it was
  * (PROVISIONAL). DX, SI and DI come back 0, as Windows 95 gave them with ES
  * after a missing file (D2 e6); DOS names a device in ES:DI for none of
- * the errors built here.
+ * the errors built here. A Windows program finds them as it left them
+ * (run.w16_lasterr), and may keep a name's address there.
  */
 static cpu_next_t extended_error(Dos *dos, GuestRegs *regs)
 {
@@ -298,11 +299,14 @@ static cpu_next_t extended_error(Dos *dos, GuestRegs *regs)
     }
     set_ax(regs, dos->last_error);
     regs->ebx = (regs->ebx & LOW_MASK) | ((uint32_t) kind.class << 8) | kind.action;
-    regs->ecx = (regs->ecx & LOW_MASK) | ((uint32_t) kind.locus << 8);
-    regs->edx &= LOW_MASK;
-    regs->esi &= LOW_MASK;
-    regs->edi &= LOW_MASK;
-    regs->es = 0;
+    regs->ecx = (regs->ecx & ~0xFF00U) | ((uint32_t) kind.locus << 8);
+    if (!dos->for_windows) {
+        regs->ecx &= ~0xFFU;
+        regs->edx &= LOW_MASK;
+        regs->esi &= LOW_MASK;
+        regs->edi &= LOW_MASK;
+        regs->es = 0;
+    }
 
     return CpuGoOn;
 }
@@ -1024,6 +1028,7 @@ void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp
 void dos_protected(Dos *dos, uint16_t stubs)
 {
     dos->stub_segment = stubs;
+    dos->for_windows = true;
     for (uint32_t vector = 0; vector < 256U; vector++) {
         dos->vectors[vector] = 0;
     }
