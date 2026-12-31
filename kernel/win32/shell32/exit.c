@@ -290,6 +290,17 @@ static bool ask_from_a_thread(uint32_t how)
 }
 
 /*
+ * Whether a session can end so. The box asks for nothing else, but any program
+ * can make the call that its thread makes.
+ */
+static bool ends_so(uint32_t how)
+{
+    return how == INIT_SESSION_LOG_OFF || how == INIT_SESSION_SHUT_DOWN ||
+           how == INIT_SESSION_RESTART ||
+           (how == INIT_SESSION_RESTART_DOS && init_services_dos_start());
+}
+
+/*
  * The asking thread has no window of its own, so every one is asked, the
  * caller's too. Where one says no before anything else is in front, the fake
  * desktop is still up: it goes now, and the window under it is active again
@@ -297,7 +308,7 @@ static bool ask_from_a_thread(uint32_t how)
  */
 void shell32_end_session(uint32_t how)
 {
-    if (user32_exit_windows_as(0, how)) {
+    if (!ends_so(how) || user32_exit_windows_as(0, how)) {
         return;
     }
 

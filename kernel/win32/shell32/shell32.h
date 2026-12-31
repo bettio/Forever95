@@ -237,7 +237,8 @@ uint32_t shell32_fake_desktop_procedure(const GuiCall *call, uint32_t hwnd, uint
  * @brief SYSCALL_SHELL_END_SESSION: ask every window whether the session may
  *        end, and end it, or take the dimming away where one says no
  *
- * @param how An INIT_SESSION_* value
+ * @param how An INIT_SESSION_* value; for what is no way to end a session
+ *            here, nothing is done
  */
 void shell32_end_session(uint32_t how);
 

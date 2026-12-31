@@ -582,8 +582,9 @@ extern "C" {
 /*
  * The thread that ExitWindowsDialog leaves behind to ask every window whether
  * the session may end (ADR-828), from SHELL32's own code: ECX how it is to
- * end, an INIT_SESSION_* value. It comes back where a window said no;
- * otherwise the process ends with the others.
+ * end, an INIT_SESSION_* value. It comes back where a window said no, and at
+ * once, with nobody asked, for what is no way to end one here; otherwise the
+ * process ends with the others.
  */
 #define SYSCALL_SHELL_END_SESSION 0xF120
 

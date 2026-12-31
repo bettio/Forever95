@@ -27595,6 +27595,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The private call that asks them, made by a program: what is no way to end
+    # a session asks nobody, a restart into an MS-DOS that is not there neither.
+    forever95_build_pe_fixture(
+        NAME app_shell_end_session
+        SOURCE app_shell_end_session.c
+        DEF kernel32_shell_end_session.def
+        LIBRARIES user32_shell_end_session.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_end_session_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.end_session
+        SUITE w95t.run
+        APP "${shell_end_session_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "APP_STDOUT: a log off, a shut down and a restart ask the window 1\r"
+            "APP_STDOUT: no end at all asks nobody 1\r"
+            "APP_STDOUT: nor does a number past the last 1\r"
+            "APP_STDOUT: nor the largest 1\r"
+            "APP_STDOUT: nor a restart into MS-DOS where there is none 1\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ExitWindowsEx refused by a window: all but the caller's are told that the
     # session goes on, and nothing ends (ADR-203, ADR-828).
     forever95_build_pe_fixture(
