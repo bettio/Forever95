@@ -200,7 +200,7 @@ static void test_screen_metrics(void)
 
     RECT whole = {0, 0, 800, 600};
     RECT window = gui_frame_default_window(0, whole);
-    MINMAXINFO limits = gui_frame_minmax(WS_OVERLAPPEDWINDOW, whole);
+    MINMAXINFO limits = gui_frame_minmax(WS_OVERLAPPEDWINDOW, 0, whole);
 
     host_expect("a default window is three quarters of the screen across",
                 window.right - window.left == 600);

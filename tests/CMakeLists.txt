@@ -22379,6 +22379,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The frame of every pair of a style and an extended style: its edges, its
+    # width, its colours, and what AdjustWindowRectEx adds.
+    forever95_build_pe_fixture(
+        NAME app_gui_frame_styles
+        SOURCE app_gui_frame_styles.c
+        DEF kernel32_gui_held_dc.def
+        LIBRARIES
+            user32_gui_frame_styles.def
+            gdi32_gui_empty_bar.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_frame_styles_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.frame_styles
+        APP "${gui_frame_styles_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.frame_styles"
+            "CHECK: gui_frame_styles_popup PASS"
+            "CHECK: gui_frame_styles_given PASS"
+            "CHECK: gui_frame_styles_child PASS"
+            "CHECK: gui_frame_styles_overlapped PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

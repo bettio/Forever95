@@ -26,11 +26,9 @@ uint32_t gui_frame_top_level_style(uint32_t style)
 
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style)
 {
-    if ((style & (WS_DLGFRAME | WS_THICKFRAME)) != 0) {
-        ex_style |= WS_EX_WINDOWEDGE;
-    }
+    ex_style &= ~WS_EX_WINDOWEDGE;
 
-    return ex_style;
+    return gui_frame_has_window_edge(style, ex_style) ? ex_style | WS_EX_WINDOWEDGE : ex_style;
 }
 
 /*
@@ -47,20 +45,38 @@ uint32_t gui_frame_shown_style(uint32_t style)
     return style;
 }
 
-int32_t gui_frame_width(uint32_t style)
+bool gui_frame_has_window_edge(uint32_t style, uint32_t ex_style)
 {
-    style = gui_frame_shown_style(style);
-    if ((style & WS_THICKFRAME) != 0) {
-        return GUI_FRAME_THICK;
-    }
-    if ((style & WS_DLGFRAME) != 0) {
-        return GUI_FRAME_DIALOG;
-    }
-    if ((style & WS_BORDER) != 0) {
-        return GUI_FRAME_BORDER;
+    if ((ex_style & (WS_EX_WINDOWEDGE | WS_EX_DLGMODALFRAME)) != 0) {
+        return true;
     }
 
-    return 0;
+    return (ex_style & WS_EX_STATICEDGE) == 0 && (style & (WS_DLGFRAME | WS_THICKFRAME)) != 0;
+}
+
+bool gui_frame_has_border(uint32_t style, uint32_t ex_style)
+{
+    return (style & (WS_BORDER | WS_DLGFRAME)) != 0 || (ex_style & WS_EX_DLGMODALFRAME) != 0;
+}
+
+int32_t gui_frame_width(uint32_t style, uint32_t ex_style)
+{
+    int32_t width = 0;
+
+    style = gui_frame_shown_style(style);
+    if (gui_frame_has_window_edge(style, ex_style)) {
+        width += GUI_FRAME_WINDOW_EDGE;
+    } else if ((ex_style & WS_EX_STATICEDGE) != 0) {
+        width += GUI_FRAME_STATIC_EDGE;
+    }
+    if ((style & WS_THICKFRAME) != 0) {
+        width += GUI_FRAME_SIZING;
+    }
+    if (gui_frame_has_border(style, ex_style)) {
+        width += GUI_FRAME_BORDER;
+    }
+
+    return width;
 }
 
 bool gui_frame_is_small_caption(uint32_t style, uint32_t ex_style)
@@ -98,7 +114,7 @@ RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window)
         return none;
     }
 
-    int32_t frame = gui_frame_width(style);
+    int32_t frame = gui_frame_width(style, ex_style);
     RECT client = {
         window.left + frame,
         window.top + frame + gui_frame_caption_height(style, ex_style),
@@ -136,9 +152,6 @@ RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window)
 {
     RECT client = gui_frame_client(style, ex_style, window);
 
-    if ((ex_style & WS_EX_STATICEDGE) != 0) {
-        client = inset(client, GUI_FRAME_STATIC_EDGE);
-    }
     if ((ex_style & WS_EX_CLIENTEDGE) != 0) {
         client = inset(client, GUI_FRAME_CLIENT_EDGE);
     }
@@ -159,9 +172,9 @@ RECT gui_frame_default_window(uint32_t nth, RECT work_area)
     return window;
 }
 
-MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area)
+MINMAXINFO gui_frame_minmax(uint32_t style, uint32_t ex_style, RECT work_area)
 {
-    int32_t frame = gui_frame_width(style & ~WS_MINIMIZE);
+    int32_t frame = gui_frame_width(style & ~WS_MINIMIZE, ex_style);
     MINMAXINFO limits = {
         .ptMaxSize = {work_area.right - work_area.left + 2 * frame,
                       work_area.bottom - work_area.top + 2 * frame},
@@ -213,7 +226,7 @@ GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, R
 
     style = gui_frame_shown_style(style);
 
-    int32_t frame = gui_frame_width(style);
+    int32_t frame = gui_frame_width(style, ex_style);
     int32_t width = window.right - window.left;
     int32_t top = frame + GUI_CAPTION_BUTTON_INSET;
     int32_t right = width - frame - GUI_CAPTION_BUTTON_INSET;
@@ -338,7 +351,7 @@ uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT
 
     style = gui_frame_shown_style(style);
 
-    int32_t frame = gui_frame_width(style);
+    int32_t frame = gui_frame_width(style, ex_style);
 
     if (!holds(window, x, y)) {
         return HTNOWHERE;

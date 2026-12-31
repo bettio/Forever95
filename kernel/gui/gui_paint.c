@@ -205,7 +205,7 @@ void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWall
 
 static int32_t frame_width(const GuiWindow *window)
 {
-    return gui_frame_width(window->style);
+    return gui_frame_width(window->style, window->ex_style);
 }
 
 /* DrawEdge's rings all round a rectangle: every 3D edge the window system draws is one. */
@@ -542,55 +542,67 @@ void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char 
     }
 }
 
+/* A rectangle with @p by less on each side, empty when there is no room for it. */
+static GfxRect inside(GfxRect rect, int32_t by)
+{
+    int32_t right = rect.right - by;
+    int32_t bottom = rect.bottom - by;
+
+    rect.left += by;
+    rect.top += by;
+    rect.right = right > rect.left ? right : rect.left;
+    rect.bottom = bottom > rect.top ? bottom : rect.top;
+
+    return rect;
+}
+
 /*
- * A sizing or dialog frame is two raised edges, Windows 95's window edge,
- * with button face inside them; a thin border is one line of the window
- * frame colour.
+ * A frame from the outside in, each part where the one before it ends: two
+ * raised edges, Windows 95's window edge, or a static edge, a sunken line of
+ * shadow grey above and left and white below and right (Q48CCA, progress: the
+ * vertical bar's edge reads black, then white, going out); the button's face
+ * for the room that sizes the window; and the border, a line of the window
+ * frame's colour, but of the face's inside raised edges and round a client
+ * edge.
  */
 static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip,
                      int32_t menu_bar_height)
 {
     GfxRect limit = to_gfx(clip);
-    GfxRect outer = to_gfx(window->window);
+    uint32_t style = gui_frame_shown_style(window->style);
+    GfxRect ring = to_gfx(window->window);
     RECT client = gui_frame_client(window->style, window->ex_style, window->window);
-    int32_t frame = frame_width(window);
-    bool static_edge = (window->ex_style & WS_EX_STATICEDGE) != 0;
+    GfxColor face = gui_system_color(GUI_COLOR_BTNFACE);
+    bool raised = gui_frame_has_window_edge(style, window->ex_style);
+    bool client_edge = (window->ex_style & WS_EX_CLIENTEDGE) != 0;
 
-    /*
-     * A static edge is a sunken line, shadow grey above and left and white
-     * below and right, and it goes outside a thin border, as Windows 95 draws
-     * it (Q48CCA, progress: the vertical bar's edge reads black, then white,
-     * going out). Inside a window edge it is drawn as before (PROVISIONAL:
-     * never measured).
-     */
-    if (static_edge && frame < 2) {
-        edge_in(surface, &limit, outer, GUI_BDR_SUNKENOUTER, 0);
-        outer = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
-    }
-
-    if (frame >= 2) {
+    if (frame_width(window) >= 2) {
         RECT above_client = {window->window.left, window->window.top, window->window.right,
                              client.top};
         RECT left_of_client = {window->window.left, client.top, client.left, client.bottom};
         RECT right_of_client = {client.right, client.top, window->window.right, client.bottom};
         RECT below_client = {window->window.left, client.bottom, window->window.right,
                              window->window.bottom};
-        GfxColor face = gui_system_color(GUI_COLOR_BTNFACE);
 
         gfx_fill_rect(surface, &limit, to_gfx(above_client), face);
         gfx_fill_rect(surface, &limit, to_gfx(left_of_client), face);
         gfx_fill_rect(surface, &limit, to_gfx(right_of_client), face);
         gfx_fill_rect(surface, &limit, to_gfx(below_client), face);
-        edge_in(surface, &limit, outer, GUI_EDGE_RAISED, 0);
-    } else if (frame == 1) {
-        gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
 
-    if (static_edge && frame >= 2) {
-        edge_in(surface, &limit, to_gfx(client), GUI_BDR_SUNKENOUTER, 0);
+    if (raised) {
+        edge_in(surface, &limit, ring, GUI_EDGE_RAISED, 0);
+        ring = inside(ring, GUI_FRAME_WINDOW_EDGE);
+    } else if ((window->ex_style & WS_EX_STATICEDGE) != 0) {
+        edge_in(surface, &limit, ring, GUI_BDR_SUNKENOUTER, 0);
+        ring = inside(ring, GUI_FRAME_STATIC_EDGE);
     }
-    if (static_edge) {
-        client = gui_frame_client_ex(window->style, WS_EX_STATICEDGE, window->window);
+    if ((style & WS_THICKFRAME) != 0) {
+        ring = inside(ring, GUI_FRAME_SIZING);
+    }
+    if (gui_frame_has_border(style, window->ex_style)) {
+        gfx_frame_rect(surface, &limit, ring,
+                       raised || client_edge ? face : gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
 
     /*
@@ -599,7 +611,7 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip,
      * what is below a menu bar, as Windows 95 drew Solitaire's (the w16-games
      * run).
      */
-    if ((window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+    if (client_edge) {
         client.top += menu_bar_height;
         if (client.top > client.bottom) {
             client.top = client.bottom;

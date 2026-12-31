@@ -691,6 +691,7 @@
 #define GUI_OWN_DC_SUITE "gui.own_dc"
 #define GUI_GIVEN_DC_SUITE "gui.given_dc"
 #define GUI_EMPTY_BAR_SUITE "gui.empty_bar"
+#define GUI_FRAME_STYLES_SUITE "gui.frame_styles"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
@@ -13765,6 +13766,16 @@ static const StatusCheck gui_empty_bar_checks[] = {
 
 #define GUI_EMPTY_BAR_CHECKS_LEN (sizeof(gui_empty_bar_checks) / sizeof(gui_empty_bar_checks[0]))
 
+static const StatusCheck gui_frame_styles_checks[] = {
+    {"gui_frame_styles_popup", APP_GUI_FRAME_STYLES_POPUP},
+    {"gui_frame_styles_given", APP_GUI_FRAME_STYLES_GIVEN},
+    {"gui_frame_styles_child", APP_GUI_FRAME_STYLES_CHILD},
+    {"gui_frame_styles_overlapped", APP_GUI_FRAME_STYLES_OVERLAPPED},
+};
+
+#define GUI_FRAME_STYLES_CHECKS_LEN                                                                \
+    (sizeof(gui_frame_styles_checks) / sizeof(gui_frame_styles_checks[0]))
+
 static const StatusCheck gui_box_answers_checks[] = {
     {"gui_box_answers_posted_ok_stays", APP_GUI_BOX_ANSWERS_POSTED_OK_STAYS},
     {"gui_box_answers_posted_ok", APP_GUI_BOX_ANSWERS_POSTED_OK},
@@ -17895,6 +17906,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_given_dc_checks, GUI_GIVEN_DC_CHECKS_LEN);
     } else if (strcmp(name, GUI_EMPTY_BAR_SUITE) == 0) {
         run_gui_status_checks(context, gui_empty_bar_checks, GUI_EMPTY_BAR_CHECKS_LEN);
+    } else if (strcmp(name, GUI_FRAME_STYLES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_frame_styles_checks, GUI_FRAME_STYLES_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_ANSWERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_answers_checks, GUI_BOX_ANSWERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RUNTIME_DRAW_SUITE) == 0) {

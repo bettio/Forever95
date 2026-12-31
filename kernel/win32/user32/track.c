@@ -108,7 +108,8 @@ MINMAXINFO user32_proposed_limits(const GuiWindow *window)
         area = gui_rect_offset(parent->client, -parent->client.left, -parent->client.top);
     }
 
-    return gui_frame_minmax(window != NULL ? window->style : 0, area);
+    return window != NULL ? gui_frame_minmax(window->style, window->ex_style, area)
+                          : gui_frame_minmax(0, 0, area);
 }
 
 static MINMAXINFO ask_limits(const GuiCall *call, uint32_t hwnd)
@@ -403,7 +404,7 @@ static void key_move(const GuiCall *call, uint32_t hwnd)
 
     RECT original = window->window;
     RECT client = gui_frame_client(window->style, window->ex_style, original);
-    int32_t caption_top = original.top + gui_frame_width(window->style);
+    int32_t caption_top = original.top + gui_frame_width(window->style, window->ex_style);
     POINT at = {(original.left + original.right) / 2,
                 caption_top + (client.top - caption_top) / 2 - 1};
     RECT last = original;

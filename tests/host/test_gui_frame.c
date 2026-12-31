@@ -248,7 +248,7 @@ static void check_pixel_row(const Probed *probe, const char *line, uint32_t *pix
         GfxColor expected = colour_of(row[column], &known);
         bool in_client = screen_x >= client.left && screen_x < client.right &&
                          screen_y >= client.top && screen_y < client.bottom;
-        int32_t frame = gui_frame_width(probe->style);
+        int32_t frame = gui_frame_width(probe->style, 0);
         bool in_icon = x >= frame + 2 && x < frame + 18 && y >= frame + 2 && y < frame + 16;
 
         if (!known || in_client || in_icon) {
@@ -425,8 +425,8 @@ static void test_context_help(void)
 }
 
 /*
- * A static edge is one pixel inside the frame and outside a client edge, a
- * sunken line all round (Q39ODRAW kinds: SS_SUNKEN's 156 pixels round 50x30).
+ * A static edge is one pixel outside a border and a client edge, a sunken line
+ * all round (Q39ODRAW kinds: SS_SUNKEN's 156 pixels round 50x30).
  */
 static void test_static_edge(void)
 {
@@ -444,6 +444,31 @@ static void test_static_edge(void)
 }
 
 /*
+ * The frame of a few pairs of styles; gui.frame_styles has them all, against
+ * the rule that Windows 95's answers for 952 windows gave.
+ */
+static void test_styles_together(void)
+{
+    host_expect("a dialog's extended style makes a dialog's frame of a border",
+                gui_frame_width(WS_BORDER, WS_EX_DLGMODALFRAME) == 3);
+    host_expect("and of nothing", gui_frame_width(0, WS_EX_DLGMODALFRAME) == 3);
+    host_expect("a sizing frame with no border is a pixel thinner",
+                gui_frame_width(WS_THICKFRAME, 0) == 3);
+    host_expect("a static edge takes the raised one's place",
+                gui_frame_width(WS_CAPTION, WS_EX_STATICEDGE) == 2);
+    host_expect("but not a dialog's",
+                gui_frame_width(WS_CAPTION, WS_EX_STATICEDGE | WS_EX_DLGMODALFRAME) == 3);
+    host_expect_u32("the raised edge comes with a dialog's extended style",
+                    gui_frame_ex_style(WS_POPUP | WS_BORDER, WS_EX_DLGMODALFRAME),
+                    WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE);
+    host_expect_u32("and goes where nothing brings it",
+                    gui_frame_ex_style(WS_POPUP | WS_BORDER, WS_EX_WINDOWEDGE), 0);
+    host_expect_u32("as beside a static edge",
+                    gui_frame_ex_style(WS_POPUP | WS_CAPTION, WS_EX_WINDOWEDGE | WS_EX_STATICEDGE),
+                    WS_EX_STATICEDGE);
+}
+
+/*
  * Maximized, a window fills the work area with its frame just outside it:
  * the screen (Q15NCWIN's 648x488 at -4,-4), or what a 28-pixel taskbar
  * leaves (648x460, ADR-185). The track limits stay the screen's.
@@ -453,10 +478,10 @@ static void test_minmax_work_area(void)
     RECT screen = {0, 0, WIDTH, HEIGHT};
     RECT above_bar = {0, 0, WIDTH, 452};
     RECT inset = {100, 50, 600, 400};
-    MINMAXINFO whole = gui_frame_minmax(WS_OVERLAPPEDWINDOW, screen);
-    MINMAXINFO bar = gui_frame_minmax(WS_OVERLAPPEDWINDOW, above_bar);
-    MINMAXINFO icon = gui_frame_minmax(WS_OVERLAPPEDWINDOW | WS_MINIMIZE, screen);
-    MINMAXINFO dialog = gui_frame_minmax(WS_DIALOG_CAPTION, inset);
+    MINMAXINFO whole = gui_frame_minmax(WS_OVERLAPPEDWINDOW, 0, screen);
+    MINMAXINFO bar = gui_frame_minmax(WS_OVERLAPPEDWINDOW, 0, above_bar);
+    MINMAXINFO icon = gui_frame_minmax(WS_OVERLAPPEDWINDOW | WS_MINIMIZE, 0, screen);
+    MINMAXINFO dialog = gui_frame_minmax(WS_DIALOG_CAPTION, 0, inset);
 
     host_expect("the screen: 648x488 at -4,-4",
                 whole.ptMaxSize.x == 648 && whole.ptMaxSize.y == 488 &&
@@ -489,5 +514,6 @@ void test_gui_frame(void)
     test_modal_frame();
     test_context_help();
     test_static_edge();
+    test_styles_together();
     test_minmax_work_area();
 }

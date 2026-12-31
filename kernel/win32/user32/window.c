@@ -202,11 +202,10 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
  */
 RECT user32_styled_client_of(const GuiWindow *window, RECT placed)
 {
-    RECT client = gui_frame_client_ex(window->style, window->ex_style & ~WS_EX_CLIENTEDGE, placed);
+    RECT client = gui_frame_client(window->style, window->ex_style, placed);
 
     if (window->menu != 0) {
-        client.top += user32_menu_bar_height(
-            window, gui_frame_client(window->style, window->ex_style, placed));
+        client.top += user32_menu_bar_height(window, client);
         if (client.top > client.bottom) {
             client.top = client.bottom;
         }
@@ -2781,6 +2780,10 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
      */
     window->style = user32_child_style(style) ? style : style | WS_CLIPSIBLINGS;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
+    if ((style & (WS_POPUP | WS_CHILD)) == 0) {
+        /* An overlapped window is made with a raised edge even where it asks for a static one. */
+        window->ex_style |= WS_EX_WINDOWEDGE;
+    }
     if (parent == NULL) {
         /*
          * A window owned by a topmost window is topmost too, as Windows 95
@@ -6733,6 +6736,7 @@ static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
             window->ex_style =
                 (change.styleNew & ~WS_EX_TOPMOST) | (window->ex_style & WS_EX_TOPMOST);
         }
+        window->ex_style = gui_frame_ex_style(window->style, window->ex_style);
         user32_send_with(&call, hwnd, WM_STYLECHANGED, (uint32_t) index, &change, sizeof(change),
                          NULL, NULL);
     }

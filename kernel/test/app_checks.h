@@ -4618,4 +4618,10 @@
 #define APP_GUI_EMPTY_BAR_FILLED 0x0008
 #define APP_GUI_EMPTY_BAR_EMPTIED 0x0010
 
+/* gui.frame_styles: every pair of styles' frame, on each kind of window. */
+#define APP_GUI_FRAME_STYLES_POPUP 0x0001
+#define APP_GUI_FRAME_STYLES_GIVEN 0x0002
+#define APP_GUI_FRAME_STYLES_CHILD 0x0004
+#define APP_GUI_FRAME_STYLES_OVERLAPPED 0x0008
+
 #endif /* _APP_CHECKS_H_ */

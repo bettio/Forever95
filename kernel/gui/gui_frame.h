@@ -96,22 +96,45 @@ extern "C" {
 uint32_t gui_frame_top_level_style(uint32_t style);
 
 /**
- * @brief The extended style Windows 95 adds to what a program asked for
+ * @brief The extended style a window has when a program asks for this one
  *
- * A window with a caption, a dialog frame or a sizing frame gets
- * WS_EX_WINDOWEDGE (Q01CREAT); one with only a border does not, though
- * WS_CAPTION includes WS_BORDER (Q26RBTN).
+ * WS_EX_WINDOWEDGE is Windows 95's to set, whatever the program gives: a
+ * window with WS_EX_DLGMODALFRAME has it, and so has one with a dialog frame, a
+ * sizing frame or a caption (Q01CREAT), but for WS_EX_STATICEDGE, which takes
+ * its place there. No other has: a border alone does not bring it (Q26RBTN).
  */
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 
-/** @brief The frame's width for a style: 4, 3, 1 or 0 */
 /**
  * @brief The style a window's frame is drawn and hit-tested by: a minimized
  * window's, without its sizing border and bars
  */
 uint32_t gui_frame_shown_style(uint32_t style);
 
-int32_t gui_frame_width(uint32_t style);
+/*
+ * What a frame is made of, from the outside in, as Windows 95 adds it up: a
+ * raised edge for WS_EX_WINDOWEDGE, or else a sunken line for WS_EX_STATICEDGE;
+ * the room that sizes the window; a border.
+ */
+#define GUI_FRAME_WINDOW_EDGE 2
+#define GUI_FRAME_STATIC_EDGE 1
+#define GUI_FRAME_SIZING 1
+
+/** @brief Whether a frame has the raised edge, and not a sunken line */
+bool gui_frame_has_window_edge(uint32_t style, uint32_t ex_style);
+
+/**
+ * @brief Whether a frame ends in a border of one pixel: one with WS_BORDER or a
+ *        dialog frame, by its style or by WS_EX_DLGMODALFRAME
+ */
+bool gui_frame_has_border(uint32_t style, uint32_t ex_style);
+
+/**
+ * @brief A frame's width, its edges and its border together, without a client
+ *        edge: 4 for a caption that can be sized, 3 for a dialog's, 1 for a
+ *        border, 0 for none
+ */
+int32_t gui_frame_width(uint32_t style, uint32_t ex_style);
 
 /** @brief Whether a window has a tool window's small caption: a caption and WS_EX_TOOLWINDOW */
 bool gui_frame_is_small_caption(uint32_t style, uint32_t ex_style);
@@ -125,10 +148,9 @@ int32_t gui_frame_caption_bar(uint32_t style, uint32_t ex_style);
 /**
  * @brief The client rectangle a window rectangle leaves for a style
  *
- * Matches Windows 95's AdjustWindowRectEx for every style measured: a
- * sizing frame of 4, a dialog frame of 3, a border of 1, and a caption of
- * 19, or 16 for a tool window's (Q43USER adjust). The extended style's
- * edges are gui_frame_client_ex's.
+ * Matches Windows 95's AdjustWindowRectEx for every style measured: the
+ * frame's width all round, and a caption of 19, or 16 for a tool window's
+ * (Q43USER adjust). A client edge is gui_frame_client_ex's.
  */
 RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window);
 
@@ -138,15 +160,8 @@ RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window);
  */
 #define GUI_FRAME_CLIENT_EDGE 2
 
-/*
- * WS_EX_STATICEDGE: a sunken line inside the frame, outside a client edge,
- * shadow grey above and left and white below and right, as a static control
- * made with SS_SUNKEN shows it (Q39ODRAW kinds: 156 pixels round 50x30).
- */
-#define GUI_FRAME_STATIC_EDGE 1
-
 /**
- * @brief The client rectangle, with the extended style's edges too
+ * @brief The client rectangle, inside a client edge too
  */
 RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window);
 
@@ -166,7 +181,7 @@ RECT gui_frame_default_window(uint32_t nth, RECT work_area);
  * 640x452 work area and the frame. An icon's own frame is thinner, and counts
  * for nothing here: it is opened with its window's (PROVISIONAL).
  */
-MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area);
+MINMAXINFO gui_frame_minmax(uint32_t style, uint32_t ex_style, RECT work_area);
 
 /** @brief Where a caption's buttons are drawn; an absent one is empty. */
 typedef struct GuiCaptionButtons

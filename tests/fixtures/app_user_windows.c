@@ -181,8 +181,9 @@ static int check_longs(void)
     SetWindowLongA(window, GWL_STYLE, WS_OVERLAPPEDWINDOW);
     int still_visible = (GetWindowLongA(window, GWL_STYLE) & WS_VISIBLE) != 0;
 
+    /* WS_EX_CLIENTEDGE; a window with a caption has WS_EX_WINDOWEDGE whatever it is given. */
     SetWindowLongA(window, GWL_EXSTYLE, 0x200);
-    int extended = GetWindowLongA(window, GWL_EXSTYLE) == 0x200;
+    int extended = GetWindowLongA(window, GWL_EXSTYLE) == 0x300;
 
     SetLastError(0);
     values[0] = GetWindowLongA(window, 64);

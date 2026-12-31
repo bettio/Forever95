@@ -85,9 +85,12 @@ int32_t gui_metric(uint32_t index)
 
 RECT gui_metrics_adjust(uint32_t style, uint32_t ex_style, RECT client)
 {
-    /* Any window large enough that no inset is cut short. */
+    /*
+     * Any window large enough that no inset is cut short, and with the raised
+     * edge only where a window of these styles has it.
+     */
     RECT probe = {0, 0, 1024, 1024};
-    RECT inner = gui_frame_client_ex(style, ex_style, probe);
+    RECT inner = gui_frame_client_ex(style, gui_frame_ex_style(style, ex_style), probe);
     RECT window = {
         client.left - (inner.left - probe.left),
         client.top - (inner.top - probe.top),
