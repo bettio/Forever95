@@ -388,6 +388,9 @@ void user32_uncover_region(const GuiCall *call, uint32_t region, uint32_t gone);
 void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
                                 User32Repairs *repairs);
 
+/* The same for what shows of other windows since top-level ones went elsewhere in the order. */
+void user32_uncover_ordered_into(const GuiCall *call, uint32_t region, User32Repairs *repairs);
+
 /*
  * What a window that went leaves of the part @p owed of it: all of that, or
  * what its shape held there. Nothing for an empty part.
@@ -483,11 +486,8 @@ void user32_validate(GuiWindow *window, RECT area, bool children);
 BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
                            LONG cx, LONG cy, DWORD uFlags);
 
-/**
- * @brief EndDeferWindowPos's entries placed together, in the room kept for deferral @p record
- */
-void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferEntry *entries,
-                           uint32_t count);
+/** @brief EndDeferWindowPos's entries placed together */
+void user32_place_deferred(const GuiCall *call, const GuiDeferEntry *entries, uint32_t count);
 
 /* A window and everything in it moved on the screen by dx, dy, with nothing told or drawn. */
 void user32_carry_window(GuiWindow *window, int32_t dx, int32_t dy);
@@ -1148,6 +1148,15 @@ void user32_region_free(uint32_t region);
  * back to free it. One freed, or handed on once this is taken back, is as any.
  */
 void user32_region_with_call(uint32_t region, bool with);
+
+/*
+ * Memory for a call to keep while it sends a program messages, @p size bytes
+ * of it not zeroed, or NULL (room.c). What it does not give back goes with it.
+ */
+void *user32_room_take(uint32_t size);
+void user32_room_give(void *given);
+/* What user32_regions_left() does for them. */
+void user32_rooms_left(uint32_t tid, uint32_t address);
 GuiRgn *user32_region(uint32_t region);
 uint32_t user32_regions_held(void);
 bool user32_region_set_rect(uint32_t region, RECT rect);

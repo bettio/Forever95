@@ -421,6 +421,17 @@ static void tell_owner_behind(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/*
+ * What a window that goes to the top is told it goes behind: the last of
+ * those that are always on top, 0 when it goes over them all (Q121POS).
+ */
+static uint32_t told_top(const GuiWindow *window)
+{
+    const GuiWindow *above = gui_window_band_above(&user32_desktop()->windows, window);
+
+    return above != NULL ? above->hwnd : 0;
+}
+
 /* The window right above a top-level one in the stacking order, or 0. */
 static uint32_t window_above(const GuiWindow *window)
 {
@@ -433,25 +444,26 @@ static uint32_t window_above(const GuiWindow *window)
 
 /*
  * An owner raised is taken up behind its own windows: each one above it is
- * told first, from the top, that it stays where it is, and the owner goes
- * behind the lowest of them (Q29BASE act_m, bring and place). A hidden one is
+ * told first, from the top, that it goes behind the one before it, the first
+ * of them where the owner would go, and the owner goes behind the lowest
+ * (Q29BASE act_m, bring and place; Q121ALO, three of them). A hidden one is
  * told too (PROVISIONAL): the traces show a hidden window told only as it
  * hands the foreground back to its owner, which hand_on_foreground tells
  * itself (Q30DRAW scr_uncover, Q31DLGX ind_destroy). The answer is that
- * lowest one, or 0 when none of them is above.
+ * lowest one, or what told_top() says when none of them is above.
  */
 static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
     GuiWindowList owned;
-    uint32_t lowest = 0;
 
     if (window == NULL || is_child(window)) {
         return 0;
     }
 
     uint32_t depth = gui_window_depth(windows, window);
+    uint32_t after = told_top(window);
 
     gui_window_list_start(windows, &owned);
     for (uint32_t above = 0; above < depth; above++) {
@@ -459,15 +471,16 @@ static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
 
         if (other != NULL && gui_window_owns(windows, hwnd, other)) {
             gui_window_list_add(windows, &owned, other);
-            lowest = other->hwnd;
         }
     }
     for (uint32_t index = 0; index < owned.count; index++) {
-        send_window_pos(call, gui_window_list_hwnd(windows, &owned, index), WM_WINDOWPOSCHANGING,
-                        false, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        uint32_t next = gui_window_list_hwnd(windows, &owned, index);
+
+        send_window_pos_behind(call, next, after, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        after = next;
     }
 
-    return lowest;
+    return after;
 }
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -1142,7 +1155,9 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     /* Nothing moves under the pointer when the window was already where it goes (Q24FIND). */
     bool moves = gui_window_raise_changes(&state->windows, window);
 
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+    uint32_t after = told_top(window);
+
+    send_window_pos_behind(call, hwnd, after, SWP_SHOWING_SECOND);
     tell_owner_behind(call, hwnd);
 
     window = user32_window(hwnd);
@@ -1156,11 +1171,12 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     raise_group(call, window, &repairs);
 
     /*
-     * A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a).
-     * Another thread's window cannot be called into from here: its frame stays owed, for its
-     * own BeginPaint, and its thread is told to look (ADR-077).
+     * A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a),
+     * and so has one that lay where it goes, under what is always on top (Q121BND). Another
+     * thread's window cannot be called into from here: its frame stays owed, for its own
+     * BeginPaint, and its thread is told to look (ADR-077).
      */
-    if (!gui_rect_is_empty(covered)) {
+    if (moves && !gui_rect_is_empty(covered)) {
         window->active = true;
         user32_invalidate(window, covered, true, true);
         window->frame_whole = true;
@@ -1169,8 +1185,11 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     user32_repairs_run(call, &repairs);
 
     /* A window already where it goes is not told it moved (Q29BASE act_o). */
-    if (moves) {
-        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+    window = user32_window(hwnd);
+    if (moves && window != NULL) {
+        RECT where = as_placed(window, window->window);
+
+        send_window_pos_after(call, hwnd, WM_WINDOWPOSCHANGED, &where, SWP_RAISED, after);
     }
     hand_over(call, hwnd, later, previous, previous_tid, how);
     if (moves) {
@@ -4248,7 +4267,9 @@ typedef enum
     PlaceShow,
     PlaceHide,
     PlaceRaise,
-    PlaceLower
+    PlaceLower,
+    /* Its place in the order alone, which `behind` names. */
+    PlaceBehind
 } place_kind_t;
 
 #define HWND_BOTTOM 1U
@@ -4269,6 +4290,15 @@ typedef struct Placement
     bool to_bottom;
     /* WM_MDINEXT's child: told it goes under the others, not after the lowest (Q40MDI next). */
     bool under_all;
+    /*
+     * Put in the order right behind a window that is named, or 0 for none, or
+     * HWND_BOTTOM; and whether it was not there already (ADR-831).
+     */
+    bool stacks;
+    bool ordered;
+    uint32_t behind;
+    /* All of it is done already, with the others that change the order (make_stacked). */
+    bool made;
     /* Worked out when the placement is asked: whether it goes on, and what it changes. */
     bool live;
     bool moved;
@@ -4336,7 +4366,11 @@ static void ask_move(const GuiCall *call, Placement *placement)
 
     uint32_t flags = placement->flags;
 
-    placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+    if (placement->stacks) {
+        placement->after = placement->behind;
+    } else {
+        placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+    }
     if (placement->to_bottom) {
         placement->after = placement->under_all ? HWND_BOTTOM : lowest_other(hwnd);
     }
@@ -4364,7 +4398,8 @@ static void ask_move(const GuiCall *call, Placement *placement)
      * WM_WINDOWPOSCHANGED for the inner one).
      */
     placement->raised =
-        (flags & SWP_NOZORDER) == 0 && !placement->to_bottom && !window->raising &&
+        (flags & SWP_NOZORDER) == 0 && !placement->to_bottom && !placement->stacks &&
+        !window->raising &&
         (is_child(window)
              ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) != window
              : below_shown(window));
@@ -4400,8 +4435,8 @@ static void ask_raise(const GuiCall *call, Placement *placement)
 
     const GuiWindow *window = user32_window(placement->hwnd);
 
-    placement->live =
-        window != NULL && gui_window_depth(windows, window) != 0 && below_shown(window);
+    placement->live = window != NULL && gui_window_depth(windows, window) != 0 &&
+                      below_shown(window) && gui_window_raise_changes(windows, window);
 }
 
 /* Whether anything is under a window: a top-level one below it, or a sibling below a child. */
@@ -4438,6 +4473,14 @@ static void ask_lower(const GuiCall *call, Placement *placement)
     placement->live = window != NULL && anything_below(windows, window);
 }
 
+/* A window that goes elsewhere in the order and nothing more, if it is not there already. */
+static void ask_behind(const GuiCall *call, Placement *placement)
+{
+    placement->after = placement->behind;
+    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGING, NULL, placement->flags,
+                          placement->after);
+}
+
 /*
  * A child placed without SWP_NOACTIVATE is told, changed or not, and so is
  * one on the desktop (Q19DRAW, swp_child; Q43USER, setparent0), once every
@@ -4469,6 +4512,9 @@ static void settle_move(Placement *placement)
 {
     const GuiWindow *window = user32_window(placement->hwnd);
 
+    if (placement->kind == PlaceBehind) {
+        placement->live = placement->ordered;
+    }
     if (placement->kind != PlaceMove || window == NULL) {
         return;
     }
@@ -4476,8 +4522,8 @@ static void settle_move(Placement *placement)
     /* Going to the bottom is a change of its own while a window lies below (Alt+Esc). */
     bool lowers = placement->to_bottom && anything_below(&user32_desktop()->windows, window);
 
-    placement->live =
-        placement->moved || placement->sized || placement->raised || placement->reframed || lowers;
+    placement->live = placement->moved || placement->sized || placement->raised ||
+                      placement->reframed || placement->ordered || lowers;
 }
 
 /* Whether a placement shows a window that did not show, or hides one that did. */
@@ -4498,6 +4544,8 @@ static void ask_placed(const GuiCall *call, Placement *placement)
         ask_raise(call, placement);
     } else if (placement->kind == PlaceLower) {
         ask_lower(call, placement);
+    } else if (placement->kind == PlaceBehind) {
+        ask_behind(call, placement);
     } else {
         ask_move(call, placement);
         placement->live = shows_or_hides(placement) && user32_window(placement->hwnd) != NULL;
@@ -4918,47 +4966,47 @@ static void take_place(GuiWindow *window, const Placement *placement)
     clip_update(window);
 }
 
+/*
+ * A window put where its placement says in the order. What it lies behind
+ * then is what it is told: a topmost window that a family takes along stops at
+ * the end of its band, and the next of them on top of the others.
+ */
+static void put_in_order(Placement *placement)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *window = user32_window(placement->hwnd);
+    uint32_t behind = placement->behind;
+
+    if (window == NULL || !placement->stacks) {
+        return;
+    }
+    if (behind == HWND_BOTTOM) {
+        behind = lowest_other(placement->hwnd);
+    }
+    /* The other may be gone since it was named, or be none at all. */
+    if (behind != 0 && user32_window(behind) == NULL) {
+        return;
+    }
+    if (gui_window_put_behind(windows, window, behind)) {
+        placement->ordered = true;
+    }
+    if (window->parent == 0 && placement->behind != HWND_BOTTOM) {
+        placement->after = window_above(window);
+    }
+}
+
 /* The same for one that does not show, and its place in the order, which it takes hidden too. */
-static void put_unseen(const GuiCall *call, GuiWindow *window, const Placement *placement,
+static void put_unseen(const GuiCall *call, GuiWindow *window, Placement *placement,
                        User32Repairs *repairs)
 {
     take_place(window, placement);
-    if (placement->to_bottom) {
+    if (placement->stacks) {
+        put_in_order(placement);
+    } else if (placement->to_bottom) {
         gui_window_lower(&user32_desktop()->windows, window);
     } else if ((placement->flags & SWP_NOZORDER) == 0) {
         raise_group(call, window, repairs);
     }
-}
-
-/*
- * A window leaves the topmost band for the place right under it, where no
- * raise takes it down. Not inlined, as uncover_lowered() is not.
- */
-__attribute__((noinline)) static void go_under_band(const GuiCall *call, GuiWindow *window,
-                                                    User32Repairs *repairs)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-    GuiRegion before;
-
-    user32_visible_whole(window, window->window, &before);
-    gui_window_set_topmost(windows, window, false);
-    gui_window_settle(windows, window);
-    uncover_lowered(call, window, &before, repairs);
-}
-
-/*
- * What the band's windows now cover of the one that left it is theirs to
- * paint, whatever its own placement does next: that tells only the windows
- * under it. The taskbar stayed black where a DOS program's picture had had
- * the whole screen (PROVISIONAL: when Windows 95 draws them was not
- * measured).
- */
-static void leave_band(const GuiCall *call, uint32_t hwnd)
-{
-    User32Repairs repairs = {.count = 0};
-
-    go_under_band(call, user32_window(hwnd), &repairs);
-    user32_repairs_run(call, &repairs);
 }
 
 /*
@@ -4999,7 +5047,7 @@ static void make_shown(const GuiCall *call, Placement *placement, User32Repairs 
     }
 }
 
-static void make_hidden(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+static void make_hidden(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
     GuiWindow *window = user32_window(placement->hwnd);
 
@@ -5073,6 +5121,16 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
         return;
     }
 
+    if (placement->kind == PlaceBehind) {
+        RECT where = as_placed(window, window->window);
+        bool shows = gui_window_shown(&user32_desktop()->windows, window);
+
+        send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where,
+                              placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE |
+                                  (shows ? 0U : SWP_NOREDRAW),
+                              placement->after);
+        return;
+    }
     if (placement->kind == PlaceLower) {
         RECT where = as_placed(window, window->window);
 
@@ -5081,8 +5139,12 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
         return;
     }
     if (placement->kind == PlaceRaise) {
-        send_window_pos(call, placement->hwnd, WM_WINDOWPOSCHANGED, true,
-                        placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE);
+        RECT where = as_placed(window, window->window);
+
+        send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where,
+                              placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE |
+                                  (styled_child(window) ? SWP_CHILD_EXTRA : 0U),
+                              placement->after);
         return;
     }
 
@@ -5115,8 +5177,8 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
     RECT where = as_placed(window, placement->placed);
     uint32_t told =
         changed_flags(placement->flags & ~USER32_SWP_SIZE_KEPT, placement->moved, placement->sized,
-                      placement->raised || placement->to_bottom, placement->old_client,
-                      user32_client_of(window, placement->placed));
+                      placement->raised || placement->to_bottom || placement->ordered,
+                      placement->old_client, user32_client_of(window, placement->placed));
 
     /*
      * A window placed where it does not show, hidden itself or under a hidden
@@ -5192,6 +5254,12 @@ static void put_in_place(Placement *placement)
                      : lowers && !anything_below(windows, window);
 
     if ((raises || lowers) && there && only_ordered) {
+        placement->live = false;
+        return;
+    }
+    put_in_order(placement);
+    if (placement->stacks && !placement->ordered && !placement->moved && !placement->sized &&
+        !placement->reframed && !shows_or_hides(placement)) {
         placement->live = false;
         return;
     }
@@ -5343,14 +5411,35 @@ static uint32_t join_regions(uint32_t first, uint32_t second)
     return first;
 }
 
+/* Takes over what a window showed before and shows now, and gives back what one alone holds. */
+static uint32_t changed_between(uint32_t before, uint32_t now)
+{
+    uint32_t both = user32_region_new();
+    bool same = user32_region_combine(both, before, now, GUI_RGN_AND);
+    uint32_t changed = join_regions(before, now);
+
+    if (same) {
+        (void) user32_region_combine(changed, changed, both, GUI_RGN_DIFF);
+    }
+    user32_region_free(both);
+
+    return changed;
+}
+
 /* Leaves in placement->before what is to be drawn because of this window, or 0. */
 static void carry_or_owe(const GuiCall *call, Placement *placement, uint32_t carried)
 {
     GuiWindow *window = user32_window(placement->hwnd);
     uint32_t now = window != NULL ? shown_part(window) : 0U;
-    bool stale = holds_some(now) && !carry_pixels(window, placement, now, carried);
+    bool stays = placement->stacks && !placement->moved && !placement->sized &&
+                 !placement->reframed && !shows_or_hides(placement);
+    bool stale = !stays && holds_some(now) && !carry_pixels(window, placement, now, carried);
 
-    placement->before = join_regions(placement->before, now);
+    if (stays && placement->before != 0U && now != 0U) {
+        placement->before = changed_between(placement->before, now);
+    } else {
+        placement->before = join_regions(placement->before, now);
+    }
     /* If this fails the part stays too large, which costs some drawing but leaves nothing wrong. */
     (void) user32_region_combine(placement->before, placement->before, carried, GUI_RGN_DIFF);
     if (!holds_some(placement->before)) {
@@ -5361,13 +5450,27 @@ static void carry_or_owe(const GuiCall *call, Placement *placement, uint32_t car
     }
 }
 
+/* Whether one that says where its window goes in the order has changed that, or its place. */
+static bool went_elsewhere(const Placement *placement)
+{
+    return placement->stacks && (placement->ordered || (placement->made && placement->live));
+}
+
+/*
+ * What the placements changed on the screen is drawn: by their parent and its
+ * children, or, where no parent clips them, by the windows there (@p repairs).
+ */
 static void settle_screen(const GuiCall *call, uint32_t parent_hwnd, Placement *placements,
-                          uint32_t count)
+                          uint32_t count, User32Repairs *repairs)
 {
     uint32_t carried = user32_region_new();
+    bool top_level = false;
 
     for (uint32_t i = 0U; i < count; i++) {
-        if (takes_part(&placements[i])) {
+        const GuiWindow *window = user32_window(placements[i].hwnd);
+
+        top_level = top_level || (window != NULL && window->parent == 0);
+        if (takes_part(&placements[i]) && (parent_hwnd != 0 || went_elsewhere(&placements[i]))) {
             carry_or_owe(call, &placements[i], carried);
         }
     }
@@ -5383,6 +5486,14 @@ static void settle_screen(const GuiCall *call, uint32_t parent_hwnd, Placement *
 
     if (parent != NULL && holds_some(damage)) {
         user32_share_out(call, parent, damage);
+    } else if (parent_hwnd == 0 && holds_some(damage)) {
+        /* They keep the region. */
+        if (top_level) {
+            user32_uncover_ordered_into(call, damage, repairs);
+        } else {
+            user32_uncover_region_into(call, damage, 0, repairs);
+        }
+        return;
     }
     user32_region_free(damage);
 }
@@ -5421,6 +5532,8 @@ static bool place_clipped(const GuiCall *call, uint32_t parent_hwnd, Placement *
     for (uint32_t i = 0U; i < count; i++) {
         placements[i].before = 0U;
         settle_move(&placements[i]);
+        /* Whether one goes elsewhere in the order is seen as it is put there. */
+        placements[i].live = placements[i].live || placements[i].stacks;
     }
     /* Each placement can cover or uncover the others, so all are looked at before the first. */
     for (uint32_t i = 0U; i < count; i++) {
@@ -5445,7 +5558,7 @@ static bool place_clipped(const GuiCall *call, uint32_t parent_hwnd, Placement *
         }
     }
     if (draws) {
-        settle_screen(call, parent_hwnd, placements, count);
+        settle_screen(call, parent_hwnd, placements, count, NULL);
     }
     tell_activated(call, placements, count);
     /* The program may have destroyed the parent while it was told. */
@@ -5486,6 +5599,61 @@ static void draw_shown_clipped(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
+ * The placements that say where their windows go in the order, made in one go:
+ * a family goes along as one piece, and nothing shows for a moment that the
+ * next of them covers again. What another window shows then than did before is
+ * that one's to draw, from the top down (Q121POS). A top-level window is moved
+ * and sized in the same step; a child in a parent that does not clip it, and
+ * one that is shown, only changes its place in the order here. One that is
+ * hidden is so before anything moves.
+ */
+static void make_stacked(const GuiCall *call, Placement *placements, uint32_t count,
+                         User32Repairs *repairs)
+{
+    bool any = false;
+    bool top_level = false;
+
+    for (uint32_t index = 0; index < count; index++) {
+        Placement *placement = &placements[index];
+        const GuiWindow *window = user32_window(placement->hwnd);
+
+        placement->before = 0U;
+        if (placement->stacks && placement->kind == PlaceHide && window != NULL) {
+            make_hidden(call, placement, repairs);
+            placement->made = true;
+        }
+        if (placement->stacks && window != NULL) {
+            any = true;
+            top_level = window->parent == 0;
+            settle_move(placement);
+            placement->before = shown_part(window);
+            placement->client_from = window->client;
+        }
+    }
+    if (!any) {
+        return;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        Placement *placement = &placements[index];
+
+        if (placement->stacks && top_level && !shows_or_hides(placement)) {
+            placement->live = true;
+            put_in_place(placement);
+            placement->made = true;
+        } else {
+            put_in_order(placement);
+            placement->live = placement->live || placement->ordered;
+        }
+        /* What one shows that lies where it did has changed only as another went over it or off. */
+        if (!went_elsewhere(placement)) {
+            user32_region_free(placement->before);
+            placement->before = 0U;
+        }
+    }
+    settle_screen(call, 0, placements, count, repairs);
+}
+
+/*
  * The placements made in their phases. The first that may activate its
  * window does so once all of them are made, before any is told (Q31DLGX,
  * defer_raise) and before anything is drawn (Q41MDIB restoretop, Q95OWN
@@ -5508,8 +5676,13 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
     for (uint32_t index = 0; index < count && clipper == 0; index++) {
         tell_child_activated(call, &placements[index]);
     }
+    if (clipper == 0) {
+        make_stacked(call, placements, count, &repairs);
+    }
     for (uint32_t index = 0; index < count && clipper == 0; index++) {
-        settle_move(&placements[index]);
+        if (!placements[index].made) {
+            settle_move(&placements[index]);
+        }
     }
 
     for (uint32_t index = 0; index < count && clipper == 0; index++) {
@@ -5520,6 +5693,9 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
         }
         made = true;
         placement->waits = activate != 0;
+        if (placement->made) {
+            continue;
+        }
         if (placement->kind == PlaceMove) {
             make_move(call, placement, &repairs);
         } else if (placement->kind == PlaceRaise) {
@@ -5528,7 +5704,7 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
             make_lower(call, placement, &repairs);
         } else if (placement->kind == PlaceShow) {
             make_shown(call, placement, &repairs);
-        } else {
+        } else if (placement->kind == PlaceHide) {
             make_hidden(call, placement, &repairs);
         }
     }
@@ -5696,33 +5872,203 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
 }
 
 /*
- * HWND_TOPMOST puts a window in the topmost band and on its top;
- * HWND_NOTOPMOST takes a topmost one out, to the top of the others, and leaves
- * any other where it is, as Windows 95 documents (PROVISIONAL: Q44PLACE
- * measured only a topmost window shown over others). A deferred placement asks
- * for either as one of its own does. What the window goes after from there
- * comes back in @p after. The answer is the window, or NULL: out of the band,
- * windows of the program's own are drawn first, and that may have ended this
- * one.
+ * HWND_TOPMOST puts a window in the topmost band and on its top. A deferred
+ * placement asks for it as one of its own does. What the window goes after from
+ * there comes back in @p after.
  */
-static GuiWindow *change_band(const GuiCall *call, uint32_t hwnd, DWORD *after, DWORD flags)
+static void join_band(GuiWindow *window, DWORD *after, DWORD flags)
 {
-    GuiWindow *window = user32_window(hwnd);
-    bool topmost = *after == HWND_TOPMOST;
-
-    if (window == NULL || window->parent != 0 || (flags & SWP_NOZORDER) != 0 ||
-        (!topmost && (*after != HWND_NOTOPMOST || !gui_window_topmost(window)))) {
-        return window;
-    }
-
-    *after = HWND_TOP;
-    if (topmost) {
+    if (window->parent == 0 && (flags & SWP_NOZORDER) == 0 && *after == HWND_TOPMOST) {
         gui_window_set_topmost(&user32_desktop()->windows, window, true);
-        return window;
+        *after = HWND_TOP;
     }
-    leave_band(call, hwnd);
+}
 
-    return user32_window(hwnd);
+/* What comes of the window that SetWindowPos is told to put another behind. */
+typedef enum
+{
+    /* No handle and no constant: the call fails, and says no error. */
+    StackRefused,
+    /* The window itself, or none beside it: the call does nothing, and answers TRUE. */
+    StackNothing,
+    /* What placement_of() makes of it. */
+    StackPlain,
+    /* It goes right behind another, with its family. */
+    StackBehind
+} stack_kind_t;
+
+/* How many windows a top-level one takes along in the order, itself among them wherever it is. */
+static uint32_t family_size(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t count = 0;
+    const GuiWindow *other;
+
+    if (window->parent != 0) {
+        return 1;
+    }
+    for (uint32_t depth = 0; (other = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        count += gui_window_grouped(windows, window, other) ? 1U : 0U;
+    }
+
+    return count != 0 ? count : 1U;
+}
+
+/*
+ * Where a window goes in the order, as Windows 95 has it (Q121POS). One that is
+ * to be active too goes on top, whatever window is named; one that leaves the
+ * topmost band for that goes as if it were not (Q121BND). With SWP_NOOWNERZORDER
+ * a window leaves its family where it is, one to be active too: what gathers
+ * that is the activation (Q121ALO). A child goes behind a sibling alone, and
+ * what is always on top is not for it. With @p in_turn the window is one of
+ * several placed together, and one of them goes behind another that is named:
+ * they all change the order one after the other then.
+ */
+static stack_kind_t stack_kind(const GuiWindow *window, DWORD *after, DWORD flags, bool in_turn)
+{
+    bool child = window->parent != 0;
+    bool stays = (flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE);
+    bool inactive = (flags & SWP_NOACTIVATE) != 0;
+
+    if ((flags & SWP_NOZORDER) != 0) {
+        return StackPlain;
+    }
+
+    bool has_family = !child && family_size(window) > 1;
+    bool leaves_family = has_family && (flags & SWP_NOOWNERZORDER) != 0;
+    bool in_order = leaves_family || (inactive && (has_family || in_turn));
+
+    if (*after == HWND_BOTTOM) {
+        return !stays || has_family || in_turn ? StackBehind : StackPlain;
+    }
+    if (*after == HWND_TOPMOST || *after == HWND_NOTOPMOST) {
+        if (child) {
+            return StackNothing;
+        }
+        return in_order || (*after == HWND_NOTOPMOST && gui_window_topmost(window)) ? StackBehind
+                                                                                    : StackPlain;
+    }
+    if (*after == HWND_TOP) {
+        return in_order ? StackBehind : StackPlain;
+    }
+
+    const GuiWindow *other = user32_window(*after);
+
+    if (other == NULL) {
+        return StackRefused;
+    }
+    if (other == window || other->parent != window->parent) {
+        return StackNothing;
+    }
+    if (!child && !inactive) {
+        *after = HWND_TOP;
+        return in_order ? StackBehind : StackPlain;
+    }
+
+    return StackBehind;
+}
+
+/* The windows of a family but the one that is asked for are told no more than this. */
+#define SWP_GOES_ALONG (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+
+/*
+ * The placements of a window that goes right behind another, and of the family
+ * that goes along, each behind the one before it; how many there are, no more
+ * than @p room, which is one at least. Not inlined, as what it works in is on
+ * the stack of nobody who sends.
+ */
+__attribute__((noinline)) static uint32_t stack_placements(GuiWindow *window, DWORD after,
+                                                           const Placement *own,
+                                                           Placement *placements, uint32_t room)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindowList family;
+    const GuiWindow *other = after != HWND_BOTTOM ? user32_window(after) : NULL;
+    gui_place_t place = after == HWND_TOP         ? GuiPlaceTop
+                        : after == HWND_BOTTOM    ? GuiPlaceBottom
+                        : after == HWND_TOPMOST   ? GuiPlaceTopmost
+                        : after == HWND_NOTOPMOST ? GuiPlaceNotTopmost
+                                                  : GuiPlaceBehind;
+    bool apart = (own->flags & SWP_NOOWNERZORDER) != 0;
+    uint32_t behind = after;
+
+    if (window->parent != 0 || apart || (after == HWND_BOTTOM && family_size(window) == 1)) {
+        if (window->parent == 0) {
+            behind = gui_window_place_alone(windows, window, place, other);
+        }
+        placements[0] = *own;
+        /* One that goes to the bottom is told so, and not whom it lies behind then. */
+        placements[0].behind = after == HWND_BOTTOM ? after : behind;
+        /*
+         * Where one that is topmost no longer becomes active by that, its family
+         * goes with it after all, as the activation gathers it (Q121ALO).
+         */
+        if (after == HWND_NOTOPMOST && (own->flags & SWP_NOACTIVATE) == 0 &&
+            user32_desktop()->active != window->hwnd) {
+            gui_window_set_topmost(windows, window, false);
+        }
+        return 1;
+    }
+
+    behind = gui_window_place(windows, window, place, other, &family);
+    uint32_t count = family.count < room ? family.count : room;
+
+    for (uint32_t index = 0; index < count; index++) {
+        const GuiWindow *member = gui_window_list_at(windows, &family, index);
+
+        placements[index] = member == window ? *own
+                                             : (Placement) {.hwnd = member->hwnd,
+                                                            .kind = PlaceBehind,
+                                                            .flags = SWP_GOES_ALONG,
+                                                            .stacks = true};
+        placements[index].behind = behind;
+        behind = member->hwnd;
+    }
+
+    return count;
+}
+
+/*
+ * What SetWindowPos and an entry of a deferral make of their arguments, which
+ * are the same: placements in @p placements, which has @p room for the window's
+ * family, and how many. The first window to be activated goes in @p activate.
+ * Nothing of a program's runs here, so a call may count the windows it takes
+ * along first, and then have their placements worked out.
+ */
+__attribute__((noinline)) static uint32_t placements_of(const GuiDeferEntry *asked, bool in_turn,
+                                                        Placement *placements, uint32_t room,
+                                                        uint32_t *activate)
+{
+    GuiWindow *window = user32_window(asked->hwnd);
+    DWORD after = asked->after;
+    stack_kind_t kind =
+        window != NULL ? stack_kind(window, &after, asked->flags, in_turn) : StackNothing;
+    Placement own;
+    bool activates;
+
+    if (room == 0 || (kind != StackPlain && kind != StackBehind)) {
+        return 0;
+    }
+    if (kind == StackPlain) {
+        join_band(window, &after, asked->flags);
+    }
+    activates = placement_of(window, kind == StackBehind ? HWND_TOP : after, asked->x, asked->y,
+                             asked->cx, asked->cy, asked->flags, &own);
+    if (*activate == 0 && activates && after != HWND_BOTTOM) {
+        *activate = asked->hwnd;
+    }
+    if (kind == StackPlain) {
+        placements[0] = own;
+        return 1;
+    }
+
+    own.stacks = true;
+    if (own.kind == PlaceRaise ||
+        (own.kind == PlaceMove && !places_anew(&own) && (own.flags & SWP_FRAMECHANGED) == 0)) {
+        own.kind = PlaceBehind;
+    }
+
+    return stack_placements(window, after, &own, placements, room);
 }
 
 /*
@@ -5734,8 +6080,10 @@ static GuiWindow *change_band(const GuiCall *call, uint32_t hwnd, DWORD *after, 
 BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
                            LONG cx, LONG cy, DWORD uFlags)
 {
-    GuiWindow *window = user32_window(hWnd);
-    Placement placement;
+    const GuiWindow *window = user32_window(hWnd);
+    GuiDeferEntry asked = {hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags};
+    DWORD after = hWndInsertAfter;
+    uint32_t activate = 0;
 
     /*
      * Another process's window can be placed when it is a top-level one, as
@@ -5748,39 +6096,50 @@ BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfte
         return FALSE;
     }
 
-    DWORD after = hWndInsertAfter;
+    stack_kind_t kind = stack_kind(window, &after, uFlags, false);
 
-    window = change_band(call, hWnd, &after, uFlags);
-    if (window == NULL) {
+    if (kind == StackRefused || kind == StackNothing) {
+        return kind == StackNothing;
+    }
+
+    uint32_t room = kind == StackPlain ? 1U : family_size(window);
+
+    if (room == 1U) {
+        Placement placement;
+
+        if (placements_of(&asked, false, &placement, room, &activate) == 0) {
+            return FALSE;
+        }
+        place_all(call, &placement, 1, activate);
+        return TRUE;
+    }
+
+    Placement *placements = user32_room_take(room * (uint32_t) sizeof(Placement));
+
+    if (placements == NULL) {
         return FALSE;
     }
 
-    bool activates = placement_of(window, after, X, Y, cx, cy, uFlags, &placement);
+    uint32_t count = placements_of(&asked, false, placements, room, &activate);
 
-    place_all(call, &placement, 1, activates ? hWnd : 0);
+    place_all(call, placements, count, activate);
+    user32_room_give(placements);
 
     return TRUE;
 }
-
-/*
- * Room for each open deferral's placements, kept beside its record and off
- * the kernel's stack: a window's WM_SIZE may end a deferral of its own while
- * another is being made.
- */
-static Placement deferred_room[GUI_DEFER_CAPACITY][GUI_DEFER_ENTRIES];
 
 /*
  * EndDeferWindowPos's placements, worked out as SetWindowPos's: the windows
  * must share a parent, or the deferral answers TRUE having done nothing
  * (Q31DLGX, defer_mixed).
  */
-void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferEntry *entries,
-                           uint32_t count)
+void user32_place_deferred(const GuiCall *call, const GuiDeferEntry *entries, uint32_t count)
 {
-    Placement *placements = deferred_room[record % GUI_DEFER_CAPACITY];
+    uint32_t room = 0;
     uint32_t activate = 0;
     uint32_t parent = 0;
     uint32_t placed = 0;
+    bool in_turn = false;
 
     if (count > GUI_DEFER_ENTRIES) {
         count = GUI_DEFER_ENTRIES;
@@ -5793,25 +6152,22 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
             return;
         }
         parent = window->parent;
+        room += family_size(window);
+        in_turn = in_turn || ((entries[index].flags & SWP_NOZORDER) == 0 &&
+                              user32_window(entries[index].after) != NULL);
     }
 
+    Placement *placements = user32_room_take(room * (uint32_t) sizeof(Placement));
+
+    if (placements == NULL) {
+        return;
+    }
     for (uint32_t index = 0; index < count; index++) {
-        const GuiDeferEntry *entry = &entries[index];
-        DWORD after = entry->after;
-        const GuiWindow *window = change_band(call, entry->hwnd, &after, entry->flags);
-
-        if (window == NULL) {
-            continue;
-        }
-        if (placement_of(window, after, entry->x, entry->y, entry->cx, entry->cy, entry->flags,
-                         &placements[placed]) &&
-            activate == 0) {
-            activate = entry->hwnd;
-        }
-        placed++;
+        placed +=
+            placements_of(&entries[index], in_turn, &placements[placed], room - placed, &activate);
     }
-
     place_all(call, placements, placed, activate);
+    user32_room_give(placements);
 }
 
 /* Windows 95 sends it at a change of the screen's mode; VC2's headers predate it. */

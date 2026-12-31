@@ -87,8 +87,7 @@ BOOL WINAPI u32_EndDeferWindowPos(DWORD hWinPosInfo)
 
     if (defer != NULL && defer->owner_tid == call.context.tid && !defer->ending) {
         defer->ending = true;
-        user32_place_deferred(&call, gui_defer_index(&state->defers, defer), defer->entries,
-                              defer->count);
+        user32_place_deferred(&call, defer->entries, defer->count);
         defer = gui_defer_find(&state->defers, hWinPosInfo);
         if (defer != NULL) {
             gui_defer_free(&state->defers, defer);

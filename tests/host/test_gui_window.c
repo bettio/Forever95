@@ -957,6 +957,50 @@ static void test_families_placed(void)
 }
 
 /*
+ * A window put somewhere by itself: what it goes behind, and that its own mark
+ * alone changes, whatever the one that it owns has (Q121ALO).
+ */
+static void test_placed_alone(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *under = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *bar = gui_window_create(&windows, PID_B, TID_A);
+    GuiWindow *owner = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *owned = gui_window_create(&windows, PID_A, TID_A);
+
+    owned->owner_hwnd = owner->hwnd;
+    gui_window_set_topmost(&windows, bar, true);
+    gui_window_set_topmost(&windows, owner, true);
+
+    host_expect("out of the band, behind the last of it",
+                gui_window_place_alone(&windows, owner, GuiPlaceNotTopmost, NULL) == bar->hwnd);
+    host_expect("the one it owns stays", !gui_window_topmost(owner) && gui_window_topmost(owned));
+    (void) gui_window_put_behind(&windows, owner, under->hwnd);
+    host_expect("where it is, not being in it",
+                gui_window_place_alone(&windows, owner, GuiPlaceNotTopmost, NULL) == under->hwnd);
+    host_expect("to the top, still under the band",
+                gui_window_place_alone(&windows, owner, GuiPlaceTop, NULL) == bar->hwnd);
+    host_expect("behind one of the band, into it",
+                gui_window_place_alone(&windows, owner, GuiPlaceBehind, bar) == bar->hwnd &&
+                    gui_window_topmost(owner));
+    host_expect("the owned one behind another, out of it",
+                gui_window_place_alone(&windows, owned, GuiPlaceBehind, under) == under->hwnd &&
+                    !gui_window_topmost(owned));
+    host_expect("its owner stays", gui_window_topmost(owner));
+    (void) gui_window_place_alone(&windows, owner, GuiPlaceNotTopmost, NULL);
+    host_expect("into the band, over all",
+                gui_window_place_alone(&windows, owner, GuiPlaceTopmost, NULL) == 0 &&
+                    gui_window_topmost(owner) && !gui_window_topmost(owned));
+    host_expect("to the top of it",
+                gui_window_place_alone(&windows, owner, GuiPlaceTop, NULL) == 0 &&
+                    gui_window_topmost(owner));
+    host_expect("to the bottom, out of it",
+                gui_window_place_alone(&windows, bar, GuiPlaceBottom, NULL) == owner->hwnd &&
+                    !gui_window_topmost(bar));
+}
+
+/*
  * Two windows that own each other, as gui_window_set_owner() lets nobody make
  * them: a raise comes to an end all the same, inside its list, and leaves each
  * window in the order once.
@@ -1724,6 +1768,7 @@ void test_gui_window(void)
     test_owned_stacking();
     test_topmost_band();
     test_families_placed();
+    test_placed_alone();
     test_owners_in_a_circle();
     test_icon_places();
     test_default_places();

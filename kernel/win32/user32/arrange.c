@@ -217,7 +217,7 @@ static void place_together(const GuiCall *call, const Arrangement *set, bool fro
                 break;
             }
         }
-        user32_place_deferred(call, gui_defer_index(defers, defer), defer->entries, defer->count);
+        user32_place_deferred(call, defer->entries, defer->count);
         gui_defer_free(defers, defer);
     }
 }

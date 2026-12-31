@@ -574,6 +574,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/browse.c
         kernel/win32/user32/bitmap.c
         kernel/win32/user32/region.c
+        kernel/win32/user32/room.c
         kernel/win32/user32/update.c
         kernel/win32/user32/clipboard.c
         kernel/win32/user32/console_view.c

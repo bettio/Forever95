@@ -28202,6 +28202,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SetWindowPos behind a named window (ADR-831): the order that comes of it,
+    # for children and for a family of owned windows, and for one of a family by
+    # itself, what each hears and what is painted. The lines are Windows 95's
+    # (Q121POS, Q121BND, Q121ALO).
+    forever95_build_pe_fixture(
+        NAME app_user_place_behind
+        SOURCE app_user_place_behind.c
+        DEF kernel32_user_place_behind.def
+        LIBRARIES user32_user_place_behind.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE FOREVER95_APP_USER_PLACE_BEHIND_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME user.place_behind
+        SUITE w95t.run
+        APP "${FOREVER95_APP_USER_PLACE_BEHIND_FIXTURE}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_place_behind.txt"
+        # Three lines are held only as far as they go here. In two a child that
+        # lies covered where the order changed, in a parent that does not clip
+        # it, has a WM_PAINT and one for its frame on Windows 95 as well, though
+        # nothing of it shows there. In the third an activation takes a window
+        # along that its owner had left behind, and here does not tell it.
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The taskbar's buttons for a program made for Windows 3.10, asked of the
     # taskbar's tab control (ADR-829): its form's and not the main window's of
     # no size, for windows there before SHELL.EXE and for those that come.

@@ -79,11 +79,6 @@ bool gui_defer_add(GuiDefer *defer, const GuiDeferEntry *entry)
     return true;
 }
 
-uint32_t gui_defer_index(const GuiDefers *defers, const GuiDefer *defer)
-{
-    return (uint32_t) (defer - defers->storage);
-}
-
 void gui_defer_free(GuiDefers *defers, GuiDefer *defer)
 {
     ObjectPoolRef ref;

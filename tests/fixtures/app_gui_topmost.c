@@ -245,11 +245,14 @@ void mainCRTStartup(void)
         checks |= APP_TOPMOST_LONG;
     }
 
+    /* One of a family put at the bottom takes them all there, and out of the band (Q121ORD). */
     if (SetWindowPos(owned, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) &&
-        !topmost(owned) && topmost(band) && GetTopWindow(0) == band &&
-        GetWindow(owned, GW_HWNDNEXT) == 0) {
+        !topmost(owned) && !topmost(band) && GetWindow(owned, GW_HWNDNEXT) == band &&
+        GetWindow(band, GW_HWNDNEXT) == 0) {
         checks |= APP_TOPMOST_BOTTOM;
     }
+    DestroyWindow(owned);
+    SetWindowPos(band, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (band_deferred(band, plain)) {
         checks |= APP_TOPMOST_DEFERRED;
     }

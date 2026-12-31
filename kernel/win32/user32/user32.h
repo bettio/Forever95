@@ -911,9 +911,10 @@ void user32_thread_ended(uint32_t tid);
 /**
  * @brief A thread has left its kernel stack below an address behind
  *
- * The room that visible regions there were given goes with them (ADR-674):
- * at the end of a call, whose locals all lie below its trap frame, and at
- * the thread's end, whose calls may never return.
+ * The room that visible regions there were given goes with them (ADR-674),
+ * and any that a call has taken for itself: at the end of a call, whose locals
+ * all lie below its trap frame, and at the thread's end, whose calls may never
+ * return.
  */
 void user32_regions_left(uint32_t tid, uint32_t address);
 

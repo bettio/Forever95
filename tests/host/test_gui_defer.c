@@ -62,7 +62,6 @@ static void test_defer_entries(void)
                 defer->entries[0].x == 20 && defer->entries[0].y == 60 &&
                     defer->entries[0].flags == move.flags && defer->entries[1].cx == 30 &&
                     defer->entries[1].cy == 25 && defer->entries[1].flags == size.flags);
-    host_expect("its record", gui_defer_index(&defers, defer) < GUI_DEFER_CAPACITY);
 
     defer->ending = true;
     host_expect("nothing added while applied", !gui_defer_add(defer, &move));

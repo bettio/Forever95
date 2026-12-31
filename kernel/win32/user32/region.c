@@ -175,6 +175,7 @@ void user32_region_with_call(uint32_t region, bool with)
 
 void user32_regions_left(uint32_t tid, uint32_t address)
 {
+    user32_rooms_left(tid, address);
     for (uint32_t region = 1; locals != 0 && region <= REGION_BODIES; region++) {
         const RegionBody *body = &bodies[region - 1];
 

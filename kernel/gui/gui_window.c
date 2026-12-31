@@ -911,6 +911,26 @@ static const GuiWindow *lowest_but(const GuiWindows *windows, const GuiWindow *w
     return NULL;
 }
 
+/* What a window goes behind at a place, once its mark of the topmost band is the place's. */
+static const GuiWindow *behind_at(GuiWindows *windows, const GuiWindow *window, gui_place_t place,
+                                  const GuiWindow *after, bool was_topmost)
+{
+    if (place == GuiPlaceBehind) {
+        return after;
+    }
+    if (place == GuiPlaceBottom) {
+        return lowest_but(windows, window);
+    }
+    if (place == GuiPlaceNotTopmost && !was_topmost) {
+        /* It stays where it is. */
+        uint32_t depth = gui_window_depth(windows, window);
+
+        return depth != 0 ? gui_window_at_depth(windows, depth - 1U) : NULL;
+    }
+
+    return gui_window_band_above(windows, window);
+}
+
 uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t place,
                           const GuiWindow *after, GuiWindowList *family)
 {
@@ -923,17 +943,7 @@ uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t pl
         gui_window_set_topmost(windows, window, false);
     }
 
-    if (place == GuiPlaceNotTopmost && !was_topmost) {
-        /* It stays where it is, and its family gathers there. */
-        uint32_t depth = gui_window_depth(windows, window);
-
-        after = depth != 0 ? gui_window_at_depth(windows, depth - 1U) : NULL;
-    } else if (place == GuiPlaceBottom) {
-        after = lowest_but(windows, window);
-    } else if (place != GuiPlaceBehind) {
-        after = gui_window_band_above(windows, window);
-    }
-
+    after = behind_at(windows, window, place, after, was_topmost);
     gui_window_list_start(windows, family);
     behind = after;
     if (place == GuiPlaceBottom) {
@@ -948,6 +958,21 @@ uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t pl
     gather_family(windows, window, after, family);
 
     return behind != NULL ? behind->hwnd : 0;
+}
+
+uint32_t gui_window_place_alone(GuiWindows *windows, GuiWindow *window, gui_place_t place,
+                                const GuiWindow *after)
+{
+    bool was_topmost = gui_window_topmost(window);
+
+    if (place == GuiPlaceTopmost || (place == GuiPlaceBehind && gui_window_topmost(after))) {
+        window->ex_style |= WS_EX_TOPMOST;
+    } else if (place != GuiPlaceTop) {
+        window->ex_style &= ~WS_EX_TOPMOST;
+    }
+    after = behind_at(windows, window, place, after, was_topmost);
+
+    return after != NULL ? after->hwnd : 0;
 }
 
 /* The sibling over a child, 0 when it is the first of them. */

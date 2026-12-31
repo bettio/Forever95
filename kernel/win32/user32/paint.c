@@ -2258,21 +2258,32 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
     user32_repairs_run(call, &repairs);
 }
 
+/* How what is uncovered came to be. */
+typedef enum
+{
+    /* A window went, or part of one. */
+    UncoveredByGoing,
+    /* One went under the others as it moved. */
+    UncoveredByLowering,
+    /* Top-level windows went elsewhere in the order. */
+    UncoveredByOrder
+} uncovered_t;
+
 static void uncover_into(const GuiCall *call, RECT area, uint32_t exact, uint32_t gone,
-                         bool lowered, User32Repairs *repairs);
+                         uncovered_t how, User32Repairs *repairs);
 
 void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs)
 {
-    uncover_into(call, area, 0, gone, false, repairs);
+    uncover_into(call, area, 0, gone, UncoveredByGoing, repairs);
 }
 
-void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
-                                User32Repairs *repairs)
+static void uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
+                                uncovered_t how, User32Repairs *repairs)
 {
     const GuiRgn *area = user32_region(region);
 
     if (area != NULL && area->count != 0) {
-        uncover_into(call, area->box, region, gone, false, repairs);
+        uncover_into(call, area->box, region, gone, how, repairs);
     }
     /* Two areas at once are told as the box of both. */
     if (repairs->exact == 0) {
@@ -2281,6 +2292,17 @@ void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t g
     } else {
         user32_region_free(region);
     }
+}
+
+void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
+                                User32Repairs *repairs)
+{
+    uncover_region_into(call, region, gone, UncoveredByGoing, repairs);
+}
+
+void user32_uncover_ordered_into(const GuiCall *call, uint32_t region, User32Repairs *repairs)
+{
+    uncover_region_into(call, region, 0, UncoveredByOrder, repairs);
 }
 
 void user32_uncover_region(const GuiCall *call, uint32_t region, uint32_t gone)
@@ -2323,7 +2345,7 @@ void user32_uncover_window(const GuiCall *call, const GuiWindow *window, RECT ow
 void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
                                  User32Repairs *repairs)
 {
-    uncover_into(call, area, 0, gone, true, repairs);
+    uncover_into(call, area, 0, gone, UncoveredByLowering, repairs);
 }
 
 /*
@@ -2367,15 +2389,16 @@ static uint32_t shown_of(const GuiRegion *shown, uint32_t exact)
 
 /* @p area, or of it only what the region @p exact holds when there is one. */
 static void uncover_into(const GuiCall *call, RECT area, uint32_t exact, uint32_t gone,
-                         bool lowered, User32Repairs *repairs)
+                         uncovered_t how, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindowList uncovered;
     const GuiWindow *gone_window = gone != 0 ? user32_window(gone) : NULL;
-    uint32_t gone_depth = gone_window != NULL && !lowered
+    uint32_t gone_depth = gone_window != NULL && how != UncoveredByLowering
                               ? gui_window_depth(windows, gui_window_root(windows, gone_window))
                               : 0;
-    bool top_went = gone_window != NULL && gone_window->parent == 0;
+    bool ordered = how == UncoveredByOrder;
+    bool top_went = ordered || (gone_window != NULL && gone_window->parent == 0);
     /*
      * A child that went uncovered its parent and the windows on it alone:
      * the windows its parent sits on are never told, even one that does not
@@ -2438,13 +2461,13 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t exact, uint32_
         /*
          * A top-level window the area held whole has its whole frame drawn
          * again, with WM_NCPAINT(1) (Q15NCWIN, restore); part of one, the
-         * part.
+         * part, and all of it too where only the order changed (Q121POS).
          */
         gui_region_inside(&frame, &shown, window->window);
         gui_region_subtract(&frame, window->client);
         RECT held = gui_rect_intersect(area, window->window);
 
-        if (window->parent == 0 && !in_parts && held.left == window->window.left &&
+        if (window->parent == 0 && !in_parts && !ordered && held.left == window->window.left &&
             held.top == window->window.top && held.right == window->window.right &&
             held.bottom == window->window.bottom) {
             window->frame_whole = true;

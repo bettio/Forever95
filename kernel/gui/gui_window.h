@@ -729,6 +729,17 @@ uint32_t gui_window_place(GuiWindows *windows, GuiWindow *window, gui_place_t pl
                           const GuiWindow *after, GuiWindowList *family);
 
 /**
+ * @brief What a top-level window goes behind that is put somewhere by itself:
+ *        its family stays where it is, always on top or not, and only the mark
+ *        of the window changes (Q121ALO)
+ *
+ * @param after For GuiPlaceBehind, another top-level window
+ * @return 0 for nothing at all
+ */
+uint32_t gui_window_place_alone(GuiWindows *windows, GuiWindow *window, gui_place_t place,
+                                const GuiWindow *after);
+
+/**
  * @brief Put one window right behind another, the ones it owns left where they
  *        are: a child behind a sibling, a top-level window no further than the
  *        edge of its band

@@ -367,7 +367,7 @@ static unsigned long check_presses(void)
 
     /* The blue one below the red one, as Alt+Esc can leave it, with that window above both. */
     SetWindowPos(apart, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    SetWindowPos(owned, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(owned, owner, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (covered() && lies_below(owned, owner) && lies_below(owner, apart) &&
         press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == owned && all_back()) {
         checks |= APP_GUI_GROUP_PRESSED_BELOW;

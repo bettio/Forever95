@@ -81,11 +81,6 @@ GuiDefer *gui_defer_find(GuiDefers *defers, uint32_t handle);
 bool gui_defer_add(GuiDefer *defer, const GuiDeferEntry *entry);
 
 /**
- * @brief Which of the GUI_DEFER_CAPACITY records a deferral is, for room kept beside it
- */
-uint32_t gui_defer_index(const GuiDefers *defers, const GuiDefer *defer);
-
-/**
  * @brief The deferral given back; its handle names nothing from now on
  */
 void gui_defer_free(GuiDefers *defers, GuiDefer *defer);
