@@ -9,3 +9,4 @@ PostMessageA@16
 PostQuitMessage@4
 DefWindowProcA@16
 ExitWindowsEx@8
+SetWindowPos@28

@@ -13259,6 +13259,31 @@ if(FOREVER95_GUI)
             "\\|start\\|P\\|PAINT\\|"
         LABELS process
         TIMEOUT 20)
+    # A session that a window does not let end (ADR-828), called for by a child
+    # of the probe's: whose windows are asked, in which order, who is told that
+    # it goes on and in which order, and what the call answers. Q92END has the
+    # windows of two programs, one hidden and one on another thread; Q97END2 a
+    # third program's between them; Q100END both orders of the three, a window
+    # of the caller's second thread, and a shut down. Left out: the reference
+    # machine's other windows, all below the one that refuses. Replaced: its
+    # console and Program Manager, which are not here. Masked: how long each
+    # call took, and a window's number.
+    set(session_end_trace
+        SKIP "\\|env2?\\|" "\\|z\\|.*\\|w=x\\|" "\\|mouse\\|"
+        REPLACE "tty=set|pm=set" "tty=null|pm=null" "|tty=1|pm=1|" "|tty=0|pm=0|"
+        MASK "(\\|ewx\\|.*\\|el=)[0-9]+" "\\1*" "(\\|after\\|.*\\|pa=)[0-9]+" "\\1*"
+        DISK w95t
+        LABELS process
+        TIMEOUT 60)
+    forever95_add_w95t_test(Q92END
+        "3a246e00ee66a9090079031e9109d712701f26f3f34d5190c6a7d65a21b41cfb"
+        ${session_end_trace})
+    forever95_add_w95t_test(Q97END2
+        "0f973f0ebef05f68a7db52f391b397e25a1169ee604ad8e169144f53d9c18c33"
+        ${session_end_trace})
+    forever95_add_w95t_test(Q100END
+        "f5db990d072c904f1f861c4d7def28df9631b6eb1ee18589d43c03e47e9eaaa8"
+        ${session_end_trace})
     # What a covered window is told when it is uncovered (Q09EXPOS), held line
     # for line through every step of its timer, the last a child process whose
     # window takes b's place and which exits without destroying it (T1).
@@ -27182,8 +27207,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # ExitWindowsEx refused by a window: those asked are told the session goes
-    # on, and nothing ends (ADR-203).
+    # ExitWindowsEx refused by a window: all but the caller's are told that the
+    # session goes on, and nothing ends (ADR-203, ADR-828).
     forever95_build_pe_fixture(
         NAME app_user_end_session
         SOURCE app_user_end_session.c

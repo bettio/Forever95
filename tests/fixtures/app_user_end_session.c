@@ -7,11 +7,13 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * ExitWindowsEx refused (ADR-203): the top window, a second thread's, is
- * asked WM_QUERYENDSESSION and agrees; the next, the main thread's, answers
- * 0. Both are then told WM_ENDSESSION with FALSE, the call answers FALSE and
- * nothing ends. A log off's lParam is ENDSESSION_LOGOFF, a shut down's 0. It
- * reports what it found in its exit status (ADR-029).
+ * ExitWindowsEx refused (ADR-203, ADR-828): the top window is the calling
+ * thread's own, and is neither asked nor told; the next, a second thread's,
+ * is asked WM_QUERYENDSESSION and agrees; the third, a third thread's, answers
+ * 0, and one behind it is not asked. All three are then told WM_ENDSESSION
+ * with FALSE, the call answers FALSE with the last error 1, and nothing ends.
+ * A log off's lParam is ENDSESSION_LOGOFF, a shut down's 0. It reports what it
+ * found in its exit status (ADR-029); Windows 95 finds the same.
  */
 
 #include "app_checks.h"
@@ -44,6 +46,8 @@ typedef struct
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                   unsigned long dwStackSize,
                                                   unsigned long(__stdcall *lpStartAddress)(void *),
@@ -64,6 +68,8 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                 unsigned int wMsgFilterMax);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
@@ -85,6 +91,9 @@ __declspec(dllimport) int __stdcall ExitWindowsEx(unsigned int uFlags, unsigned 
 #define EWX_LOGOFF 0U
 #define EWX_SHUTDOWN 1U
 #define WAIT_MS 5000UL
+#define HWND_TOPMOST ((void *) -1)
+/* SWP_NOSIZE, SWP_NOMOVE and SWP_NOACTIVATE. */
+#define ONLY_RAISED 0x0013U
 #define LOG_SIZE 8
 
 /* What each window was told, in order: the message, its wParam and lParam. */
@@ -96,9 +105,12 @@ typedef struct
     int count;
 } Told;
 
+static Told told_own;
 static Told told_agreeing;
 static Told told_refusing;
-static void *agreeing;
+static Told told_behind;
+/* The windows of the threads that are asked, the lowest first. */
+static void *asked[3];
 static void *ready;
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -117,25 +129,24 @@ static void note(Told *told, unsigned int message, unsigned int wparam, long lpa
     told->count++;
 }
 
-static long __stdcall agreeing_proc(void *hwnd, unsigned int message, unsigned int wparam,
-                                    long lparam)
+static Told *told_of(void *hwnd)
 {
-    if (message == WM_QUERYENDSESSION || message == WM_ENDSESSION) {
-        note(&told_agreeing, message, wparam, lparam);
-        return message == WM_QUERYENDSESSION ? 1 : 0;
-    }
-    if (message == WM_DESTROY) {
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcA(hwnd, message, wparam, lparam);
+    return hwnd == asked[0]   ? &told_behind
+           : hwnd == asked[1] ? &told_refusing
+           : hwnd == asked[2] ? &told_agreeing
+                              : &told_own;
 }
 
-static long __stdcall refusing_proc(void *hwnd, unsigned int message, unsigned int wparam,
-                                    long lparam)
+/* Every window notes what it hears, and all but one agree. */
+static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
 {
     if (message == WM_QUERYENDSESSION || message == WM_ENDSESSION) {
-        note(&told_refusing, message, wparam, lparam);
+        note(told_of(hwnd), message, wparam, lparam);
+        return message == WM_QUERYENDSESSION && hwnd != asked[1];
+    }
+    if (message == WM_DESTROY && told_of(hwnd) != &told_own) {
+        PostQuitMessage(0);
         return 0;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
@@ -158,14 +169,19 @@ static void register_class(const char *name, void *procedure)
     RegisterClassA(&window_class);
 }
 
-/* The second thread's window, made last so that it is on top, and its loop. */
-static unsigned long __stdcall agreeing_thread(void *parameter)
+static void *make_window(int at)
+{
+    return CreateWindowExA(0, "F95_ENDS", "", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20 + 40 * at,
+                           20 + 40 * at, 200, 100, 0, 0, GetModuleHandleA(0), 0);
+}
+
+/* A thread with one window, and its loop. */
+static unsigned long __stdcall asked_thread(void *parameter)
 {
     MSG message;
+    int at = (int) parameter;
 
-    (void) parameter;
-    agreeing = CreateWindowExA(0, "F95_AGREEING", "agreeing", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60,
-                               60, 200, 100, 0, 0, GetModuleHandleA(0), 0);
+    asked[at] = make_window(at);
     SetEvent(ready);
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
@@ -181,51 +197,74 @@ static int asked_then_kept(const Told *told, unsigned long lparam)
            told->wparam[1] == 0 && told->lparam[1] == lparam;
 }
 
-static void forget(Told *told)
+/* Only told, though it was never asked. */
+static int kept_unasked(const Told *told, unsigned long lparam)
 {
-    told->count = 0;
+    return told->count == 1 && told->message[0] == WM_ENDSESSION && told->wparam[0] == 0 &&
+           told->lparam[0] == lparam;
+}
+
+static int all_kept(unsigned long lparam)
+{
+    int kept = told_own.count == 0 && asked_then_kept(&told_agreeing, lparam) &&
+               asked_then_kept(&told_refusing, lparam) && kept_unasked(&told_behind, lparam);
+
+    told_agreeing.count = 0;
+    told_refusing.count = 0;
+    told_behind.count = 0;
+
+    return kept;
 }
 
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
-    void *refusing;
-    void *thread;
+    unsigned long id;
+    void *threads[3];
+    void *own;
     int answer;
+    int at;
 
-    register_class("F95_AGREEING", agreeing_proc);
-    register_class("F95_REFUSING", refusing_proc);
-    refusing = CreateWindowExA(0, "F95_REFUSING", "refusing", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20,
-                               20, 200, 100, 0, 0, GetModuleHandleA(0), 0);
-    ready = CreateEventA(0, 1, 0, 0);
-    thread = CreateThread(0, 0, agreeing_thread, 0, 0, 0);
-    if (refusing == 0 || thread == 0 || WaitForSingleObject(ready, WAIT_MS) != 0 || agreeing == 0) {
-        ExitProcess(APP_CHECKS_STATUS(0));
+    register_class("F95_ENDS", window_proc);
+    ready = CreateEventA(0, 0, 0, 0);
+    for (at = 0; at < 3; at++) {
+        threads[at] = CreateThread(0, 0, asked_thread, (void *) at, 0, &id);
+        if (threads[at] == 0 || WaitForSingleObject(ready, WAIT_MS) != 0 || asked[at] == 0) {
+            ExitProcess(APP_CHECKS_STATUS(0));
+        }
     }
+    own = make_window(3);
+    /* Which is above which is the test's to say: a window made in the background need not be on top. */
+    for (at = 0; at < 3; at++) {
+        (void) SetWindowPos(asked[at], HWND_TOPMOST, 0, 0, 0, 0, ONLY_RAISED);
+    }
+    (void) SetWindowPos(own, HWND_TOPMOST, 0, 0, 0, 0, ONLY_RAISED);
 
+    SetLastError(777);
     CALL(answer = ExitWindowsEx(EWX_LOGOFF, 0));
-    if (answer == 0) {
+    if (answer == 0 && GetLastError() == 1) {
         checks |= APP_END_SESSION_REFUSED;
     }
-    if (asked_then_kept(&told_agreeing, ENDSESSION_LOGOFF) &&
-        asked_then_kept(&told_refusing, ENDSESSION_LOGOFF)) {
+    if (all_kept(ENDSESSION_LOGOFF)) {
         checks |= APP_END_SESSION_TOLD;
     }
 
-    forget(&told_agreeing);
-    forget(&told_refusing);
     CALL(answer = ExitWindowsEx(EWX_SHUTDOWN, 0));
-    if (answer == 0 && asked_then_kept(&told_agreeing, 0) && asked_then_kept(&told_refusing, 0)) {
+    if (answer == 0 && all_kept(0)) {
         checks |= APP_END_SESSION_SHUT_DOWN;
     }
 
-    PostMessageA(agreeing, WM_CLOSE, 0, 0);
-    if (WaitForSingleObject(thread, WAIT_MS) == 0) {
+    answer = 1;
+    for (at = 0; at < 3; at++) {
+        PostMessageA(asked[at], WM_CLOSE, 0, 0);
+        answer = WaitForSingleObject(threads[at], WAIT_MS) == 0 && answer;
+        CloseHandle(threads[at]);
+    }
+    if (answer) {
         checks |= APP_END_SESSION_GOES_ON;
     }
-    CloseHandle(thread);
     CloseHandle(ready);
-    DestroyWindow(refusing);
+    DestroyWindow(own);
     if (stack_balanced) {
         checks |= APP_END_SESSION_STACK_BALANCE;
     }
