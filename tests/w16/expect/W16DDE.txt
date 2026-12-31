@@ -2,6 +2,8 @@
 =W16DDE:strings|made=1|same=1|folded=1|compared=0|other=1|length=7|cut=3|text=W16|kept=1|freed=1|once=1|twice=1
 =W16DDE:data|seen=1|text=0123456789|enough=1|left=1|data=0#23456789|enough=1|grown=1|same=1
 =W16DDE:grown|data=0#23456789|enough=1|room=1|read=9|tail=and more|freed=1
+=W16DDE:looked|data=#123456789|enough=1|over=1|data=#12AB56789|enough=1|longer=1|beyond=and more|again=1|enough=1|once=1|left=1
+=W16DDE:then|data=#12AB56789|enough=1|room=1|read=9|tail=and more|freed=1
 =W16DDE:nobody|connected=0|error=400A|again=0000|named=1
 =W16DDE:server|type=1062|format=0|conv=0|one=Topic|two=W16Talk|data=-|context=1|cb=16|flags=0|page=1004|same=0
 =W16DDE:server|type=8072|format=0|conv=1|one=Topic|two=W16Talk|data=-|d1=00000000|d2=00000000

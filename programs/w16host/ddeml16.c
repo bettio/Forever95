@@ -12,8 +12,9 @@
  *
  * The bytes of data are USER32's: DdeAccessData shows the program a copy, in a
  * block of its own memory. What it changes there, or adds, goes into a new
- * handle, which from then on stands behind the one the program knows
- * (run.w16_dde).
+ * handle, which from then on stands behind the one the program knows. It does
+ * so before any call reads the data, and what is added shows in the block: on
+ * Windows 95 a program looks at the data themselves (run.w16_ddetalk).
  */
 
 #include "ddeml.h"
@@ -54,9 +55,10 @@ typedef struct DdeKept
     HSZ item;
     UINT format;
     UINT flags;
-    /* The copy the program looks at, 0 for none, and how often it asked for it. */
+    /* The copy the program looks at, 0 for none, how often it asked for it, and its bytes. */
     uint16_t block;
     uint16_t looks;
+    uint32_t seen;
     struct DdeKept *next;
 } DdeKept;
 
@@ -130,13 +132,6 @@ static DdeKept *keep(HDDEDATA given)
     return kept;
 }
 
-static HDDEDATA stands_behind(HDDEDATA given)
-{
-    const DdeKept *kept = kept_of(given);
-
-    return kept != NULL ? kept->stands : given;
-}
-
 /* What is known of the handle is over, the copy of its data with it. */
 static void forget(W16Host *host, HDDEDATA given)
 {
@@ -154,19 +149,6 @@ static void forget(W16Host *host, HDDEDATA given)
         }
         (void) HeapFree(GetProcessHeap(), 0, kept);
     }
-}
-
-/* USER32's handle for data that the program hands over, and with it unless it keeps its own. */
-static HDDEDATA hand_over(W16Host *host, HDDEDATA given)
-{
-    const DdeKept *kept = kept_of(given);
-    HDDEDATA stands = stands_behind(given);
-
-    if (kept != NULL && (kept->flags & HDATA_APPOWNED) == 0) {
-        forget(host, given);
-    }
-
-    return stands;
 }
 
 /*
@@ -196,6 +178,70 @@ static bool put_data(DdeKept *kept, const void *bytes, uint32_t count, uint32_t 
     }
 
     return made != 0;
+}
+
+/* Where the program looks at the data; NULL while it does not. */
+static void *look_of(W16Host *host, const DdeKept *kept, bool write)
+{
+    return kept->block != 0
+               ? cpu_host_at(host->vm, w16_global_selector(kept->block), 0, kept->seen, write)
+               : NULL;
+}
+
+/* What the program changed where it looks is the data's, if it made them. */
+static void take_look(W16Host *host, DdeKept *kept)
+{
+    const void *look = kept->instance != 0 ? look_of(host, kept, false) : NULL;
+
+    if (look != NULL) {
+        (void) put_data(kept, look, kept->seen, 0);
+    }
+}
+
+/* The data as they are now, where the program looks at them. */
+static void show_data(W16Host *host, DdeKept *kept)
+{
+    uint32_t size = DdeGetData(kept->stands, NULL, 0, 0);
+    void *look;
+
+    if (kept->block != 0 && size > kept->seen) {
+        uint16_t grown = w16_global_realloc(host->global, kept->block, size, W16_GMEM_MOVEABLE);
+
+        if (grown != 0) {
+            kept->block = grown;
+            kept->seen = size;
+        }
+    }
+    look = look_of(host, kept, true);
+    if (look != NULL) {
+        (void) DdeGetData(kept->stands, look, kept->seen, 0);
+    }
+}
+
+/* USER32's handle behind the one the program knows. */
+static HDDEDATA stands_behind(W16Host *host, HDDEDATA given)
+{
+    DdeKept *kept = kept_of(given);
+
+    if (kept == NULL) {
+        return given;
+    }
+    take_look(host, kept);
+
+    return kept->stands;
+}
+
+/* USER32's handle for data that the program hands over, and with it unless it keeps its own. */
+static HDDEDATA hand_over(W16Host *host, HDDEDATA given)
+{
+    const DdeKept *kept = kept_of(given);
+    HDDEDATA stands = stands_behind(host, given);
+
+    if (kept != NULL && (kept->flags & HDATA_APPOWNED) == 0) {
+        forget(host, given);
+    }
+
+    return stands;
 }
 
 /* A 16-bit CONVCONTEXT of @p context, in a block for as long as a callback runs. */
@@ -551,8 +597,13 @@ cpu_next_t dd16_DdeAddData(W16Host *host, GuestRegs *regs)
     uint32_t count = w16_arg32(host, regs, 4);
     const void *bytes = at_far(host, w16_arg32(host, regs, 8), count, false);
     DdeKept *kept = kept_of(given);
-    bool added = kept != NULL && kept->instance != 0 && (bytes != NULL || count == 0) &&
-                 put_data(kept, bytes, count, w16_arg32(host, regs, 0));
+    bool added = kept != NULL && kept->instance != 0 && (bytes != NULL || count == 0);
+
+    if (added) {
+        take_look(host, kept);
+        added = put_data(kept, bytes, count, w16_arg32(host, regs, 0));
+        show_data(host, kept);
+    }
 
     return answer_long(regs, added ? given : 0);
 }
@@ -562,7 +613,7 @@ cpu_next_t dd16_DdeGetData(W16Host *host, GuestRegs *regs)
 {
     uint32_t room = w16_arg32(host, regs, 4);
 
-    return answer_long(regs, DdeGetData(stands_behind(w16_arg32(host, regs, 12)),
+    return answer_long(regs, DdeGetData(stands_behind(host, w16_arg32(host, regs, 12)),
                                         at_far(host, w16_arg32(host, regs, 8), room, true), room,
                                         w16_arg32(host, regs, 0)));
 }
@@ -572,7 +623,7 @@ cpu_next_t dd16_DdeAccessData(W16Host *host, GuestRegs *regs)
 {
     HDDEDATA given = w16_arg32(host, regs, 4);
     uint32_t size_far = w16_arg32(host, regs, 0);
-    uint32_t size = DdeGetData(stands_behind(given), NULL, 0, 0);
+    uint32_t size = DdeGetData(stands_behind(host, given), NULL, 0, 0);
     DdeKept *kept = kept_of(given);
 
     if (kept == NULL && size != 0) {
@@ -580,18 +631,15 @@ cpu_next_t dd16_DdeAccessData(W16Host *host, GuestRegs *regs)
     }
     if (kept != NULL && kept->block == 0 && size != 0) {
         kept->block = w16_global_alloc(host->global, W16_GMEM_MOVEABLE, size);
-        if (kept->block != 0) {
-            (void) DdeGetData(
-                kept->stands,
-                cpu_host_at(host->vm, w16_global_selector(kept->block), 0, size, true), size, 0);
-        }
+        kept->seen = size;
+        show_data(host, kept);
     }
     if (kept == NULL || kept->block == 0) {
         return answer_long(regs, 0);
     }
     kept->looks++;
     if (size_far != 0) {
-        (void) write_far(host, size_far, &size, sizeof(size));
+        (void) write_far(host, size_far, &kept->seen, sizeof(kept->seen));
     }
 
     return answer_long(regs, (uint32_t) w16_global_selector(kept->block) << 16);
@@ -601,15 +649,11 @@ cpu_next_t dd16_DdeAccessData(W16Host *host, GuestRegs *regs)
 cpu_next_t dd16_DdeUnaccessData(W16Host *host, GuestRegs *regs)
 {
     DdeKept *kept = kept_of(w16_arg32(host, regs, 0));
-    uint32_t size = kept != NULL ? DdeGetData(kept->stands, NULL, 0, 0) : 0;
 
     if (kept == NULL || kept->block == 0) {
         return answer_bool(regs, FALSE);
     }
-    if (kept->instance != 0) {
-        (void) put_data(
-            kept, cpu_host_at(host->vm, w16_global_selector(kept->block), 0, size, false), size, 0);
-    }
+    take_look(host, kept);
     if (--kept->looks == 0) {
         (void) w16_global_free(host->global, kept->block);
         kept->block = 0;
@@ -625,7 +669,7 @@ cpu_next_t dd16_DdeUnaccessData(W16Host *host, GuestRegs *regs)
 cpu_next_t dd16_DdeFreeDataHandle(W16Host *host, GuestRegs *regs)
 {
     HDDEDATA given = w16_arg32(host, regs, 0);
-    BOOL freed = DdeFreeDataHandle(stands_behind(given));
+    BOOL freed = DdeFreeDataHandle(stands_behind(host, given));
 
     forget(host, given);
 

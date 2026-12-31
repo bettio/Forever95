@@ -225,6 +225,36 @@ static void data(void)
     w16_flush();
 }
 
+/* Data changed, and made longer, while the program looks at them. */
+static void looked(void)
+{
+    HDDEDATA made = DdeCreateDataHandle(server, "0123456789", 11, 0, item, CF_TEXT, HDATA_APPOWNED);
+    LPSTR bytes = (LPSTR) DdeAccessData(made, NULL);
+    DWORD size = 0;
+    char tail[12];
+
+    bytes[0] = '#';
+    w16_line("looked");
+    data_of(made);
+    w16_dec("over", DdeAddData(made, "AB", 2, 3) == made);
+    data_of(made);
+    w16_dec("longer", DdeAddData(made, "and more", 9, 20) == made);
+    w16_text("beyond", bytes + 20);
+    w16_dec("again", DdeAccessData(made, &size) != NULL);
+    w16_dec("enough", size >= 29);
+    w16_dec("once", DdeUnaccessData(made));
+    w16_dec("left", DdeUnaccessData(made));
+    w16_flush();
+    w16_line("then");
+    data_of(made);
+    w16_dec("room", DdeGetData(made, NULL, 0, 0) >= 29);
+    w16_dec("read", DdeGetData(made, tail, 9, 20));
+    tail[9] = '\0';
+    w16_text("tail", tail);
+    w16_dec("freed", DdeFreeDataHandle(made));
+    w16_flush();
+}
+
 static void asked(HCONV conversation, const char *tag)
 {
     CONVINFO info;
@@ -274,6 +304,7 @@ int w16_main(void)
     item = DdeCreateStringHandle(server, "Item", CP_WINANSI);
     strings();
     data();
+    looked();
 
     w16_line("nobody");
     w16_dec("connected", DdeConnect(client, service, topic, NULL) != 0);
