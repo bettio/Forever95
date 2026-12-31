@@ -79,6 +79,12 @@ static void test_lines(void)
     host_expect("CR breaks", laid.line_count == 2);
     lay(&fixed, "ab\r\nab", 0, 200, 100);
     host_expect("CR LF is one break", laid.line_count == 2 && laid.lines[1].y == 16);
+    lay(&fixed, "ab\n\rab", 0, 200, 100);
+    host_expect("so is LF CR", laid.line_count == 2 && laid.lines[1].y == 16);
+    lay(&fixed, "ab\n\r\n\rab", 0, 200, 100);
+    host_expect("two of them are two", laid.line_count == 3 && laid.answer == 48);
+    lay(&fixed, "ab\r\r\nab", 0, 200, 100);
+    host_expect("CR and CR LF are two", laid.line_count == 3 && laid.answer == 48);
     lay(&fixed, "ab\n\nab", 0, 200, 100);
     host_expect("an empty line between", laid.line_count == 3 && laid.answer == 48);
     lay(&fixed, "ab\n", 0, 200, 100);
@@ -86,6 +92,8 @@ static void test_lines(void)
                 laid.line_count == 2 && laid.answer == 32 && laid.calc.bottom == 62);
     lay(&fixed, "ab\r\n", 0, 200, 100);
     host_expect("so does CR LF", laid.line_count == 2 && laid.answer == 32);
+    lay(&fixed, "ab\n\r", 0, 200, 100);
+    host_expect("and LF CR", laid.line_count == 2 && laid.answer == 32);
     lay(&fixed, "ab\n", GUI_DT_SINGLELINE, 200, 100);
     host_expect("but not on one line", laid.line_count == 1 && laid.answer == 16);
     lay(&fixed, "ab\r\nab", GUI_DT_SINGLELINE, 200, 100);

@@ -399,7 +399,10 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
     return y;
 }
 
-/* The next hard line: up to CR LF, CR or LF, unless the text is one line. */
+/*
+ * The next hard line, unless the text is one line: up to a CR or an LF, which
+ * together, in either order, end one line and not two.
+ */
 static bool next_source(const char *text, uint32_t length, uint32_t *at, bool single, Source *line)
 {
     uint32_t start = *at;
@@ -418,7 +421,8 @@ static bool next_source(const char *text, uint32_t length, uint32_t *at, bool si
         end++;
     }
     *line = (Source) {text + start, end - start};
-    if (end + 1 < length && text[end] == '\r' && text[end + 1] == '\n') {
+    if (end + 1 < length && ((text[end] == '\r' && text[end + 1] == '\n') ||
+                             (text[end] == '\n' && text[end + 1] == '\r'))) {
         end += 2;
     } else if (end < length) {
         end++;
