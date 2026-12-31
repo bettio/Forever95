@@ -16022,7 +16022,8 @@ if(FOREVER95_GUI)
     # and CRCs, the screen's depth and ours in the committed build; the system
     # image list's index of a file's icon, which Windows 95 gives in the order
     # it met them; when the files went into the bin, and how long before the
-    # probe read INFO, a second at most.
+    # probe read INFO, a second at most; how many half seconds the child, the
+    # clear and each delete took, which a busy PC stretches.
     forever95_add_w95t_test(Q85SHL2
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t_recent
@@ -16048,6 +16049,7 @@ if(FOREVER95_GUI)
              "(\\|fic\\|.*\\|bp=)[0-9]+(\\|cn=)0x[0-9A-F]+(\\|cm=)0x[0-9A-F]+" "\\1*\\2*\\3*"
              "(\\|brt\\|i=[0-9]+\\|)tl=0x[0-9A-F]+\\|th=0x[0-9A-F]+" "\\1time"
              "(\\|fi\\|f=(exe|txt|bmp|dll|bat|unk|rel|missx|missu|miss|com|self|con|hlp)\\|c=[a-z]+\\|r=1\\|e=[0-9k]+\\|ic=s\\|sii=)[0-9]+" "\\1n"
+             "(\\|(rcx|rcl|bdel)\\|.*\\|el=)[0-9]+" "\\1*"
         UNTIL_LINE "|sf|c=0|"
         TIMEOUT 60
         LABELS win32)
