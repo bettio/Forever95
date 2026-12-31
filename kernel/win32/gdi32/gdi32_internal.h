@@ -211,6 +211,13 @@ bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out);
  */
 bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out);
 
+/** @brief SelectPalette on a metafile DC of the caller's, as gdi32_metafile_select */
+bool gdi32_metafile_palette(DWORD hdc, DWORD palette, DWORD *answer_out);
+
+/** @brief Escape on a metafile DC of the caller's, as gdi32_metafile_record */
+bool gdi32_metafile_escape(DWORD hdc, LONG escape, LONG length, const void *lpData,
+                           LONG *answer_out);
+
 /** @brief DeleteObject's record in each metafile DC of the caller's whose records made the object
  */
 void gdi32_metafile_forget(DWORD object);

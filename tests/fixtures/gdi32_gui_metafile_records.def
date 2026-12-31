@@ -31,3 +31,10 @@ Polyline@12
 SetPixel@16
 SetPixelV@16
 ExtFloodFill@20
+CreatePalette@4
+SelectPalette@12
+RealizePalette@4
+SelectObject@8
+GetStockObject@4
+DeleteObject@4
+Escape@20

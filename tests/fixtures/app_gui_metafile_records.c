@@ -72,6 +72,22 @@ __declspec(dllimport) int __stdcall SetPixelV(void *hdc, int X, int Y, unsigned 
 __declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYStart,
                                                  unsigned long crColor, unsigned int fuFillType);
 
+typedef struct
+{
+    unsigned short palVersion;
+    unsigned short palNumEntries;
+    unsigned char palPalEntry[4][4];
+} LOGPALETTE4;
+
+__declspec(dllimport) void *__stdcall CreatePalette(const LOGPALETTE4 *lplgpl);
+__declspec(dllimport) void *__stdcall SelectPalette(void *hdc, void *hpal, int bForceBackground);
+__declspec(dllimport) unsigned int __stdcall RealizePalette(void *hdc);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall DeleteObject(void *hObject);
+__declspec(dllimport) int __stdcall Escape(void *hdc, int nEscape, int cbInput,
+                                           const char *lpvInData, void *lpvOutData);
+
 /* A METAHEADER's length and, by words, where its size, its objects and its longest record are. */
 #define HEADER_WORDS 9U
 #define HEADER_SIZE_AT 3U
@@ -79,11 +95,18 @@ __declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYS
 #define HEADER_LONGEST_AT 6U
 #define WORDS_A_LINE 20U
 #define MANY_POINTS 70U
+#define DEFAULT_PALETTE 15
+#define QUERYESCSUPPORT 8
+#define MFCOMMENT 15
+#define NEWFRAME 1
 
 static void *meta;
 static unsigned short bits[4096];
 static char line[400];
 static unsigned int line_length;
+/* The objects that an answer may name. */
+static void *first;
+static void *second;
 
 static void put(const char *text)
 {
@@ -130,6 +153,17 @@ static void answers(const char *call, long answer)
     put(call);
     put(":");
     put_number(answer);
+    end_line();
+}
+
+static void answers_with(const char *call, void *object)
+{
+    put(call);
+    put(object == 0                                ? ": nothing"
+        : object == first                          ? ": the first"
+        : object == second                         ? ": the second"
+        : object == GetStockObject(DEFAULT_PALETTE) ? ": the default palette"
+                                                   : ": another");
     end_line();
 }
 
@@ -251,12 +285,53 @@ static void points_and_pixels(void)
     finish();
 }
 
+/* A palette is made once in the records, and only selected after that. */
+static void palettes(void)
+{
+    static const LOGPALETTE4 four = {
+        0x300, 4, {{1, 2, 3, 0}, {4, 5, 6, 0}, {7, 8, 9, 0}, {10, 11, 12, 0}}};
+    static const LOGPALETTE4 two = {0x300, 2, {{20, 21, 22, 0}, {23, 24, 25, 0}}};
+
+    first = CreatePalette(&four);
+    second = CreatePalette(&two);
+    begin();
+    answers("RealizePalette with none selected", (long) RealizePalette(meta));
+    answers_with("SelectPalette", SelectPalette(meta, first, 0));
+    answers("RealizePalette", (long) RealizePalette(meta));
+    answers_with("the same again", SelectPalette(meta, first, 1));
+    answers_with("the second", SelectPalette(meta, second, 0));
+    answers_with("the first again", SelectPalette(meta, first, 0));
+    answers_with("by SelectObject", SelectObject(meta, second));
+    answers_with("the default one", SelectPalette(meta, GetStockObject(DEFAULT_PALETTE), 0));
+    answers_with("none", SelectPalette(meta, 0, 0));
+    finish();
+    DeleteObject(first);
+    DeleteObject(second);
+}
+
+/* Whatever it asks a device, a metafile keeps it. */
+static void escapes(void)
+{
+    static const char asked[2] = {MFCOMMENT, 0};
+
+    begin();
+    answers("Escape of five bytes", Escape(meta, MFCOMMENT, 5, "abcdef", 0));
+    answers("Escape of four", Escape(meta, MFCOMMENT, 4, "abcdef", 0));
+    answers("Escape of none", Escape(meta, MFCOMMENT, 0, 0, 0));
+    answers("Escape of four that are not there", Escape(meta, MFCOMMENT, 4, 0, 0));
+    answers("QUERYESCSUPPORT", Escape(meta, QUERYESCSUPPORT, 2, asked, 0));
+    answers("NEWFRAME", Escape(meta, NEWFRAME, 0, 0, 0));
+    finish();
+}
+
 void mainCRTStartup(void)
 {
     settings();
     origins();
     lines_and_shapes();
     points_and_pixels();
+    palettes();
+    escapes();
     put("end");
     end_line();
     ExitProcess(0);

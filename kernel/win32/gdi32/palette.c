@@ -341,6 +341,9 @@ DWORD WINAPI g32_SelectPalette(DWORD hdc, DWORD hpal, BOOL bForceBackground)
     DWORD previous = 0;
 
     (void) bForceBackground;
+    if (gdi32_metafile_palette(hdc, hpal, &previous)) {
+        return previous;
+    }
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
@@ -373,6 +376,11 @@ BOOL WINAPI g32_UpdateColors(DWORD hdc)
 DWORD WINAPI g32_RealizePalette(DWORD hdc)
 {
     GuiCall call;
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_REALIZEPALETTE, NULL, 0, &recorded)) {
+        return recorded ? 1U : GDI_ERROR;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 

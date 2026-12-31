@@ -94,17 +94,19 @@ LONG WINAPI g32_GetTextCharset(DWORD hdc)
 /*
  * The screen's driver here takes no escape: QUERYESCSUPPORT answers 0 for
  * every one asked about, and any other answers 0, as one not supported does
- * (PROVISIONAL: Q100PRN). A DC that is not the caller's answers 0 too.
+ * (PROVISIONAL: Q100PRN). A DC that is not the caller's answers 0 too. A
+ * metafile keeps every one, for the printer that it is played on.
  */
 LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInData,
                        void *lpvOutData)
 {
     GuiCall call;
+    LONG answer;
 
-    (void) nEscape;
-    (void) cbInput;
-    (void) lpvInData;
     (void) lpvOutData;
+    if (gdi32_metafile_escape(hdc, nEscape, cbInput, lpvInData, &answer)) {
+        return answer;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
     (void) gdi32_own_dc(&call, hdc);

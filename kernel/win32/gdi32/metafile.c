@@ -71,6 +71,8 @@
 #define OBJ_BRUSH_TYPE 2U
 #define OBJ_FONT_TYPE 6U
 #define COPY_CHUNK 512U
+/* Which escape it is and how many bytes it gives, before those. */
+#define ESCAPE_HEAD 4U
 
 /* USER32's calls are numbered from 0x1000 and GDI32's from 0x2000 (syscall.c). */
 #define USER32_NAMESPACE 1U
@@ -186,8 +188,9 @@ static bool write_header(GlobalMemory *global, const GuiGdiMetafileInfo *records
 /*
  * What a metafile DC keeps beside its records, in its owner's Global memory
  * as they are (ADR-257): the object each slot of the records' table holds,
- * the most slots used at once (the header's mtNoObjects), and the font, pen
- * and brush selected, which SelectObject answers (PROVISIONAL: Q100META).
+ * the most slots used at once (the header's mtNoObjects), and the font, pen,
+ * brush and palette selected, which the next of its kind answers (Q100META,
+ * Q121MFR).
  */
 #define METAFILE_SLOTS 16U
 
@@ -198,6 +201,7 @@ typedef struct MetafileState
     uint32_t font;
     uint32_t pen;
     uint32_t brush;
+    uint32_t palette;
 } MetafileState;
 
 static bool state_read(GlobalMemory *global, uint32_t block, MetafileState *state)
@@ -602,27 +606,57 @@ static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
     }
 }
 
+/* A palette's record is its LOGPALETTE, the default one's twenty colours too (Q121MFR). */
+static bool append_palette(GlobalMemory *global, GuiGdiMetafileInfo *records, DWORD palette)
+{
+    uint32_t size = gdi32_palette_logpalette(palette, NULL, 0);
+    uint8_t *logpalette = size != 0 ? user32_room_take(size) : NULL;
+
+    if (logpalette == NULL) {
+        return false;
+    }
+
+    bool written = gdi32_palette_logpalette(palette, logpalette, size) == size &&
+                   append_bytes(global, records, META_CREATEPALETTE, logpalette, size);
+
+    user32_room_give(logpalette);
+
+    return written;
+}
+
 static uint32_t *selected_of(MetafileState *state, gui_gdi_kind_t kind)
 {
-    return kind == GuiGdiFont ? &state->font : kind == GuiGdiPen ? &state->pen : &state->brush;
+    switch (kind) {
+    case GuiGdiFont:
+        return &state->font;
+    case GuiGdiPen:
+        return &state->pen;
+    case GuiGdiPalette:
+        return &state->palette;
+    default:
+        return &state->brush;
+    }
 }
 
 /* What a metafile DC answers for its first selection of each kind: the DC's own default's. */
 static uint32_t default_of(gui_gdi_kind_t kind)
 {
-    return gui_gdi_stock(kind == GuiGdiFont  ? GUI_STOCK_SYSTEM_FONT
-                         : kind == GuiGdiPen ? GUI_STOCK_BLACK_PEN
-                                             : GUI_STOCK_WHITE_BRUSH);
+    return gui_gdi_stock(kind == GuiGdiFont      ? GUI_STOCK_SYSTEM_FONT
+                         : kind == GuiGdiPen     ? GUI_STOCK_BLACK_PEN
+                         : kind == GuiGdiPalette ? GUI_STOCK_DEFAULT_PALETTE
+                                                 : GUI_STOCK_WHITE_BRUSH);
 }
 
 /*
  * An object goes into the records' table once, in the lowest free slot, the
- * record that makes it first, and every selection after names its slot;
- * the answer is the object of its kind selected before (PROVISIONAL:
- * Q100META). A bitmap, a region or a palette, and a slot more than the
- * table holds, are refused with 0.
+ * record that makes it first, and every selection after names its slot; the
+ * answer is the object of its kind selected before. A bitmap is refused with 0
+ * (Q100META); so is a palette but by SelectPalette, and by that anything else
+ * (Q121MFR). Windows 95 keeps a region too, answering 1, and takes more objects
+ * than there are slots here (Q100META): both are refused, STAND-IN until a
+ * program needs them.
  */
-bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
+static bool select_in(DWORD hdc, DWORD object, bool palette, DWORD *answer_out)
 {
     GuiCall call;
     GuiGdiObject chosen;
@@ -639,7 +673,9 @@ bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
     }
     *answer_out = 0;
     if (global != NULL && gui_gdi_find(&user32_desktop()->gdi, object, &chosen) &&
-        (chosen.kind == GuiGdiFont || chosen.kind == GuiGdiPen || chosen.kind == GuiGdiBrush) &&
+        (palette ? chosen.kind == GuiGdiPalette
+                 : chosen.kind == GuiGdiFont || chosen.kind == GuiGdiPen ||
+                       chosen.kind == GuiGdiBrush) &&
         state_read(global, meta->metafile.state, &state)) {
         uint32_t slot = 0;
         uint32_t free_slot = METAFILE_SLOTS;
@@ -651,7 +687,8 @@ bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
         bool made = slot < METAFILE_SLOTS;
 
         if (!made && free_slot < METAFILE_SLOTS &&
-            append_create(global, &meta->metafile, &chosen)) {
+            (palette ? append_palette(global, &meta->metafile, object)
+                     : append_create(global, &meta->metafile, &chosen))) {
             slot = free_slot;
             state.objects[slot] = object;
             state.slots = slot + 1U > state.slots ? slot + 1U : state.slots;
@@ -660,7 +697,8 @@ bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
 
         const uint32_t index[] = {slot};
 
-        if (made && append(global, &meta->metafile, META_SELECTOBJECT, index, 1)) {
+        if (made && append(global, &meta->metafile,
+                           palette ? META_SELECTPALETTE : META_SELECTOBJECT, index, 1)) {
             uint32_t *selected = selected_of(&state, chosen.kind);
 
             *answer_out = *selected != 0 ? *selected : default_of(chosen.kind);
@@ -672,6 +710,55 @@ bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
     gui_gateway_leave(&call);
 
     return true;
+}
+
+bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
+{
+    return select_in(hdc, object, false, answer_out);
+}
+
+bool gdi32_metafile_palette(DWORD hdc, DWORD palette, DWORD *answer_out)
+{
+    return select_in(hdc, palette, true, answer_out);
+}
+
+/*
+ * An escape is kept with what it is given, whichever it is, and answers 1; one
+ * that says it gives something and gives nothing answers 0 and is not kept
+ * (Q121MFR), and so is one that gives more than a record can say
+ * (PROVISIONAL). What an escape would give back is no answer on Windows 95
+ * either, and is left alone.
+ */
+bool gdi32_metafile_escape(DWORD hdc, LONG escape, LONG length, const void *lpData,
+                           LONG *answer_out)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiGdiObject *meta = metafile_dc_of(&call, hdc);
+    GlobalMemory *global = process_global_memory();
+
+    if (meta != NULL) {
+        bool gives = length > 0 && length <= INT16_MAX && lpData != NULL;
+        uint32_t size = ESCAPE_HEAD + (gives ? (uint32_t) length : 0);
+        uint8_t *words = gives || length == 0 ? user32_room_take(size) : NULL;
+
+        *answer_out = 0;
+        if (words != NULL) {
+            put_u16(words, 0, (uint32_t) escape);
+            put_u16(words, 2, (uint32_t) length);
+            if ((!gives || process_copy_in(words + ESCAPE_HEAD, lpData, (uint32_t) length)) &&
+                global != NULL && append_bytes(global, &meta->metafile, META_ESCAPE, words, size)) {
+                *answer_out = 1;
+            }
+            user32_room_give(words);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return meta != NULL;
 }
 
 /*
