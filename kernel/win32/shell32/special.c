@@ -489,6 +489,35 @@ uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)
     }
 }
 
+/*
+ * The desktop's folder by the names its disk has for it, whatever the case the
+ * registry writes them in: Windows 95's registry says C:\WINDOWS\Desktop, and
+ * its SHELL32 C:\WINDOWS\DESKTOP (Q85SHL2 csidl, Q113PARS back). One that is not
+ * there is the registry's.
+ *
+ * Not inlined, for its list need not lie on the stack of what comes after.
+ */
+__attribute__((noinline)) static bool desktop_folder(char path[FILE_PATH_MAX])
+{
+    char found[FILE_PATH_MAX];
+    uint8_t list[LIST_MAX];
+    uint32_t end = 0;
+
+    if (!shell32_special_path(CSIDL_DESKTOPDIRECTORY, path)) {
+        return false;
+    }
+    if (path[0] == '\0' || path[1] != ':' || path[2] != '\\' || path[3] == '\0') {
+        return true;
+    }
+    memcpy(found, path, 3);
+    found[3] = '\0';
+    if (shell32_add_names(found, path + 3, list, sizeof(list), &end) == ERROR_SUCCESS) {
+        memcpy(path, found, strlen(found) + 1);
+    }
+
+    return true;
+}
+
 bool shell32_path_of(const uint8_t *list, uint32_t size, char path[FILE_PATH_MAX])
 {
     char desktop[FILE_PATH_MAX];
@@ -497,8 +526,7 @@ bool shell32_path_of(const uint8_t *list, uint32_t size, char path[FILE_PATH_MAX
         return idlist_path(list, size, NULL, path, FILE_PATH_MAX);
     }
 
-    return shell32_special_path(CSIDL_DESKTOPDIRECTORY, desktop) &&
-           idlist_path(list, size, desktop, path, FILE_PATH_MAX);
+    return desktop_folder(desktop) && idlist_path(list, size, desktop, path, FILE_PATH_MAX);
 }
 
 bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX])

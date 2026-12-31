@@ -15753,8 +15753,9 @@ if(FOREVER95_GUI)
     # a child, and its clear; SHGetFileInfoA for a drive, a folder, a program, a
     # document, a picture, a DLL, a batch file, an unknown type, missing files
     # named by their attributes, and its edges; SHFileOperationA's deletes into
-    # the Recycle Bin, its folder, desktop.ini and INFO's records. Held to the
-    # special folders' phase. The disk and the registry start as the reference
+    # the Recycle Bin, its folder, desktop.ini and INFO's records; and a CRC of
+    # what the registry says of the user's folders, their names, paths and order.
+    # Held to their ID lists. The disk and the registry start as the reference
     # machine's did: one shortcut in Recent and its value, and a bitmap's open
     # command, on the reference machine's drives, its empty CD-ROM drive E:
     # among them (ADR-468). Left out: the calls the probe found; the Start
@@ -15798,7 +15799,7 @@ if(FOREVER95_GUI)
              "(\\|fic\\|.*\\|bp=)[0-9]+(\\|cn=)0x[0-9A-F]+(\\|cm=)0x[0-9A-F]+" "\\1*\\2*\\3*"
              "(\\|brt\\|i=[0-9]+\\|)tl=0x[0-9A-F]+\\|th=0x[0-9A-F]+" "\\1time"
              "(\\|fi\\|f=(exe|txt|bmp|dll|bat|unk|rel|missx|missu|miss|com|self|con|hlp)\\|c=[a-z]+\\|r=1\\|e=[0-9k]+\\|ic=s\\|sii=)[0-9]+" "\\1n"
-        UNTIL_LINE "|phase|p=csidl"
+        UNTIL_LINE "|sf|c=0|"
         TIMEOUT 60
         LABELS win32)
 
@@ -16487,8 +16488,8 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         REPLACE "Q99WFORM|recent|n=1|over=0" "Q99WFORM|recent|n=0|over=0"
                 "|docs|f=start|k=docs|had=1|n=2|over=0" "|docs|f=start|k=docs|had=0|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60
         LABELS win32)
@@ -16503,8 +16504,8 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         REPLACE "Q86CDLG|recent|n=1|over=0" "Q86CDLG|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 "|docs|f=s1|added=1|chg=1" "|docs|f=s1|made=1|del=1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -16533,8 +16534,8 @@ if(FOREVER95_GUI)
         LOCAL_WINDOWS "NOTEPAD.EXE" "6bcd5e9cbe1605fa2f36ad0f5a6d65bff016c52806afa44adde7d0932839b324"
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|rec\\|f=npx\\|del=1\\|n=10\\|t0=Readme\\.lnk$"
         REPLACE "Q99CDLG3|recent|n=1|over=0" "Q99CDLG3|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 "|rc=8,42,434,306|" "|rc=26,64,452,328|"
         MASK "(\\|time\\|p=[a-zA-Z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 120
@@ -16582,7 +16583,7 @@ if(FOREVER95_GUI)
              "\\|cts\\|f=r10\\|d=0\\|i=12\\|.*\\|t0=N&etwork"
              "\\|docs\\|"
         REPLACE "Q86RISK|recent|n=1|over=0" "Q86RISK|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
                 "|cbn|f=r10|id=1137|n=3|" "|cbn|f=r10|id=1137|n=1|"
                 "|ctl|f=r10|d=0|i=13|" "|ctl|f=r10|d=0|i=12|"
                 "|cts|f=r10|d=0|i=13|" "|cts|f=r10|d=0|i=12|"
@@ -16659,8 +16660,8 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|docs\\|"
              "\\|cbi\\|f=c[56]\\|id=1136\\|i=[0-9]+\\|d=0x00002004\\|"
         REPLACE "Q99COLOR|recent|n=1|over=0" "Q99COLOR|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 "|cbn|f=c5|id=1136|n=6|" "|cbn|f=c5|id=1136|n=3|"
                 ${q99color_words}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
@@ -16688,8 +16689,8 @@ if(FOREVER95_GUI)
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lk\\|"
         REPLACE "Q99CDLG2|recent|n=1|over=0" "Q99CDLG2|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=4|" "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=1|"
                 "|sel|f=lk|nm=(C:)|lv=set|i=0|cnt=3|" "|sel|f=lk|nm=(C:)|lv=set|i=0|cnt=1|"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
@@ -16719,8 +16720,8 @@ if(FOREVER95_GUI)
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|tx\\|f=k1d\\|" "\\|cts\\|f=k1d\\|d=0\\|i=[4-9]\\|"
         REPLACE "Q99KEYS|recent|n=1|over=0" "Q99KEYS|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
@@ -16747,7 +16748,7 @@ if(FOREVER95_GUI)
         UNTIL_LINE "Q99KEYS2|key|f=k2|k=enter-d"
         SKIP "\\|env2?\\|" "\\|docs\\|"
         REPLACE "Q99KEYS2|recent|n=1|over=0" "Q99KEYS2|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
@@ -16772,8 +16773,8 @@ if(FOREVER95_GUI)
         DISK w95t_shell
         SKIP "\\|env2?\\|" "\\|docs\\|"
         REPLACE "Q86TMPL|recent|n=1|over=0" "Q86TMPL|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
@@ -16810,8 +16811,8 @@ if(FOREVER95_GUI)
         DISK w95t_shell
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lr\\|"
         REPLACE "Q86BARE|recent|n=2|over=0" "Q86BARE|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=5|rv=3" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=5|rv=3" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=5|rv=3" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=5|rv=3" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 ${q86bare_words}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -16845,8 +16846,8 @@ if(FOREVER95_GUI)
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|"
         REPLACE "Q99FLAGS|recent|n=1|over=0" "Q99FLAGS|recent|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 ${q99flags_words}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -16889,8 +16890,8 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|docs\\|f=e[0-9A-Za-z]+\\|"
         REPLACE "Q86ERR|recent|n=1|over=0" "Q86ERR|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
                 ${q86err_words}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -16920,8 +16921,8 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|hk\\|c=[a-z0-9]+\\|i=[0-9]+\\|m=0x00000400\\|"
         REPLACE "Q86FIND|recent|n=1|over=0" "Q86FIND|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
-                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=2|xv=0|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=2|xv=0|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|shot\\|f=CD[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
@@ -27934,10 +27935,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: deep: 42 items 727 bytes <C:\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N\\O\\P\\Q\\R\\S\\T\\U\\V\\W\\X\\Y\\Z\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N>\r"
             "APP_STDOUT: file: 4 items 93 bytes <C:\\FOLD\\README.TXT>\r"
             "APP_STDOUT: nowhere: no list\r"
-            "APP_STDOUT: from the folder: 2 items 48 bytes <C:\\WINDOWS\\DESKTOP\\FOLD\\README.TXT>\r"
-            "APP_STDOUT: the file alone: 1 items 28 bytes <C:\\WINDOWS\\DESKTOP\\README.TXT>\r"
+            "APP_STDOUT: from the folder: 2 items 48 bytes <C:\\WINDOWS\\Desktop\\FOLD\\README.TXT>\r"
+            "APP_STDOUT: the file alone: 1 items 28 bytes <C:\\WINDOWS\\Desktop\\README.TXT>\r"
             "APP_STDOUT: the drive alone: 3 items 73 bytes refused <>\r"
-            "APP_STDOUT: nothing: 0 items 2 bytes <C:\\WINDOWS\\DESKTOP>\r"
+            "APP_STDOUT: nothing: 0 items 2 bytes <C:\\WINDOWS\\Desktop>\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT
@@ -27986,7 +27987,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: my computer, a root: 00000000 27 bytes <C:\\>\r"
             "APP_STDOUT: my computer, a folder: 00000000 81 bytes <C:\\FOLD\\Sub Folder>\r"
             "APP_STDOUT: my computer, nothing: 80070057\r"
-            "APP_STDOUT: desktop, a file of its own: 00000000 34 bytes <C:\\WINDOWS\\DESKTOP\\Caf{E9}.txt>\r"
+            "APP_STDOUT: desktop, a file of its own: 00000000 34 bytes <C:\\WINDOWS\\Desktop\\Caf{E9}.txt>\r"
             "APP_STDOUT: desktop, a pattern on the way: 00000000 126 bytes <C:\\FOLD\\Sub Folder\\INNER.TXT>\r"
             "APP_STDOUT: desktop, through a file: 80004002\r"
             "APP_STDOUT: desktop, a backslash: 80004005\r"

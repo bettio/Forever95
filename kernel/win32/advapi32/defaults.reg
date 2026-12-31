@@ -196,6 +196,19 @@ REGEDIT4
 
 [HKEY_USERS\.Default\Software]
 
+[HKEY_USERS\.Default\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders]
+"Favorites"="C:\\WINDOWS\\Favorites"
+"Desktop"="C:\\WINDOWS\\Desktop"
+"Programs"="C:\\WINDOWS\\Start Menu\\Programs"
+"Fonts"="C:\\WINDOWS\\Fonts"
+"SendTo"="C:\\WINDOWS\\SendTo"
+"Start Menu"="C:\\WINDOWS\\Start Menu"
+"Templates"="C:\\WINDOWS\\ShellNew"
+"Startup"="C:\\WINDOWS\\Start Menu\\Programs\\StartUp"
+"Recent"="C:\\WINDOWS\\Recent"
+
+[HKEY_USERS\.Default\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders]
+
 [HKEY_DYN_DATA\Config Manager]
 
 [HKEY_DYN_DATA\PerfStats]

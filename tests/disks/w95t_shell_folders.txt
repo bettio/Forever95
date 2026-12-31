@@ -8,4 +8,4 @@ dir "WINDOWS\Start Menu\Programs"
 dir "WINDOWS\Start Menu\Programs\Accessories"
 dir "WINDOWS\Start Menu\Programs\StartUp"
 dir WINDOWS\Recent
-dir WINDOWS\Desktop
+dir WINDOWS\DESKTOP

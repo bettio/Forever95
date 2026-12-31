@@ -2,6 +2,6 @@
 # desktop's folder in it, and two INI files, which the reference machine's
 # directory held in this order.
 include w95t_windows.txt
-dir WINDOWS\Desktop
+dir WINDOWS\DESKTOP
 file WINDOWS\NETDET.INI empty.txt
 file WINDOWS\WIN.INI empty.txt
