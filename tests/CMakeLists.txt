@@ -34446,6 +34446,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16COPY LIBRARY MODULE W16REAL SOURCES library.c HEAP 1024
                 OUT_VARIABLE w16_copy_library)
             forever95_build_ne_fixture(
+                NAME W16FILED SOURCES filed.c IMPORTS W16ADD W16OTHER
+                OUT_VARIABLE w16_filed_program)
+            forever95_build_ne_fixture(
                 NAME W16CTLCO SOURCES ctlcolor.c OUT_VARIABLE w16_ctlco_program)
             forever95_build_ne_fixture(
                 NAME W16TWINS SOURCES taskwins.c OUT_VARIABLE w16_twins_program)
@@ -36944,6 +36947,25 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                           "${w16_other_library}" "${w16_copy_library}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16NAMES.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A program's import that names a library by its file, not as it calls itself.
+            forever95_add_runtime_test(
+                NAME run.w16_filed
+                APP "${w16_filed_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_other_library}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FILED.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

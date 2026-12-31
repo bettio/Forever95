@@ -22,7 +22,7 @@ int w16_main(void)
     int index;
 
     for (index = 0; index < 10; index++) {
-        buffer[index] = 0xEEEE;
+        buffer[index] = (WORD) (0xEE00 + index);
     }
     catch_known(buffer, known);
     w16_line("buffer");

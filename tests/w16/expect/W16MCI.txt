@@ -16,6 +16,8 @@
 =W16MCI:product|error=0|text=MIDI Sequencer
 =W16MCI:file|error=0|text=path
 =W16MCI:again|error=289
+=W16MCI:by_another_name|error=0|device=1
+=W16MCI:second_closed|error=0
 =W16MCI:stop|error=0
 =W16MCI:notify|error=0|window=1|wparam=1|device=1|heard=1
 =W16MCI:close|error=0

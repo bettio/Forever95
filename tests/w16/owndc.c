@@ -77,6 +77,7 @@ static void moved(HWND hwnd)
 {
     HDC screen = GetDC(NULL);
     HBRUSH blue = CreateSolidBrush(RGB(0, 0, 255));
+    HBRUSH green = CreateSolidBrush(RGB(0, 255, 0));
     HBRUSH was;
 
     was = SelectObject(own, blue);
@@ -89,13 +90,15 @@ static void moved(HWND hwnd)
     w16_flush();
     box_of("larger", own);
     MoveWindow(hwnd, 30, 80, 220, 160, FALSE);
-    was = SelectObject(own, blue);
+    /* Another colour: the window has taken the blue along. */
+    was = SelectObject(own, green);
     PatBlt(own, 0, 0, 10, 10, PATCOPY);
     SelectObject(own, was);
     w16_line("only_moved");
     w16_hex("there", GetPixel(screen, 32, 82), 6);
     w16_flush();
     DeleteObject(blue);
+    DeleteObject(green);
     ReleaseDC(NULL, screen);
 }
 

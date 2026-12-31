@@ -351,6 +351,7 @@ static void test_answers(void)
     const W16Message list_data = {0x00030286, 0x0199, 1, 0};
     const W16Message combo_data = {0x00030286, 0x0150, 1, 0};
     const W16Message list_count = {0x00030286, 0x018B, 0, 0};
+    const W16Message line_index = {0x00030286, 0x00BB, 3590, 0};
     const W16Message length16 = {0x0286, 0x000E, 0, 0};
     const W16Message create16 = {0x0286, 0x0001, 0, 0};
     char name[W16_MESSAGE_NAME_SIZE];
@@ -371,6 +372,9 @@ static void test_answers(void)
                     0x030F0266);
     host_expect_u32("a list's count signed", w16_answer_to32(&host, &list_count, 0x030FFFFF, NULL),
                     0xFFFFFFFF);
+    host_expect_u32("a line's place past 32767", w16_answer_to32(&host, &line_index, 0x8C3C, NULL),
+                    0x00008C3C);
+    host_expect_u32("no such line", w16_answer_to32(&host, &line_index, 0xFFFF, NULL), 0xFFFFFFFF);
     host_expect_u32("a length's word", w16_answer_to16(&host, &length16, 0x00000123, NULL), 0x0123);
     host_expect_u32("a signed answer whole in DX:AX",
                     w16_answer_to16(&host, &create16, 0xFFFFFFFF, NULL), 0xFFFFFFFF);

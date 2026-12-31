@@ -14,7 +14,7 @@
 =W16OWNDC:drawn|pixel=0000FF
 =W16OWNDC:moved|there=FF0000|color=008000|kept=1
 =W16OWNDC:larger|left=0|top=0|right=220|bottom=160
-=W16OWNDC:only_moved|there=FF0000
+=W16OWNDC:only_moved|there=00FF00
 =W16OWNDC:given|class=BUTTON|painted=1|owes=0|still=1
 =W16OWNDC:given|class=STATIC|painted=1|owes=0|still=1
 =W16OWNDC:given|class=LISTBOX|painted=1|owes=0|still=1

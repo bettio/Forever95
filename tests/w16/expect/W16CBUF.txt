@@ -1,3 +1,3 @@
-=W16CBUF:buffer|ip=1|cs=1|sp_below=16|bp=1|si=1111|di=2222|ds=1|kept=EEEE|ss=1|past=EEEE
+=W16CBUF:buffer|ip=1|cs=1|sp_below=16|bp=1|si=1111|di=2222|ds=1|kept=EE07|ss=1|past=EE09
 =W16CBUF:made|answer=77
 =W16CBUF:end|done=1

@@ -119,10 +119,27 @@ static void notified(UINT device, HWND hwnd)
     w16_flush();
 }
 
+static HWND small_window(void)
+{
+    return CreateWindow("STATIC", "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, (HINSTANCE) w16_init[5],
+                        NULL);
+}
+
+/* A window whose number needs more than 16 bits outside: every place had another one before. */
+static HWND window_in_a_used_place(void)
+{
+    int used;
+
+    for (used = 0; used < 260; used++) {
+        DestroyWindow(small_window());
+    }
+
+    return small_window();
+}
+
 int w16_main(void)
 {
-    HWND hwnd = CreateWindow("STATIC", "", WS_POPUP, 0, 0, 10, 10, NULL, NULL,
-                             (HINSTANCE) w16_init[5], NULL);
+    HWND hwnd = window_in_a_used_place();
     MCI_SET_PARMS set;
     MCI_SEEK_PARMS seek;
     MCI_GETDEVCAPS_PARMS caps;
@@ -130,6 +147,7 @@ int w16_main(void)
     OFSTRUCT gone;
     HFILE file;
     UINT device;
+    UINT second;
 
     GetTempFileName(0, "W16", 0, path);
     file = _lcreat(path, 0);
@@ -158,6 +176,11 @@ int w16_main(void)
     info(device, "product", MCI_INFO_PRODUCT);
     info(device, "file", MCI_INFO_FILE);
     opened("again", "sequencer", path, "tune");
+    second = opened("by_another_name", "sequencer", path, "second");
+    if (second != 0) {
+        answered("second_closed", mciSendCommand(second, MCI_CLOSE, 0, 0));
+        w16_flush();
+    }
     plain.dwCallback = 0;
     answered("stop", mciSendCommand(device, MCI_STOP, 0, (DWORD) (LPVOID) &plain));
     w16_flush();
