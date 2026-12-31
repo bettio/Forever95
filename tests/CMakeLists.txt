@@ -34494,6 +34494,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16HOOK SOURCES hook.c OUT_VARIABLE w16_hook_program)
             forever95_build_ne_fixture(NAME W16SENT SOURCES sent.c OUT_VARIABLE w16_sent_program)
             forever95_build_ne_fixture(NAME W16SCALE SOURCES scale.c OUT_VARIABLE w16_scale_program)
+            forever95_build_ne_fixture(
+                NAME W16WPLC SOURCES winplace.c
+                OUT_VARIABLE w16_wplc_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -36965,6 +36968,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SCALE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A window placed and shown by one call, its scroll bars' arrows, its DCs and its
+            # class's words.
+            forever95_add_runtime_test(
+                NAME run.w16_winplace
+                APP "${w16_wplc_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WPLC.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

@@ -1563,6 +1563,7 @@ typedef struct
 #define GMEM_MOVEABLE 0x0002U
 #define GMEM_DDESHARE 0x2000U
 #define CF_TEXT 1U
+#define SW_MINIMIZE 6
 #define SW_SHOWMINNOACTIVE 7
 
 __declspec(dllimport) HANDLE WINAPI GlobalAlloc(UINT uFlags, DWORD dwBytes);
@@ -1639,6 +1640,8 @@ __declspec(dllimport) LONG WINAPI RegQueryValueExA(HKEY hKey, const char *lpValu
                                                    DWORD *lpReserved, DWORD *lpType, BYTE *lpData,
                                                    DWORD *lpcbData);
 __declspec(dllimport) BOOL WINAPI GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT *lpwndpl);
+__declspec(dllimport) BOOL WINAPI SetWindowPlacement(HWND hWnd, const WINDOWPLACEMENT *lpwndpl);
+__declspec(dllimport) BOOL WINAPI EnableScrollBar(HWND hWnd, UINT wSBflags, UINT wArrows);
 
 /* The blocks OLE32's streams and lock bytes keep their bytes in. */
 #define GMEM_SHARE 0x2000U
@@ -1732,6 +1735,7 @@ __declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInh
 #define CS_GLOBALCLASS 0x4000U
 #define GWL_HINSTANCE (-6)
 #define GCL_MENUNAME (-8)
+#define GCL_HBRBACKGROUND (-10)
 #define GCL_STYLE (-26)
 #define WS_EX_DLGMODALFRAME 0x00000001UL
 #define GCL_HCURSOR (-12)
@@ -1831,6 +1835,7 @@ __declspec(dllimport) BOOL WINAPI GetWindowExtEx(HDC hdc, SIZE *lpsize);
 __declspec(dllimport) BOOL WINAPI GetViewportExtEx(HDC hdc, SIZE *lpsize);
 __declspec(dllimport) BOOL WINAPI ScaleViewportExtEx(HDC hdc, int xn, int dx, int yn, int yd,
                                                      SIZE *lpsz);
+__declspec(dllimport) HDC WINAPI GetDCEx(HWND hWnd, HGDIOBJ hrgnClip, DWORD flags);
 __declspec(dllimport) BOOL WINAPI ScaleWindowExtEx(HDC hdc, int xn, int xd, int yn, int yd,
                                                    SIZE *lpsz);
 __declspec(dllimport) BOOL WINAPI OffsetViewportOrgEx(HDC hdc, int x, int y, POINT *lppt);

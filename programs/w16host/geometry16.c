@@ -223,6 +223,38 @@ cpu_next_t u16_GetWindowPlacement(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * SetWindowPlacement(hWnd, lpwndpl): the same words given, by the same rule of
+ * their length. STAND-IN: USER32 makes an icon of a window for
+ * SW_SHOWMINIMIZED alone, Windows 95 for the two other ways to ask too.
+ */
+cpu_next_t u16_SetWindowPlacement(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t bytes[WINDOWPLACEMENT16_BYTES];
+    HWND hwnd = w16_hwnd_arg(host, regs, 4);
+    WINDOWPLACEMENT place = {sizeof(place)};
+    bool answer = false;
+
+    if (cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, bytes, sizeof(bytes)) &&
+        (uint16_t) word_at(bytes) == WINDOWPLACEMENT16_BYTES) {
+        place.flags = (uint16_t) word_at(bytes + 2);
+        place.showCmd = (uint16_t) word_at(bytes + 4);
+        place.ptMinPosition = (POINT) {word_at(bytes + 6), word_at(bytes + 8)};
+        place.ptMaxPosition = (POINT) {word_at(bytes + 10), word_at(bytes + 12)};
+        place.rcNormalPosition = (RECT) {word_at(bytes + 14), word_at(bytes + 16),
+                                         word_at(bytes + 18), word_at(bytes + 20)};
+        answer = SetWindowPlacement(hwnd, &place) != FALSE;
+        if ((place.showCmd == SW_MINIMIZE || place.showCmd == SW_SHOWMINNOACTIVE) &&
+            !IsIconic(hwnd)) {
+            (void) ShowWindow(hwnd, (int) place.showCmd);
+        }
+    }
+    w16_set_ax(regs, answer ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 static cpu_next_t map_point(W16Host *host, GuestRegs *regs, bool to_client)
 {
     uint32_t far = w16_arg32(host, regs, 0);

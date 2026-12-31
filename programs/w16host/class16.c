@@ -321,6 +321,36 @@ static uint32_t change_menu(W16Host *host, HWND hwnd, uint32_t menu)
 }
 
 /*
+ * SetClassWord(hWnd, nIndex, wNewWord): what was there. A word of the class's
+ * own is changed inside the long that GetClassWord reads it in. STAND-IN:
+ * USER32 changes no class's counts of extra bytes.
+ */
+cpu_next_t u16_SetClassWord(W16Host *host, GuestRegs *regs)
+{
+    uint16_t value = w16_arg16(host, regs, 0);
+    int16_t index = (int16_t) w16_arg16(host, regs, 2);
+    HWND hwnd = w16_hwnd_arg(host, regs, 4);
+    int16_t start = index >= 2 ? (int16_t) (index - 2) : index;
+    uint32_t shift = index >= 2 ? 16U : 0U;
+    uint32_t old = 0;
+
+    if (index >= 0) {
+        old = GetClassLongA(hwnd, start);
+        (void) SetClassLongA(hwnd, start,
+                             (LONG) ((old & ~(0xFFFFU << shift)) | (uint32_t) value << shift));
+        old >>= shift;
+    } else if (index == GCL_HCURSOR || index == GCL_HICON) {
+        old = SetClassLongA(hwnd, index, (LONG) w16_object32(host, W16HandleIcon, value));
+        old = w16_object16(host, W16HandleIcon, old);
+    } else if (index == GCL_HBRBACKGROUND || index == GCL_STYLE) {
+        old = SetClassLongA(hwnd, index, value);
+    }
+    w16_set_ax(regs, (uint16_t) old);
+
+    return CpuGoOn;
+}
+
+/*
  * SetClassLong(hWnd, nIndex, dwNewLong): the class's procedure or menu name,
  * or four of its own bytes; what was there. The class is the window's own
  * program's: USER32 changes none of the system's.

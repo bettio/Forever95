@@ -222,3 +222,6 @@ EnumClipboardFormats@4
 GetClipboardOwner@0
 ScrollDC@28
 wsprintfA
+EnableScrollBar@12
+SetWindowPlacement@8
+GetDCEx@12

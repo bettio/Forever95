@@ -99,6 +99,17 @@ cpu_next_t u16_GetWindowDC(W16Host *host, GuestRegs *regs)
     return answer_dc(host, regs, GetWindowDC(w16_hwnd_arg(host, regs, 0)));
 }
 
+/* GetDCEx(hWnd, hrgnClip, flags): none for no window (run.w16_winplace). */
+cpu_next_t u16_GetDCEx(W16Host *host, GuestRegs *regs)
+{
+    HWND hwnd = w16_hwnd_arg(host, regs, 6);
+
+    return answer_dc(host, regs,
+                     hwnd != NULL ? GetDCEx(hwnd, (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 4),
+                                            w16_arg32(host, regs, 0))
+                                  : NULL);
+}
+
 /* ReleaseDC(hWnd, hDC). */
 cpu_next_t u16_ReleaseDC(W16Host *host, GuestRegs *regs)
 {

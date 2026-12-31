@@ -174,6 +174,15 @@ cpu_next_t u16_ShowScrollBar(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* EnableScrollBar(hWnd, fnBar, fuArrows): whether the arrows changed. */
+cpu_next_t u16_EnableScrollBar(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, EnableScrollBar(w16_hwnd_arg(host, regs, 4), w16_arg16(host, regs, 2),
+                                             w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
 /* DrawFocusRect(hDC, lprc). */
 cpu_next_t u16_DrawFocusRect(W16Host *host, GuestRegs *regs)
 {
