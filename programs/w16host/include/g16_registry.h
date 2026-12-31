@@ -36,6 +36,7 @@
     X(29, PATBLT, W16Pascal, 14, g16_PatBlt)                                                       \
     X(30, SAVEDC, W16Pascal, 2, g16_SaveDC)                                                        \
     X(31, SETPIXEL, W16Pascal, 10, g16_SetPixel)                                                   \
+    X(32, OFFSETCLIPRGN, W16Pascal, 6, g16_OffsetClipRgn)                                          \
     X(33, TEXTOUT, W16Pascal, 12, g16_TextOut)                                                     \
     X(34, BITBLT, W16Pascal, 20, g16_BitBlt)                                                       \
     X(35, STRETCHBLT, W16Pascal, 24, g16_StretchBlt)                                               \
@@ -44,6 +45,8 @@
     X(38, ESCAPE, W16Pascal, 14, g16_Escape)                                                       \
     X(39, RESTOREDC, W16Pascal, 4, g16_RestoreDC)                                                  \
     X(40, FILLRGN, W16Pascal, 6, g16_FillRgn)                                                      \
+    X(42, INVERTRGN, W16Pascal, 4, g16_InvertRgn)                                                  \
+    X(43, PAINTRGN, W16Pascal, 4, g16_PaintRgn)                                                    \
     X(44, SELECTCLIPRGN, W16Pascal, 4, g16_SelectClipRgn)                                          \
     X(45, SELECTOBJECT, W16Pascal, 4, g16_SelectObject)                                            \
     X(47, COMBINERGN, W16Pascal, 8, g16_CombineRgn)                                                \
@@ -53,6 +56,7 @@
     X(51, CREATECOMPATIBLEBITMAP, W16Pascal, 6, g16_CreateCompatibleBitmap)                        \
     X(52, CREATECOMPATIBLEDC, W16Pascal, 2, g16_CreateCompatibleDC)                                \
     X(53, CREATEDC, W16Pascal, 16, g16_CreateDC)                                                   \
+    X(54, CREATEELLIPTICRGN, W16Pascal, 8, g16_CreateEllipticRgn)                                  \
     X(55, CREATEELLIPTICRGNINDIRECT, W16Pascal, 4, g16_CreateEllipticRgnIndirect)                  \
     X(56, CREATEFONT, W16Pascal, 30, g16_CreateFont)                                               \
     X(57, CREATEFONTINDIRECT, W16Pascal, 4, g16_CreateFontIndirect)                                \
@@ -60,6 +64,7 @@
     X(60, CREATEPATTERNBRUSH, W16Pascal, 2, g16_CreatePatternBrush)                                \
     X(61, CREATEPEN, W16Pascal, 8, g16_CreatePen)                                                  \
     X(62, CREATEPENINDIRECT, W16Pascal, 4, g16_CreatePenIndirect)                                  \
+    X(63, CREATEPOLYGONRGN, W16Pascal, 8, g16_CreatePolygonRgn)                                    \
     X(64, CREATERECTRGN, W16Pascal, 8, g16_CreateRectRgn)                                          \
     X(65, CREATERECTRGNINDIRECT, W16Pascal, 4, g16_CreateRectRgnIndirect)                          \
     X(66, CREATESOLIDBRUSH, W16Pascal, 4, g16_CreateSolidBrush)                                    \
@@ -67,6 +72,7 @@
     X(68, DELETEDC, W16Pascal, 2, g16_DeleteDC)                                                    \
     X(69, DELETEOBJECT, W16Pascal, 2, g16_DeleteObject)                                            \
     X(70, ENUMFONTS, W16Pascal, 14, g16_EnumFonts)                                                 \
+    X(72, EQUALRGN, W16Pascal, 4, g16_EqualRgn)                                                    \
     X(74, GETBITMAPBITS, W16Pascal, 10, g16_GetBitmapBits)                                         \
     X(75, GETBKCOLOR, W16Pascal, 2, g16_GetBkColor)                                                \
     X(76, GETBKMODE, W16Pascal, 2, g16_GetBkMode)                                                  \
@@ -102,6 +108,7 @@
     X(126, CLOSEMETAFILE, W16Pascal, 2, g16_CloseMetaFile)                                         \
     X(127, DELETEMETAFILE, W16Pascal, 2, g16_DeleteMetaFile)                                       \
     X(128, MULDIV, W16Pascal, 6, g16_MulDiv)                                                       \
+    X(134, GETRGNBOX, W16Pascal, 6, g16_GetRgnBox)                                                 \
     X(136, REMOVEFONTRESOURCE, W16Pascal, 4, g16_RemoveFontResource)                               \
     X(148, SETBRUSHORG, W16Pascal, 6, g16_SetBrushOrg)                                             \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
@@ -111,9 +118,11 @@
     X(156, CREATEDISCARDABLEBITMAP, W16Pascal, 6, g16_CreateDiscardableBitmap)                     \
     X(159, GETMETAFILEBITS, W16Pascal, 2, g16_GetMetaFileBits)                                     \
     X(160, SETMETAFILEBITS, W16Pascal, 2, g16_SetMetaFileBits)                                     \
+    X(161, PTINREGION, W16Pascal, 6, g16_PtInRegion)                                               \
     X(162, GETBITMAPDIMENSION, W16Pascal, 2, g16_GetBitmapDimension)                               \
     X(163, SETBITMAPDIMENSION, W16Pascal, 6, g16_SetBitmapDimension)                               \
     X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
+    X(173, GETCLIPRGN, W16Pascal, 2, g16_GetClipRgn)                                               \
     X(175, ENUMMETAFILE, W16Pascal, 12, g16_EnumMetaFile)                                          \
     X(176, PLAYMETAFILERECORD, W16Pascal, 12, g16_PlayMetaFileRecord)                              \
     X(181, RECTINREGION, W16Pascal, 6, g16_RectInRegion)                                           \
@@ -144,6 +153,9 @@
     X(441, GETDIBITS, W16Pascal, 18, g16_GetDIBits)                                                \
     X(442, CREATEDIBITMAP, W16Pascal, 20, g16_CreateDIBitmap)                                      \
     X(443, SETDIBITSTODEVICE, W16Pascal, 28, g16_SetDIBitsToDevice)                                \
+    X(444, CREATEROUNDRECTRGN, W16Pascal, 12, g16_CreateRoundRectRgn)                              \
+    X(450, POLYPOLYGON, W16Pascal, 12, g16_PolyPolygon)                                            \
+    X(451, CREATEPOLYPOLYGONRGN, W16Pascal, 12, g16_CreatePolyPolygonRgn)                          \
     X(468, GETBITMAPDIMENSIONEX, W16Pascal, 6, g16_GetBitmapDimensionEx)                           \
     X(470, GETCURRENTPOSITIONEX, W16Pascal, 6, g16_GetCurrentPositionEx)                           \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)                              \

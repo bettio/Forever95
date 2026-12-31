@@ -126,3 +126,14 @@ UpdateColors@4
 GetPolyFillMode@4
 SetPolyFillMode@8
 GetStretchBltMode@4
+CreatePolygonRgn@12
+CreatePolyPolygonRgn@16
+CreateRoundRectRgn@24
+CreateEllipticRgn@16
+GetRgnBox@8
+PtInRegion@12
+EqualRgn@8
+InvertRgn@8
+OffsetClipRgn@12
+GetClipRgn@8
+PolyPolygon@16

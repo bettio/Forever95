@@ -1888,6 +1888,18 @@ __declspec(dllimport) HGDIOBJ WINAPI CreateRectRgnIndirect(const RECT *lprect);
 __declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgnIndirect(const RECT *lprect);
 __declspec(dllimport) BOOL WINAPI FillRgn(HDC hdc, HGDIOBJ hrgn, HBRUSH hbr);
 __declspec(dllimport) int WINAPI OffsetRgn(HGDIOBJ hrgn, int x, int y);
+__declspec(dllimport) HGDIOBJ WINAPI CreatePolygonRgn(const POINT *lpPoints, int nCount, int fnPolyFillMode);
+__declspec(dllimport) HGDIOBJ WINAPI CreatePolyPolygonRgn(const POINT *lpPoints, const int *lpPolyCounts, int nCount,
+                                                          int fnPolyFillMode);
+__declspec(dllimport) HGDIOBJ WINAPI CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+__declspec(dllimport) HGDIOBJ WINAPI CreateEllipticRgn(int x1, int y1, int x2, int y2);
+__declspec(dllimport) int WINAPI GetRgnBox(HGDIOBJ hrgn, RECT *lprc);
+__declspec(dllimport) BOOL WINAPI PtInRegion(HGDIOBJ hrgn, int x, int y);
+__declspec(dllimport) BOOL WINAPI EqualRgn(HGDIOBJ hrgn1, HGDIOBJ hrgn2);
+__declspec(dllimport) BOOL WINAPI InvertRgn(HDC hdc, HGDIOBJ hrgn);
+__declspec(dllimport) int WINAPI OffsetClipRgn(HDC hdc, int x, int y);
+__declspec(dllimport) int WINAPI GetClipRgn(HDC hdc, HGDIOBJ hrgn);
+__declspec(dllimport) BOOL WINAPI PolyPolygon(HDC hdc, const POINT *lpPoints, const int *lpPolyCounts, int nCount);
 __declspec(dllimport) LONG WINAPI GetBitmapBits(HGDIOBJ hbit, LONG cb, void *lpvBits);
 __declspec(dllimport) BOOL WINAPI GetBitmapDimensionEx(HGDIOBJ hbit, SIZE *lpsize);
 __declspec(dllimport) BOOL WINAPI SetBitmapDimensionEx(HGDIOBJ hbm, int w, int h, SIZE *lpsz);
