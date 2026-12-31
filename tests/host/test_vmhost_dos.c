@@ -294,6 +294,64 @@ static void test_chained(void)
     host_expect("and serves nothing", !dos.ended);
 }
 
+/* C: a hard disk, D: a CD's. */
+static dos_drive_t two_drives(void *context, uint8_t drive)
+{
+    (void) context;
+
+    return drive == 2 ? DosDriveFixed : drive == 3 ? DosDriveForeign : DosDriveNone;
+}
+
+/*
+ * INT 25h and 26h refuse a drive's sectors, each kind of drive in its words,
+ * and leave the INT's FLAGS on the caller's stack: asked for outright, and
+ * through a handler of the program's that chains to the stub.
+ */
+static void test_sectors(void)
+{
+    static const DosOs drives = {
+        .write = record_write, .stub = record_stub, .drive_kind = two_drives};
+    static const uint16_t answers[] = {0x0207, 0x0207, 0x0001, 0x0005};
+    GuestRegs regs = start(0);
+    uint16_t flags = 0;
+    uint16_t ip = 0;
+
+    dos.os = &drives;
+    regs.ss = 0x3000;
+    for (uint32_t drive = 0; drive < 4; drive++) {
+        regs.eax = drive;
+        regs.esp = 0x0100;
+        regs.eflags = 0x0202;
+        host_expect("goes on",
+                    vm.callouts->interrupt(&vm, drive % 2U == 0 ? 0x25 : 0x26, &regs) == CpuGoOn);
+        host_expect_u32("the drive's answer", regs.eax & 0xFFFF, answers[drive]);
+        host_expect("with CF", (regs.eflags & CPU_FLAG_CARRY) != 0);
+        host_expect_u32("a word more on the stack", regs.esp & 0xFFFF, 0x00FE);
+        cpu_read16(&vm, 0x3000, 0x00FE, &flags);
+        host_expect_u32("the FLAGS it was called with", flags, 0x0202);
+    }
+    host_expect_u32("nothing said to be missing", recorded.stub_count, 0);
+
+    /* The stub's HLT: IP, CS and FLAGS are where the handler was entered. */
+    regs.cs = DOS_STUB_SEGMENT;
+    regs.eip = 0x4B;
+    regs.eax = 2;
+    regs.esp = 0x00FA;
+    cpu_write16(&vm, 0x3000, 0x00FA, 0x1234);
+    cpu_write16(&vm, 0x3000, 0x00FC, 0x5678);
+    cpu_write16(&vm, 0x3000, 0x00FE, 0x0202);
+    host_expect("the stub goes on", vm.callouts->halt(&vm, &regs) == CpuGoOn);
+    host_expect_u32("a word further down", regs.esp & 0xFFFF, 0x00F8);
+    cpu_read16(&vm, 0x3000, 0x00F8, &ip);
+    host_expect_u32("the IRET's IP", ip, 0x1234);
+    cpu_read16(&vm, 0x3000, 0x00FA, &ip);
+    host_expect_u32("its CS", ip, 0x5678);
+    cpu_read16(&vm, 0x3000, 0x00FC, &flags);
+    host_expect_u32("its FLAGS, CF set", flags, 0x0203);
+    cpu_read16(&vm, 0x3000, 0x00FE, &flags);
+    host_expect_u32("and the INT's below", flags, 0x0202);
+}
+
 /* IN reads all ones and OUT is dropped, each port said once; what is no port's ends the program. */
 static void test_ports(void)
 {
@@ -1792,6 +1850,7 @@ void test_vmhost_dos(void)
     test_reflected();
     test_unserved();
     test_chained();
+    test_sectors();
     test_ports();
     test_wide_ports();
     test_port_strings();

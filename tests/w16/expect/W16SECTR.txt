@@ -1,0 +1,6 @@
+=W16SECTR:sector|ax=0001|carry=1|left=2
+=W16SECTR:packet|ax=0001|carry=1|left=2
+=W16SECTR:nodrive|ax=0207|carry=1|left=2
+=W16SECTR:cds|counted=1|first=1|is_c=0
+=W16SECTR:share|ax=10FF|net=11FF
+=W16SECTR:end|done=1

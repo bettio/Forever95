@@ -1203,7 +1203,7 @@ static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRe
                                         FAULT16_GENERAL_PROTECTION);
         return true;
     }
-    if (vector != 0x2F || !w16_int2f(regs)) {
+    if (vector != 0x2F || !w16_int2f(host.dos.os, context, regs)) {
         return false;
     }
     *next_out = CpuGoOn;

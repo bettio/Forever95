@@ -26,6 +26,12 @@
 #define INVALID_HANDLE 6U
 /* C:, which the PC starts from here (PROVISIONAL for one started from a CD). */
 #define START_DRIVE 3U
+/* INT 25h and 26h, and what they answer for a drive there is not, a CD's and any other. */
+#define ABSOLUTE_READ 0x25U
+#define ABSOLUTE_WRITE 0x26U
+#define ABSOLUTE_NO_DRIVE 0x0207U
+#define ABSOLUTE_FOREIGN 0x0005U
+#define ABSOLUTE_REFUSED 0x0001U
 #define STDOUT_HANDLE 1U
 #define STDERR_HANDLE 2U
 #define DOLLAR '$'
@@ -625,6 +631,28 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     return next;
 }
 
+/*
+ * A drive's sectors by their numbers, AL the drive: refused, as Windows 95
+ * refuses them on a FAT32 one, for no drive shows its sectors here (gui.w16_sectors).
+ */
+static void absolute_disk(const Dos *dos, GuestRegs *regs)
+{
+    dos_drive_t kind = dos->os->drive_kind != NULL
+                           ? dos->os->drive_kind(dos->os_context, (uint8_t) regs->eax)
+                           : DosDriveNone;
+
+    set_ax(regs, kind == DosDriveNone      ? ABSOLUTE_NO_DRIVE
+                 : kind == DosDriveForeign ? ABSOLUTE_FOREIGN
+                                           : ABSOLUTE_REFUSED);
+    regs->eflags |= CPU_FLAG_CARRY;
+}
+
+/* DOS comes back from these two with the FLAGS of the INT still on the stack. */
+static bool leaves_flags(uint8_t vector)
+{
+    return vector == ABSOLUTE_READ || vector == ABSOLUTE_WRITE;
+}
+
 /* What DOS does for @p vector itself: its own functions, or nothing for those it leaves alone. */
 static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
@@ -653,6 +681,10 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
     case 0x04:
     case 0x28:
         return CpuGoOn;
+    case ABSOLUTE_READ:
+    case ABSOLUTE_WRITE:
+        absolute_disk(dos, regs);
+        return CpuGoOn;
     default:
         dos_say(dos, dos->said_vectors, vector, "INT", vector, 2);
         return CpuGoOn;
@@ -679,7 +711,13 @@ static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
     uint16_t offset;
 
     if (own_vector(vm, vector, &segment, &offset)) {
-        return serve(vm, vector, regs);
+        uint16_t flags = (uint16_t) regs->eflags;
+        cpu_next_t next = serve(vm, vector, regs);
+
+        if (leaves_flags(vector)) {
+            (void) cpu_push16(vm, regs, flags);
+        }
+        return next;
     }
     dos_say_unused(vm, vector, segment, offset);
 
@@ -696,7 +734,8 @@ static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
  * the ones its INT pushed: a function that leaves the two alone gives them
  * back as its caller had them, whatever the handler has done to its own. A
  * call that ends the program or starts another goes on in another program,
- * on another stack: there are no FLAGS of its to set.
+ * on another stack: there are no FLAGS of its to set. Where the caller is to
+ * find its FLAGS after the call, the stub's IRET takes a copy.
  */
 static cpu_next_t serve_stub(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
@@ -712,8 +751,16 @@ static cpu_next_t serve_stub(Vm *vm, uint8_t vector, GuestRegs *regs)
     }
     next = serve(vm, vector, regs);
     if (framed && next == CpuGoOn && regs->ss == ss && regs->esp == sp) {
-        flags = (uint16_t) ((flags & ~ANSWER_FLAGS) | (regs->eflags & ANSWER_FLAGS));
-        (void) cpu_write16(vm, regs->ss, at, flags);
+        uint16_t answered = (uint16_t) ((flags & ~ANSWER_FLAGS) | (regs->eflags & ANSWER_FLAGS));
+        uint16_t ip = 0;
+        uint16_t cs = 0;
+
+        if (!leaves_flags(vector)) {
+            (void) cpu_write16(vm, ss, at, answered);
+        } else if (cpu_pop16(vm, regs, &ip) && cpu_pop16(vm, regs, &cs)) {
+            (void) (cpu_push16(vm, regs, answered) && cpu_push16(vm, regs, cs) &&
+                    cpu_push16(vm, regs, ip));
+        }
     }
 
     return next;

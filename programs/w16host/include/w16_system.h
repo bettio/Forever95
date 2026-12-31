@@ -17,13 +17,18 @@
 #include <stdint.h>
 
 #include "cpu.h"
+#include "dos.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** @brief INT 2Fh with @p regs: true when it answered, false for a function it leaves to DOS. */
-bool w16_int2f(GuestRegs *regs);
+/**
+ * @brief INT 2Fh with @p regs, the drives being those that @p os knows
+ *
+ * @return true when it answered, false for a function it leaves to DOS
+ */
+bool w16_int2f(const DosOs *os, void *context, GuestRegs *regs);
 
 /** @brief The byte read from @p port, or false when no device answers there. */
 bool w16_port_in(uint16_t port, uint8_t *value_out);

@@ -6,17 +6,79 @@
 
 #include "w16_system.h"
 
+#include <stddef.h>
+
 #define LOW_WORD 0xFFFFU
 #define HIGH_WORDS 0xFFFF0000UL
+#define DRIVES 26U
 
 static void set_word(uint32_t *reg, uint16_t value)
 {
     *reg = (*reg & HIGH_WORDS) | value;
 }
 
-bool w16_int2f(GuestRegs *regs)
+/* The CD-ROM drives, how many and the first one's number, 0 being A:. */
+static uint32_t cd_drives(const DosOs *os, void *context, uint8_t *first_out)
+{
+    uint32_t count = 0;
+
+    for (uint8_t drive = 0; os->drive_kind != NULL && drive < DRIVES; drive++) {
+        if (os->drive_kind(context, drive) == DosDriveForeign) {
+            *first_out = count == 0 ? drive : *first_out;
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * The CD-ROM extensions' functions, as Windows 95's own file system for CDs
+ * answers them: how many drives there are, from which on (0), whether CX's
+ * is one (0Bh), the version, 2.95 (0Ch). With no such drive nobody answers
+ * (PROVISIONAL: it was asked on a PC with one).
+ */
+static bool cd_call(const DosOs *os, void *context, GuestRegs *regs)
+{
+    uint8_t first = 0;
+    uint32_t count = cd_drives(os, context, &first);
+
+    if (count == 0) {
+        return true;
+    }
+    switch (regs->eax & LOW_WORD) {
+    case 0x1500:
+        set_word(&regs->eax, 0x15FF);
+        set_word(&regs->ebx, (uint16_t) count);
+        set_word(&regs->ecx, first);
+        return true;
+    case 0x150B:
+        set_word(&regs->eax, (regs->ecx & LOW_WORD) < DRIVES &&
+                                     os->drive_kind(context, (uint8_t) regs->ecx) == DosDriveForeign
+                                 ? 1U
+                                 : 0U);
+        set_word(&regs->ebx, 0xADAD);
+        return true;
+    case 0x150C:
+        set_word(&regs->ebx, 0x025F);
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool w16_int2f(const DosOs *os, void *context, GuestRegs *regs)
 {
     switch (regs->eax & LOW_WORD) {
+    /* SHARE and a network's redirector are there. */
+    case 0x1000:
+    case 0x1100:
+        regs->eax |= 0xFFU;
+        return true;
+    case 0x1500:
+    case 0x150B:
+    case 0x150C:
+        return cd_call(os, context, regs);
     /* Enhanced-mode Windows, version 4.00. */
     case 0x1600:
         set_word(&regs->eax, 0x0004);
