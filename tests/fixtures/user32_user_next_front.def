@@ -15,3 +15,11 @@ SetForegroundWindow@4
 EnableWindow@8
 IsWindowEnabled@4
 SetWindowPos@28
+IsIconic@4
+CreatePopupMenu@0
+DestroyMenu@4
+AppendMenuA@16
+TrackPopupMenu@28
+keybd_event@16
+SendMessageA@16
+IsWindowVisible@4

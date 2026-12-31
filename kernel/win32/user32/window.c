@@ -778,7 +778,8 @@ static void hand_over(const GuiCall *call, uint32_t hwnd, uint32_t later, uint32
 
 /*
  * A window that the foreground can go to: shown and enabled, minimized or not.
- * A dropped list, an open menu's window and the system's own are none.
+ * A dropped list and an open menu's window are none (Q121ACT), nor are the
+ * system's own (PROVISIONAL: the box of Alt+Tab was not asked for).
  */
 static bool can_take_foreground(const GuiWindow *window)
 {

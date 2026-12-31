@@ -10,9 +10,11 @@
  * Which window comes to the front when the front one goes: the one that was
  * active before it, and where that has gone too, as a dialog does, the topmost
  * that can, whether it is the same program's or another's and whichever was
- * used last; but none that is disabled, by its own program or by another. The
- * program starts itself with "/other" for the other program's two windows. Each
- * line says what is looked at, and 1 where it is so, and Windows 95 says the
+ * used last; but none that is disabled, by its own program or by another. One
+ * that goes from under another window leaves the front to the next below it. An
+ * icon has it where the front one did not become one itself, an open menu never.
+ * The program starts itself with "/other" for the other program's two windows.
+ * Each line says what is looked at, and 1 where it is so, and Windows 95 says the
  * same.
  */
 
@@ -92,6 +94,10 @@ __declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
@@ -100,6 +106,14 @@ __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) void *__stdcall CreatePopupMenu(void);
+__declspec(dllimport) int __stdcall DestroyMenu(void *hMenu);
+__declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags,
+                                                unsigned int uIDNewItem, const char *lpNewItem);
+__declspec(dllimport) int __stdcall TrackPopupMenu(void *hMenu, unsigned int uFlags, int x, int y,
+                                                   int nReserved, void *hWnd, const void *prcRect);
 
 #define WM_ENOUGH 0x0500U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
@@ -109,11 +123,27 @@ __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAft
 /* SWP_NOSIZE, SWP_NOMOVE and SWP_NOACTIVATE. */
 #define ONLY_LOWERED 0x0013U
 #define SW_HIDE 0
+#define SW_MINIMIZE 6
+#define SW_SHOWMINNOACTIVE 7
+#define SW_RESTORE 9
+#define HWND_TOPMOST ((void *) (-1L))
+#define VK_ESCAPE 0x1BU
+#define ESCAPE_KEY 0x01U
+#define KEYEVENTF_KEYUP 2UL
+#define WM_ENTERIDLE 0x0121U
+#define CB_SHOWDROPDOWN 0x014FU
+/* WS_CHILD, WS_VISIBLE and CBS_DROPDOWNLIST. */
+#define DROP_DOWN_LIST 0x50000003UL
 #define PATIENCE 5000UL
 #define TURNS 8
 
 static void *ours;
 static void *others[2];
+/* The window that goes while its menu is open, by what command, and who is in front after it. */
+static void *goes_with_its_menu;
+static int goes_by;
+static void *front_beside_menu;
+static int menu_was_passed_over;
 
 static void say(const char *what, int so)
 {
@@ -128,6 +158,17 @@ static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int w
 {
     if (message == WM_ENOUGH) {
         ExitProcess(0);
+    }
+    if (message == WM_ENTERIDLE && hwnd == goes_with_its_menu) {
+        if (front_beside_menu == 0) {
+            ShowWindow(hwnd, goes_by);
+            front_beside_menu = GetForegroundWindow();
+            menu_was_passed_over = IsWindowVisible(FindWindowA("#32768", 0)) &&
+                                   front_beside_menu != FindWindowA("#32768", 0);
+        }
+        keybd_event(VK_ESCAPE, ESCAPE_KEY, 0, 0);
+        keybd_event(VK_ESCAPE, ESCAPE_KEY, KEYEVENTF_KEYUP, 0);
+        return 0;
     }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);
@@ -254,6 +295,123 @@ static void a_disabled_one(void)
     say("and enabled again", answers);
 }
 
+/* The front window lies under another program's, and over one of this one's. */
+static void *front_under_another(void)
+{
+    void *front;
+
+    bring_up(others[1]);
+    bring_up(ours);
+    bring_up(others[0]);
+    front = front_after_one_gone();
+    SetWindowPos(front, others[0], 0, 0, 0, 0, ONLY_LOWERED);
+    take_turns();
+
+    return front;
+}
+
+static void from_under_another(void)
+{
+    void *front = front_under_another();
+
+    DestroyWindow(front);
+    say("gone from under another, the next one below", front != 0 && in_front(ours));
+    front = front_under_another();
+    ShowWindow(front, SW_HIDE);
+    say("hidden there, the topmost", front != 0 && in_front(others[0]));
+    DestroyWindow(front);
+}
+
+/* The front window lies right over an icon of this program's. */
+static void *front_over_an_icon(void)
+{
+    void *front;
+
+    bring_up(others[1]);
+    bring_up(others[0]);
+    ShowWindow(ours, SW_SHOWMINNOACTIVE);
+    front = front_after_one_gone();
+    SetWindowPos(ours, front, 0, 0, 0, 0, ONLY_LOWERED);
+    take_turns();
+
+    return front;
+}
+
+static void beside_an_icon(void)
+{
+    void *front = front_over_an_icon();
+
+    DestroyWindow(front);
+    say("gone from over an icon, that icon", front != 0 && in_front(ours) && IsIconic(ours));
+    front = front_over_an_icon();
+    ShowWindow(front, SW_MINIMIZE);
+    say("minimized there, not that icon", front != 0 && in_front(others[0]));
+    DestroyWindow(front);
+
+    ShowWindow(ours, SW_RESTORE);
+    bring_up(others[1]);
+    bring_up(others[0]);
+    bring_up(ours);
+    front = make("front", 4);
+    bring_up(front);
+    ShowWindow(ours, SW_SHOWMINNOACTIVE);
+    take_turns();
+    ShowWindow(front, SW_MINIMIZE);
+    say("nor the one before it that is one by now", in_front(others[0]));
+    DestroyWindow(front);
+    ShowWindow(ours, SW_RESTORE);
+}
+
+static void go_with_a_menu(void *front, void *menu, int how)
+{
+    goes_with_its_menu = front;
+    goes_by = how;
+    front_beside_menu = 0;
+    menu_was_passed_over = 0;
+    TrackPopupMenu(menu, 0, 60, 60, 0, front, 0);
+    goes_with_its_menu = 0;
+}
+
+static void enable_the_rest(int enable)
+{
+    EnableWindow(ours, enable);
+    EnableWindow(others[0], enable);
+    EnableWindow(others[1], enable);
+}
+
+/* A menu and a combo box's list lie over everything, tool windows as the taskbar is. */
+static void beside_a_menu(void)
+{
+    void *menu = CreatePopupMenu();
+    void *front;
+    void *combo;
+
+    AppendMenuA(menu, 0, 1, "One");
+    bring_up(others[1]);
+    bring_up(others[0]);
+    bring_up(ours);
+    front = front_after_one_gone();
+    SetWindowPos(front, HWND_TOPMOST, 0, 0, 0, 0, ONLY_LOWERED);
+    go_with_a_menu(front, menu, SW_HIDE);
+    say("hidden while its menu is open, not the menu",
+        front_beside_menu == ours && menu_was_passed_over);
+    ShowWindow(front, SW_RESTORE);
+    bring_up(front);
+    enable_the_rest(0);
+    go_with_a_menu(front, menu, SW_MINIMIZE);
+    say("nor with nothing else left", menu_was_passed_over);
+    ShowWindow(front, SW_RESTORE);
+    bring_up(front);
+    combo = CreateWindowExA(0, "COMBOBOX", "", DROP_DOWN_LIST, 10, 10, 120, 100, front, 0,
+                            GetModuleHandleA(0), 0);
+    SendMessageA(combo, CB_SHOWDROPDOWN, 1, 0);
+    ShowWindow(front, SW_MINIMIZE);
+    say("nor a list that is down", GetForegroundWindow() != FindWindowA("ComboLBox", 0));
+    enable_the_rest(1);
+    DestroyMenu(menu);
+    DestroyWindow(front);
+}
+
 static void other_program(void)
 {
     MSG message;
@@ -314,6 +472,9 @@ void mainCRTStartup(void)
     the_one_before();
     the_topmost();
     a_disabled_one();
+    from_under_another();
+    beside_an_icon();
+    beside_a_menu();
     PostMessageA(others[0], WM_ENOUGH, 0, 0);
     WaitForSingleObject(other, PATIENCE);
     CloseHandle(other);

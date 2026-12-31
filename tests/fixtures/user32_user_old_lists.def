@@ -16,3 +16,4 @@ CreateWindowExA@48
 DefWindowProcA@16
 ClientToScreen@8
 GetWindow@8
+ScreenToClient@8

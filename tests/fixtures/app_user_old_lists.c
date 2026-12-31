@@ -80,6 +80,7 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
+__declspec(dllimport) int __stdcall ScreenToClient(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) void *__stdcall CreateDialogIndirectParamA(void *hInstance,
                                                                  const void *lpTemplate,
@@ -115,6 +116,9 @@ __declspec(dllimport) void *__stdcall GetStockObject(int i);
 #define LBS_OWNERDRAWFIXED 0x0010UL
 #define LBS_NOINTEGRALHEIGHT 0x0100UL
 #define CBS_SIMPLE 0x0001UL
+#define CBS_DROPDOWNLIST 0x0003UL
+#define CBS_NOINTEGRALHEIGHT 0x0400UL
+#define CB_GETDROPPEDCONTROLRECT 0x0152U
 #define GW_CHILD 5U
 #define LB_GETITEMHEIGHT 0x01A1U
 #define CLASS_LISTBOX 0x0083U
@@ -368,6 +372,7 @@ static void low_rows(void *parent, const char *what, unsigned long style, unsign
 static void own_lists(void)
 {
     WNDCLASSA wc = {0};
+    RECT list = {0, 0, 0, 0};
     void *parent;
     void *child;
 
@@ -395,6 +400,20 @@ static void own_lists(void)
     DestroyWindow(child);
     child = make_child(parent, "COMBOBOX", CBS_SIMPLE, 0, 90);
     tell_place("the first child of a simple combo box", parent, GetWindow(child, GW_CHILD));
+    DestroyWindow(child);
+    child = make_child(parent, "COMBOBOX", CBS_DROPDOWNLIST | CBS_NOINTEGRALHEIGHT, 0, 90);
+    SendMessageA(child, CB_GETDROPPEDCONTROLRECT, 0, (long) &list);
+    ScreenToClient(parent, (POINT *) &list.left);
+    ScreenToClient(parent, (POINT *) &list.right);
+    add("the list of one that is closed: at ");
+    add_number(list.left);
+    add(",");
+    add_number(list.top);
+    add(", ");
+    add_number(list.right - list.left);
+    add(" by ");
+    add_number(list.bottom - list.top);
+    end_line();
     DestroyWindow(child);
     low_rows(parent, "no edge", 0, 0);
     low_rows(parent, "a border", WS_BORDER, 0);

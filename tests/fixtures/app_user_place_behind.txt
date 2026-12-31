@@ -48,6 +48,10 @@
 =  d<(top,13) c<(d,13) b<(c,13) a<(b,13) dNr dE cNr cE d>(top,1813) c>(d,1813) / dP cP
 =d c b a again: 1 order d c b a
 =  d<(top,13) c<(d,13) b<(c,13) a<(b,13) /
+=d behind a, its picture not kept: 1 order c b a d
+=  d<(a,113) cNr cE d>(a,1913) / cP
+=d behind a again, not kept: 1 order c b a d
+=  d<(a,113) /
 =e behind x: 1 order x e g f
 ^  e<(x,13) qE e>(x,1813) / qP eP eNr eE
 =e behind g: 1 order x g e f
@@ -139,6 +143,8 @@
 =n to the bottom: 1 order u v m s k o n t
 =  k<(z,13) o<(k,13) n<(o,13) t<(n,13) uNr uE vNr vE mNr mE sNr sE k>(z,1813) o>(k,1813) n>(o,1813)
 =  t>(n,1813) / uP vP mP sP
+=n to the bottom again: 1 order u v m s k o n t
+=  k<(z,13) o<(k,13) n<(o,13) t<(n,13) /
 =n to the top: 1 order n k o t u v m s
 =  n<(y,13) k<(n,13) o<(k,13) t<(o,13) nNr nE kNr kE oNr oE tNr tE n>(y,1813) k>(n,1813) o>(k,1813)
 =  t>(o,1813) / nP kP oP tP
@@ -170,6 +176,9 @@
 =t moved from the topmost with o, to be active: 1 order o t s u v m
 =  o<(y,13) t<(o,0) sT0 sA0 o<(y,13) t<(o,3) tT1 tA1 sF- tF+ tNr tE sNr sE mNr mE o>(y,1813) t>(o,801)
 =  tM / tP sP
+=t from the topmost with three, to be active: 1 order k o n t s u v m
+=  k<(y,13) o<(k,13) n<(o,13) t<(n,3) sT0 sA0 k<(y,13) o<(k,13) n<(o,13) t<(n,3) tT1 tA1 sF- tF+
+=  k>(y,1813) o>(k,1813) n>(o,1813) t>(n,1803) /
 =t alone from the topmost: 1 order o* t s u v m
 =  t<(y,213) t>(y,1A13) /
 =o alone from the topmost: 1 order t* o s u v m
@@ -188,6 +197,8 @@
 =  m<(y,213) oNr oE tNr tE m>(y,1A13) / oP tP
 =t alone to the topmost: 1 order t* s u o v m
 =  t<(top,213) tNr tE t>(top,1A13) / tP
+^t alone to the topmost, to be active: 1 order t*
+^  t<(top,203) sT0 sA0
 =o alone to the topmost: 1 order o* s u t v m
 =  o<(top,213) oNr oE o>(top,1A13) / oP
 =t alone to the top: 1 order t s u o v m

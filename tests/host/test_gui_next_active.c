@@ -42,6 +42,7 @@ static const char *const cases[] = {
     "D F P1_ Q1 Q2 / - P1",
     "H F Q1_ Q2 P1 / - Q1",
     "M F Q1_ Q2 P1 / - Q2",
+    "M F Q1 Q2 P1_ / P1 Q1",
     "D Q1 F Q2 P1 / - Q2",
     "H Q1 Q2 F P1 / - Q1",
     "D Q1 Q2 F P1! / - Q1",

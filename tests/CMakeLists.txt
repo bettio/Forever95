@@ -27522,6 +27522,14 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: the same for a front window that hides 1\r"
             "APP_STDOUT: another program's topmost, disabled from here, is passed over 1\r"
             "APP_STDOUT: and enabled again 1\r"
+            "APP_STDOUT: gone from under another, the next one below 1\r"
+            "APP_STDOUT: hidden there, the topmost 1\r"
+            "APP_STDOUT: gone from over an icon, that icon 1\r"
+            "APP_STDOUT: minimized there, not that icon 1\r"
+            "APP_STDOUT: nor the one before it that is one by now 1\r"
+            "APP_STDOUT: hidden while its menu is open, not the menu 1\r"
+            "APP_STDOUT: nor with nothing else left 1\r"
+            "APP_STDOUT: nor a list that is down 1\r"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
@@ -28240,6 +28248,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME user.task_windows
         SUITE w95t.run
         APP "${task_windows_fixture}"
+        LIBRARIES "${FOREVER95_COMCTL32_LIBRARY}"
         STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_task_windows.txt"
         LABELS "gui;win32"
         TIMEOUT 60
@@ -28256,6 +28265,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME user.task_windows_310
         SUITE w95t.run
         APP "${task_windows_310_fixture}"
+        LIBRARIES "${FOREVER95_COMCTL32_LIBRARY}"
         STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_task_windows_310.txt"
         LABELS "gui;win32"
         TIMEOUT 60
@@ -28286,14 +28296,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SUITE w95t.run
         APP "${FOREVER95_APP_USER_PLACE_BEHIND_FIXTURE}"
         STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_place_behind.txt"
-        # Three lines are held only as far as they go here. In two a child that
+        # Five lines are held only as far as they go here. In two a child that
         # lies covered where the order changed, in a parent that does not clip
         # it, has a WM_PAINT and one for its frame on Windows 95 as well, though
-        # nothing of it shows there. In the third an activation takes a window
-        # along that its owner had left behind, and here does not tell it.
+        # nothing of it shows there. The others are an activation's that follows
+        # a window put somewhere by itself: here it does not tell the window that
+        # it takes along, and takes one along where nothing lies over its owner.
         LABELS "gui;win32"
         TIMEOUT 60
         EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What such a call borrows while it tells a family where it goes: given back
+    # each time, and gone with a thread that ends meanwhile.
+    forever95_build_pe_fixture(
+        NAME app_user_place_memory
+        SOURCE app_user_place_memory.c
+        DEF kernel32_user_place_memory.def
+        LIBRARIES user32_user_place_memory.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_place_memory_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.place_memory
+        SUITE w95t.run
+        APP "${user_place_memory_fixture}"
+        LABELS "gui;thread"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: four hundred placements of a window and its own 1\r"
+            "APP_STDOUT: keep no memory 1\r"
+            "APP_STDOUT: a thread ends inside one 1\r"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

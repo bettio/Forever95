@@ -13,8 +13,8 @@
  * are left after a "/". Then a window that is no longer always on top and is to
  * be active, alone and with another in a deferral, over one that stays so. Last
  * the same for a window with one of its own, and all the ways to put either
- * somewhere without the other. Windows 95 prints the same lines, three of them
- * with a little more at the end.
+ * somewhere without the other. Windows 95 prints the same lines, five of them
+ * with another end.
  *
  *   a<(c,13)   WM_WINDOWPOSCHANGING, behind c, the flags in hexadecimal
  *   a>(c,1813) WM_WINDOWPOSCHANGED
@@ -140,6 +140,7 @@ IMPORTED int __stdcall EndPaint(HWND window, const PAINTSTRUCT *paint);
 #define SWP_SHOWWINDOW 0x0040U
 #define SWP_NOOWNERZORDER 0x0200U
 #define SWP_HIDEWINDOW 0x0080U
+#define SWP_NOCOPYBITS 0x0100U
 #define ORDER_ACTIVE (SWP_NOSIZE | SWP_NOMOVE)
 #define ORDER_ALONE (ORDER_ACTIVE | SWP_NOACTIVATE)
 /* The window and none of its family. */
@@ -549,6 +550,8 @@ static void children(void)
     place("a from the topmost", 'a', HWND_NOTOPMOST, 0, 0, 0, 0, ORDER_ALONE);
     deferred("d c b a at once", "dcba", window_of('p'));
     deferred("d c b a again", "dcba", window_of('p'));
+    behind("d behind a, its picture not kept", 'd', 'a', SWP_NOCOPYBITS);
+    behind("d behind a again, not kept", 'd', 'a', SWP_NOCOPYBITS);
     DestroyWindow(window_of('p'));
 
     make('g', 0, WS_CHILD | WS_VISIBLE | WS_BORDER, 50, 50, 80, 40, window_of('q'));
@@ -630,6 +633,7 @@ static void top_level(void)
     behind("s behind n", 's', 'n', 0);
     place("k to the top", 'k', HWND_TOP, 0, 0, 0, 0, ORDER_ALONE);
     place("n to the bottom", 'n', HWND_BOTTOM, 0, 0, 0, 0, ORDER_ALONE);
+    place("n to the bottom again", 'n', HWND_BOTTOM, 0, 0, 0, 0, ORDER_ALONE);
     place("n to the top", 'n', HWND_TOP, 0, 0, 0, 0, ORDER_ALONE);
     place("k to the topmost", 'k', HWND_TOPMOST, 0, 0, 0, 0, ORDER_ALONE);
     behind("n behind u", 'n', 'u', 0);
@@ -749,6 +753,19 @@ static void with_a_family(void)
     place("t moved from the topmost with o, to be active", 't', HWND_NOTOPMOST, 95, 75, 200, 130, 0);
 }
 
+/* Each of several goes behind the one before it as t is made active, too. */
+static void with_three(void)
+{
+    make('n', 0, WS_POPUP_CAPTION | WS_VISIBLE, 210, 120, 160, 80, window_of('t'));
+    make('k', 0, WS_POPUP_CAPTION | WS_VISIBLE, 220, 150, 160, 80, window_of('o'));
+    family_on_top();
+    place("t from the topmost with three, to be active", 't', HWND_NOTOPMOST, 0, 0, 0, 0,
+          ORDER_ACTIVE);
+    DestroyWindow(window_of('k'));
+    DestroyWindow(window_of('n'));
+    pump();
+}
+
 static void without_the_family(void)
 {
     HANDLE batch;
@@ -779,6 +796,9 @@ static void without_the_family(void)
 
     family_among_others(0);
     place("t alone to the topmost", 't', HWND_TOPMOST, 0, 0, 0, 0, APART);
+    family_among_others(0);
+    place("t alone to the topmost, to be active", 't', HWND_TOPMOST, 0, 0, 0, 0,
+          ORDER_ACTIVE | SWP_NOOWNERZORDER);
     family_among_others(0);
     place("o alone to the topmost", 'o', HWND_TOPMOST, 0, 0, 0, 0, APART);
     family_among_others(0);
@@ -817,6 +837,7 @@ void mainCRTStartup(void)
     top_level();
     from_the_topmost();
     with_a_family();
+    with_three();
     without_the_family();
     say("end");
     end_line();

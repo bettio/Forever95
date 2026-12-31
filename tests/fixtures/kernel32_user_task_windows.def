@@ -5,3 +5,4 @@ GetStdHandle@4
 WriteFile@20
 GetModuleHandleA@4
 GetProcessVersion@4
+LoadLibraryA@4

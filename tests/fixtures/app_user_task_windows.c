@@ -56,6 +56,7 @@ typedef struct
 } MINIMIZEDMETRICS;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) unsigned long __stdcall GetProcessVersion(unsigned long dwProcessId);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -404,12 +405,14 @@ static void changed(void)
 static void by_instance(void)
 {
     void *shell = GetModuleHandleA("SHELL32.DLL");
+    void *controls = LoadLibraryA("COMCTL32.DLL");
     void *own = GetModuleHandleA(0);
 
-    add("the program's instance, none, SHELL32's, and of a system class:");
+    add("the program's instance, none, SHELL32's, COMCTL32's, and of a system class:");
     show_and_tell(make("TaskGlobal", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, own));
     show_and_tell(make("TaskGlobal", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, 0));
     show_and_tell(make("TaskGlobal", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, shell));
+    show_and_tell(make("TaskGlobal", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, controls));
     show_and_tell(make("STATIC", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, own));
     show_and_tell(make("STATIC", WS_POPUP | WS_CAPTION, 0, 0, 90, 60, shell));
     end_line();

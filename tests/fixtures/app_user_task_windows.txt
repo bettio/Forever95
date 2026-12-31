@@ -13,4 +13,4 @@
 =frames whose window is told of: 00000000000000000000000000000000
 =shown, a system menu, another active, active, a title, hidden, shown: 1W4W - 4U 4W 6W 2W4U 1W4W
 =no system menu, another active, active, a title, hidden, shown, gone: - 4U 4W 6W 2W4U 1W4W 2W4U
-=the program's instance, none, SHELL32's, and of a system class: 1W 1W 1W 1W 1W
+=the program's instance, none, SHELL32's, COMCTL32's, and of a system class: 1W 1W 1W 1W 1W 1W
