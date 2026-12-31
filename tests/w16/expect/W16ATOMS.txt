@@ -1,0 +1,9 @@
+=W16ATOMS:table|made=1
+=W16ATOMS:added|strings=1|same=1|other=1|number=1234|byint=77|empty=0
+=W16ATOMS:found|name=1|number=1234|nobody=0
+=W16ATOMS:first|length=7|name=An atom
+=W16ATOMS:number|length=5|name=#1234
+=W16ATOMS:nobody|length=0|name=
+=W16ATOMS:cut|length=3|name=An 
+=W16ATOMS:deleted|once=0|there=1|twice=0|gone=0|number=0|global=0
+=W16ATOMS:end|done=1

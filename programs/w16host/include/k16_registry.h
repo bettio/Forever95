@@ -60,6 +60,11 @@
     X(63, FREERESOURCE, W16Pascal, 2, k16_FreeResource)                                            \
     X(64, ACCESSRESOURCE, W16Pascal, 4, k16_AccessResource)                                        \
     X(65, SIZEOFRESOURCE, W16Pascal, 4, k16_SizeofResource)                                        \
+    X(68, INITATOMTABLE, W16Pascal, 2, k16_InitAtomTable)                                          \
+    X(69, FINDATOM, W16Pascal, 4, k16_FindAtom)                                                    \
+    X(70, ADDATOM, W16Pascal, 4, k16_AddAtom)                                                      \
+    X(71, DELETEATOM, W16Pascal, 2, k16_DeleteAtom)                                                \
+    X(72, GETATOMNAME, W16Pascal, 8, k16_GetAtomName)                                              \
     X(74, OPENFILE, W16Pascal, 10, k16_OpenFile)                                                   \
     X(81, _LCLOSE, W16Pascal, 2, k16__lclose)                                                      \
     X(82, _LREAD, W16Pascal, 8, k16__lread)                                                        \

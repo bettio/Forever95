@@ -94,3 +94,8 @@ GetDiskFreeSpaceExA@16
 GetFileInformationByHandle@8
 GetVolumeInformationA@32
 TerminateProcess@8
+InitAtomTable@4
+AddAtomA@4
+FindAtomA@4
+DeleteAtom@4
+GetAtomNameA@12

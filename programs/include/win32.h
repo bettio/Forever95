@@ -1578,6 +1578,11 @@ typedef struct
 
 __declspec(dllimport) HANDLE WINAPI GlobalAlloc(UINT uFlags, DWORD dwBytes);
 __declspec(dllimport) WORD WINAPI GlobalAddAtomA(const char *lpString);
+__declspec(dllimport) BOOL WINAPI InitAtomTable(DWORD nSize);
+__declspec(dllimport) WORD WINAPI AddAtomA(const char *lpString);
+__declspec(dllimport) WORD WINAPI FindAtomA(const char *lpString);
+__declspec(dllimport) WORD WINAPI DeleteAtom(WORD nAtom);
+__declspec(dllimport) UINT WINAPI GetAtomNameA(WORD nAtom, char *lpBuffer, int nSize);
 __declspec(dllimport) UINT WINAPI GlobalGetAtomNameA(WORD nAtom, char *lpBuffer, int nSize);
 __declspec(dllimport) LPARAM WINAPI PackDDElParam(UINT msg, UINT uiLo, UINT uiHi);
 

@@ -127,6 +127,46 @@ cpu_next_t u16_GlobalGetAtomName(W16Host *host, GuestRegs *regs)
                        out != NULL ? GlobalGetAtomNameA(w16_arg16(host, regs, 6), out, size) : 0U);
 }
 
+/*
+ * KERNEL's atoms, the program's own: KERNEL32's table for its process. The
+ * table is as large as it has to be, whatever InitAtomTable is told.
+ */
+cpu_next_t k16_InitAtomTable(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, InitAtomTable(w16_arg16(host, regs, 0)) ? 1U : 0U);
+}
+
+/* AddAtom(lpszName): 0 for an empty one. */
+cpu_next_t k16_AddAtom(W16Host *host, GuestRegs *regs)
+{
+    const char *name = w16_name_at(host, w16_arg32(host, regs, 0));
+
+    return answer_word(regs,
+                       ((uintptr_t) name >> 16) != 0 && name[0] == '\0' ? 0U : AddAtomA(name));
+}
+
+cpu_next_t k16_FindAtom(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, FindAtomA(w16_name_at(host, w16_arg32(host, regs, 0))));
+}
+
+cpu_next_t k16_DeleteAtom(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, DeleteAtom(w16_arg16(host, regs, 0)));
+}
+
+/* GetAtomName(nAtom, lpBuffer, nSize). */
+cpu_next_t k16_GetAtomName(W16Host *host, GuestRegs *regs)
+{
+    int size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    return answer_word(regs, out != NULL ? GetAtomNameA(w16_arg16(host, regs, 6), out, size) : 0U);
+}
+
 /* GetCursorPos(lpPoint): a POINT16. */
 cpu_next_t u16_GetCursorPos(W16Host *host, GuestRegs *regs)
 {
