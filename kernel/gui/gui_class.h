@@ -211,6 +211,14 @@ void gui_class_forget(GuiClassTable *table, const GuiClass *entry);
 uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid);
 
 /**
+ * @brief The next class registered, from a cursor that starts at 0; or NULL
+ *        after the last
+ *
+ * The one it gave last may be forgotten before the next is asked for.
+ */
+const GuiClass *gui_class_next(const GuiClassTable *table, uint32_t *cursor);
+
+/**
  * @brief How many classes are registered, by every process together
  *
  * The system's classes are not counted: they outlive every process.

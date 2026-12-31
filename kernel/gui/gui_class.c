@@ -325,13 +325,18 @@ uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid)
     return object_pool_release_owner(&table->pool, owner_pid, take_out_one, table);
 }
 
+const GuiClass *gui_class_next(const GuiClassTable *table, uint32_t *cursor)
+{
+    return object_pool_next(&table->pool, GUI_OBJECT_CLASS, cursor);
+}
+
 uint32_t gui_class_live(const GuiClassTable *table)
 {
     uint32_t live = 0;
     uint32_t cursor = 0;
     const GuiClass *entry;
 
-    while ((entry = object_pool_next(&table->pool, GUI_OBJECT_CLASS, &cursor)) != NULL) {
+    while ((entry = gui_class_next(table, &cursor)) != NULL) {
         live += entry->owner_pid != GUI_CLASS_SYSTEM ? 1U : 0U;
     }
 

@@ -23,6 +23,10 @@
 #include "thread.h"
 #include "vm_host.h"
 
+#ifdef CONFIG_GUI
+#include "user32.h"
+#endif
+
 /*
  * Where the DLL files are: the boot's catalog, the same for every process.
  * Each process's registry calls back with the process as its context, since
@@ -107,6 +111,17 @@ static void unmap_library(void *context, PhysRange image)
         }
     }
     app_unmap_library(process_address_space_of(context), image);
+}
+
+/* What a DLL has in the window system goes before its code does. */
+static void library_leaving(void *context, uint32_t base)
+{
+    (void) context;
+#ifdef CONFIG_GUI
+    user32_release_module(base);
+#else
+    (void) base;
+#endif
 }
 
 /* A chunk of a process's module records, in frames of its own: none in the kernel's image. */
@@ -325,8 +340,9 @@ static process_spawn_error_t spawn_empty(const BootObjectCatalog *catalog, PhysA
 
     library_catalog = catalog;
 
-    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_system,
-                                 module_chunk, module_room, module_made,   *process_out};
+    const ModuleLoader loader = {find_library,   map_library,     unmap_library,
+                                 resolve_system, module_chunk,    module_room,
+                                 module_made,    library_leaving, *process_out};
 
     modules_init(process_modules_of(*process_out), &loader);
 

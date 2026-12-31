@@ -192,7 +192,8 @@ static void remove_from_order(ModuleRegistry *registry, int slot)
 /*
  * Drops one reference. A pinned module ignores it, and a module that reaches
  * zero is detached, drops the references its own imports took, then goes:
- * its DllMain hears about it while everything it imports is still there.
+ * its DllMain hears about it, and its windows are told, while everything it
+ * imports is still there.
  */
 static void release(ModuleRegistry *registry, int slot, module_entry_call_t detach)
 {
@@ -214,6 +215,9 @@ static void release(ModuleRegistry *registry, int slot, module_entry_call_t deta
         if (detach != NULL && !module->data && module->headers.address_of_entry_point != 0) {
             detach(module, DLL_PROCESS_DETACH);
         }
+    }
+    if (detach != NULL && !module->data && registry->loader.leaving != NULL) {
+        registry->loader.leaving(registry->loader.context, module->image.base);
     }
 
     for (size_t i = 0; i < module->dependencies_len; i++) {

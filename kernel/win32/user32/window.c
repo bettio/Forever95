@@ -2343,6 +2343,16 @@ static bool class_has_windows(uint32_t pid, const GuiClass *entry)
     return false;
 }
 
+/* The small icon that was made for a class and the DC its windows shared go with it. */
+static void drop_class(const GuiClass *entry)
+{
+    if (entry->icon_small_made) {
+        user32_icon_forget(entry->icon_small);
+    }
+    (void) gui_dc_free(&user32_desktop()->dcs, entry->shared_dc);
+    gui_class_forget(&user32_desktop()->classes, entry);
+}
+
 /*
  * A class of the program's goes once no window made from it is left: the
  * module's own, by its name, ignoring case, or its atom, or else a global
@@ -2370,11 +2380,7 @@ BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance)
     }
 
     if (entry != NULL && !class_has_windows(call.context.pid, entry)) {
-        if (entry->icon_small_made) {
-            user32_icon_forget(entry->icon_small);
-        }
-        (void) gui_dc_free(&user32_desktop()->dcs, entry->shared_dc);
-        gui_class_forget(table, entry);
+        drop_class(entry);
         gone = TRUE;
     }
 
@@ -3360,6 +3366,67 @@ void user32_release_thread(uint32_t tid)
     }
 
     user32_release_thread_queue(tid);
+}
+
+/* A window that the calling thread made from one of the module's classes, and can destroy. */
+static bool goes_with_module(const GuiCall *call, const GuiWindow *window, uint32_t module)
+{
+    return window->owner_tid == call->context.tid && window->class_instance == module &&
+           destroyable(window);
+}
+
+/* The next one to go: the topmost, or else one inside another window; 0 for none left. */
+static uint32_t window_of_module(const GuiCall *call, uint32_t module)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window;
+    uint32_t cursor = 0;
+
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (goes_with_module(call, window, module)) {
+            return window->hwnd;
+        }
+    }
+    while ((window = gui_window_next(windows, &cursor)) != NULL) {
+        if (goes_with_module(call, window, module)) {
+            return window->hwnd;
+        }
+    }
+
+    return 0;
+}
+
+void user32_release_module(uint32_t module)
+{
+    if (!desktop_ready) {
+        return;
+    }
+
+    GuiCall call;
+    uint32_t hwnd;
+    uint32_t cursor = 0;
+    const GuiClass *entry;
+
+    gui_gateway_enter(&call, GuiOpDestroyWindow);
+
+    /*
+     * Each is told, and may change the others, so the next is looked for anew.
+     * Another thread's stay (Q121DLL). One that a hook does not let go stays
+     * too, where Windows 95 asks the hook for ever.
+     */
+    while ((hwnd = window_of_module(&call, module)) != 0) {
+        (void) user32_destroy_window(&call, hwnd);
+        if (user32_window(hwnd) != NULL) {
+            break;
+        }
+    }
+    while ((entry = gui_class_next(&desktop->classes, &cursor)) != NULL) {
+        if (entry->owner_pid == call.context.pid && entry->instance == module) {
+            drop_class(entry);
+        }
+    }
+
+    gui_gateway_leave(&call);
 }
 
 size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])

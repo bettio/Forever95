@@ -72,6 +72,12 @@ typedef struct
      * owns memory learns where it came from (ADR-200). May be NULL.
      */
     void (*made)(void *context, size_t slot, const char *canonical);
+    /*
+     * A module is about to be unloaded: it has had its detach, and its code
+     * and all that it imports are still there. Whoever keeps what it made in
+     * the program's name takes that away now (ADR-827). May be NULL.
+     */
+    void (*leaving)(void *context, uint32_t base);
     void *context;
 } ModuleLoader;
 

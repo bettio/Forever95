@@ -888,6 +888,18 @@ void user32_release_process(uint32_t pid);
 void user32_release_thread(uint32_t tid);
 
 /**
+ * @brief Take away what a DLL that is being unloaded had in the window system
+ *        (ADR-827)
+ *
+ * The calling thread's windows made from its classes are destroyed as
+ * DestroyWindow destroys them, while its code is still there to be told; then
+ * the classes go, and it can register them when it is loaded again.
+ *
+ * @param module Its load base, the instance its classes were registered with
+ */
+void user32_release_module(uint32_t module);
+
+/**
  * @brief A thread ended: what was sent to it is answered 0, and what it sent
  *        leaves every queue (ADR-202)
  *

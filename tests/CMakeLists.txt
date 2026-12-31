@@ -18827,6 +18827,54 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Unloaded, a DLL takes its classes along, and the windows made from them
+    # (ADR-827), and can register them when it is loaded again; not another
+    # thread's windows, nor another program's classes.
+    forever95_build_pe_fixture(
+        NAME app_gui_class_unload
+        SOURCE app_gui_class_unload.c
+        DEF kernel32_gui_class_unload.def
+        LIBRARIES user32_gui_class_unload.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_class_unload_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.class_unload
+        SUITE w95t.run
+        APP "${gui_class_unload_fixture}"
+        LIBRARIES "${class_module_library}"
+        LABELS "gui;win32;dll"
+        EXPECT
+            "APP_STDOUT: registered 1\r"
+            "APP_STDOUT: freed once, its classes stay 1\r"
+            "APP_STDOUT: freed again, its own class is gone 1\r"
+            "APP_STDOUT: and the one it registered for everybody 1\r"
+            "APP_STDOUT: the program's stay 1\r"
+            "APP_STDOUT: loaded again, it registers them again 1\r"
+            "APP_STDOUT: windows made 1\r"
+            "APP_STDOUT: its window is gone 1\r"
+            "APP_STDOUT: and the program's of its class 1\r"
+            "APP_STDOUT: with the window inside it 1\r"
+            "APP_STDOUT: each was told 1\r"
+            "APP_STDOUT: and the program's own is not 1\r"
+            "APP_STDOUT: a third time 1\r"
+            "APP_STDOUT: this thread's window is gone 1\r"
+            "APP_STDOUT: and another thread's is not 1\r"
+            "APP_STDOUT: another program started 1\r"
+            "APP_STDOUT: the DLL's classes are gone here 1\r"
+            "APP_STDOUT: and are the other program's still 1\r"
+            "APP_STDOUT: a last time 1\r"
+            "APP_STDOUT: freed 1\r"
+            "APP_STDOUT: a window that a hook keeps stays 1\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Messages come out in Windows 95's order, timers fire and coalesce, and
     # a thread waiting in GetMessageA wakes for another thread's post.
     forever95_build_pe_fixture(
