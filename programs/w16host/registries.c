@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "cd16_registry.h"
+#include "dd16_registry.h"
 #include "fp16_registry.h"
 #include "g16_registry.h"
 #include "k16_registry.h"
@@ -36,6 +37,7 @@ static const W16Built winsock_built[] = {W16_WINSOCK_ENTRIES(W16_BUILT)};
 static const W16Built win87em_built[] = {W16_WIN87EM_ENTRIES(W16_BUILT)};
 static const W16Built commdlg_built[] = {W16_COMMDLG_ENTRIES(W16_BUILT)};
 static const W16Built toolhelp_built[] = {W16_TOOLHELP_ENTRIES(W16_BUILT)};
+static const W16Built ddeml_built[] = {W16_DDEML_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
@@ -50,4 +52,5 @@ const W16Registry w16_registries[W16ModuleCount] = {
     {win87em_built, sizeof(win87em_built) / sizeof(win87em_built[0])},
     {commdlg_built, sizeof(commdlg_built) / sizeof(commdlg_built[0])},
     {toolhelp_built, sizeof(toolhelp_built) / sizeof(toolhelp_built[0])},
+    {ddeml_built, sizeof(ddeml_built) / sizeof(ddeml_built[0])},
 };

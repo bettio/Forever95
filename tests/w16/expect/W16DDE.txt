@@ -1,0 +1,37 @@
+=W16DDE:begin|server=0|client=0|ids=1
+=W16DDE:strings|made=1|same=1|folded=1|compared=0|other=1|length=7|cut=3|text=W16|kept=1|freed=1|once=1|twice=1
+=W16DDE:data|seen=1|text=0123456789|enough=1|left=1|data=0#23456789|enough=1|grown=1|same=1
+=W16DDE:grown|data=0#23456789|enough=1|room=1|read=9|tail=and more|freed=1
+=W16DDE:nobody|connected=0|error=400A|again=0000|named=1
+=W16DDE:server|type=1062|format=0|conv=0|one=Topic|two=W16Talk|data=-|context=1|cb=16|flags=0|page=1004|same=0
+=W16DDE:server|type=8072|format=0|conv=1|one=Topic|two=W16Talk|data=-|d1=00000000|d2=00000000
+=W16DDE:connect|connected=1|error=0000|user=1
+=W16DDE:conversation|got=58|cb=58|user=12345678|partner=1|service=W16Talk|asked=W16Talk|topic=Topic
+=W16DDE:state|item=-|format=1|type=1062|status=0015|state=2|error=0000|list=0|context=16|page=1004
+=W16DDE:request
+=W16DDE:server|type=20B0|format=1|conv=1|one=Topic|two=Item|data=-|d1=00000000|d2=00000000
+=W16DDE:answered|given=1|result=AAAA|error=0000
+=W16DDE:got|data=asked for|enough=1|seen=asked for|enough=1|left=1|freed=1
+=W16DDE:poke
+=W16DDE:server|type=4090|format=1|conv=1|one=Topic|two=Item|data=poked|enough=1|d1=00000000|d2=00000000
+=W16DDE:answered|given=1|result=8000|error=0000
+=W16DDE:execute
+=W16DDE:server|type=4050|format=0|conv=1|one=Topic|two=-|data=[Do(it)]|enough=1|d1=00000000|d2=00000000
+=W16DDE:answered|given=1|result=8000|error=0000
+=W16DDE:advise
+=W16DDE:server|type=1030|format=1|conv=1|one=Topic|two=Item|data=-|d1=00000000|d2=00000000
+=W16DDE:answered|given=1|result=8000|error=0000
+=W16DDE:server|type=2022|format=1|conv=1|one=Topic|two=Item|data=-|d1=00000000|d2=00000000
+=W16DDE:posted|done=1
+=W16DDE:client|type=4010|format=1|conv=1|one=Topic|two=Item|data=advised|enough=1|d1=00000000|d2=00000000
+=W16DDE:unadvise
+=W16DDE:server|type=8040|format=1|conv=1|one=Topic|two=Item|data=-
+=W16DDE:answered|given=1|result=8000|error=0000
+=W16DDE:later
+=W16DDE:answered|given=1|id=1|error=0000
+=W16DDE:server|type=20B0|format=1|conv=1|one=Topic|two=Item|data=-|d1=00000000|d2=00000000
+=W16DDE:client|type=8080|format=1|conv=1|one=Topic|two=Item|data=asked for|enough=1|id=1|status=00000000
+=W16DDE:end of it|over=1
+=W16DDE:server|type=80C2|format=0|conv=1|one=-|two=-|data=-|d1=00000000|d2=00000000
+=W16DDE:over|unnamed=1|client=1|server=1|twice=0|error=4006
+=W16DDE:end|done=1

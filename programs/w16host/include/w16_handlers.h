@@ -672,6 +672,30 @@ cpu_next_t th16_TaskNext(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_TaskFindHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t th16_MemManInfo(W16Host *host, GuestRegs *regs);
 
+/* DDEML's built entries (ddeml16.c). */
+cpu_next_t dd16_DdeInitialize(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeUninitialize(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeConnect(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeDisconnect(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeQueryConvInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeSetUserHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeClientTransaction(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeAbandonTransaction(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdePostAdvise(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeCreateDataHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeAddData(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeGetData(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeAccessData(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeUnaccessData(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeFreeDataHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeGetLastError(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeCreateStringHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeFreeStringHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeQueryString(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeKeepStringHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeNameService(W16Host *host, GuestRegs *regs);
+cpu_next_t dd16_DdeCmpStringHandles(W16Host *host, GuestRegs *regs);
+
 /* VER's built entries (ver16.c, ADR-511). */
 cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
 cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);

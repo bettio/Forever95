@@ -34901,6 +34901,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16SECTR SOURCES sectors.c
                 OUT_VARIABLE w16_sectr_program)
+            forever95_build_ne_fixture(
+                NAME W16DDE SOURCES ddetalk.c
+                IMPORTS DDEINITIALIZE DDEML DDEUNINITIALIZE DDEML DDECONNECT DDEML DDEDISCONNECT
+                        DDEML DDEQUERYCONVINFO DDEML DDESETUSERHANDLE DDEML DDECLIENTTRANSACTION
+                        DDEML DDEPOSTADVISE DDEML DDECREATEDATAHANDLE DDEML DDEADDDATA DDEML
+                        DDEGETDATA DDEML DDEACCESSDATA DDEML DDEUNACCESSDATA DDEML DDEFREEDATAHANDLE
+                        DDEML DDEGETLASTERROR DDEML DDECREATESTRINGHANDLE DDEML DDEFREESTRINGHANDLE
+                        DDEML DDEQUERYSTRING DDEML DDEKEEPSTRINGHANDLE DDEML DDENAMESERVICE DDEML
+                        DDECMPSTRINGHANDLES DDEML
+                OUT_VARIABLE w16_dde_program)
             forever95_build_ne_fixture(NAME W16MDI SOURCES mdi.c OUT_VARIABLE w16_mdi_program)
             forever95_build_ne_fixture(
                 NAME W16TEMP SOURCES temp.c temp.rc OUT_VARIABLE w16_temp_program)
@@ -35223,7 +35233,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                       "${w16_cut_program}"
                       "${w16_cdlg_program}"
                       "${w16_shreg_program}" "${w16_reopn_program}" "${w16_many_program}"
-                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
+                      "${w16_mci_program}" "${w16_amnt_program}" "${w16_sectr_program}" "${w16_diskm_program}" "${w16_launc_program}" "${w16_loadm_program}" "${w16_exitw_program}"
                       "${w16_clsl_library}"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT"
                       "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI"
@@ -37698,6 +37708,26 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16BRKFL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # DDEML, one program both ends of a conversation: names, a request, a poke, an execute,
+            # a hot link, a transaction left running, and the data behind a handle.
+            forever95_add_runtime_test(
+                NAME run.w16_ddetalk
+                APP "${w16_dde_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DDE.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
