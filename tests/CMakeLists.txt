@@ -44281,6 +44281,32 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # What the two calls write of a program's block, byte by byte, and what they
+    # say where its memory ends, line for line as Windows 95 (Q121FFD).
+    forever95_build_pe_fixture(
+        NAME app_fs_find_block
+        SOURCE app_fs_find_block.c
+        DEF kernel32_fs_find_block.def
+        PROFILE minimal
+        OUT_VARIABLE fs_find_block_fixture)
+
+    forever95_add_qemu_test(
+        NAME fs.find_block
+        SUITE w95t.run
+        APP "${fs_find_block_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_fs_find_block.txt"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Notepad's exit (T10): Windows 95's Notepad opens the file its command
     # line names on C:, shows it, takes two letters typed at its start and
     # saves them with File, Save; the program run after it reads them back.

@@ -1592,6 +1592,38 @@ BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
     return FALSE;
 }
 
+/*
+ * What FindFirstFileA and FindNextFileA do with a program's block before they
+ * look for anything (Q121FFD): one that it cannot write to the last byte is a
+ * bad parameter, and the two reserved words are 0 from then on, whatever comes
+ * of the call.
+ */
+static bool begin_find_data(void *lpFindFileData)
+{
+    static const DWORD reserved[2];
+    uint8_t *block = lpFindFileData;
+
+    return process_user_writable(block, sizeof(WIN32_FIND_DATAA)) &&
+           process_copy_out(&block[offsetof(WIN32_FIND_DATAA, dwReserved0)], reserved,
+                            sizeof(reserved));
+}
+
+/*
+ * The block's head and each name as far as its end, as Windows 95 writes them:
+ * what lies past a name is the program's still (Q121FFD). A setup kit keeps a
+ * path there while it asks for each folder's long name.
+ */
+static bool copy_find_data(const WIN32_FIND_DATAA *data, void *lpFindFileData)
+{
+    uint8_t *block = lpFindFileData;
+
+    return process_copy_out(block, data, offsetof(WIN32_FIND_DATAA, cFileName)) &&
+           process_copy_out(&block[offsetof(WIN32_FIND_DATAA, cFileName)], data->cFileName,
+                            strlen(data->cFileName) + 1) &&
+           process_copy_out(&block[offsetof(WIN32_FIND_DATAA, cAlternateFileName)],
+                            data->cAlternateFileName, strlen(data->cAlternateFileName) + 1);
+}
+
 /* The entry a search found, as WIN32_FIND_DATAA holds it; false for a block not the program's. */
 static bool put_find_data(const FsFindEntry *entry, void *lpFindFileData)
 {
@@ -1611,7 +1643,7 @@ static bool put_find_data(const FsFindEntry *entry, void *lpFindFileData)
         data.cAlternateFileName[i] = entry->alias[i];
     }
 
-    return process_copy_out(lpFindFileData, &data, sizeof(data));
+    return copy_find_data(&data, lpFindFileData);
 }
 
 /* What a served drive's search answered is an entry. */
@@ -1655,7 +1687,7 @@ static DWORD find_device(device_name_t device, device_form_t form, const char *t
         thread_set_last_error(ERROR_NO_MORE_SEARCH_HANDLES);
         return INVALID_HANDLE_VALUE;
     }
-    if (!process_copy_out(lpFindFileData, &data, sizeof(data))) {
+    if (!copy_find_data(&data, lpFindFileData)) {
         handle_table_close(process_handles(), handle);
         thread_set_last_error(ERROR_NOACCESS);
         return INVALID_HANDLE_VALUE;
@@ -1706,16 +1738,22 @@ DWORD kernel32_search_first(const char *full, FsFindEntry *entry_out, DWORD *han
 
 /*
  * A served drive's server searches (Q56DIR find, Q69NAME wild); an answer
- * leaves the last error as it was. Elsewhere nothing is ever found: a name is
- * not found, and one the program cannot be read from is a bad parameter.
+ * leaves the last error as it was. Elsewhere nothing is ever found. A name that
+ * the program cannot read to its end is a bad parameter, as its block is.
  */
 DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
 {
     char full[FILE_PATH_MAX];
     DWORD error = ERROR_SUCCESS;
-    char first;
     device_form_t form;
     char device_text[DEVICE_NAME_SIZE];
+
+    if (lpFileName == NULL || !process_user_string_readable(lpFileName, FILE_PATH_MAX) ||
+        !begin_find_data(lpFindFileData)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return INVALID_HANDLE_VALUE;
+    }
+
     device_name_t device = device_of(lpFileName, &form, device_text);
 
     if (device != DeviceNameNone) {
@@ -1730,9 +1768,7 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
         break;
     case NameUnserved:
     default:
-        thread_set_last_error(lpFileName != NULL && process_copy_in(&first, lpFileName, 1)
-                                  ? ERROR_FILE_NOT_FOUND
-                                  : ERROR_INVALID_PARAMETER);
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
         return INVALID_HANDLE_VALUE;
     }
 
@@ -2345,6 +2381,11 @@ DWORD kernel32_search_next(DWORD handle, FsFindEntry *entry_out)
 BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
 {
     FsFindEntry entry;
+
+    if (!begin_find_data(lpFindFileData)) {
+        return answered(ERROR_INVALID_PARAMETER);
+    }
+
     DWORD error = kernel32_search_next(hFindFile, &entry);
 
     if (error == ERROR_SUCCESS && !put_find_data(&entry, lpFindFileData)) {
