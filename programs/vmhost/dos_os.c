@@ -100,6 +100,7 @@ void dos_os_stub(void *context, const char *name)
 
 /* Win32's errors past DOS's last, 5Ah, that a DOS call can meet. */
 #define DOS_ERROR_LAST 0x5AU
+#define DOS_ERROR_NOT_READY 21U
 #define WIN32_ERROR_BAD_NETPATH 53U
 #define WIN32_ERROR_INVALID_NAME 123U
 #define WIN32_ERROR_DIR_NOT_EMPTY 145U
@@ -399,7 +400,10 @@ bool dos_os_dir_set(void *context, const char *path, uint16_t *error_out)
                        : SetCurrentDirectoryA(path) != FALSE;
 
     if (!done) {
-        *error_out = directory_error();
+        uint16_t error = directory_error();
+
+        /* A file, too, is a path not found here (Q138ODD). */
+        *error_out = error == DOS_ERROR_NOT_READY ? error : DOS_ERROR_PATH_NOT_FOUND;
     }
     if (beside) {
         (void) dos_os_drive_set(context, current);

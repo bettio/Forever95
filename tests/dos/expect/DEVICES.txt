@@ -6,7 +6,7 @@
 =DEVICES:nul_no_dir|error=0003
 =DEVICES:nul_made|word=80C4
 =DEVICES:con|word=80D3
-=DEVICES:con_colon|word=80D3
+=DEVICES:con_colon|error=0002
 =DEVICES:aux|word=80C0
 =DEVICES:com1|word=80C0
 =DEVICES:prn|word=A0C0

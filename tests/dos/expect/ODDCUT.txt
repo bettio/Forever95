@@ -1,0 +1,513 @@
+=ODDNAMES:create|name=C:\ROOT.TXTS|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:\GNUCHESS.LANG|error=0000|tree=F1S2R|new=GNUCHESS.LAN
+=ODDNAMES:create|name=C:\LONGERNAME.TXT|error=0000|tree=F1S2R|new=LONGERNA.TXT
+=ODDNAMES:create|name=C:\A.B.C|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.|error=0000|tree=F1S2R|new=ROOT
+=ODDNAMES:create|name=C:\ROOT.TXT.X|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT..TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A+B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A=B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A,B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A;B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A[B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A]B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A"B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A:B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\A B.TXT|error=0000|tree=F1S2R|new=AB~1.TXT
+=ODDNAMES:create|name=C:\ ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT .TXT|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:\ROOT. TXT|error=0000|tree=F1S2R|new=ROOT~1.TX
+=ODDNAMES:create|name=C:\ROOT.TXT X|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:\ROOT.TXTSS^M|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS||error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\FO.\ONE.TXT|error=0000|tree=F!S2R
+=ODDNAMES:create|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\FO \ONE.TXT|error=0000|tree=F!S2R
+=ODDNAMES:create|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\ONE.TXT\.|error=0000|tree=F!S2R
+=ODDNAMES:create|name=C:\.\ROOT.TXT|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:\FO\..\ROOT.TXT|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT?TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.T?T|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.*|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\*.*|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\F*\ONE.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=root.txt|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:ROOT.TXT|error=0000|tree=F1S2!
+=ODDNAMES:create|name=\ROOT.TXT|error=0000|tree=F1S2!
+=ODDNAMES:create|name=C:/FO/ONE.TXT|error=0000|tree=F!S2R
+=ODDNAMES:create|name=|error=0002|tree=F1S2R
+=ODDNAMES:create|name= ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=ROOT.TXT^M|error=0002|tree=F1S2R
+=ODDNAMES:create|name=FO|error=0005|tree=F1S2R
+=ODDNAMES:create|name=FO\|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\|error=0005|tree=F1S2R
+=ODDNAMES:create|name=\|error=0005|tree=F1S2R
+=ODDNAMES:create|name=C:.|error=0005|tree=F1S2R
+=ODDNAMES:create|name=.|error=0005|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\.|error=0005|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\..|error=0005|tree=F1S2R
+=ODDNAMES:create|name=C:\NUL|error=0000|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\NUL|error=0000|tree=F1S2R
+=ODDNAMES:create|name=NUL.TXT|error=0000|tree=F1S2R
+=ODDNAMES:create|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:create|name=NUL^M|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\GNUCHESS.LANG|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNAME.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A.B.C|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXT.X|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT..TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A+B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A=B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A,B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A;B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A[B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A]B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A"B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A:B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\A B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT .TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT. TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXT X|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTSS^M|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS||error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\FO.\ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\FO \ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\ONE.TXT\.|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\.\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\..\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT?TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.T?T|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.*|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\*.*|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\F*\ONE.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=root.txt|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:/FO/ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=|error=0002|tree=F1S2R
+=ODDNAMES:open|name= ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=ROOT.TXT^M|error=0002|tree=F1S2R
+=ODDNAMES:open|name=FO|error=0005|tree=F1S2R
+=ODDNAMES:open|name=FO\|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\|error=0005|tree=F1S2R
+=ODDNAMES:open|name=\|error=0005|tree=F1S2R
+=ODDNAMES:open|name=C:.|error=0005|tree=F1S2R
+=ODDNAMES:open|name=.|error=0005|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\.|error=0005|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\..|error=0005|tree=F1S2R
+=ODDNAMES:open|name=C:\NUL|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\NUL|error=0000|tree=F1S2R
+=ODDNAMES:open|name=NUL.TXT|error=0000|tree=F1S2R
+=ODDNAMES:open|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:open|name=NUL^M|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:\GNUCHESS.LANG|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAME.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A.B.C|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXT.X|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT..TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A+B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A=B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A,B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A;B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A[B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A]B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A"B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A:B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\A B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT .TXT|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:\ROOT. TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXT X|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:\ROOT.TXTSS^M|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS||error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO.\ONE.TXT|error=0000|tree=F-S2R
+=ODDNAMES:delete|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO \ONE.TXT|error=0000|tree=F-S2R
+=ODDNAMES:delete|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\ONE.TXT\.|error=0000|tree=F-S2R
+=ODDNAMES:delete|name=C:\.\ROOT.TXT|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:\FO\..\ROOT.TXT|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT?TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.T?T|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.*|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\*.*|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\F*\ONE.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=root.txt|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:ROOT.TXT|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=\ROOT.TXT|error=0000|tree=F1S2-
+=ODDNAMES:delete|name=C:/FO/ONE.TXT|error=0000|tree=F-S2R
+=ODDNAMES:delete|name=|error=0003|tree=F1S2R
+=ODDNAMES:delete|name= ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=ROOT.TXT^M|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=FO|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=FO\|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=\|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:.|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=.|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\.|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\..|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\NUL|error=0005|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\NUL|error=0005|tree=F1S2R
+=ODDNAMES:delete|name=NUL.TXT|error=0005|tree=F1S2R
+=ODDNAMES:delete|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=NUL^M|error=0002|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.TXTS|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\GNUCHESS.LANG|error=0000|tree=F1S2R|new=GNUCHESS.LAN
+=ODDNAMES:make|name=C:\LONGERNAME.TXT|error=0000|tree=F1S2R|new=LONGERNA.TXT
+=ODDNAMES:make|name=C:\A.B.C|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.|error=0000|tree=F1S2R|new=ROOT
+=ODDNAMES:make|name=C:\ROOT.TXT.X|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT..TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A+B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A=B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A,B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A;B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A[B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A]B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A"B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A:B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\A B.TXT|error=0000|tree=F1S2R|new=AB~1.TXT
+=ODDNAMES:make|name=C:\ ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT .TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT. TXT|error=0000|tree=F1S2R|new=ROOT~1.TX
+=ODDNAMES:make|name=C:\ROOT.TXT X|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.TXTSS^M|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.TXTS||error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\FO.\ONE.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\FO \ONE.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\ONE.TXT\.|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\.\ROOT.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\..\ROOT.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT?TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.T?T|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\ROOT.*|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\*.*|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\F*\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=root.txt|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:ROOT.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=\ROOT.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:/FO/ONE.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=|error=0003|tree=F1S2R
+=ODDNAMES:make|name= ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:make|name=ROOT.TXT^M|error=0003|tree=F1S2R
+=ODDNAMES:make|name=FO|error=0005|tree=F1S2R
+=ODDNAMES:make|name=FO\|error=0003|tree=F1S2R
+=ODDNAMES:make|name=C:\|error=0005|tree=F1S2R
+=ODDNAMES:make|name=\|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:.|error=0005|tree=F1S2R
+=ODDNAMES:make|name=.|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\.|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\..|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\NUL|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\FO\NUL|error=0005|tree=F1S2R
+=ODDNAMES:make|name=NUL.TXT|error=0005|tree=F1S2R
+=ODDNAMES:make|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:make|name=NUL^M|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.TXTS|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\GNUCHESS.LANG|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\LONGERNAME.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A.B.C|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.TXT.X|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT..TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A+B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A=B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A,B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A;B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A[B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A]B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A"B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A:B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\A B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT .TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT. TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.TXT X|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.TXTSS^M|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.TXTS||error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO.\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO \ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\ONE.TXT\.|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\.\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT?TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.T?T|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\ROOT.*|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\*.*|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\F*\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=root.txt|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:/FO/ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=|error=0003|tree=F1S2R
+=ODDNAMES:enter|name= ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=ROOT.TXT^M|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=FO|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=FO\|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=C:\|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=\|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=C:.|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=.|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\.|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\..|error=0000|tree=F1S2R
+=ODDNAMES:enter|name=C:\NUL|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\FO\NUL|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=NUL.TXT|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:enter|name=NUL^M|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\GNUCHESS.LANG|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAME.TXT|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\A.B.C|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXT.X|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT..TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A+B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A=B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A,B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A;B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A[B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A]B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A"B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A:B.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\A B.TXT|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\ ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT .TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT. TXT|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXT X|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTSS^M|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS||error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\FO.\ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\FO \ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO.X\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\ONE.TXT\.|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\.\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\..\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT?TXT|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.T?T|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.*|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\*.*|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\F*\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=root.txt|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=\ROOT.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:/FO/ONE.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=|error=0003|tree=F1S2R
+=ODDNAMES:find|name= ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=ROOT.TXT^M|error=0003|tree=F1S2R
+=ODDNAMES:find|name=FO|error=0000|tree=F1S2R
+=ODDNAMES:find|name=FO\|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\|error=0012|tree=F1S2R
+=ODDNAMES:find|name=\|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:.|error=0012|tree=F1S2R
+=ODDNAMES:find|name=.|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\.|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\..|error=0012|tree=F1S2R
+=ODDNAMES:find|name=C:\NUL|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\NUL|error=0000|tree=F1S2R
+=ODDNAMES:find|name=NUL.TXT|error=0000|tree=F1S2R
+=ODDNAMES:find|name=C:\NONE\NUL|error=0003|tree=F1S2R
+=ODDNAMES:find|name=NUL^M|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\GNUCHESS.LANG|error=0000|answer=C:\GNUCHESS.LAN|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAME.TXT|error=0000|answer=C:\LONGERNA.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\A.B.C|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.|error=0000|answer=C:\ROOT|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXT.X|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT..TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A+B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A=B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A,B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A;B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A[B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A]B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A"B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A:B.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\A B.TXT|error=0000|answer=C:\A B.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\ ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT .TXT|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT. TXT|error=0000|answer=C:\ROOT. TX|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXT X|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTSS^M|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS||error=0002|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO.\ONE.TXT|error=0000|answer=C:\FO\ONE.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO..\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO \ONE.TXT|error=0000|answer=C:\FO\ONE.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO.X\ONE.TXT|error=0000|answer=C:\FO.X\ONE.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\ONE.TXT\.|error=0000|answer=C:\FO\ONE.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\.\ROOT.TXT|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\..\ROOT.TXT|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\..\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\...\ROOT.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT?TXT|error=0000|answer=C:\ROOT?TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.T?T|error=0000|answer=C:\ROOT.T?T|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.*|error=0000|answer=C:\ROOT.???|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\*.*|error=0000|answer=C:\FO\????????.???|tree=F1S2R
+=ODDNAMES:whole|name=C:\F*\ONE.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=root.txt|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:ROOT.TXT|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=\ROOT.TXT|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:/FO/ONE.TXT|error=0000|answer=C:\FO\ONE.TXT|tree=F1S2R
+=ODDNAMES:whole|name=|error=0003|tree=F1S2R
+=ODDNAMES:whole|name= ROOT.TXT|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=ROOT.TXT^M|error=0002|tree=F1S2R
+=ODDNAMES:whole|name=FO|error=0000|answer=C:\FO|tree=F1S2R
+=ODDNAMES:whole|name=FO\|error=0000|answer=C:\FO\|tree=F1S2R
+=ODDNAMES:whole|name=C:\|error=0000|answer=C:\|tree=F1S2R
+=ODDNAMES:whole|name=\|error=0000|answer=C:\|tree=F1S2R
+=ODDNAMES:whole|name=C:.|error=0000|answer=C:\|tree=F1S2R
+=ODDNAMES:whole|name=.|error=0000|answer=C:\|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\.|error=0000|answer=C:\FO|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\..|error=0000|answer=C:\|tree=F1S2R
+=ODDNAMES:whole|name=C:\NUL|error=0000|answer=C:/NUL|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\NUL|error=0000|answer=C:/NUL|tree=F1S2R
+=ODDNAMES:whole|name=NUL.TXT|error=0000|answer=C:/NUL.TXT|tree=F1S2R
+=ODDNAMES:whole|name=C:\NONE\NUL|error=0000|answer=C:/NUL|tree=F1S2R
+=ODDNAMES:whole|name=NUL^M|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS.X|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS.|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS.|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS.|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS.|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS.|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS..|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS..|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS..|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS..|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS..|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS<|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS<|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS<|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS<|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS<|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS+|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS+|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS+|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS+|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS+|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS=|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS=|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS=|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS=|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS=|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS X|error=0000|tree=F1S2!
+=ODDNAMES:open|name=C:\ROOT.TXTS X|error=0000|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS X|error=0000|tree=F1S2-
+=ODDNAMES:find|name=C:\ROOT.TXTS X|error=0000|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS X|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS*|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS*|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS*|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS*|error=0000|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS*|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXTS?|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXTS?|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXTS?|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXTS?|error=0000|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXTS?|error=0000|answer=C:\ROOT.TXT|tree=F1S2R
+=ODDNAMES:create|name=C:\ROOT.TXT:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\ROOT.TXT:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\ROOT.TXT:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\ROOT.TXT:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\ROOT.TXT:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNA+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNA+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNA+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNA+.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNA+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNAM+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNAM+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAM+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAM+.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAM+.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNAM<.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNAM<.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAM<.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAM<.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAM<.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNAM^M.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNAM^M.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAM^M.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAM^M.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAM^M.TXT|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNAM X.TXT|error=0000|tree=F1S2R|new=LONGERNA.TXT
+=ODDNAMES:open|name=C:\LONGERNAM X.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAM X.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAM X.TXT|error=0012|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAM X.TXT|error=0000|answer=C:\LONGERNA.TXT|tree=F1S2R
+=ODDNAMES:create|name=C:\LONGERNAM*.TXT|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\LONGERNAM*.TXT|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\LONGERNAM*.TXT|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\LONGERNAM*.TXT|error=0012|tree=F1S2R
+=ODDNAMES:whole|name=C:\LONGERNAM*.TXT|error=0000|answer=C:\LONGERNA.TXT|tree=F1S2R
+=ODDNAMES:create|name=C:\FO.XXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\FO.XXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO.XXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\FO.XXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO.XXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=C:\FO.XXXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:open|name=C:\FO.XXXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO.XXXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:find|name=C:\FO.XXXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO.XXXX.Y\ONE.TXT|error=0003|tree=F1S2R
+=ODDNAMES:create|name=NUL:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=NUL:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=NUL:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=NUL:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=NUL:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\NUL:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\FO\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\FO\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\FO\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\FO\NUL:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\FO\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=C:\NONE\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:open|name=C:\NONE\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=C:\NONE\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:find|name=C:\NONE\NUL:|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=C:\NONE\NUL:|error=0002|tree=F1S2R
+=ODDNAMES:create|name=NUL.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:open|name=NUL.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:delete|name=NUL.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:find|name=NUL.TXTS.X|error=0003|tree=F1S2R
+=ODDNAMES:whole|name=NUL.TXTS.X|error=0002|tree=F1S2R
+=ODDNAMES:END|verdict=0

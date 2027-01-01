@@ -526,6 +526,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/services.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_files.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_dirs.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_names.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_searches.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_searches.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dos.c"
@@ -1534,6 +1535,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D2APP SOURCES d2app.c OUT_VARIABLE dos_d2app_program)
     forever95_build_dos_fixture(NAME D2DRAW SOURCES d2draw.c OUT_VARIABLE dos_d2draw_program)
     forever95_build_dos_fixture(NAME DIRCALLS SOURCES dircalls.c OUT_VARIABLE dos_dircalls_program)
+    forever95_build_dos_fixture(NAME ODDNAMES SOURCES oddnames.c OUT_VARIABLE dos_oddnames_program)
     forever95_build_dos_fixture(NAME DRIVES SOURCES drives.c OUT_VARIABLE dos_drives_program)
     forever95_build_dos_fixture(NAME SEARCHES SOURCES searches.c OUT_VARIABLE dos_searches_program)
     forever95_build_dos_fixture(NAME FOLDERS SOURCES folders.c OUT_VARIABLE dos_folders_program)
@@ -40607,12 +40609,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_D2CON_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\DRIVES.EXE ${dos_drives_program}\nfile DOS\\SEARCHES.EXE ${dos_searches_program}\nfile DOS\\FOLDERS.EXE ${dos_folders_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\BINARY.EXE ${dos_binary_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\DRIVES.EXE ${dos_drives_program}\nfile DOS\\SEARCHES.EXE ${dos_searches_program}\nfile DOS\\FOLDERS.EXE ${dos_folders_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\BINARY.EXE ${dos_binary_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\ODDNAMES.EXE ${dos_oddnames_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            FILES "${dos_d1mplx_program}" "${dos_editstrt_program}" "${dos_fileinfo_program}"
+            FILES "${dos_oddnames_program}"
+                  "${dos_d1mplx_program}" "${dos_editstrt_program}" "${dos_fileinfo_program}"
                   "${dos_lfn_program}" "${dos_utilstrt_program}"
                   "${dos_peek_program}" "${dos_errors_program}" "${dos_exec_program}"
                   "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
@@ -41314,6 +41317,52 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\DIRCALLS.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # INT 21h's calls by names that could be taken for another file's, and what is
+        # where after each, then the names that the old calls cut: as in a DOS box of
+        # Windows 95 (Q138ODD).
+        forever95_add_qemu_test(
+            NAME k32.dos_odd_names
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "ODDNAMES"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/ODDNAMES.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\ODDNAMES.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        forever95_add_qemu_test(
+            NAME k32.dos_cut_names
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "ODDNAMES /C"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/ODDCUT.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\ODDNAMES.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

@@ -149,10 +149,12 @@ static void find_first(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
         (void) dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
         return;
     }
-    if (!dos_text_at(vm, regs->ds, regs->edx, pattern, sizeof(pattern))) {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    if (!dos_long_name_at(vm, regs->ds, regs->edx, DosNameSearched, pattern, sizeof(pattern),
+                          &error)) {
+        (void) dos_fail(regs, error);
         return;
     }
+    error = DOS_ERROR_FILE_NOT_FOUND;
     /*
      * A device's name is found only in a directory that is there (D2's T04:
      * IF EXIST C:\D2\NODIR\NUL is false); the system finds the device itself.
@@ -256,8 +258,10 @@ static void directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
                                                      : function == 0x3A ? dos->os->dir_remove
                                                                         : dos->os->dir_set;
 
-    if (!has(call) || !dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    if (!has(call) || !dos_long_name_at(vm, regs->ds, regs->edx,
+                                        function == 0x3B ? DosNameEntered : DosNameFolder, path,
+                                        sizeof(path), &error)) {
+        (void) dos_fail(regs, error);
         return;
     }
     if (!call(dos->os_context, path, &error)) {
@@ -282,13 +286,19 @@ static void remove_files(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     DosLongFound found;
     uint8_t allowed = (uint8_t) (regs->ecx & 0xFFU);
     uint8_t required = (uint8_t) ((regs->ecx >> 8) & 0xFFU);
+    bool many = (regs->esi & DOS_OFFSET_MASK) == 1U;
 
-    if (!has(dos->os->path_delete) ||
-        !dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
+    if (!has(dos->os->path_delete)) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
-    if ((regs->esi & DOS_OFFSET_MASK) != 1U) {
+    if (!dos_long_name_at(vm, regs->ds, regs->edx, many ? DosNameSearched : DosNameDeleted, path,
+                          sizeof(path), &error)) {
+        (void) dos_fail(regs, error);
+        return;
+    }
+    error = DOS_ERROR_FILE_NOT_FOUND;
+    if (!many) {
         if (!dos->os->path_delete(dos->os_context, path, &error)) {
             (void) dos_fail(regs, error);
             return;
@@ -383,13 +393,11 @@ static bool attributes(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     if (bl > 8U) {
         return false;
     }
-    if (!dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    if (!dos_long_name_at(vm, regs->ds, regs->edx, DosNameMarked, path, sizeof(path), &error)) {
+        (void) dos_fail(regs, error);
         return true;
     }
-    if (is_pattern(path, regs)) {
-        return true;
-    }
+    error = DOS_ERROR_FILE_NOT_FOUND;
     switch (bl) {
     case 0:
     case 1:
@@ -428,12 +436,16 @@ static void rename_file(Vm *vm, Dos *dos, GuestRegs *regs)
     char to[LONG_PATH_SIZE];
     uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
 
-    if (!has(dos->os->path_rename) ||
-        !dos_text_at(vm, regs->ds, regs->edx, from, sizeof(from)) ||
-        !dos_text_at(vm, regs->es, regs->edi, to, sizeof(to))) {
+    if (!has(dos->os->path_rename)) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
+    if (!dos_long_name_at(vm, regs->ds, regs->edx, DosNameRenamed, from, sizeof(from), &error) ||
+        !dos_long_name_at(vm, regs->es, regs->edi, DosNameRenamed, to, sizeof(to), &error)) {
+        (void) dos_fail(regs, error);
+        return;
+    }
+    error = DOS_ERROR_FILE_NOT_FOUND;
     if (!dos->os->path_rename(dos->os_context, from, to, &error)) {
         (void) dos_fail(regs, error);
         return;
@@ -453,10 +465,11 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
     if (form > (uint8_t) DosNameLong) {
         return false;
     }
-    if (!dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    if (!dos_long_name_at(vm, regs->ds, regs->esi, DosNameWhole, path, sizeof(path), &error)) {
+        (void) dos_fail(regs, error);
         return true;
     }
+    error = DOS_ERROR_PATH_NOT_FOUND;
     if (form != (uint8_t) DosNameFull && is_pattern(path, regs)) {
         return true;
     }
@@ -506,11 +519,12 @@ static void information(DosLongNames *names, Vm *vm, const Dos *dos, GuestRegs *
 static void open_long(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char path[LONG_PATH_SIZE];
+    uint16_t error;
 
-    if (dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
+    if (dos_long_name_at(vm, regs->ds, regs->esi, DosNameOpened, path, sizeof(path), &error)) {
         (void) dos_open_extended(vm, dos, regs, path);
     } else {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+        (void) dos_fail(regs, error);
     }
 }
 

@@ -224,7 +224,7 @@ forever95_build_program(
     NAME DOSHOST.EXE
     DIRECTORY vmhost
     CONSOLE
-    SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
+    SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c dos_names.c
             dos_searches.c dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
             video_modes.c video_colours.c video_window.c video_glyphs.c bios_fonts.c vesa.c
             screen.c keyboard.c chario.c
@@ -387,6 +387,7 @@ forever95_build_program(
             local.c system16.c heap16.c file16.c string16.c module16.c sysmod16.c exec16.c catch16.c sel16.c keyboard16.c input16.c intl16.c temp16.c clip16.c meta16.c hook16.c mdi16.c map16.c print16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c class16.c window16.c message16.c geometry16.c gdi16.c region16.c draw16.c paint16.c dib16.c iconres.c icon16.c iconmem16.c template16.c edit16.c menu16.c dialog16.c more16.c absent16.c shell16.c launch16.c sound16.c mm16.c mci16.c mmio16.c late16.c tick16.c ver16.c winsock16.c float16.c comm16.c tool16.c walk16.c told16.c ddeml16.c lz.c lz16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../comdlg32/file_title.c ../wsock32/memory.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/ldt.c ../vmhost/pm16.c
             ../vmhost/faultbox.c ../vmhost/faultbox_text.c
             ../vmhost/services.c ../vmhost/bios_clock.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
+            ../vmhost/dos_names.c
             ../vmhost/longnames.c ../vmhost/long_os.c
             ../vmhost/dos_searches.c
             ../vmhost/dos_os.c ../vmhost/command.c

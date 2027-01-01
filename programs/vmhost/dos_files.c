@@ -217,7 +217,7 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
 
     uint8_t mode = kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : 0U;
 
-    if (!dos_name_at(vm, regs->ds, regs->edx, path) ||
+    if (!dos_name_at(vm, regs->ds, regs->edx, DosNameOpened, path, &error) ||
         !dos_open_path(vm, dos, path, kind, mode, (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle,
                        &error)) {
         return dos_fail(regs, error);
@@ -281,12 +281,13 @@ cpu_next_t dos_open_extended(Vm *vm, Dos *dos, GuestRegs *regs, const char *path
 static cpu_next_t open_chosen(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char path[DOS_PATH_SIZE];
+    uint16_t error;
 
     if ((regs->eax & 0xFFU) != 0) {
         return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
     }
-    if (!dos_name_at(vm, regs->ds, regs->esi, path)) {
-        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    if (!dos_name_at(vm, regs->ds, regs->esi, DosNameOpened, path, &error)) {
+        return dos_fail(regs, error);
     }
 
     return dos_open_extended(vm, dos, regs, path);
@@ -777,17 +778,40 @@ static cpu_next_t file_time(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
-/* 41h and 43h on DS:DX's path, 4300h's attributes in AX too (D3DOS); 56h renames it to ES:DI's. */
+static bool same_text(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
+/*
+ * 41h and 43h on DS:DX's path, 4300h's attributes in AX too (D3DOS); 56h renames
+ * it to ES:DI's, but not to the name it has, whatever its letters' case (Q138ODD).
+ */
 static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 {
     char path[DOS_PATH_SIZE];
     char to[DOS_PATH_SIZE];
     uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
     uint16_t attributes = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
+    bool directory = true;
     bool ok;
 
-    if (!has_files(dos) || !dos_name_at(vm, regs->ds, regs->edx, path)) {
-        return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
+    if (!has_files(dos) || !dos_name_at(vm, regs->ds, regs->edx,
+                                        function == 0x41   ? DosNameDeleted
+                                        : function == 0x43 ? DosNameMarked
+                                                           : DosNameRenamed,
+                                        path, &error)) {
+        return dos_fail(regs, error);
+    }
+    /* A device has no entry to delete or to mark (Q138ODD). */
+    if ((function == 0x41 || (function == 0x43 && (regs->eax & 0xFFU) == 1)) &&
+        dos_device_at(dos, path, &directory) != DosDeviceNone) {
+        return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
     }
     switch (function) {
     case 0x41:
@@ -805,8 +829,11 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
         }
         break;
     default:
-        ok = dos_name_at(vm, regs->es, regs->edi, to) &&
-             dos->os->path_rename(dos->os_context, path, to, &error);
+        ok = dos_name_at(vm, regs->es, regs->edi, DosNameRenamed, to, &error);
+        if (ok && same_text(path, to)) {
+            return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
+        }
+        ok = ok && dos->os->path_rename(dos->os_context, path, to, &error);
         break;
     }
 

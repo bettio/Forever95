@@ -311,7 +311,7 @@ static bool long_form(const char *full, char *out, uint32_t size, uint16_t *erro
 /*
  * 7160h's forms. The full path keeps the last part as given and puts its
  * folders in capitals (D1LFN: C:\D1\DATA\LONG DIRECTORY NAME\A Long File
- * Name.txt).
+ * Name.txt), one '\\' between two names and no blank at its end (Q138ODD).
  */
 static bool path_name(void *context, const char *path, dos_name_form_t form, char *out,
                       uint32_t size, uint16_t *error_out)
@@ -319,6 +319,7 @@ static bool path_name(void *context, const char *path, dos_name_form_t form, cha
     char full[MAX_PATH];
     char whole[DOS_OS_WHOLE_SIZE];
     char *part = 0;
+    uint32_t length = 3;
     uint32_t last = 0;
 
     (void) context;
@@ -338,6 +339,15 @@ static bool path_name(void *context, const char *path, dos_name_form_t form, cha
     default:
         break;
     }
+    for (uint32_t at = 3; full[at] != '\0'; at++) {
+        if (full[at] != '\\' || full[length - 1U] != '\\') {
+            full[length++] = full[at];
+        }
+    }
+    while (length > 3U && full[length - 1U] == ' ') {
+        length--;
+    }
+    full[length] = '\0';
     for (uint32_t at = 0; full[at] != '\0'; at++) {
         if (full[at] == '\\') {
             last = at;

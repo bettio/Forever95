@@ -20,8 +20,8 @@
 =E1.OUT|ERRORS:long_dir_there|ax=0005|bx=0303|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
 =E1.OUT|ERRORS:empty_name|call=0002|call_cf=1\r
 =E1.OUT|ERRORS:empty_name|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
-=E1.OUT|ERRORS:long_empty_find|call=0002|call_cf=1\r
-=E1.OUT|ERRORS:long_empty_find|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
+=E1.OUT|ERRORS:long_empty_find|call=0003|call_cf=1\r
+=E1.OUT|ERRORS:long_empty_find|ax=0003|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
 =E1.OUT|ERRORS:END|verdict=0\r
 =E1|exit=0
 =E2.OUT=1411
@@ -46,8 +46,8 @@
 =E2.OUT|ERRORS:long_dir_there|ax=0005|bx=0303|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
 =E2.OUT|ERRORS:empty_name|call=0002|call_cf=1\r
 =E2.OUT|ERRORS:empty_name|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
-=E2.OUT|ERRORS:long_empty_find|call=0002|call_cf=1\r
-=E2.OUT|ERRORS:long_empty_find|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
+=E2.OUT|ERRORS:long_empty_find|call=0003|call_cf=1\r
+=E2.OUT|ERRORS:long_empty_find|ax=0003|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1\r
 =E2.OUT|ERRORS:END|verdict=0\r
 =E2.ERR=0
 =E2|exit=0
@@ -56,7 +56,7 @@
 =B1.OUT|a \x09b\x1Bc\\d \r
 =B1.OUT>last\x20
 =B1|exit=0
-=V1.OUT=827
+=V1.OUT=828
 =V1.OUT|via CON\r
 =V1.OUT|DEVICES:start|h0=80C0|h1=80C0|h2=80C0|h3=80C0|h4=A0C0\r
 =V1.OUT|DEVICES:nul|word=80C4\r
@@ -65,7 +65,7 @@
 =V1.OUT|DEVICES:nul_no_dir|error=0003\r
 =V1.OUT|DEVICES:nul_made|word=80C4\r
 =V1.OUT|DEVICES:con|word=80D3\r
-=V1.OUT|DEVICES:con_colon|word=80D3\r
+=V1.OUT|DEVICES:con_colon|error=0002\r
 =V1.OUT|DEVICES:aux|word=80C0\r
 =V1.OUT|DEVICES:com1|word=80C0\r
 =V1.OUT|DEVICES:prn|word=A0C0\r

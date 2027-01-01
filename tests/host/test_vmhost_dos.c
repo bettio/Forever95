@@ -6,6 +6,7 @@
 
 #include "host_test.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "dos.h"
@@ -1625,12 +1626,14 @@ static void test_old_names(void)
     } names[] = {
         {"misc/gnuchess.lang", "MISC/GNUCHESS.LAN"},
         {"c:\\A longfolder.name\\..\\eightlet.ext", "c:\\A LONGFO.NAM\\..\\EIGHTLET.EXT"},
-        {"..\\.\\ninechars", "..\\.\\NINECHAR"},
+        {"..\\.\\ninechars", "..\\NINECHAR"},
         {"C:nine_char.t", "C:NINE_CHA.T"},
-        {"\\\\one.two.three\\", "\\\\ONE.TWO\\"},
         {"*wild.te*t", "*.TE*"},
         {"nothing_after.", "NOTHING_."},
-        {"", ""},
+        {"c:\\root .txt ", "c:\\ROOT.TXT"},
+        {"c:\\a b. txt", "c:\\A B. TX"},
+        {"c:\\fo\\one.txt\\.", "c:\\FO\\ONE.TXT"},
+        {"c:\\.\\root.txts", "c:\\ROOT.TXT"},
     };
     GuestRegs regs = start_files(0x4E00, "");
 
@@ -1640,6 +1643,81 @@ static void test_old_names(void)
         cpu_write(&vm, regs.ds, 0x280, names[at].given, (uint32_t) strlen(names[at].given) + 1U);
         call(&regs, 0x4E00, 0, 0, 0x280);
         host_expect_string("a name cut", searched, names[at].asked);
+    }
+}
+
+static uint32_t folders_asked;
+
+static bool ask_folder(void *context, const char *path, uint16_t *error_out)
+{
+    (void) context;
+    (void) path;
+    (void) error_out;
+    folders_asked++;
+
+    return true;
+}
+
+/*
+ * A name that is none is refused by each call with Windows 95's error (Q138ODD),
+ * before the system is asked for anything, and never cut to another file's: 0
+ * where the call goes on with it.
+ */
+static void test_refused_names(void)
+{
+    static const uint16_t calls[] = {0x3D00, 0x4100, 0x4300, 0x5600,
+                                     0x3900, 0x3B00, 0x4E00, 0x6000};
+    static const struct
+    {
+        const char *name;
+        uint16_t errors[8];
+    } names[] = {
+        {"C:\\A.TXT\r", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\A.TXT\x01", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\A.TXT|", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\A.TXTXX<", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\A+B.TXT", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\A.TXT.X", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\ A.TXT", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\D\r\\A.TXT", {3, 3, 3, 3, 3, 3, 3, 3}},
+        {"C:\\D..\\A.TXT", {3, 3, 3, 3, 3, 3, 3, 3}},
+        {"C:\\..\\A.TXT", {3, 3, 3, 3, 3, 3, 3, 3}},
+        {"C:\\\\A.TXT", {5, 5, 5, 5, 5, 3, 0x12, 0x35}},
+        {"\\\\X\\A.TXT", {5, 5, 5, 5, 5, 3, 0x12, 0x35}},
+        {"C:\\A.TXT\\", {3, 3, 3, 3, 3, 0, 3, 0}},
+        {"C:\\D*\\A.TXT", {2, 2, 2, 2, 3, 3, 3, 2}},
+        {"C:\\*.TXT", {2, 2, 2, 2, 3, 3, 0, 0}},
+        {"", {2, 3, 3, 3, 3, 3, 3, 3}},
+        {"C:", {5, 2, 3, 0, 5, 0, 3, 0}},
+        {"C:\\", {5, 2, 0, 0, 5, 0, 0x12, 0}},
+    };
+    GuestRegs regs = start_files(0x4E00, "");
+    DosOs os = with_dirs;
+    char said[64];
+
+    os.dir_make = ask_folder;
+    os.dir_set = ask_folder;
+    dos_start(&vm, &dos, &os, &drive, dos.psp);
+    for (uint32_t at = 0; at < sizeof(names) / sizeof(names[0]); at++) {
+        for (uint32_t which = 0; which < sizeof(calls) / sizeof(calls[0]); which++) {
+            uint16_t wanted = names[at].errors[which];
+
+            if (wanted == 0) {
+                continue;
+            }
+            memset(searched, 0, sizeof(searched));
+            folders_asked = 0;
+            cpu_write(&vm, regs.ds, 0x280, names[at].name, (uint32_t) strlen(names[at].name) + 1U);
+            cpu_write(&vm, regs.ds, 0x300, "B.TXT", 6);
+            regs.esi = 0x280;
+            regs.es = regs.ds;
+            regs.edi = 0x300;
+            call(&regs, calls[which], 0, 0, 0x280);
+            snprintf(said, sizeof(said), "%04X by \"%.40s\"", calls[which], names[at].name);
+            host_expect(said, carried(&regs) && (regs.eax & 0xFFFFU) == wanted);
+            host_expect("nothing is asked of the system",
+                        searched[0] == '\0' && folders_asked == 0);
+        }
     }
 }
 
@@ -1842,6 +1920,7 @@ void test_vmhost_dos(void)
     test_fcb_find();
     test_true_name();
     test_old_names();
+    test_refused_names();
     test_writes();
     test_version();
     test_vectors();

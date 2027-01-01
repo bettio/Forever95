@@ -7,8 +7,7 @@
 =OLDNAMES:reads|text=one
 =OLDNAMES:3D|name=C:/longdirectory.extension/longfilename.text|cf=0
 =OLDNAMES:reads|text=one
-=OLDNAMES:3D_two_dots|name=longfilename.text.old|cf=0
-=OLDNAMES:reads|text=one
+=OLDNAMES:3D_two_dots|name=longfilename.text.old|cf=1|ax=0002
 =OLDNAMES:3D|name=longfil.text|cf=1|ax=0002
 =OLDNAMES:5B|name=longfilename.tex|cf=1|ax=0050
 =OLDNAMES:43|name=longfilename.text|cf=0|attributes=0020
@@ -16,7 +15,7 @@
 =OLDNAMES:holds|name=OTHERNAM.MOV|other=
 =OLDNAMES:4E|name=*.moved|cf=0|found=OTHERNAM.MOV
 =OLDNAMES:4E|name=othern*now.m*d|cf=0|found=OTHERNAM.MOV
-=OLDNAMES:4E|name=*.move.d|cf=0|found=OTHERNAM.MOV
+=OLDNAMES:4E|name=*.move.d|cf=1|ax=0003
 =OLDNAMES:716C|name=A long name.text|cf=0
 =OLDNAMES:holds|name=OTHERNAM.MOV|other=
 =OLDNAMES:holds|name=A long name.text|other=ALONGN~1.TEX

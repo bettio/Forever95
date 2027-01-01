@@ -76,11 +76,58 @@ static inline bool dos_path_at(Vm *vm, uint16_t segment, uint32_t offset, char *
     return false;
 }
 
+/* What a call does with a name, which decides its error for one that is none. */
+typedef enum
+{
+    /* 3Ch, 3Dh, 4Bh, 5Bh, 6Ch. */
+    DosNameOpened,
+    DosNameDeleted,
+    /* 43h. */
+    DosNameMarked,
+    /* 56h, the old name and the new one. */
+    DosNameRenamed,
+    /* A folder made or removed. */
+    DosNameFolder,
+    DosNameEntered,
+    /* 4Eh. */
+    DosNameSearched,
+    /* 60h. */
+    DosNameWhole,
+    DOS_NAME_USES
+} dos_name_use_t;
+
+/**
+ * @brief DOS's error for a name as it is written, before anything is looked
+ *        for; 0 for one that can be looked for (Q138ODD)
+ *
+ * @param long_names For the calls with long names, which take letters that the
+ *        others do not
+ */
+uint16_t dos_name_error(const char *path, dos_name_use_t use, bool long_names);
+
 /**
  * @brief dos_path_at's path as the calls from before long names take it: each
  *        part in capitals, cut to eight characters and three after its dot
+ *
+ * @return false with the error, for a name that dos_name_error refuses
  */
-bool dos_name_at(Vm *vm, uint16_t segment, uint32_t offset, char *path);
+bool dos_name_at(Vm *vm, uint16_t segment, uint32_t offset, dos_name_use_t use, char *path,
+                 uint16_t *error_out);
+
+/** @brief The same for the calls with long names, which cut nothing: @p size bytes at @p path */
+bool dos_long_name_at(Vm *vm, uint16_t segment, uint32_t offset, dos_name_use_t use, char *path,
+                      uint32_t size, uint16_t *error_out);
+
+/**
+ * @brief A path's part as a DOS from before long names knows it, put after
+ *        @p length bytes of @p result, which may be the part's own path
+ *
+ * @param whole For 60h, which writes a '*' as the '?'s it stands for; else it
+ *        stays, and stands for the rest of its half
+ * @return The new length, @p limit at most
+ */
+uint32_t dos_name_cut(char *result, uint32_t length, uint32_t limit, const char *part,
+                      uint32_t size, bool whole);
 
 /** @brief A path's drive, 0 for A:, from its letter or else the current one */
 uint8_t dos_drive_of(const Dos *dos, const char *path);
