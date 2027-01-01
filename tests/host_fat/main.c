@@ -29,6 +29,7 @@ typedef struct
 
 static const Test tests[] = {
     {"operations", random_operations, 300},
+    {"cut", random_cut, 1000},
     {"full", random_full, 20},
 };
 
@@ -52,7 +53,7 @@ int main(int argc, char **argv)
 
         return wrong == 0 ? 0 : 1;
     }
-    printf("host_fat_runner operations|full [ROUNDS [FIRST]]\n");
+    printf("host_fat_runner operations|cut|full [ROUNDS [FIRST]]\n");
 
     return 2;
 }

@@ -39,6 +39,9 @@ static uint32_t fat_sectors;
 static uint32_t root_first;
 static uint32_t data_first;
 
+static uint32_t writes_left;
+static bench_end_t ending;
+static bool is_cut;
 static uint32_t moment;
 static uint32_t chance;
 
@@ -104,9 +107,18 @@ static uint32_t block_answer(uint32_t label)
         memcpy(window, at, count * BLOCK_SECTOR_SIZE);
         return BLOCK_OK;
     }
-    memcpy(at, window, count * BLOCK_SECTOR_SIZE);
+    /* Nothing that is written once the power is gone is on the disk. */
+    if (is_cut) {
+        return BLOCK_OK;
+    }
 
-    return BLOCK_OK;
+    bool last = writes_left != 0 && --writes_left == 0;
+
+    count = last ? count / 2 : count;
+    memcpy(at, window, count * BLOCK_SECTOR_SIZE);
+    is_cut = last && ending == BenchPowerGoes;
+
+    return last && ending == BenchWriteFails ? BLOCK_ERROR_IO : BLOCK_OK;
 }
 
 microkit_msginfo microkit_ppcall(microkit_channel ch, microkit_msginfo msginfo)
@@ -552,6 +564,18 @@ const char *bench_fault(void)
     free(taken_by);
 
     return fault;
+}
+
+void bench_end_at(uint32_t nth, bench_end_t how)
+{
+    writes_left = nth;
+    ending = how;
+    is_cut = false;
+}
+
+bool bench_ended(void)
+{
+    return writes_left == 0;
 }
 
 void bench_seed(uint32_t seed)

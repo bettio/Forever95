@@ -62,7 +62,10 @@
  * FS_OP_SET_END: arguments[0] an open, [1] the size its file gets.
  * FS_OP_FLUSH: arguments[0] an open.
  * FS_OP_MAKE_DIRECTORY, FS_OP_REMOVE_DIRECTORY, FS_OP_DELETE: name.
- * FS_OP_MOVE: name, and the name it gets in name2.
+ * FS_OP_MOVE: name, and the name it gets in name2; arguments[0]
+ *   FS_MOVE_REPLACES for a file that is to take the place of one that is
+ *   there, which goes only once the other has its name, so that whatever
+ *   fails leaves both; one that is open is ERROR_SHARING_VIOLATION then.
  * FS_OP_SET_ATTRIBUTES: name; arguments[0] the attributes, as
  *   SetFileAttributesA was given them.
  * FS_OP_FIND_FIRST: name, a directory's path and, after its last '\', a
@@ -88,7 +91,7 @@
  *   file starts, [2] its length. A lock belongs to the open, which reads and
  *   writes it alone, and goes with the open's close.
  * FS_OP_COPY: name, the file copied, and the copy's name in name2;
- *   arguments[0] 1 to refuse a copy's name that is there.
+ *   arguments[0] FS_COPY_* for a copy's name that is there.
  * FS_OP_MOUNT: nothing. The volume is mounted, or was already: until a mount
  *   answers 0, every request but those of the disk below is refused, as
  *   fs_drive_error.h says: for a drive with no medium, or, once a mount has
@@ -203,6 +206,14 @@ static inline bool fs_op_carries_moment(uint32_t op)
 #define FS_ACCESS_WRITE 2U
 #define FS_SHARE_READ 1U
 #define FS_SHARE_WRITE 2U
+
+/* Onto a name that is there: a file is written over, but not a read-only one; refused; any is. */
+#define FS_COPY_REPLACES 0U
+#define FS_COPY_REFUSES 1U
+#define FS_COPY_REPLACES_ANY 2U
+
+/* What a move may do besides (bits). */
+#define FS_MOVE_REPLACES 1U
 
 /* The file goes when its last open is closed. */
 #define FS_OPEN_DELETE_ON_CLOSE 1U

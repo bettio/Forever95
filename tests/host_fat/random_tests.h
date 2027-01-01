@@ -15,6 +15,7 @@ extern bool random_explains;
 
 /* A round of each, by its number: the same round is the same again. */
 bool random_operations(uint32_t seed);
+bool random_cut(uint32_t seed);
 bool random_full(uint32_t seed);
 
 #endif /* _RANDOM_TESTS_H_ */

@@ -8210,6 +8210,7 @@ static void run_bin_verbs_checks(const SuiteContext *context)
         {"bin_verbs_replace_box", APP_BIN_VERBS_REPLACE_BOX},
         {"bin_verbs_read_only", APP_BIN_VERBS_READ_ONLY},
         {"bin_verbs_special_box", APP_BIN_VERBS_SPECIAL_BOX},
+        {"bin_verbs_replace_held", APP_BIN_VERBS_REPLACE_HELD},
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);

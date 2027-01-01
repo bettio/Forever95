@@ -873,7 +873,7 @@ if(FOREVER95_HOST_CC)
         VERBATIM)
     add_custom_target(host_fat_tests ALL DEPENDS "${host_fat_binary}")
     add_dependencies(host_fat_tests fatfs_copies)
-    foreach(test IN ITEMS operations full)
+    foreach(test IN ITEMS operations cut full)
         add_test(NAME host.fat_${test} COMMAND "${host_fat_binary}" "${test}")
         set_tests_properties(host.fat_${test} PROPERTIES LABELS "host" TIMEOUT 120)
     endforeach()
@@ -28249,6 +28249,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bin_verbs_replace_box PASS"
             "CHECK: bin_verbs_read_only PASS"
             "CHECK: bin_verbs_special_box PASS"
+            "CHECK: bin_verbs_replace_held PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

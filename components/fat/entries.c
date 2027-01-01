@@ -221,11 +221,90 @@ static FRESULT move_folder(const char *path, const char *to)
     return moved;
 }
 
+/* A path and one of a file beside it. */
+#define BESIDE_SIZE (2U * NAMES_UTF8_SIZE)
+
+static void beside(const char *path, const char *name, char out[BESIDE_SIZE])
+{
+    size_t folder = strlen(path);
+
+    while (folder != 0 && path[folder - 1] != '\\' && path[folder - 1] != '/') {
+        folder--;
+    }
+    memcpy(out, path, folder);
+    memcpy(out + folder, name, strlen(name) + 1);
+}
+
+/* A name beside another that nothing has, for a file that is on its way out. */
+static FRESULT name_aside(const char *path, char aside[BESIDE_SIZE])
+{
+    char name[] = "~REP000.TMP";
+    FILINFO info;
+
+    for (uint32_t number = 0; number < 1000; number++) {
+        name[4] = (char) ('0' + number / 100);
+        name[5] = (char) ('0' + number / 10 % 10);
+        name[6] = (char) ('0' + number % 10);
+        beside(path, name, aside);
+
+        FRESULT found = f_stat(aside, &info);
+
+        if (found != FR_OK) {
+            return found == FR_NO_FILE ? FR_OK : found;
+        }
+    }
+
+    return FR_EXIST;
+}
+
+/*
+ * A file to the name of another, which goes only once it has it: until then
+ * that one has a name of its own beside it, and it gets its own back when the
+ * move fails, as the disk has it, for which there is room where it was. So both
+ * are there whatever happens, the power gone too.
+ */
+static FRESULT move_over(const char *path, const char *to, const char *name_there)
+{
+    static char aside[BESIDE_SIZE];
+    static char back[BESIDE_SIZE];
+    FRESULT result = name_aside(to, aside);
+
+    beside(to, name_there, back);
+    if (result == FR_OK) {
+        result = f_rename(to, aside);
+    }
+    if (result != FR_OK) {
+        return result;
+    }
+    result = f_rename(path, to);
+    if (result != FR_OK) {
+        f_rename(aside, back);
+        return result;
+    }
+    f_chmod(aside, 0, AM_RDO);
+    f_unlink(aside);
+
+    return FR_OK;
+}
+
+/* A file to another name; with @p replaces, to that of another file that is there. */
+static FRESULT move_file(const char *path, const char *to, bool replaces)
+{
+    static FILINFO there;
+
+    if (!replaces || f_stat(to, &there) != FR_OK || (there.fattrib & AM_DIR) != 0 ||
+        files_are_one(path, to)) {
+        return f_rename(path, to);
+    }
+
+    return files_is_open(to) ? FR_LOCKED : move_over(path, to, there.fname);
+}
+
 /*
  * Q56DIR mv: onto a name that is there 183, unless it is the same file, whose
- * name may change case; a file open 5; a directory moves with what it holds,
- * its files open or not (Q138ODD); a missing directory on either side 3; a
- * wildcard in the new name 2 (mv_star_to).
+ * name may change case, or FS_MOVE_REPLACES is asked for; a file open 5; a
+ * directory moves with what it holds, its files open or not (Q138ODD); a
+ * missing directory on either side 3; a wildcard in the new name 2 (mv_star_to).
  */
 void entries_move(FsSlot *slot, const char *path, const char *to)
 {
@@ -250,7 +329,8 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
         slot->error = ERROR_ACCESS_DENIED;
         return;
     }
-    switch (folder ? move_folder(path, to) : f_rename(path, to)) {
+    switch (folder ? move_folder(path, to)
+                   : move_file(path, to, (slot->arguments[0] & FS_MOVE_REPLACES) != 0)) {
     case FR_OK:
         return;
     case FR_EXIST:
@@ -262,6 +342,9 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
         return;
     case FR_DENIED:
         slot->error = ERROR_ACCESS_DENIED;
+        return;
+    case FR_LOCKED:
+        slot->error = ERROR_SHARING_VIOLATION;
         return;
     default:
         slot->error = ERROR_GEN_FAILURE;

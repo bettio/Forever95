@@ -10,7 +10,8 @@
  * The Recycle Bin's verbs a shell reaches through SHELL32's private calls
  * (ADR-229): three files sent to the bin are listed with their paths, places
  * and own sizes; one is put back into a folder that has gone, which is made
- * again, another onto a name that is taken, after its replace box says Yes,
+ * again, another onto a name that is taken, after its replace box says Yes
+ * (and when that one cannot be put back, being open, what has the name stays),
  * that box laid out as Windows 95 shows it for one file (run 11's SHOTSB4
  * B15): the headline for a plain file, the file there and the one coming each
  * with its size and time, Yes and No in the last two places, Yes to All and
@@ -428,6 +429,23 @@ static unsigned long pick(unsigned long id, const BinItem *item)
     return private_call(id, (unsigned long) &request, 0);
 }
 
+/* The path of an item's file in the bin; its number is below ten and its name ends in .TXT. */
+static void bin_file(const BinItem *item, char out[32])
+{
+    static const char start[] = "C:\\RECYCLED\\DC";
+    static const char end[] = ".TXT";
+    unsigned long at = 0;
+
+    while (start[at] != '\0') {
+        out[at] = start[at];
+        at++;
+    }
+    out[at++] = (char) ('0' + item->index);
+    for (unsigned long letter = 0; letter < sizeof(end); letter++) {
+        out[at++] = end[letter];
+    }
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -548,28 +566,43 @@ void mainCRTStartup(void)
     if (make_file("C:\\BIN\\SEVEN.TXT", 7) &&
         SetFileAttributesA("C:\\BIN\\SEVEN.TXT", FILE_ATTRIBUTE_READONLY) &&
         recycle("C:\\BIN\\SEVEN.TXT\0")) {
-        static const char start[] = "C:\\RECYCLED\\DC";
         const BinItem *seven = item_named(list(), "C:\\BIN\\SEVEN.TXT");
         char copy[32];
-        unsigned long at = 0;
 
-        while (start[at] != '\0') {
-            copy[at] = start[at];
-            at++;
-        }
         if (seven != 0 && seven->index < 10) {
-            copy[at++] = (char) ('0' + seven->index);
-            copy[at++] = '.';
-            copy[at++] = 'T';
-            copy[at++] = 'X';
-            copy[at++] = 'T';
-            copy[at] = '\0';
+            bin_file(seven, copy);
 
             unsigned long attributes = GetFileAttributesA(copy);
 
             if (attributes != NO_FILE &&
                 (attributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_ARCHIVE)) == 0) {
                 checks |= APP_BIN_VERBS_READ_ONLY;
+            }
+        }
+    }
+
+    /* Back onto a name that is taken, but it cannot go, being open: what has the name stays. */
+    if (make_file("C:\\BIN\\NINE.TXT", 9) && recycle("C:\\BIN\\NINE.TXT\0") &&
+        make_file("C:\\BIN\\NINE.TXT", 3)) {
+        const BinItem *nine = item_named(list(), "C:\\BIN\\NINE.TXT");
+        char copy[32];
+
+        if (nine != 0 && nine->index < 10) {
+            BinItem kept_nine = *nine;
+            void *kept;
+
+            bin_file(nine, copy);
+            kept = CreateFileA(copy, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+
+            int stays = kept != (void *) -1 && pick(SHELL_BIN_RESTORE, &kept_nine) != 0 &&
+                        size_of("C:\\BIN\\NINE.TXT") == 3;
+
+            if (kept != (void *) -1) {
+                CloseHandle(kept);
+            }
+            if (stays && pick(SHELL_BIN_RESTORE, &kept_nine) == 0 &&
+                size_of("C:\\BIN\\NINE.TXT") == 9) {
+                checks |= APP_BIN_VERBS_REPLACE_HELD;
             }
         }
     }

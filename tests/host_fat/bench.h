@@ -85,6 +85,20 @@ bool bench_list(const char *folder, void (*take)(const FsFindEntry *entry, void 
  */
 const char *bench_fault(void);
 
+typedef enum
+{
+    /* Half of it is on the disk, the server is told, and the ones after it do. */
+    BenchWriteFails,
+    /* Half of it is on the disk, and nothing that is written after it. */
+    BenchPowerGoes
+} bench_end_t;
+
+/** @brief What happens at the nth write from now on; 0 for nothing, and the power back */
+void bench_end_at(uint32_t nth, bench_end_t how);
+
+/** @brief Whether that many writes were made */
+bool bench_ended(void);
+
 /* Numbers by chance, the same ones after the same seed. */
 void bench_seed(uint32_t seed);
 uint32_t bench_any(uint32_t below);

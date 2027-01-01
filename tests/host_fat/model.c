@@ -163,6 +163,8 @@ static const char *const file_names[] = {
     "Mixed.Txt",
     "SUB.TXT",
     "one more.and.more",
+    /* What the server calls a file that another takes the place of, until that is done. */
+    "~REP000.TMP",
 };
 static const char *const folder_names[] = {
     "FO", "FOLD", "SUB", "B", "Long name of a folder", "Long name of another", "low", "DEEP.DIR",

@@ -3034,6 +3034,7 @@
 #define APP_BIN_VERBS_REPLACE_BOX 0x0080
 #define APP_BIN_VERBS_READ_ONLY 0x0100
 #define APP_BIN_VERBS_SPECIAL_BOX 0x0200
+#define APP_BIN_VERBS_REPLACE_HELD 0x0400
 
 /* gui.full_screen: the taskbar under a window over the whole screen, and back (SHOTSPA8). */
 #define APP_FULL_SCREEN_TOPMOST 0x0001

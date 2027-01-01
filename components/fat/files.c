@@ -813,6 +813,17 @@ static bool entry_of(const char *path, LBA_t *sector, uint32_t *offset)
     return true;
 }
 
+bool files_are_one(const char *path, const char *other)
+{
+    LBA_t sector = 0;
+    LBA_t other_sector = 0;
+    uint32_t offset = 0;
+    uint32_t other_offset = 0;
+
+    return entry_of(path, &sector, &offset) && entry_of(other, &other_sector, &other_offset) &&
+           sector == other_sector && offset == other_offset;
+}
+
 const char *files_open_path(uint32_t number)
 {
     return files[number].in_use ? files[number].path : NULL;
@@ -832,6 +843,23 @@ void files_folder_moved(uint32_t number, uint32_t way, const char *to)
         memcpy(moved + folder, file->path + way, rest + 1);
     }
     memcpy(file->path, moved, strlen(moved) + 1);
+}
+
+static uint32_t clusters_of(FSIZE_t size)
+{
+    uint32_t bytes = (uint32_t) fat_volume()->csize * FF_MAX_SS;
+
+    return (uint32_t) (size / bytes) + (size % bytes != 0 ? 1U : 0U);
+}
+
+/* Whether a copy fits where the file it is written over is, that one's own clusters counted. */
+static bool fits_over(FSIZE_t size, FSIZE_t size_there)
+{
+    DWORD free_clusters;
+    FATFS *fs;
+
+    return f_getfree("", &free_clusters, &fs) != FR_OK ||
+           clusters_of(size) <= free_clusters + clusters_of(size_there);
 }
 
 /* The bytes of a file, through the FIL a copy reads, into a file made for it. */
@@ -868,6 +896,9 @@ static uint32_t copy_bytes(FIL *from, FIL *to, FSIZE_t size)
  * asked to refuse it (copy_exists). The file is read as an open sharing
  * reads and writes would read it (src_excl 32, src_shr, src_w); a copy's name
  * that is there keeps its entry's place.
+ *
+ * One that has no room where the other file is leaves that one as it was. On
+ * Windows 95 it is gone by then (Q138OVER full).
  */
 void files_copy(FsSlot *slot, const char *from, const char *to)
 {
@@ -891,6 +922,9 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
     }
 
     FRESULT there = f_stat(to, &target);
+    FatFile *open = open_file_at(from_sector, from_offset);
+    /* The entry of one that is open may not know yet what was written to it. */
+    FSIZE_t size = open != NULL ? f_size(&open->file) : source.fsize;
 
     if (there == FR_OK) {
         if ((target.fattrib & AM_DIR) != 0) {
@@ -899,17 +933,21 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
         }
         if ((entry_of(to, &to_sector, &to_offset) && to_sector == from_sector &&
              to_offset == from_offset) ||
-            slot->arguments[0] != 0) {
+            slot->arguments[0] == FS_COPY_REFUSES) {
             slot->error = ERROR_FILE_EXISTS;
             return;
         }
-        if ((target.fattrib & AM_RDO) != 0 || files_is_open(to)) {
+        if (((target.fattrib & AM_RDO) != 0 && slot->arguments[0] != FS_COPY_REPLACES_ANY) ||
+            files_is_open(to)) {
             slot->error = ERROR_ACCESS_DENIED;
+            return;
+        }
+        if (!fits_over(size, target.fsize)) {
+            slot->error = ERROR_DISK_FULL;
             return;
         }
     }
 
-    FatFile *open = open_file_at(from_sector, from_offset);
     FIL *input = &reader;
 
     if (open != NULL) {
@@ -923,15 +961,23 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
         return;
     }
 
+    if (there == FR_OK && (target.fattrib & AM_RDO) != 0) {
+        f_chmod(to, 0, AM_RDO);
+    }
+
     FRESULT made = f_open(&writer, to, FA_CREATE_ALWAYS | FA_WRITE);
     uint32_t error = made == FR_OK       ? 0U
                      : made == FR_DENIED ? ERROR_ACCESS_DENIED
                                          : fat_name_error(made);
 
     if (made == FR_OK) {
-        error = copy_bytes(input, &writer, f_size(input));
+        error = copy_bytes(input, &writer, size);
         if (f_close(&writer) != FR_OK && error == 0) {
             error = ERROR_GEN_FAILURE;
+        }
+        /* Nothing is left of a copy that did not fit (Q138OVER full). */
+        if (error != 0) {
+            f_unlink(to);
         }
     }
     if (input == &reader) {

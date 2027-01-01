@@ -1550,18 +1550,20 @@ DWORD shell32_bin_restore(DWORD pointer)
             continue;
         }
         make_folders_of(record.path);
-        if (kernel32_served_attributes(record.path, &attributes) == ERROR_SUCCESS) {
+
+        bool there = kernel32_served_attributes(record.path, &attributes) == ERROR_SUCCESS;
+
+        if (there) {
             if (confirm_replace(&state, record.path, file) != IDYES) {
                 continue;
             }
-            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, record.path, NULL, FILE_ATTRIBUTE_ARCHIVE);
-            (void) kernel32_named(FS_OP_DELETE, record.path, NULL, 0);
             /* The box may have let another call in: the record is looked for again. */
             if (!bin_find(&request.picks[i], &size, &position, &record)) {
                 continue;
             }
         }
-        error = kernel32_named(FS_OP_MOVE, file, record.path, 0);
+        /* What is there goes only as this one takes its place. */
+        error = kernel32_named(FS_OP_MOVE, file, record.path, there ? FS_MOVE_REPLACES : 0U);
         if (error == ERROR_SUCCESS) {
             error = bin_forget(&request.picks[i], size, position);
         }

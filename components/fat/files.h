@@ -43,6 +43,11 @@ void files_open(FsSlot *slot, const char *path);
 bool files_is_open(const char *path);
 
 /**
+ * @brief Whether two names, FatFs's spelling, are one file's
+ */
+bool files_are_one(const char *path, const char *other);
+
+/**
  * @brief The path of an open file, by which it was opened first
  *
  * @param number Below FILES_MAX

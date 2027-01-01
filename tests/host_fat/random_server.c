@@ -8,7 +8,8 @@
  * What is asked of the FAT server by chance: files and folders made, written,
  * moved, copied and taken away by any way to write their names, each answer held
  * to the model's, and then the whole disk: what was not asked for is there, byte
- * for byte, and the volume is sound.
+ * for byte, and the volume is sound. And a file that takes the place of another,
+ * with the power gone at any write on the way.
  */
 
 #include "random_tests.h"
@@ -28,10 +29,15 @@ static Model model;
 /* The disk is nearly full in this round: what needs room may fail, and leaves all as it was. */
 static bool tight;
 
-/* A file held open, or MODEL_NONE: it is not to move or to go; and whether it goes after. */
+/*
+ * A file held open, or MODEL_NONE: it is not to move or to go; whether it goes
+ * after; and whether it is written to meanwhile, which its entry knows nothing
+ * of before it is closed.
+ */
 static int held = MODEL_NONE;
 static uint32_t held_open;
 static bool held_goes;
+static bool held_grows;
 
 static const uint8_t *bytes_of(const ModelEntry *entry)
 {
@@ -92,11 +98,13 @@ static void hold_one(void)
     }
     model_spell(&model, file, ModelSpellServed, MODEL_ROOT, path);
     held_goes = !model.entries[file].read_only && bench_chance(40);
+    held_grows = !model.entries[file].read_only && bench_chance(50);
 
     const FsSlot *slot =
         bench_ask(&(BenchAsk) {.op = FS_OP_OPEN,
                                .name = path,
-                               .arguments = {FS_ACCESS_READ, FS_SHARE_READ | FS_SHARE_WRITE, 3, 0,
+                               .arguments = {FS_ACCESS_READ | (held_grows ? FS_ACCESS_WRITE : 0),
+                                             FS_SHARE_READ | FS_SHARE_WRITE, 3, 0,
                                              held_goes ? FS_OPEN_DELETE_ON_CLOSE : 0}});
 
     if (slot->error == 0) {
@@ -165,12 +173,18 @@ static void any_goal(bool is_folder, int not_in, Goal *goal)
     name_in(goal->folder, goal->name, goal->path);
 }
 
-/* Whether a file's bytes and a new name of it are sure to find room. */
-static bool has_room(uint32_t size)
+/* Whether a file is sure to find room under a new name, or in the place of one that goes. */
+static bool has_room(uint32_t size, const ModelEntry *goes)
 {
     uint32_t bytes;
+    uint32_t free_clusters = bench_free(&bytes);
 
-    return !tight || bench_free(&bytes) >= size / bytes + 2;
+    if (goes != NULL) {
+        return !tight ||
+               (size + bytes - 1) / bytes <= free_clusters + (goes->size + bytes - 1) / bytes;
+    }
+
+    return !tight || free_clusters >= size / bytes + 2;
 }
 
 static bool same_answer(const char *what, const char *name, const char *name2, uint32_t error,
@@ -193,7 +207,7 @@ static bool make_one(void)
 
     any_goal(true, MODEL_NONE, &goal);
 
-    bool room = has_room(1);
+    bool room = has_room(1, NULL);
 
     error = bench_name(FS_OP_MAKE_DIRECTORY, goal.path, 0);
     if (error == 0 && goal.there == MODEL_NONE) {
@@ -217,7 +231,7 @@ static bool store_one(void)
 
     ModelEntry *there = goal.there != MODEL_NONE ? &model.entries[goal.there] : NULL;
     bool wanted = there == NULL || (!there->folder && !there->read_only);
-    bool room = has_room(fresh.size);
+    bool room = has_room(fresh.size, NULL);
     uint32_t error;
 
     /* One that is written over is emptied first: that is what was asked for, room or not. */
@@ -289,6 +303,7 @@ static bool remove_one(void)
 static bool move_one(void)
 {
     int from = model_any(&model, true, true);
+    bool replaces = bench_chance(50);
     char name[MODEL_PATH];
     Goal goal;
 
@@ -302,26 +317,32 @@ static bool move_one(void)
     model_spell(&model, from, ModelSpellServed, MODEL_ROOT, name);
 
     bool itself = goal.there == from;
-    /* A file that is open stays; a folder takes it along, and does not go into itself. */
-    bool wanted =
-        from != held && (itself || (goal.there == MODEL_NONE &&
-                                    !(entry->folder && model_lies_in(&model, goal.folder, from))));
-    bool room = has_room(1);
-    uint32_t error = bench_names(FS_OP_MOVE, name, goal.path, 0);
+    bool over = goal.there != MODEL_NONE && !itself;
+    /* A file that is open stays; a folder takes it along. */
+    bool wanted = (from != held) &&
+                  (itself || !(entry->folder && model_lies_in(&model, goal.folder, from))) &&
+                  (!over || (replaces && !entry->folder && !model.entries[goal.there].folder &&
+                             goal.there != held));
+    /* A new name asks for room in its folder, and one that steps aside for another. */
+    bool room = has_room(over ? 2000 : 1, NULL);
+    uint32_t error = bench_names(FS_OP_MOVE, name, goal.path, replaces ? FS_MOVE_REPLACES : 0);
 
     if (error == 0 && wanted) {
+        if (over) {
+            model_take(&model, goal.there);
+        }
         entry->in = goal.folder;
         snprintf(entry->name, sizeof(entry->name), "%s", goal.name);
         model_learn(&model, from);
     }
 
-    return same_answer("move", name, goal.path, error, wanted, room);
+    return same_answer(replaces ? "move over" : "move", name, goal.path, error, wanted, room);
 }
 
 static bool copy_one(void)
 {
     int from = model_any(&model, true, bench_chance(20));
-    uint32_t refuses = bench_chance(33) ? 1 : 0;
+    uint32_t how = bench_any(3);
     char name[MODEL_PATH];
     Goal goal;
 
@@ -333,21 +354,12 @@ static bool copy_one(void)
 
     const ModelEntry *there = goal.there != MODEL_NONE ? &model.entries[goal.there] : NULL;
     bool wanted = !model.entries[from].folder &&
-                  (there == NULL || (refuses == 0 && !there->folder && goal.there != from &&
-                                     goal.there != held && !there->read_only));
-    bool room = has_room(model.entries[from].size);
+                  (there == NULL ||
+                   (how != FS_COPY_REFUSES && !there->folder && goal.there != from &&
+                    goal.there != held && (!there->read_only || how == FS_COPY_REPLACES_ANY)));
+    bool room = has_room(model.entries[from].size, there);
+    uint32_t error = bench_names(FS_OP_COPY, name, goal.path, how);
 
-    /* One that is written over is emptied before it is known whether the other has room. */
-    if (tight && there != NULL) {
-        return true;
-    }
-
-    uint32_t error = bench_names(FS_OP_COPY, name, goal.path, refuses);
-
-    /* What did not fit is left half. */
-    if (error != 0 && wanted && !room) {
-        (void) bench_name(FS_OP_DELETE, goal.path, 0);
-    }
     if (error == 0 && wanted) {
         int added = there == NULL ? model_add(&model, goal.folder, goal.name, false) : goal.there;
 
@@ -383,6 +395,33 @@ static bool mark_one(void)
     model.entries[target].read_only = error == 0 ? read_only : model.entries[target].read_only;
 
     return same_answer("mark", name, NULL, error, true, true);
+}
+
+/* The one that is held open gets longer. */
+static bool grow_held(void)
+{
+    uint32_t more = 1 + bench_any(3000);
+
+    if (held == MODEL_NONE || !held_grows || model.entries[held].any_bytes ||
+        model.entries[held].size + more > FS_DATA_SIZE) {
+        return true;
+    }
+
+    ModelEntry *entry = &model.entries[held];
+    uint32_t size = entry->size;
+    bool room = has_room(more, NULL);
+
+    entry->size += more;
+
+    uint32_t error = bench_ask(&(BenchAsk) {.op = FS_OP_WRITE,
+                                            .arguments = {held_open, size, more},
+                                            .data = bytes_of(entry) + size,
+                                            .length = more})
+                         ->error;
+
+    entry->size = error == 0 ? entry->size : size;
+
+    return same_answer("grow", "", NULL, error, true, room);
 }
 
 /* A name that something has, and a character after it that no name has: it names nothing. */
@@ -513,7 +552,7 @@ static bool step(void)
     default:
         break;
     }
-    switch (bench_any(4)) {
+    switch (bench_any(6)) {
     case 0:
         hold_one();
         return true;
@@ -522,6 +561,9 @@ static bool step(void)
         return true;
     case 2:
         return raw_one();
+    case 3:
+    case 4:
+        return grow_held();
     default:
         return mount_again();
     }
@@ -531,6 +573,10 @@ static bool all_is_there(void)
 {
     const char *fault;
 
+    /* Its entry and its chain are as long as it is once what was written is down. */
+    if (held != MODEL_NONE && held_grows) {
+        (void) bench_ask(&(BenchAsk) {.op = FS_OP_FLUSH, .arguments = {held_open}});
+    }
     if (model_differs(&model)) {
         return false;
     }
@@ -651,12 +697,76 @@ static bool full_make(bool mounts)
            (mounts ? mount_again() : raw_one()) && all_is_there() && bench_free(&bytes) == 1;
 }
 
+/*
+ * With room for one entry, a file that is to take another's place there finds
+ * none for the name it was given, in small letters: the one that has stepped
+ * aside by then, into that entry, gets its own name back.
+ */
+static bool full_over(void)
+{
+    uint8_t byte = 'C';
+    int coming = model_add(&model, MODEL_ROOT, "COMES", false);
+    uint32_t names;
+
+    if (coming == MODEL_NONE || bench_store("\\COMES", &byte, 1) != 0) {
+        return false;
+    }
+    model.entries[coming].size = 1;
+    model.entries[coming].any_bytes = true;
+    if (!full_folder(0, &names) || bench_name(FS_OP_DELETE, "\\FO\\N2", 0) != 0) {
+        return false;
+    }
+    model_take(&model, model_in(&model, model_in(&model, MODEL_ROOT, "FO"), "N2"));
+
+    return bench_names(FS_OP_MOVE, "\\COMES", "\\FO\\n9", FS_MOVE_REPLACES) != 0 && all_is_there();
+}
+
+/*
+ * A file that is written to while it is copied over another: what it has by
+ * then finds no room, though its entry, which still says that it is empty,
+ * would. The other stays.
+ */
+static bool full_growing(void)
+{
+    int grows = model_add(&model, MODEL_ROOT, "GROWS", false);
+    int there = model_add(&model, MODEL_ROOT, "THERE", false);
+    uint32_t bytes;
+
+    (void) bench_free(&bytes);
+    if (grows == MODEL_NONE || there == MODEL_NONE || bench_store("\\GROWS", NULL, 0) != 0) {
+        return false;
+    }
+    model.entries[there].size = 1;
+    if (bench_store("\\THERE", bytes_of(&model.entries[there]), 1) != 0) {
+        return false;
+    }
+    held = grows;
+    held_grows = true;
+    held_open = bench_ask(&(BenchAsk) {.op = FS_OP_OPEN,
+                                       .name = "\\GROWS",
+                                       .arguments = {FS_ACCESS_READ | FS_ACCESS_WRITE,
+                                                     FS_SHARE_READ | FS_SHARE_WRITE, 3}})
+                    ->results[0];
+    model.entries[grows].size = 2 * bytes + 1;
+
+    return bench_ask(&(BenchAsk) {.op = FS_OP_WRITE,
+                                  .arguments = {held_open, 0, 2 * bytes + 1},
+                                  .data = bytes_of(&model.entries[grows]),
+                                  .length = 2 * bytes + 1})
+                   ->error == 0 &&
+           fill_up(1) && bench_names(FS_OP_COPY, "\\GROWS", "\\THERE", FS_COPY_REPLACES) != 0 &&
+           all_is_there();
+}
+
 static bool full_round(uint32_t seed)
 {
     bench_seed(seed);
     any_disk();
 
-    bool right = seed % 3 == 0 ? full_letters() : full_make(seed % 3 == 1);
+    bool right = seed % 5 == 0   ? full_letters()
+                 : seed % 5 == 3 ? full_over()
+                 : seed % 5 == 4 ? full_growing()
+                                 : full_make(seed % 5 == 1);
 
     if (!right) {
         printf("with a full folder, round %u\n", (unsigned int) seed);
@@ -668,4 +778,109 @@ static bool full_round(uint32_t seed)
 bool random_full(uint32_t seed)
 {
     return bench_apart(full_round, seed);
+}
+
+/* The cut's files have a letter all through: 'C' the one that comes, 'T' the one that is there. */
+#define CUT_BYTES 2600U
+
+static char letter_of(const char *path)
+{
+    static uint8_t bytes[FS_DATA_SIZE];
+    uint32_t size = 0;
+
+    if (bench_load(path, bytes, &size) != 0 || size != CUT_BYTES) {
+        return 0;
+    }
+    for (uint32_t at = 1; at < size; at++) {
+        if (bytes[at] != bytes[0]) {
+            return 0;
+        }
+    }
+
+    return (char) bytes[0];
+}
+
+static const char *cut_folder;
+static bool seen_coming;
+static bool seen_there;
+
+static void see_one(const FsFindEntry *entry, void *context)
+{
+    char path[MODEL_PATH];
+
+    (void) context;
+    snprintf(path, sizeof(path), "%s\\%s", cut_folder, entry->name);
+
+    char letter = (entry->attributes & 0x10U) == 0 ? letter_of(path) : 0;
+
+    seen_coming = seen_coming || letter == 'C';
+    seen_there = seen_there || letter == 'T';
+}
+
+static bool store_letter(const char *path, char letter)
+{
+    static uint8_t bytes[CUT_BYTES];
+
+    memset(bytes, letter, sizeof(bytes));
+
+    return bench_store(path, bytes, sizeof(bytes)) == 0;
+}
+
+/*
+ * A file moved over another (FS_MOVE_REPLACES), and its nth write is the last,
+ * or fails: both are on the disk then, by whatever name, or the move is done
+ * and only the one that came is.
+ */
+static bool cut_round(uint32_t seed)
+{
+    static const char *const froms[] = {"\\COMES.TXT", "\\FO\\COMES.TXT", "\\One that comes.txt"};
+    static const char *const tos[] = {"\\FO\\THERE.TXT", "\\FO\\One that was there.txt"};
+
+    bench_seed(seed);
+    any_disk();
+
+    const char *from = froms[bench_any(3)];
+    const char *to = tos[bench_any(2)];
+    bench_end_t how = bench_chance(50) ? BenchPowerGoes : BenchWriteFails;
+    uint32_t nth = 1 + bench_any(30);
+
+    if (bench_name(FS_OP_MAKE_DIRECTORY, "\\FO", 0) != 0 || !store_letter(from, 'C') ||
+        !store_letter(to, 'T') ||
+        (bench_chance(30) && bench_name(FS_OP_SET_ATTRIBUTES, to, 0x21) != 0)) {
+        printf("the files of round %u were not made\n", (unsigned int) seed);
+        return false;
+    }
+    bench_end_at(nth, how);
+
+    uint32_t error = bench_names(FS_OP_MOVE, from, to, FS_MOVE_REPLACES);
+    bool ended = bench_ended();
+
+    (void) bench_name(FS_OP_REMOUNT, NULL, 0);
+    bench_end_at(0, how);
+    seen_coming = false;
+    seen_there = false;
+    cut_folder = "";
+    (void) bench_list("\\", see_one, NULL);
+    cut_folder = "\\FO";
+    (void) bench_list("\\FO", see_one, NULL);
+
+    bool done = letter_of(to) == 'C';
+    bool right = seen_coming && (seen_there || done);
+
+    /* One that was over before the nth write is done. */
+    right = right && (ended || (error == 0 && done && !seen_there));
+    if (!right) {
+        printf("round %u: %s over %s, %s at write %u: %u, the one that comes is%s there, the other"
+               " is%s\n",
+               (unsigned int) seed, from, to,
+               how == BenchPowerGoes ? "the power goes" : "the disk fails", (unsigned int) nth,
+               (unsigned int) error, seen_coming ? "" : " not", seen_there ? "" : " not");
+    }
+
+    return right;
+}
+
+bool random_cut(uint32_t seed)
+{
+    return bench_apart(cut_round, seed);
 }
