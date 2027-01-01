@@ -828,6 +828,55 @@ if(FOREVER95_HOST_CC)
         add_test(NAME host.${suite} COMMAND "${host_test_binary}" "${suite}")
         set_tests_properties(host.${suite} PROPERTIES LABELS "host")
     endforeach()
+
+    # The FAT server itself, FatFs in it, over a disk in memory: what is asked
+    # of it by chance is held to a model written apart from it. A program of its
+    # own, for the server's names are a component's. The rounds are few here; by
+    # hand there are as many as one likes (host_fat/main.c).
+    set(host_fat_binary "${CMAKE_CURRENT_BINARY_DIR}/host_fat_runner")
+    set(host_fat_sources
+        "${CMAKE_CURRENT_SOURCE_DIR}/host_fat/main.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/host_fat/bench.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/host_fat/model.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/host_fat/random_server.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/fat.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/files.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/sharing.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/entries.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/search.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/match.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/diskio.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/names.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/partition.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/sectors.c")
+    set(host_fatfs_sources "${FOREVER95_FATFS_DIR}/ff.c" "${FOREVER95_FATFS_DIR}/ffunicode.c")
+    file(GLOB host_fat_headers CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/host_fat/*.h"
+        "${CMAKE_SOURCE_DIR}/components/fat/*.h"
+        "${CMAKE_SOURCE_DIR}/components/include/*.h"
+        "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/*.h")
+    add_custom_command(
+        OUTPUT "${host_fat_binary}"
+        COMMAND "${FOREVER95_HOST_CC}" -std=gnu11 -O2 -g -Wall -Wextra
+                -I "${CMAKE_SOURCE_DIR}/components/fat"
+                -I "${FOREVER95_FATFS_DIR}"
+                -I "${CMAKE_SOURCE_DIR}/components/include"
+                -I "${CMAKE_SOURCE_DIR}/components/include/forever95"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/libk"
+                -o "${host_fat_binary}" ${host_fat_sources} ${host_fatfs_sources}
+        DEPENDS ${host_fat_sources} ${host_fatfs_sources} ${host_fat_headers}
+        COMMENT "Building the FAT server for the host's random tests"
+        VERBATIM)
+    add_custom_target(host_fat_tests ALL DEPENDS "${host_fat_binary}")
+    add_dependencies(host_fat_tests fatfs_copies)
+    foreach(test IN ITEMS operations)
+        add_test(NAME host.fat_${test} COMMAND "${host_fat_binary}" "${test}")
+        set_tests_properties(host.fat_${test} PROPERTIES LABELS "host" TIMEOUT 120)
+    endforeach()
 else()
     message(STATUS "no host C compiler found, host-native tests disabled")
 endif()
@@ -36215,7 +36264,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_add_qemu_test(
                 NAME gui.w16_loadmod
                 SUITE gui.w16_run
-                REAL_TIME "its programs ask for the time two seconds on end, and never wait"
                 APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
                 SYSTEM c_drive
                 LIBRARIES "${FOREVER95_DISK_W16}" "${FOREVER95_VERSION_LIBRARY}"

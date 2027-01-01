@@ -193,6 +193,9 @@ add_custom_command(
             "${CMAKE_SOURCE_DIR}/tools/third_party.py"
     COMMENT "Copying FatFs, checked against its pins, with our patches"
     VERBATIM)
+# The host's tests build the same copies (tests/host_fat).
+add_custom_target(fatfs_copies DEPENDS ${fatfs_outputs})
+set(FOREVER95_FATFS_DIR "${fatfs_dir}" PARENT_SCOPE)
 forever95_build_component(
     NAME fat.elf
     DIRECTORY fat
