@@ -28549,6 +28549,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Lists of names longer than the room SHFileOperationA has for them: the name
+    # that the room cuts is no other's, no file is lost, and 0 means done, line
+    # for line as Windows 95, which has room for any.
+    forever95_build_pe_fixture(
+        NAME app_shell_long_list
+        SOURCE app_shell_long_list.c
+        DEF kernel32_shell_long_list.def
+        LIBRARIES shell32_shell_long_list.def
+        PROFILE minimal
+        OUT_VARIABLE shell_long_list_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.long_list
+        SUITE w95t.run
+        APP "${shell_long_list_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_long_list.txt"
+        LABELS "gui;component"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # ShellExecuteA finding a program by App Paths, as Windows 95's WRITE.EXE
     # starts "wordpad.exe" (PROVISIONAL): by its name with .EXE and alone,
     # with App Paths' Path before the child's PATH; and the entries Windows

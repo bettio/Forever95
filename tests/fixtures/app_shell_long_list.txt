@@ -1,0 +1,10 @@
+=the cut falls into the name that begins at 4089
+=a delete leaves what it was not asked for: yes
+=whole names that are still there: 0
+=done by its answer and not by the disk: no
+=files in all after a move of seventy: 70
+=done by its answer and not by the disk: no
+=failed by its answer and yet begun: no
+=files in all after a move of sixty pairs: 60
+=done by its answer and not by the disk: no
+=failed by its answer and yet begun: no

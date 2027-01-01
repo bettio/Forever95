@@ -92,6 +92,8 @@ typedef struct
 {
     char list[OP_LIST_BYTES];
     uint32_t count;
+    /* The program named more than these. */
+    bool more;
     const char *names[OP_NAMES_MAX];
     char full[OP_NAMES_MAX][FILE_PATH_MAX];
 } OpNames;
@@ -141,32 +143,44 @@ bool shell32_file_op_boot(PhysAllocator *allocator)
     return true;
 }
 
-/* A double-NUL list of names from the program, each made full. */
+/*
+ * A double-NUL list of names from the program, each made full, as far as there
+ * is room for whole ones. The name that the room cuts is left out: what there
+ * is of it may be the name of the folder that it lies in.
+ */
 static bool read_names(DWORD pointer, OpNames *names)
 {
+    const char *name = names->list;
+    uint32_t length = 0;
+    bool ended = false;
     int32_t part;
 
     names->count = 0;
+    names->more = false;
     if (pointer == 0) {
         return true;
     }
     memset(names->list, 0, sizeof(names->list));
-    for (uint32_t at = 0; at + 1 < sizeof(names->list); at++) {
-        if (!process_copy_in(names->list + at, (const void *) (uintptr_t) (pointer + at), 1)) {
+    while (!ended && length + 1 < sizeof(names->list)) {
+        if (!process_copy_in(names->list + length, (const void *) (uintptr_t) (pointer + length),
+                             1)) {
             return false;
         }
-        if (names->list[at] == '\0' && (at == 0 || names->list[at - 1] == '\0')) {
-            break;
-        }
+        ended = names->list[length] == '\0' && (length == 0 || names->list[length - 1] == '\0');
+        length++;
     }
-    for (const char *name = names->list; *name != '\0' && names->count < OP_NAMES_MAX;
-         name += strlen(name) + 1) {
+    while (!ended && length != 0 && names->list[length - 1] != '\0') {
+        length--;
+        names->list[length] = '\0';
+    }
+    for (; *name != '\0' && names->count < OP_NAMES_MAX; name += strlen(name) + 1) {
         if (process_path_full(name, names->full[names->count], &part) != FilePathOk) {
             return false;
         }
         names->names[names->count] = name;
         names->count++;
     }
+    names->more = !ended || *name != '\0';
 
     return true;
 }
@@ -1228,9 +1242,22 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
         work_busy = false;
         return ERROR_INVALID_PARAMETER;
     }
+    /*
+     * STAND-IN until a call has memory of its own: Windows 95 has room for any
+     * list (shell.long_list). A copy or a move of a part would leave names
+     * without their targets, so none of it is done; a delete takes the names
+     * there is room for, and does not say that it is done.
+     */
+    if (op.wFunc != FO_DELETE && (work.from.more || work.to.more)) {
+        work_busy = false;
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
     state.owner = op.hwnd;
     error = op.wFunc == FO_DELETE ? op_delete(&state, &work.from, op.fFlags)
                                   : op_transfer(&state, &work.from, &work.to, op.wFunc, op.fFlags);
+    if (error == ERROR_SUCCESS && work.from.more && !state.aborted) {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
 
     DWORD flushed = info_flush();
 
