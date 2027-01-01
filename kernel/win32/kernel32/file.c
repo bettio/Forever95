@@ -56,6 +56,10 @@
 #define FILE_CURRENT 1U
 #define FILE_END 2U
 
+#define FILE_ATTRIBUTE_READONLY 0x00000001U
+#define FILE_ATTRIBUTE_ARCHIVE 0x00000020U
+
+#define ERROR_DISK_FULL 112U
 #define ERROR_FILE_EXISTS_ALREADY 183U
 #define ERROR_NEGATIVE_SEEK 131U
 
@@ -573,11 +577,49 @@ static DWORD copy_whole(FileCopy *copy, const char *to, uint32_t size)
     return error;
 }
 
-DWORD kernel32_file_copy_across(const char *from, const char *to, bool make_new)
+static uint32_t clusters_of(uint32_t size, uint32_t cluster)
+{
+    return size / cluster + (size % cluster != 0 ? 1U : 0U);
+}
+
+/*
+ * Whether a file finds room on a drive in the place of one that has its name,
+ * which would be gone before the disk is full (Q138OVER full); when the server
+ * cannot say, the copy itself decides.
+ */
+static bool fits_in_place(char letter, uint32_t size, uint32_t size_there)
+{
+    /* A disc has no room for anything, and answers so itself: 5. */
+    if (volume_is_cd_rom((uint8_t) letter)) {
+        return true;
+    }
+
+    FsSlot *slot = begin((uint8_t) letter, FS_OP_FREE_SPACE);
+    uint32_t cluster = 0;
+    uint32_t free_clusters = 0;
+
+    if (slot == NULL) {
+        return true;
+    }
+    if (ask(slot) == ERROR_SUCCESS) {
+        cluster = slot->results[0] * slot->results[1];
+        free_clusters = slot->results[2];
+    }
+    volume_end(slot);
+
+    return cluster == 0 || size <= size_there ||
+           clusters_of(size, cluster) - clusters_of(size_there, cluster) <= free_clusters;
+}
+
+DWORD kernel32_file_copy_across(const char *from, const char *to, uint32_t how)
 {
     Thread *thread = thread_current();
     FileCopy copy;
+    FsFindEntry there;
     bool existed;
+    bool over = how != FS_COPY_REFUSES && kernel32_entry_of(to, &there) == ERROR_SUCCESS;
+    bool unlocked = false;
+    bool made = false;
     uint32_t size;
     uint32_t target_size;
 
@@ -586,10 +628,20 @@ DWORD kernel32_file_copy_across(const char *from, const char *to, bool make_new)
 
     DWORD error = open_kernel(from, FS_ACCESS_READ, OPEN_EXISTING, &copy.source, &existed, &size);
 
+    if (error == ERROR_SUCCESS && over && !fits_in_place(to[0], size, there.size)) {
+        error = ERROR_DISK_FULL;
+    }
+    /* The one that comes is there and has room: what is in its way may go now. */
+    if (error == ERROR_SUCCESS && over && how == FS_COPY_REPLACES_ANY &&
+        (there.attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+        unlocked =
+            kernel32_named(FS_OP_SET_ATTRIBUTES, to, NULL, FILE_ATTRIBUTE_ARCHIVE) == ERROR_SUCCESS;
+    }
     if (error == ERROR_SUCCESS) {
-        error =
-            open_kernel(to, FS_ACCESS_READ | FS_ACCESS_WRITE, make_new ? CREATE_NEW : CREATE_ALWAYS,
-                        &copy.target, &existed, &target_size);
+        error = open_kernel(to, FS_ACCESS_READ | FS_ACCESS_WRITE,
+                            how == FS_COPY_REFUSES ? CREATE_NEW : CREATE_ALWAYS, &copy.target,
+                            &existed, &target_size);
+        made = error == ERROR_SUCCESS;
         /* PROVISIONAL: an open copy's name is refused as on one drive (Q56DIR dst_shared). */
         if (error == ERROR_SHARING_VIOLATION) {
             error = ERROR_ACCESS_DENIED;
@@ -600,6 +652,11 @@ DWORD kernel32_file_copy_across(const char *from, const char *to, bool make_new)
     }
     copy_release(&copy);
     thread->wait.file_copy = NULL;
+    if (made && error != ERROR_SUCCESS) {
+        (void) kernel32_named(FS_OP_DELETE, to, NULL, 0);
+    } else if (unlocked && !made) {
+        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, to, NULL, there.attributes);
+    }
 
     return error;
 }

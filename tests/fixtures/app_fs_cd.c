@@ -68,6 +68,8 @@ __declspec(dllimport) int __stdcall FindClose(void *hFindFile);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
                                                      void *lpSecurityAttributes);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
+__declspec(dllimport) int __stdcall CopyFileA(const char *lpExistingFileName,
+                                              const char *lpNewFileName, int bFailIfExists);
 __declspec(dllimport) int __stdcall SetCurrentDirectoryA(const char *lpPathName);
 __declspec(dllimport) int __stdcall GetDiskFreeSpaceA(const char *lpRootPathName,
                                                       unsigned long *lpSectorsPerCluster,
@@ -303,7 +305,10 @@ static int check_names(void)
     return right && attributes == INVALID_FILE_ATTRIBUTES && failed_with(ERROR_PATH_NOT_FOUND);
 }
 
-/* What would change the disc is denied (PROVISIONAL: Windows 95 measured with no disc in). */
+/*
+ * What would change the disc is denied, a copy of a larger file over one there
+ * too: it is not the room that it lacks (Q138CD).
+ */
 static int check_refused(void)
 {
     void *file;
@@ -321,8 +326,15 @@ static int check_refused(void)
     CALL(done = DeleteFileA("D:\\README.TXT"));
     right = right && !done && failed_with(ERROR_ACCESS_DENIED);
     CALL(done = SetFileAttributesA("D:\\README.TXT", FILE_ATTRIBUTE_NORMAL));
+    right = right && !done && failed_with(ERROR_ACCESS_DENIED);
+    CALL(done = CopyFileA("D:\\DIR\\BIG.TXT", "C:\\OVER.TXT", 0));
+    right = right && done;
+    CALL(done = CopyFileA("C:\\OVER.TXT", "D:\\README.TXT", 0));
+    right = right && !done && failed_with(ERROR_ACCESS_DENIED);
+    CALL(done = SetFileAttributesA("C:\\OVER.TXT", FILE_ATTRIBUTE_NORMAL));
+    CALL(done = DeleteFileA("C:\\OVER.TXT") && done);
 
-    return right && !done && failed_with(ERROR_ACCESS_DENIED);
+    return right && done;
 }
 
 /* Q77MED's free space, and a time as the disc recorded it; D: beside C:. */

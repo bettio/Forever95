@@ -6839,6 +6839,7 @@ static void run_fs_d_suite(const SuiteContext *context)
         {"fs_d_current", APP_FS_D_CURRENT},
         {"fs_d_long", APP_FS_D_LONG},
         {"fs_d_full", APP_FS_D_FULL},
+        {"fs_d_copy_full", APP_FS_D_COPY_FULL},
         {"fs_d_root", APP_FS_D_ROOT},
         {"fs_d_full_directory", APP_FS_D_FULL_DIRECTORY},
         {"fs_d_relative", APP_FS_D_RELATIVE},

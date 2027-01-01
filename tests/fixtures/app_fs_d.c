@@ -12,10 +12,10 @@
  * the machine has, D:'s type, volume and free space as Q72FLOP had Windows 95
  * answer them, a file made, found, read and deleted there, a directory made
  * the current one and left again, the longest name there is and one past it,
- * the disk filled until a write cannot fit, the root filled until a name
- * cannot, and names relative to each drive in a child started in D:\SUB by
- * a parent in C:\W95T. It reports what it found in its exit status
- * (ADR-029).
+ * the disk filled until a write cannot fit, nor a copy from C: over a file that
+ * is there, the root filled until a name cannot, and names relative to each
+ * drive in a child started in D:\SUB by a parent in C:\W95T. It reports what it
+ * found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -144,6 +144,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_NEW 1UL
+#define CREATE_ALWAYS 2UL
 #define OPEN_EXISTING 3UL
 #define FILE_ATTRIBUTE_READONLY 0x01UL
 #define FILE_ATTRIBUTE_HIDDEN 0x02UL
@@ -610,6 +611,66 @@ static int check_full(void)
     return right;
 }
 
+/* A file of a size, its bytes whatever the disk had there. */
+static int make_size(const char *name, unsigned long size)
+{
+    void *file = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS,
+                             FILE_ATTRIBUTE_NORMAL, 0);
+    int right = file != INVALID_HANDLE_VALUE &&
+                SetFilePointer(file, (long) size, 0, FILE_BEGIN) == size && SetEndOfFile(file);
+
+    return file != INVALID_HANDLE_VALUE && CloseHandle(file) && right;
+}
+
+static unsigned long size_of(const char *name)
+{
+    void *file = CreateFileA(name, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    unsigned long size = 0xFFFFFFFFUL;
+
+    if (file != INVALID_HANDLE_VALUE) {
+        size = GetFileSize(file, 0);
+        CloseHandle(file);
+    }
+
+    return size;
+}
+
+/*
+ * A copy from C: that D: has no room for: 112, and nothing of it is left. The
+ * file that it was to be written over stays as it was, where Windows 95 loses
+ * that one too (Q138OVER full); what fits in its place, its own cluster
+ * counted, takes it.
+ */
+static int check_copy_full(void)
+{
+    unsigned long per_cluster = 0;
+    unsigned long per_sector = 0;
+    unsigned long free_clusters = 0;
+    unsigned long total = 0;
+    unsigned long cluster;
+    int right = make_size("C:\\W95T\\BIG.DAT", 65536) && make_size("D:\\SMALL.DAT", 7) &&
+                GetDiskFreeSpaceA("D:\\", &per_cluster, &per_sector, &free_clusters, &total);
+
+    cluster = per_cluster * per_sector;
+    if (!right || free_clusters <= LEFT_CLUSTERS ||
+        !make_size("D:\\FILL.DAT", (free_clusters - LEFT_CLUSTERS) * cluster)) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(right = !CopyFileA("C:\\W95T\\BIG.DAT", "D:\\SMALL.DAT", 0) &&
+                 GetLastError() == ERROR_DISK_FULL && size_of("D:\\SMALL.DAT") == 7);
+    SetLastError(KEPT);
+    CALL(right = !CopyFileA("C:\\W95T\\BIG.DAT", "D:\\NEW.DAT", 0) &&
+                 GetLastError() == ERROR_DISK_FULL &&
+                 GetFileAttributesA("D:\\NEW.DAT") == 0xFFFFFFFFUL && right);
+    CALL(right = make_size("C:\\W95T\\BIG.DAT", (LEFT_CLUSTERS + 1) * cluster) &&
+                 CopyFileA("C:\\W95T\\BIG.DAT", "D:\\SMALL.DAT", 0) &&
+                 size_of("D:\\SMALL.DAT") == (LEFT_CLUSTERS + 1) * cluster && right);
+
+    return DeleteFileA("D:\\FILL.DAT") && DeleteFileA("D:\\SMALL.DAT") &&
+           DeleteFileA("C:\\W95T\\BIG.DAT") && right;
+}
+
 /* "D:\\R" and three digits: an 8.3 name, one entry of the root. */
 static void root_name(char *out, int number)
 {
@@ -766,6 +827,9 @@ void mainCRTStartup(void)
     }
     if (check_full()) {
         checks |= APP_FS_D_FULL;
+    }
+    if (check_copy_full()) {
+        checks |= APP_FS_D_COPY_FULL;
     }
     if (check_root()) {
         checks |= APP_FS_D_ROOT;

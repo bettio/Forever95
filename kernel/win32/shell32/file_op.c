@@ -1143,10 +1143,10 @@ static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to,
         DWORD one;
 
         if (function == FO_COPY) {
-            one = across ? kernel32_file_copy_across(from->full[i], target, false)
+            one = across ? kernel32_file_copy_across(from->full[i], target, FS_COPY_REPLACES)
                          : kernel32_named(FS_OP_COPY, from->full[i], target, 0);
         } else if (across) {
-            one = kernel32_file_copy_across(from->full[i], target, false);
+            one = kernel32_file_copy_across(from->full[i], target, FS_COPY_REPLACES);
             if (one == ERROR_SUCCESS) {
                 one = kernel32_named(FS_OP_DELETE, from->full[i], NULL, 0);
             }

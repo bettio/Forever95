@@ -1525,7 +1525,7 @@ static BOOL move_across(const char *from, const char *to)
     if (error != ERROR_SUCCESS) {
         return answered(error);
     }
-    error = kernel32_file_copy_across(from, to, true);
+    error = kernel32_file_copy_across(from, to, FS_COPY_REFUSES);
 
     if (error != ERROR_SUCCESS) {
         return answered(error == ERROR_FILE_EXISTS ? ERROR_ACCESS_DENIED : error);
@@ -1847,6 +1847,7 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
     char from[FILE_PATH_MAX];
     char to[FILE_PATH_MAX];
     DWORD error = ERROR_SUCCESS;
+    uint32_t how = bFailIfExists != FALSE ? FS_COPY_REFUSES : FS_COPY_REPLACES;
 
     switch (served_name(lpExistingFileName, from, &error)) {
     case NameRefused:
@@ -1871,9 +1872,9 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
         return answered(error);
     }
     if ((from[0] | 0x20) != (to[0] | 0x20)) {
-        error = kernel32_file_copy_across(from, to, bFailIfExists != FALSE);
+        error = kernel32_file_copy_across(from, to, how);
     } else {
-        error = ask_named(FS_OP_COPY, from, to, bFailIfExists ? 1U : 0U, NULL);
+        error = ask_named(FS_OP_COPY, from, to, how, NULL);
     }
     if (error != ERROR_SUCCESS) {
         return answered(error);

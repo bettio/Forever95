@@ -44351,6 +44351,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: fs_d_current PASS"
             "CHECK: fs_d_long PASS"
             "CHECK: fs_d_full PASS"
+            "CHECK: fs_d_copy_full PASS"
             "CHECK: fs_d_root PASS"
             "CHECK: fs_d_full_directory PASS"
             "CHECK: fs_d_relative PASS"
