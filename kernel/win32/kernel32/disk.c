@@ -356,7 +356,8 @@ static void drop_separator(char *full)
 {
     size_t length = strlen(full);
 
-    if (length > 3 && full[length - 1] == '\\') {
+    /* Two are kept: with them it is no directory's (Q138ODD). */
+    if (length > 3 && full[length - 1] == '\\' && full[length - 2] != '\\') {
         full[length - 1] = '\0';
     }
 }
@@ -1132,8 +1133,12 @@ DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer)
 static DWORD change_served(char full[FILE_PATH_MAX])
 {
     uint32_t attributes = 0;
+    size_t length = strlen(full);
     DWORD error = ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, &attributes);
 
+    if (length > 3 && full[length - 1] == '\\' && full[length - 2] == '\\') {
+        return ERROR_PATH_NOT_FOUND;
+    }
     if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
         return ERROR_FILE_NOT_FOUND;
     }

@@ -44406,9 +44406,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "USER_EXCEPTION:"
             "PANIC:")
 
-    # KERNEL32's calls by names with a character in them that no name has: the
-    # lines are Windows 95's (Q138ODD), and the file whose name such a one begins
-    # with is where it was.
+    # KERNEL32's calls by names that could be taken for another file's: with a
+    # character in them that no name has, or a '\' at the end. The lines are
+    # Windows 95's (Q138ODD), and the file that is meant at first sight is where
+    # it was.
     forever95_build_pe_fixture(
         NAME app_fs_odd_names
         SOURCE app_fs_odd_names.c

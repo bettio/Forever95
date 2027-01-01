@@ -7,6 +7,8 @@
 #ifndef _ENTRIES_H_
 #define _ENTRIES_H_
 
+#include <stdbool.h>
+
 #include "forever95/fs_protocol.h"
 
 /*
@@ -19,6 +21,10 @@ void entries_make_directory(FsSlot *slot, const char *path);
 void entries_remove_directory(FsSlot *slot, const char *path);
 void entries_delete(FsSlot *slot, const char *path);
 void entries_move(FsSlot *slot, const char *path, const char *to);
-void entries_set_attributes(FsSlot *slot, const char *path);
+
+/**
+ * @param folder_alone The name can only be a folder's, as one that ends in '\\'
+ */
+void entries_set_attributes(FsSlot *slot, const char *path, bool folder_alone);
 
 #endif /* _ENTRIES_H_ */

@@ -405,6 +405,42 @@ static bool cut_one(void)
     return same_answer("a cut name", name, other, bench_names(op, name, other, 0), false, true);
 }
 
+/*
+ * A '\\' at the end of a name: a folder's may have one where no file can be
+ * meant, a file's never, and two are none's (Q138ODD).
+ */
+static bool separator_one(void)
+{
+    static const uint32_t ops[] = {FS_OP_ATTRIBUTES, FS_OP_SET_ATTRIBUTES, FS_OP_DELETE,
+                                   FS_OP_MOVE,       FS_OP_COPY,           FS_OP_OPEN};
+    uint32_t op = ops[bench_any(sizeof(ops) / sizeof(ops[0]))];
+    int target = model_any(&model, true, true);
+    bool two = bench_chance(30);
+    bool second = (op == FS_OP_MOVE || op == FS_OP_COPY) && bench_chance(50);
+    char name[MODEL_PATH];
+    char other[MODEL_PATH];
+
+    if (target == MODEL_NONE) {
+        return true;
+    }
+    model_spell(&model, target, ModelSpellServed, MODEL_ROOT, name);
+    name_in(MODEL_ROOT, "NEW.TXT", other);
+    strcat(second ? other : name, two ? "\\\\" : "\\");
+
+    bool wanted = (op == FS_OP_ATTRIBUTES || op == FS_OP_SET_ATTRIBUTES) && !two &&
+                  model.entries[target].folder;
+    uint32_t argument = op == FS_OP_SET_ATTRIBUTES
+                            ? (model.entries[target].read_only ? 0x21U : 0x20U)
+                        : op == FS_OP_OPEN ? FS_ACCESS_READ
+                                           : 0U;
+    uint32_t error =
+        op == FS_OP_OPEN
+            ? bench_ask(&(BenchAsk) {.op = op, .name = name, .arguments = {argument, 3, 3}})->error
+            : bench_names(op, name, other, argument);
+
+    return same_answer("a name that ends", name, other, error, wanted, true);
+}
+
 /* The volume's sectors read and written back as they were, past its files. */
 static bool raw_one(void)
 {
@@ -437,7 +473,7 @@ static bool mount_again(void)
 
 static bool step(void)
 {
-    switch (bench_any(20)) {
+    switch (bench_any(21)) {
     case 0:
     case 1:
     case 2:
@@ -465,6 +501,8 @@ static bool step(void)
         return mark_one();
     case 18:
         return cut_one();
+    case 19:
+        return separator_one();
     default:
         break;
     }

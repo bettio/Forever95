@@ -207,9 +207,16 @@ static bool take_name(FsSlot *slot)
     return names_to_utf8(slot->name, path, sizeof(path));
 }
 
+/* The root, however many '\\' it is written with (Q138ODD attributes). */
 static bool is_root(const char *name)
 {
-    return name[0] == '\\' && name[1] == '\0';
+    size_t at = 0;
+
+    while (name[at] == '\\') {
+        at++;
+    }
+
+    return at != 0 && name[at] == '\0';
 }
 
 static bool ends_in_separator(const char *name)
@@ -217,6 +224,20 @@ static bool ends_in_separator(const char *name)
     size_t length = strlen(name);
 
     return length != 0 && name[length - 1] == '\\';
+}
+
+/* A '\\' at the end of a name, dropped; two are no path (Q138ODD). */
+static bool drop_separator(FsSlot *slot)
+{
+    if (ends_in_separator(path)) {
+        path[strlen(path) - 1] = '\0';
+    }
+    if (ends_in_separator(path)) {
+        slot->error = ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+
+    return true;
 }
 
 /* The second name a request carries, as FatFs takes it, into path2. */
@@ -247,8 +268,8 @@ static void answer_attributes(FsSlot *slot)
 
     bool separator = ends_in_separator(path);
 
-    if (separator) {
-        path[strlen(path) - 1] = '\0';
+    if (!drop_separator(slot)) {
+        return;
     }
 
     FRESULT result = f_stat(path, &info);
@@ -267,20 +288,23 @@ static void answer_attributes(FsSlot *slot)
 }
 
 /*
- * A request naming an entry: its name taken, a trailing '\\' dropped, as the
- * calls that make, remove and move names drop it (Q56DIR mk_slash, rm_slash).
+ * A request naming an entry: its name taken. A '\\' at its end is dropped by
+ * the calls that make and remove a folder or set its attributes (Q56DIR
+ * mk_slash, rm_slash); the others take a name that ends in one for no file's,
+ * and answer @p separator_error (Q138ODD).
  */
-static bool take_entry(FsSlot *slot)
+static bool take_entry(FsSlot *slot, uint32_t separator_error)
 {
     if (!take_name(slot) || path[0] == '\0' || is_root(slot->name)) {
         slot->error = is_root(slot->name) ? ERROR_ACCESS_DENIED : ERROR_INVALID_NAME;
         return false;
     }
-    if (ends_in_separator(path)) {
-        path[strlen(path) - 1] = '\0';
+    if (separator_error != 0 && ends_in_separator(path)) {
+        slot->error = separator_error;
+        return false;
     }
 
-    return true;
+    return drop_separator(slot);
 }
 
 /* The volume's own numbers; KERNEL32 decides what a program is told of them. */
@@ -445,7 +469,7 @@ static void answer(FsSlot *slot)
         files_unlock(slot);
         break;
     case FS_OP_COPY:
-        if (!take_entry(slot)) {
+        if (!take_entry(slot, ERROR_INVALID_PARAMETER)) {
             break;
         }
         if (!take_name2(slot) || path2[0] == '\0' || ends_in_separator(path2)) {
@@ -455,36 +479,33 @@ static void answer(FsSlot *slot)
         files_copy(slot, path, path2);
         break;
     case FS_OP_MAKE_DIRECTORY:
-        if (take_entry(slot)) {
+        if (take_entry(slot, 0)) {
             entries_make_directory(slot, path);
         }
         break;
     case FS_OP_REMOVE_DIRECTORY:
-        if (take_entry(slot)) {
+        if (take_entry(slot, 0)) {
             entries_remove_directory(slot, path);
         }
         break;
     case FS_OP_DELETE:
-        if (take_entry(slot)) {
+        if (take_entry(slot, ERROR_PATH_NOT_FOUND)) {
             entries_delete(slot, path);
         }
         break;
     case FS_OP_MOVE:
-        if (!take_entry(slot)) {
+        if (!take_entry(slot, ERROR_PATH_NOT_FOUND)) {
             break;
         }
-        if (!take_name2(slot) || path2[0] == '\0') {
-            slot->error = ERROR_INVALID_NAME;
+        if (!take_name2(slot) || path2[0] == '\0' || ends_in_separator(path2)) {
+            slot->error = ERROR_PATH_NOT_FOUND;
             break;
-        }
-        if (ends_in_separator(path2)) {
-            path2[strlen(path2) - 1] = '\0';
         }
         entries_move(slot, path, path2);
         break;
     case FS_OP_SET_ATTRIBUTES:
-        if (take_entry(slot)) {
-            entries_set_attributes(slot, path);
+        if (take_entry(slot, 0)) {
+            entries_set_attributes(slot, path, ends_in_separator(slot->name));
         }
         break;
     case FS_OP_FIND_FIRST:

@@ -203,15 +203,20 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
 /*
  * Q55FILE setattr: read-only, hidden, system and archive as given, anything
  * else dropped; FILE_ATTRIBUTE_NORMAL, alone or with nothing, clears them
- * all. A directory stays a directory.
+ * all. A directory stays a directory; a file's name ending in '\\' is a bad
+ * parameter (Q138ODD).
  */
-void entries_set_attributes(FsSlot *slot, const char *path)
+void entries_set_attributes(FsSlot *slot, const char *path, bool folder_alone)
 {
     FILINFO info;
     FRESULT found = find_entry(path, &info);
 
     if (found != FR_OK) {
         slot->error = fat_name_error(found);
+        return;
+    }
+    if (folder_alone && (info.fattrib & AM_DIR) == 0) {
+        slot->error = ERROR_INVALID_PARAMETER;
         return;
     }
     if (f_chmod(path, (BYTE) (slot->arguments[0] & SETTABLE_ATTRIBUTES), SETTABLE_ATTRIBUTES) !=
