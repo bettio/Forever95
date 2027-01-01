@@ -1,0 +1,16 @@
+==CopyFileA "C:\OTHER\KEEP.TXT": 0 112 F1S2LNOKDkR +NEW=! +FILL0=!
+==  sizes: NEW 393216 OTHER\KEEP.TXT 4
+==CopyFileA "C:\OTHER\FRESH.TXT": 0 112 F1S2LNOKDkR +NEW=! +FILL0=!
+==  sizes: NEW 393216 OTHER\FRESH.TXT gone
+==full copy "C:\NEW" to "C:\OTHER\KEEP.TXT"
+==  117 0 F1S2LNOKDkR +NEW=! +FILL0=!
+==  sizes: NEW 393216 OTHER\KEEP.TXT 4
+==full copy asked "C:\NEW" to "C:\OTHER\KEEP.TXT"
+==  117 0 F1S2LNOKDkR +NEW=! +FILL0=! [Confirm File Replace]
+==  sizes: NEW 393216 OTHER\KEEP.TXT 4
+==full copy "C:\NEW" to "C:\OTHER\FRESH.TXT"
+==  117 0 F1S2LNOKDkR +NEW=! +FILL0=!
+==  sizes: NEW 393216 OTHER\FRESH.TXT gone
+==full move "C:\NEW" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNO!DkR +FILL0=!
+==  sizes: NEW gone OTHER\KEEP.TXT 393216

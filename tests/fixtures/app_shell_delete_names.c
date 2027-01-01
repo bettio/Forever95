@@ -9,14 +9,23 @@
  *
  * What SHFileOperationA deletes by every way to write a name (Q138NAME): into
  * the Recycle Bin, for good, and with its question, answered No. A line for each
- * call says the answer, the last error, fAnyOperationsAborted, what is left of a
- * small tree with things beside what was named (app_tree.h), what came into the
- * bin, and the boxes that were shown. Windows 95 prints the same lines.
+ * call says the answer, fAnyOperationsAborted, what is left of a small tree with
+ * things beside what was named (app_tree.h), what came into the bin, and the
+ * boxes that were shown.
+ *
+ * Windows 95 prints the same lines for 270 of the 303 calls. The others are:
+ * - a name without a drive, by which it deletes for good whatever the call says
+ *   of an undo; here it goes into the bin when the call allows one;
+ * - names of dots alone, which are refused here before anything is touched, and
+ *   "C:SUB\..", by which it deletes the folder's neighbours too;
+ * - a drive that is not there, for which it answers 0.
  *
  * Its words: "wild" asks for patterns, "roots" for a drive's root, answered No,
  * and "wipe" with a digit, or "wipe all", for that root in earnest, asked nothing:
- * for a machine that is thrown away after. "words" says the boxes' texts too,
- * "errors" the last error, "records" the paths the bin has noted.
+ * for a machine that is thrown away after. Windows 95 follows the patterns, and
+ * empties the root that is written "C:\" or "\"; here neither is done. "words"
+ * says the boxes' texts too, "errors" the last error, "records" the paths the bin
+ * has noted.
  */
 
 #include "app_box_watch.h"

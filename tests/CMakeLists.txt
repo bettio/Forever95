@@ -28756,6 +28756,97 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
         REJECT ${shell_held_REJECT})
 
+    # SHFileOperationA copying, moving and renaming, 75 calls of each: onto a file
+    # that is there, held open, read-only or the same by another name, into
+    # folders that are there or are to be made, several at once. What each answers
+    # and what is where after it is as on Windows 95 (Q138OVER), but for the files
+    # that it loses. The same on a full disk, and onto another drive.
+    foreach(name IN ITEMS replace random)
+        forever95_build_pe_fixture(
+            NAME app_shell_${name}
+            SOURCE app_shell_${name}.c
+            DEF kernel32_shell_${name}.def
+            LIBRARIES user32_shell_${name}.def shell32_shell_${name}.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE shell_${name}_fixture)
+    endforeach()
+    forever95_add_qemu_test(
+        NAME shell.replace
+        SUITE w95t.run
+        APP "${shell_replace_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_replace.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+    forever95_add_qemu_test(
+        NAME shell.replace_full
+        SUITE w95t.run
+        APP "${shell_replace_fixture}"
+        ARGS full
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_replace_full.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+    forever95_add_qemu_test(
+        NAME shell.replace_across
+        SUITE w95t.run
+        APP "${shell_replace_fixture}"
+        ARGS across
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${shell_test_disk}"
+        SLAVE_DRIVE flop
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_replace_across.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+
+    # Deletions, copies, moves and renames by chance, each name written in any way
+    # that means it or spoilt: after every one all that was not asked for is there.
+    forever95_add_qemu_test(
+        NAME shell.random
+        SUITE w95t.run
+        APP "${shell_random_fixture}"
+        ARGS "rounds 120"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_random.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+
+    # The same with lists of 40 to 300 names out of a folder of 300 files: all of a
+    # list is done, as on Windows 95, or it is answered that it is not, and then
+    # nothing is missing that was not taken from its beginning on.
+    forever95_build_pe_fixture(
+        NAME app_shell_random_lists
+        SOURCE app_shell_random_lists.c
+        DEF kernel32_shell_random_lists.def
+        LIBRARIES user32_shell_random_lists.def shell32_shell_random_lists.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_random_lists_fixture)
+    forever95_add_qemu_test(
+        NAME shell.random_lists
+        SUITE w95t.run
+        APP "${shell_random_lists_fixture}"
+        ARGS "rounds 10"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_random_lists.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+
     # The calls that take a file's name on their way to something else, to look for
     # it, load it, start it, read its settings or say its title, by names that no
     # file has: each answers as on Windows 95 (Q138ODD).

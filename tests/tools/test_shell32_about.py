@@ -158,14 +158,20 @@ def main():
         '#define CANNOT_MOVE "No move of %2: %1"',
         '#define CANNOT_RENAME "No rename of %2: %1"',
         '#define CANNOT_DELETE "No delete of %2: %1"',
+        '#define CANNOT_REPLACE "No %2 made: %1"',
         '#define SAME_FILE "One file."',
+        '#define SAME_FOLDER "One folder."',
+        '#define IN_ITSELF "In itself."',
+        '#define RENAME_ONE "One at a time."',
         '#define NAME_TAKEN "Taken."',
+        '#define FILE_IN_WAY "A file."',
         '#define BAD_NAME "No name.\\x0AOther."',
         '#define REASON_MISSING "None there."',
         '#define REASON_DENIED "Denied.\\x0ALook."',
         '#define REASON_IN_USE "Shared."',
         '#define REASON_DISK_FULL "Full."',
         '#define REASON_FAILED "No write."',
+        '#define MAKE_FOLDER "No %1.\\x0AMake it?"',
     ])
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -175,14 +181,17 @@ def main():
         table = strings({12: "%s [%s]", 14: "%s KiB", 15: "%d%% left"})
         completing = {4: table, 5: strings({0: "%s\nchanged %s, %s", 1: "Delete it?",
                                             2: "all inside?", 3: "Bin it?", 4: "bin all inside?"}),
+                      257: strings({0: "No %2 made: %1"}),
                       258: strings({1: "%s B"}),
+                      259: strings({0: "No %1.\nMake it?"}),
                       377: strings({1: "No move of %2: %1", 2: "No copy of %2: %1",
                                     3: "No delete of %2: %1", 4: "No rename of %2: %1"}),
                       385: strings({2: "None there.", 5: "Denied.\nLook."}),
                       386: strings({13: "No write."}),
                       387: strings({0: "Shared."}),
-                      392: strings({0: "Full.", 1: "One file.", 11: "Taken.",
-                                    12: "No name.\nOther."})}
+                      392: strings({0: "Full.", 1: "One file.", 2: "One at a time.", 6: "In itself.",
+                                    11: "Taken.", 12: "No name.\nOther.", 13: "One folder.",
+                                    14: "A file."})}
         buttons = ([6, 12807, 7, 2], ["&Yes", "Yes to &All", "&No", "Cancel"])
         confirms = {
             1011: dialog(buttons[0] + [12291, 12292, 12293, 12294, 12295],

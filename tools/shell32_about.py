@@ -17,7 +17,7 @@ licensed to come from the registry's HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wi
 SHFileOperationA's confirmation boxes are DIALOGs 1011-1014: their
 headlines are the templates' texts, with places the strings 64-68 and 4113
 complete. Its box for what could not be done says one of the strings 6017 to
-6020, completed by the reason.
+6020 or 4096, completed by the reason; the one that asks for a folder 4128.
 
 "registry" takes those three values out of a Windows 95 SYSTEM.DAT into a
 small text file, so that the rest of the registry never leaves the disk
@@ -69,14 +69,21 @@ CONFIRM_STRINGS = [
     ("CANNOT_MOVE", 6017),
     ("CANNOT_RENAME", 6020),
     ("CANNOT_DELETE", 6019),
+    ("CANNOT_REPLACE", 4096),
     ("SAME_FILE", 6257),
+    ("SAME_FOLDER", 6269),
+    ("IN_ITSELF", 6262),
+    ("RENAME_ONE", 6258),
     ("NAME_TAKEN", 6267),
+    ("FILE_IN_WAY", 6270),
     ("BAD_NAME", 6268),
     ("REASON_MISSING", 6146),
     ("REASON_DENIED", 6149),
     ("REASON_IN_USE", 6176),
     ("REASON_DISK_FULL", 6256),
     ("REASON_FAILED", 6173),
+    # A folder that a copy needs and that is not there.
+    ("MAKE_FOLDER", 4128),
 ]
 
 

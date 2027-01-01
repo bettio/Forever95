@@ -1,0 +1,67 @@
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=R
+==move "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=R
+==copy "C:\NONE.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\NONE.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT" held ROOT.TXT
+==  117 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\ROOT.TXT" to "D:\THERE.TXT" held ROOT.TXT
+==  5 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT" held THERE.TXT
+==  117 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\ROOT.TXT" to "D:\THERE.TXT" held THERE.TXT
+==  65541 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT" read-only THERE.TXT
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=R
+==move "C:\ROOT.TXT" to "D:\THERE.TXT" read-only THERE.TXT
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=R
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT" held THERE.TXT read-only THERE.TXT
+==  117 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\ROOT.TXT" to "D:\THERE.TXT" held THERE.TXT read-only THERE.TXT
+==  65541 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\ROOT.TXT" to "D:\THERE.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=R
+==move "C:\ROOT.TXT" to "D:\THERE.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=R
+==copy renamed "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=T +Copy of ROOT.TXT=R
+==move renamed "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=T +Copy of ROOT.TXT=R
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "D:\NEW"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=T +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "D:\NEW"
+==  0 0 F-S2LNOKDk- D: +THERE.TXT=T +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  117 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "D:\THERE.TXT"
+==  65719 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\ROOT.TXT" to "D:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=T +NONE/ +NONE\NEW.TXT=R
+==move "C:\ROOT.TXT" to "D:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=T +NONE/ +NONE\NEW.TXT=R
+==copy "C:\FO" to "D:\NEW"
+==  117 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\FO" to "D:\NEW"
+==  5 0 F1S2LNOKDkR D: +THERE.TXT=T
+==copy "C:\FO" to "D:\THERE.TXT"
+==  183 0 F1S2LNOKDkR D: +THERE.TXT=T
+==move "C:\FO" to "D:\THERE.TXT"
+==  183 0 F1S2LNOKDkR D: +THERE.TXT=T
+==CopyFileA "D:\THERE.TXT": 0 112 F1S2LNOKDkR +NEW=!
+==  sizes: NEW 393216 THERE.TXT 4
+==full copy "C:\NEW" to "D:\THERE.TXT"
+==  117 0 F1S2LNOKDkR +NEW=! D: +THERE.TXT=T +FILL0=!
+==  sizes: NEW 393216 THERE.TXT 4
+==full copy "C:\NEW" to "D:\FRESH.TXT"
+==  117 0 F1S2LNOKDkR +NEW=! D: +THERE.TXT=T +FILL0=!
+==  sizes: NEW 393216 FRESH.TXT gone
+==full move "C:\NEW" to "D:\THERE.TXT"
+==  65648 0 F1S2LNOKDkR +NEW=! D: +THERE.TXT=T +FILL0=!
+==  sizes: NEW 393216 THERE.TXT 4
+==in place copy "C:\ROOT.TXT" to "D:\THERE.TXT" read-only THERE.TXT
+==  0 0 F1S2LNOKDkR D: +THERE.TXT=R +FILL0=! +REST=!
+==in place move "C:\ROOT.TXT" to "D:\THERE.TXT" read-only THERE.TXT
+==  0 0 F1S2LNOKDk- D: +THERE.TXT=R +FILL0=! +REST=!

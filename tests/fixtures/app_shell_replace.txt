@@ -1,0 +1,450 @@
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNORDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNORDk-
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==copy "C:\NONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==move "C:\NONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==rename "C:\NONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==copy "C:\NONE\ONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==move "C:\NONE\ONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==rename "C:\NONE\ONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held ROOT.TXT
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held ROOT.TXT
+==  5 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held ROOT.TXT
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held OTHER\KEEP.TXT
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held OTHER\KEEP.TXT
+==  65541 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held OTHER\KEEP.TXT
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only OTHER\KEEP.TXT
+==  0 0 F1S2LNORDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only OTHER\KEEP.TXT
+==  0 0 F1S2LNORDk-
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only OTHER\KEEP.TXT
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNORDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNORDk-
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only ROOT.TXT
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\OTHER\KEEP.TXT"
+==  183 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\OTHER\KEEP.TXT"
+==  183 0 F1S2LNOKDkR
+==rename "C:\FO" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO\*.*" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==move "C:\FO\*.*" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==rename "C:\FO\*.*" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==copy "C:\\ROOT.TXT" to "C:\ROOT.TXT"
+==  0 0 F1S2LNOKDkR
+==move "C:\\ROOT.TXT" to "C:\ROOT.TXT"
+==  0 0 F1S2LNOKDkR
+==rename "C:\\ROOT.TXT" to "C:\ROOT.TXT"
+==  0 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:/root.txt"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:/root.txt"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:/root.txt"
+==  0 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\..\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\..\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\OTHER\..\ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\ROOT.TXT."
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\ROOT.TXT."
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\ROOT.TXT."
+==  113 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\ROOT.TXT "
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\ROOT.TXT "
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\ROOT.TXT "
+==  113 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "ROOT.TXT"
+==  113 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\"
+==  123 0 F1S2LNOKDkR
+==copy "C:\OTHER\KEEP.TXT" to "C:\OTHER\\KEEP.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\OTHER\KEEP.TXT" to "C:\OTHER\\KEEP.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\OTHER\KEEP.TXT" to "C:\OTHER\\KEEP.TXT"
+==  113 0 F1S2LNOKDkR
+==copy "C:\Long Folder\A Long Name.txt" to "C:\LONGFO~1\ALONGN~1.TXT"
+==  113 0 F1S2LNOKDkR
+==move "C:\Long Folder\A Long Name.txt" to "C:\LONGFO~1\ALONGN~1.TXT"
+==  113 0 F1S2LNOKDkR
+==rename "C:\Long Folder\A Long Name.txt" to "C:\LONGFO~1\ALONGN~1.TXT"
+==  0 0 F1S2L-OKDkR +Long Folder\ALONGN~1.TXT=N
+==copy "C:\ROOT.TXT" to "C:\root.txt"
+==  113 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\root.txt"
+==  113 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\root.txt"
+==  0 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\fo"
+==  0 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\fo"
+==  0 0 F1S2LNOKDkR
+==rename "C:\FO" to "C:\fo"
+==  0 0 F1S2LNOKDkR
+==copy "C:\Long Folder" to "C:\LONGFO~1"
+==  0 0 F1S2LNOKDkR
+==move "C:\Long Folder" to "C:\LONGFO~1"
+==  0 0 F1S2LNOKDkR
+==rename "C:\Long Folder" to "C:\LONGFO~1"
+==  0 0 F1S2--OKDkR +LONGFO~1/ +LONGFO~1\A Long Name.txt=N
+==copy "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR +OTHER\ROOT.TXT=R
+==move "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDk- +OTHER\ROOT.TXT=R
+==rename "C:\ROOT.TXT" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\"
+==  0 0 F1S2LNOKDkR +OTHER\ROOT.TXT=R
+==move "C:\ROOT.TXT" to "C:\OTHER\"
+==  0 0 F1S2LNOKDk- +OTHER\ROOT.TXT=R
+==rename "C:\ROOT.TXT" to "C:\OTHER\"
+==  65719 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\\OTHER"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\\OTHER"
+==  65538 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\\OTHER"
+==  65538 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT\" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT\" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT\" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==copy "C:\\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==move "C:\\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==rename "C:\\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==copy "ROOT.TXT" to "OTHER"
+==  0 0 F1S2LNOKDkR +OTHER\ROOT.TXT=R
+==move "ROOT.TXT" to "OTHER"
+==  0 0 F1S2LNOKDk- +OTHER\ROOT.TXT=R
+==rename "ROOT.TXT" to "OTHER"
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR +OTHER\ONE.TXT=1 +OTHER\ROOT.TXT=R
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F-S2LNOKDk- +OTHER\ONE.TXT=1 +OTHER\ROOT.TXT=R
+==rename "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  114 0 F1S2LNOKDkR
+==copy "C:\NONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==move "C:\NONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==rename "C:\NONE.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO\*.*" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==move "C:\FO\*.*" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==rename "C:\FO\*.*" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  117 0 F1S2LNOKDkR
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  65719 0 F1S2LNOKDkR
+==rename "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  0 0 F1S2LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  0 0 F-S2LNOKDk- +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R
+==rename "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  114 0 F1S2LNOKDkR
+==copy each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT", "C:\NEW.TXT"
+==  0 0 F1S2LNO1DkR +NEW.TXT=R
+==move each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT", "C:\NEW.TXT"
+==  0 0 F-S2LNO1Dk- +NEW.TXT=R
+==rename each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT", "C:\NEW.TXT"
+==  114 0 F1S2LNOKDkR
+==copy each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NEW.TXT/ +NEW.TXT\ONE.TXT=1 +NEW.TXT\ROOT.TXT=R
+==move each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT"
+==  0 0 F-S2LNOKDk- +NEW.TXT/ +NEW.TXT\ONE.TXT=1 +NEW.TXT\ROOT.TXT=R
+==rename each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT"
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR +NEW.TXT/ +NEW.TXT\ONE.TXT=1 +NEW.TXT\ROOT.TXT=R
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\OTHER\KEEP.TXT"
+==  0 0 F-S2LNOKDk- +NEW.TXT/ +NEW.TXT\ONE.TXT=1 +NEW.TXT\ROOT.TXT=R
+==rename "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\OTHER\KEEP.TXT"
+==  114 0 F1S2LNOKDkR
+==copy each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NEW.TXT=R
+==move each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\NEW.TXT"
+==  0 0 F-S2LNOKDk- +NEW.TXT=R
+==rename each "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW.TXT", "C:\NEW.TXT"
+==  114 0 F1S2LNOKDkR
+==copy each "C:\ROOT.TXT" to "C:\OTHER"
+==  117 0 F1S2LNOKDkR
+==move each "C:\ROOT.TXT" to "C:\OTHER"
+==  65538 0 F1S2LNOKDkR
+==rename each "C:\ROOT.TXT" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==copy each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\OTHER", "C:\OTHER"
+==  117 0 F1S2LNOKDkR
+==move each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\OTHER", "C:\OTHER"
+==  65538 0 F1S2LNOKDkR
+==rename each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\OTHER", "C:\OTHER"
+==  114 0 F1S2LNOKDkR
+==copy each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\NEW\NEW.TXT", "C:\NEW\NEW2.TXT"
+==  0 0 F1S2LNOKDkR +NEW/ +NEW\NEW.TXT=R +NEW\NEW2.TXT=1
+==move each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\NEW\NEW.TXT", "C:\NEW\NEW2.TXT"
+==  0 0 F-S2LNOKDk- +NEW/ +NEW\NEW.TXT=R +NEW\NEW2.TXT=1
+==rename each "C:\ROOT.TXT", "C:\FO\ONE.TXT" to "C:\NEW\NEW.TXT", "C:\NEW\NEW2.TXT"
+==  114 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR +OTHER\ROOT.TXT=R
+==move "C:\ROOT.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDk- +OTHER\ROOT.TXT=R
+==rename "C:\ROOT.TXT", "C:\ROOT.TXT" to "C:\OTHER"
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\FO\ONE.TXT" to "C:\NEW"
+==  0 0 F1S2LNOKDkR +NEW/ +NEW\ONE.TXT=1
+==move "C:\FO\ONE.TXT", "C:\FO\ONE.TXT" to "C:\NEW"
+==  0 0 F-S2LNOKDkR +NEW/ +NEW\ONE.TXT=1
+==rename "C:\FO\ONE.TXT", "C:\FO\ONE.TXT" to "C:\NEW"
+==  114 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT", "C:\NONE.TXT", "C:\FO\ONE.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR +OTHER\ROOT.TXT=R
+==move "C:\ROOT.TXT", "C:\NONE.TXT", "C:\FO\ONE.TXT" to "C:\OTHER"
+==  0 0 F1S2LNOKDk- +OTHER\ROOT.TXT=R
+==rename "C:\ROOT.TXT", "C:\NONE.TXT", "C:\FO\ONE.TXT" to "C:\OTHER"
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER" held FO\ONE.TXT
+==  117 0 F1S2LNOKDkR
+==move "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER" held FO\ONE.TXT
+==  5 0 F1S2LNOKDkR
+==rename "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\OTHER" held FO\ONE.TXT
+==  114 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\OTHER"
+==  117 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\OTHER"
+==  0 0 ----LNOKDkR +OTHER\FO/ +OTHER\FO\ONE.TXT=1 +OTHER\FO\SUB/ +OTHER\FO\SUB\TWO.TXT=2
+==rename "C:\FO" to "C:\OTHER"
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\NEW"
+==  117 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\NEW"
+==  0 0 ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==rename "C:\FO" to "C:\NEW"
+==  0 0 ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==copy "C:\FO" to "C:\FO"
+==  0 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO"
+==  0 0 F1S2LNOKDkR
+==rename "C:\FO" to "C:\FO"
+==  113 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\FO\SUB"
+==  0 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\SUB"
+==  0 0 F1S2LNOKDkR
+==rename "C:\FO" to "C:\FO\SUB"
+==  123 0 F1S2LNOKDkR
+==copy "C:\FO" to "C:\FO\NEW"
+==  0 0 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\NEW"
+==  0 0 F1S2LNOKDkR
+==rename "C:\FO" to "C:\FO\NEW"
+==  5 0 F1S2LNOKDkR
+==copy "C:\FO\SUB" to "C:\FO"
+==  0 0 F1S2LNOKDkR
+==move "C:\FO\SUB" to "C:\FO"
+==  0 0 F1S2LNOKDkR
+==rename "C:\FO\SUB" to "C:\FO"
+==  123 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\NEW\"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\NEW\"
+==  65719 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\NEW\"
+==  65719 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R
+==move "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R
+==rename "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R
+==copy asking "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NONE/ +NONE\NEW.TXT=R [Copy]
+==move asking "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\NEW.TXT=R [Move]
+==rename asking "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\NEW.TXT=R [Rename]
+==copy asking "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R [Copy]
+==move asking "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R [Move]
+==rename asking "C:\ROOT.TXT" to "C:\NONE\DEEP\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\DEEP/ +NONE\DEEP\NEW.TXT=R [Rename]
+==copy asking "C:\ROOT.TXT" to "C:\NEW\"
+==  117 0 F1S2LNOKDkR
+==move asking "C:\ROOT.TXT" to "C:\NEW\"
+==  65719 0 F1S2LNOKDkR
+==rename asking "C:\ROOT.TXT" to "C:\NEW\"
+==  65719 0 F1S2LNOKDkR
+==copy asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  0 0 F1S2LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R [Copy]
+==move asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  0 0 F-S2LNOKDk- +NEW/ +NEW\ONE.TXT=1 +NEW\ROOT.TXT=R [Move]
+==rename asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NEW"
+==  114 0 F1S2LNOKDkR
+==copy asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NONE\NEW"
+==  0 0 F1S2LNOKDkR +NONE/ +NONE\NEW/ +NONE\NEW\ONE.TXT=1 +NONE\NEW\ROOT.TXT=R [Copy]
+==move asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NONE\NEW"
+==  0 0 F-S2LNOKDk- +NONE/ +NONE\NEW/ +NONE\NEW\ONE.TXT=1 +NONE\NEW\ROOT.TXT=R [Move]
+==rename asking "C:\FO\ONE.TXT", "C:\ROOT.TXT" to "C:\NONE\NEW"
+==  114 0 F1S2LNOKDkR
+==copy asking "C:\NONE.TXT" to "C:\NEW\NEW.TXT"
+==  0 0 F1S2LNOKDkR
+==move asking "C:\NONE.TXT" to "C:\NEW\NEW.TXT"
+==  0 0 F1S2LNOKDkR
+==rename asking "C:\NONE.TXT" to "C:\NEW\NEW.TXT"
+==  0 0 F1S2LNOKDkR
+==copy "C:\FO\ONE.TXT", "C:\NONE.TXT" to "C:\NEW"
+==  0 0 F1S2LNOKDkR +NEW/ +NEW\ONE.TXT=1
+==move "C:\FO\ONE.TXT", "C:\NONE.TXT" to "C:\NEW"
+==  0 0 F-S2LNOKDkR +NEW/ +NEW\ONE.TXT=1
+==rename "C:\FO\ONE.TXT", "C:\NONE.TXT" to "C:\NEW"
+==  114 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\FO\ONE.TXT\NEW.TXT"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\FO\ONE.TXT\NEW.TXT"
+==  65719 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\FO\ONE.TXT\NEW.TXT"
+==  65719 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "Q:\NEW.TXT"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "Q:\NEW.TXT"
+==  65557 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "Q:\NEW.TXT"
+==  21 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDkR +NONE/ +NONE\NEW.TXT=R
+==move "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\NEW.TXT=R
+==rename "C:\ROOT.TXT" to "C:\NONE\NEW.TXT"
+==  0 0 F1S2LNOKDk- +NONE/ +NONE\NEW.TXT=R
+==copy "C:\ROOT.TXT" to "C:\NEW^IX"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\NEW^IX"
+==  161 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\NEW^IX"
+==  161 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT^J"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT^J"
+==  161 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT^J"
+==  161 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT^J" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT^J" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT^J" to "C:\OTHER"
+==  0 0 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\K*.TXT"
+==  117 0 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\OTHER\K*.TXT"
+==  161 0 F1S2LNOKDkR
+==rename "C:\ROOT.TXT" to "C:\OTHER\K*.TXT"
+==  161 0 F1S2LNOKDkR
+==copy renamed "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR +OTHER\Copy of ROOT.TXT=R
+==move renamed "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDk- +OTHER\Copy of ROOT.TXT=R
+==rename renamed "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDk- +OTHER\Copy of ROOT.TXT=R
+==copy renamed "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  0 0 F1S2LNOKDkR +Copy of ROOT.TXT=R
+==move renamed "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  0 0 F1S2LNOKDk- +Copy of ROOT.TXT=R
+==rename renamed "C:\ROOT.TXT" to "C:\\ROOT.TXT"
+==  0 0 F1S2LNOKDkR
+==asked copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNORDkR [Confirm File Replace]
+==asked move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNORDk- [Confirm File Replace]
+==asked copy "C:\NONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==asked move "C:\NONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==asked copy "C:\NONE\ONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==asked move "C:\NONE\ONE.TXT" to "C:\OTHER\KEEP.TXT"
+==  0 0 F1S2LNOKDkR
+==asked copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held ROOT.TXT
+==  117 0 F1S2LNOKDkR [Confirm File Replace]
+==asked move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held ROOT.TXT
+==  5 0 F1S2LNOKDkR [Confirm File Replace]
+==asked copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held OTHER\KEEP.TXT
+==  117 0 F1S2LNOKDkR [Confirm File Replace]
+==asked move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" held OTHER\KEEP.TXT
+==  65541 0 F1S2LNOKDkR [Confirm File Replace]
+==asked copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only OTHER\KEEP.TXT
+==  0 0 F1S2LNORDkR [Confirm File Replace]
+==asked move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only OTHER\KEEP.TXT
+==  0 0 F1S2LNORDk- [Confirm File Replace]
+==asked copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNORDkR [Confirm File Replace]
+==asked move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT" read-only ROOT.TXT
+==  0 0 F1S2LNORDk- [Confirm File Replace]
+==asked copy "C:\FO" to "C:\OTHER\KEEP.TXT"
+==  183 0 F1S2LNOKDkR
+==asked move "C:\FO" to "C:\OTHER\KEEP.TXT"
+==  183 0 F1S2LNOKDkR
+==asked copy "C:\FO\*.*" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR
+==asked move "C:\FO\*.*" to "C:\OTHER\KEEP.TXT"
+==  123 0 F1S2LNOKDkR

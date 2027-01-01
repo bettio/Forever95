@@ -40,6 +40,7 @@
 #define FOF_WANTMAPPINGHANDLE 0x0020U
 #define FOF_ALLOWUNDO 0x0040U
 #define FOF_FILESONLY 0x0080U
+#define FOF_NOCONFIRMMKDIR 0x0200U
 
 #define FILE_ATTRIBUTE_READONLY 0x01U
 #define SWP_NOSIZE 0x0001U
@@ -51,10 +52,22 @@
 #define FILE_ATTRIBUTE_ARCHIVE 0x20U
 
 #define ERROR_DISK_FULL 112U
-/* SHFileOperationA's own answer for a file copied or moved onto itself (Q100BINC). */
+
+/*
+ * SHFileOperationA's own answers (Q138OVER): a file copied or moved onto
+ * itself; a rename of several; a copy that could not be made, or a No to the
+ * folder it needs; a rename to a name that is there, for which Win32's headers
+ * have no name. The bit is set in an error that is the target's.
+ */
 #define DE_SAMEFILE 113U
+#define DE_MANYSRC1DEST 114U
+#define DE_OPCANCELLED 117U
+#define RENAMED_ONTO_ANOTHER 123U
+#define ERRORONDEST 0x10000U
 
 #define MB_ICONHAND 0x0010U
+#define MB_YESNO 0x0004U
+#define MB_ICONQUESTION 0x0020U
 
 #define IDYES 6U
 #define IDNO 7U
@@ -328,14 +341,20 @@ static void append_grouped(char *out, size_t size, uint32_t value)
 #define CANNOT_MOVE "'%2' was not moved: %1"
 #define CANNOT_RENAME "'%2' was not renamed: %1"
 #define CANNOT_DELETE "'%2' was not deleted: %1"
+#define CANNOT_REPLACE "'%2' was not made: %1"
 #define SAME_FILE "its source and its target are one file."
+#define SAME_FOLDER "it is in that folder already."
+#define IN_ITSELF "a folder does not go into itself."
+#define RENAME_ONE "one at a time can be."
 #define NAME_TAKEN "that name is taken."
+#define FILE_IN_WAY "a file has that name."
 #define BAD_NAME "nothing can have that name."
 #define REASON_MISSING "it is not there."
 #define REASON_DENIED "it may be in use, or the disk may be full or protected."
 #define REASON_IN_USE "a program is using it."
 #define REASON_DISK_FULL "there is no room left on the disk."
 #define REASON_FAILED "the disk could not do it."
+#define MAKE_FOLDER "There is no folder %1.\n\nMake it?"
 #endif
 
 /*
@@ -987,15 +1006,16 @@ static DWORD delete_tree(OpState *state, const char *full, bool recycle, bool co
 /* What an operation is called in its boxes. */
 typedef struct
 {
+    const char *title;
     const char *error_title;
     const char *cannot;
 } OpWords;
 
 static const OpWords op_words[] = {
-    [FO_MOVE] = {"Error Moving File", CANNOT_MOVE},
-    [FO_COPY] = {"Error Copying File", CANNOT_COPY},
-    [FO_DELETE] = {"Error Deleting File", CANNOT_DELETE},
-    [FO_RENAME] = {"Error Renaming File", CANNOT_RENAME},
+    [FO_MOVE] = {"Move", "Error Moving File", CANNOT_MOVE},
+    [FO_COPY] = {"Copy", "Error Copying File", CANNOT_COPY},
+    [FO_DELETE] = {"Delete", "Error Deleting File", CANNOT_DELETE},
+    [FO_RENAME] = {"Rename", "Error Renaming File", CANNOT_RENAME},
 };
 
 static const char *reason_of(DWORD error)
@@ -1043,7 +1063,7 @@ static void told_name(const char *given, char *out, size_t size)
  * The list ends here, and the box says why: one OK and a stop sign, owned by
  * the caller's window. Without one it belongs to the box that says how far a
  * call is, so that a call with FOF_SILENT and no window shows none (Q100BINC
- * missq, Q138NAME).
+ * missq, Q138NAME and Q138OVER).
  */
 static void end_with(OpState *state, DWORD answer, const char *form, const char *given,
                      const char *reason)
@@ -1148,7 +1168,7 @@ static DWORD op_delete(OpState *state, const OpNames *from, uint32_t flags)
     return state->answer;
 }
 
-/* Whether @p one and @p other name one file: the short forms the file system finds the same. */
+/* Whether two plain paths are one file's or one folder's, which has one short form alone. */
 static bool same_file(const char *one, const char *other)
 {
     char long_form[FILE_PATH_MAX];
@@ -1161,14 +1181,14 @@ static bool same_file(const char *one, const char *other)
 }
 
 /*
- * The name a file takes in @p target's folder when @p target is in use:
- * "Copy of" its name, then "Copy (2) of" it and on, the first that is free
- * (Q100BINC measured the first; past it PROVISIONAL).
+ * The name that @p source takes in the folder of @p target, which is in use:
+ * "Copy of" its own, then "Copy (2) of" it and on, the first that is free
+ * (Q100BINC, Q138OVER renamed; past the first PROVISIONAL).
  */
-static bool collision_name(const char *target, char *out)
+static bool collision_name(const char *source, const char *target, char *out)
 {
-    const char *name = last_name(target);
-    size_t folder_length = (size_t) (name - target);
+    const char *name = last_name(source);
+    size_t folder_length = (size_t) (last_name(target) - target);
 
     for (uint32_t number = 1; number < 100U; number++) {
         char prefix[16] = "";
@@ -1195,117 +1215,338 @@ static bool collision_name(const char *target, char *out)
     return false;
 }
 
-/*
- * A file copied or moved onto itself: "Error Copying File" or "Error Moving
- * File", one OK, owned by the caller's window, whatever the flags say
- * (Q100BINC `self`: Windows 95 shows its error boxes under FOF_SILENT and
- * FOF_NOCONFIRMATION too). The stop sign is PROVISIONAL: the trace has only
- * the icon's CRC, the one Q100BIN's "Error Deleting File" shows.
- */
-static void same_file_box(const OpState *state, const char *source, uint32_t function)
+/* Every folder of @p full's path that is gone made again, with no box (SB4:102-104). */
+static void make_folders_of(const char *full)
 {
-    char name[FILE_PATH_MAX];
-    char text[FILE_PATH_MAX + 128];
-    GuiCall gateway;
+    char prefix[FILE_PATH_MAX];
+    uint32_t attributes = 0;
 
-    shown_name(source, name, sizeof(name));
-    fill(text, sizeof(text), function == FO_MOVE ? CANNOT_MOVE : CANNOT_COPY,
-         (const char *const[3]) {SAME_FILE, name, NULL});
-    gui_gateway_enter(&gateway, GuiOpMessageBox);
-
-    DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;
-
-    (void) user32_message_box(&gateway, owner, text,
-                              function == FO_MOVE ? "Error Moving File" : "Error Copying File",
-                              MB_ICONHAND);
-    gui_gateway_leave(&gateway);
+    for (size_t at = 3; full[at] != '\0'; at++) {
+        if (full[at] != '\\') {
+            continue;
+        }
+        memcpy(prefix, full, at);
+        prefix[at] = '\0';
+        if (kernel32_served_attributes(prefix, &attributes) != ERROR_SUCCESS) {
+            (void) kernel32_named(FS_OP_MAKE_DIRECTORY, prefix, NULL, 0);
+        }
+    }
 }
 
 /*
- * A move, a copy or a rename: each name to the one given in its place, or
- * into the folder named first; one on another drive is copied, then deleted
- * for a move. A file there already asks 1014 (SB4:111) unless told not to,
- * or, with FOF_RENAMEONCOLLISION, the one coming takes another name. A
- * file is never put onto itself: a copy with FOF_RENAMEONCOLLISION is
- * renamed, anything else answers DE_SAMEFILE after its box and stops there
- * (Q100BINC; a move's rule PROVISIONAL).
+ * What came to nothing because of the target: a copy answers that it was
+ * cancelled, whatever the reason; a move and a rename say that it is the
+ * target's error (Q138OVER).
  */
-static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to, uint32_t function,
-                         uint32_t flags)
+static void end_at_target(OpState *state, DWORD error, const char *named)
 {
-    DWORD error = ERROR_SUCCESS;
+    end_with(state, state->function == FO_COPY ? DE_OPCANCELLED : ERRORONDEST | error,
+             CANNOT_REPLACE, named, reason_of(error));
+}
+
+/* The folder a target lies in is there, or is made once the user has said Yes to it. */
+static bool has_folder(OpState *state, const char *target, uint32_t flags)
+{
+    char folder[FILE_PATH_MAX];
+    char text[FILE_PATH_MAX + 128];
+    size_t length = (size_t) (last_name(target) - target);
+    uint32_t attributes = 0;
+    GuiCall gateway;
+
+    /* A root keeps its '\'. */
+    length -= length > 3 ? 1U : 0U;
+    memcpy(folder, target, length);
+    folder[length] = '\0';
+    if (kernel32_served_attributes(folder, &attributes) == ERROR_SUCCESS) {
+        if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            end_at_target(state, ERROR_ALREADY_EXISTS, target);
+        }
+        return !state->ended;
+    }
+    if ((flags & FOF_NOCONFIRMMKDIR) == 0) {
+        fill(text, sizeof(text), MAKE_FOLDER, (const char *const[3]) {folder, NULL, NULL});
+        gui_gateway_enter(&gateway, GuiOpMessageBox);
+
+        DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;
+        uint32_t answer = user32_message_box(&gateway, owner, text, op_words[state->function].title,
+                                             MB_YESNO | MB_ICONQUESTION);
+
+        gui_gateway_leave(&gateway);
+        if (answer != IDYES) {
+            state->ended = true;
+            state->answer = DE_OPCANCELLED;
+            return false;
+        }
+    }
+    make_folders_of(target);
+
+    return true;
+}
+
+/*
+ * Where a name goes: to the one that is @p its_own; otherwise into that one,
+ * when it is there as a folder or is to hold several. false when that cannot
+ * be, and the list has ended.
+ */
+static bool find_target(OpState *state, const char *source, const char *given, const char *full,
+                        bool its_own, bool several, char target[FILE_PATH_MAX])
+{
+    char holds[FILE_PATH_MAX];
+    size_t length = strlen(full);
+    uint32_t attributes = 0;
+
+    if (length < 3 || !file_path_plain(full, target)) {
+        if (state->function == FO_COPY) {
+            end_with(state, DE_OPCANCELLED, CANNOT_REPLACE, given, BAD_NAME);
+        } else {
+            end_with(state, ERROR_BAD_PATHNAME, op_words[state->function].cannot, source, BAD_NAME);
+        }
+        return false;
+    }
+
+    bool there = kernel32_served_attributes(target, &attributes) == ERROR_SUCCESS;
+    bool folder = there && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    bool separator = length > 3 && full[length - 1] == '\\';
+
+    /* Two '\' after the drive name nothing there either, but for the file itself. */
+    if (length > 3 && full[3] == '\\' && !same_file(source, target)) {
+        end_at_target(state, ERROR_FILE_NOT_FOUND, given);
+        return false;
+    }
+    if (several && there && !folder) {
+        end_at_target(state, ERROR_ALREADY_EXISTS, source);
+        return false;
+    }
+    if (separator && (!folder || state->function == FO_RENAME)) {
+        end_at_target(state, ERROR_ALREADY_EXISTS, given);
+        return false;
+    }
+    if (its_own || (!several && (!folder || state->function == FO_RENAME))) {
+        return true;
+    }
+    memcpy(holds, target, strlen(target) + 1);
+    if (!join(target, holds, last_name(source))) {
+        end_at_target(state, ERROR_FILENAME_EXCED_RANGE, given);
+        return false;
+    }
+
+    return true;
+}
+
+/*
+ * A folder that would come into itself, or to where it is: nothing is done, the
+ * box says which, and the call answers 0 (Q138OVER). A rename leaves it to the
+ * disk, which refuses it.
+ */
+static bool comes_to_itself(OpState *state, const char *source, const char *target)
+{
+    const char *cannot = op_words[state->function].cannot;
+    char way[FILE_PATH_MAX];
+    size_t last = (size_t) (last_name(target) - target);
+
+    if (same_file(source, target)) {
+        end_with(state, ERROR_SUCCESS, cannot, source, SAME_FOLDER);
+        return true;
+    }
+    for (size_t at = 3; at < last; at++) {
+        if (target[at] != '\\') {
+            continue;
+        }
+        memcpy(way, target, at);
+        way[at] = '\0';
+        if (same_file(source, way)) {
+            end_with(state, ERROR_SUCCESS, cannot, source,
+                     at + 1 == last ? SAME_FOLDER : IN_ITSELF);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* A name of its own for what comes to one that is taken, kept for FOF_WANTMAPPINGHANDLE. */
+static bool take_new_name(OpState *state, const char *source, char target[FILE_PATH_MAX])
+{
+    OpRename *renamed = &work.renames[state->renamed];
+
+    if (!collision_name(source, target, renamed->now)) {
+        end_at_target(state, ERROR_FILENAME_EXCED_RANGE, target);
+        return false;
+    }
+    memcpy(renamed->was, target, strlen(target) + 1);
+    memcpy(target, renamed->now, strlen(renamed->now) + 1);
+    state->renamed++;
+
+    return true;
+}
+
+/* The source of a move, once its copy is on the other drive; a read-only one goes too (Q77DRV). */
+static DWORD delete_moved(const char *from)
+{
+    uint32_t attributes = 0;
+    bool unlocked = kernel32_served_attributes(from, &attributes) == ERROR_SUCCESS &&
+                    (attributes & FILE_ATTRIBUTE_READONLY) != 0 &&
+                    kernel32_named(FS_OP_SET_ATTRIBUTES, from, NULL,
+                                   attributes & ~FILE_ATTRIBUTE_READONLY) == ERROR_SUCCESS;
+    DWORD error = kernel32_named(FS_OP_DELETE, from, NULL, 0);
+
+    if (error != ERROR_SUCCESS && unlocked) {
+        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, from, NULL, attributes);
+    }
+
+    return error;
+}
+
+/*
+ * One file, or a folder that moves, to its new name. A file that is there goes
+ * only as this one takes its place, and only where that was agreed to: whatever
+ * fails leaves both. Windows 95 deletes it first and loses it when the move
+ * then fails (Q138OVER held). @p of_target says whose error it is: a copy's is
+ * the source's when that is in use, a move's the target's.
+ */
+static DWORD transfer_one(const char *from, const char *to, uint32_t function, bool replaces,
+                          bool *of_target)
+{
+    uint32_t how = replaces ? FS_COPY_REPLACES_ANY : FS_COPY_REFUSES;
+    bool moves = function != FO_COPY;
+    bool across = (from[0] | 0x20) != (to[0] | 0x20);
+    DWORD error = across  ? kernel32_file_copy_across(from, to, how)
+                  : moves ? kernel32_named(FS_OP_MOVE, from, to, replaces ? FS_MOVE_REPLACES : 0U)
+                          : kernel32_named(FS_OP_COPY, from, to, how);
+    bool in_use = error == ERROR_SHARING_VIOLATION;
+
+    *of_target = moves && !across ? in_use : !in_use;
+    if (across && moves && error == ERROR_SUCCESS) {
+        *of_target = false;
+        error = delete_moved(from);
+    }
+
+    /* A move has one answer for both, "denied". */
+    return moves && in_use ? ERROR_ACCESS_DENIED : error;
+}
+
+/*
+ * What has the target's name already, asked about where that is called for
+ * (1014, SB4:111); the one that comes takes another name with
+ * FOF_RENAMEONCOLLISION. false when this one does not go there.
+ */
+static bool settle_target(OpState *state, const char *source, bool folder, uint32_t flags,
+                          char target[FILE_PATH_MAX], bool *replaces)
+{
+    uint32_t there = 0;
+
+    if (kernel32_served_attributes(target, &there) != ERROR_SUCCESS) {
+        return has_folder(state, target, flags);
+    }
+    if ((flags & FOF_RENAMEONCOLLISION) != 0) {
+        return take_new_name(state, source, target);
+    }
+    if (state->function == FO_RENAME) {
+        end_with(state, RENAMED_ONTO_ANOTHER, CANNOT_RENAME, source, NAME_TAKEN);
+    } else if (folder) {
+        end_with(state, ERROR_ALREADY_EXISTS, CANNOT_REPLACE, target, FILE_IN_WAY);
+    } else if ((there & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        end_at_target(state, ERROR_FILE_NOT_FOUND, target);
+    } else if ((flags & FOF_NOCONFIRMATION) == 0 &&
+               confirm_replace(state, target, source) != IDYES) {
+        state->aborted = true;
+    } else {
+        *replaces = true;
+    }
+
+    return *replaces;
+}
+
+/* A folder is not copied, nor moved to another drive, yet: nothing is made for it either. */
+static void refuse_folder(OpState *state, const char *source, const char *target)
+{
+    uint32_t there = 0;
+
+    if (kernel32_served_attributes(target, &there) == ERROR_SUCCESS) {
+        end_with(state, ERROR_ALREADY_EXISTS, CANNOT_REPLACE, target, FILE_IN_WAY);
+        return;
+    }
+    end_with(state, state->function == FO_COPY ? DE_OPCANCELLED : ERROR_ACCESS_DENIED,
+             op_words[state->function].cannot, source, REASON_FAILED);
+}
+
+static void transfer_named(OpState *state, const char *source, uint32_t attributes,
+                           char target[FILE_PATH_MAX], uint32_t flags)
+{
+    const char *cannot = op_words[state->function].cannot;
+    bool folder = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    bool renames = state->function == FO_RENAME;
+    bool replaces = false;
+    bool of_target = false;
+    DWORD error;
+
+    if (folder && !renames && comes_to_itself(state, source, target)) {
+        return;
+    }
+    if (folder && (state->function == FO_COPY || (source[0] | 0x20) != (target[0] | 0x20))) {
+        refuse_folder(state, source, target);
+        return;
+    }
+
+    bool itself = same_file(source, target);
+
+    if (itself && (flags & FOF_RENAMEONCOLLISION) == 0 &&
+        (!renames || strcmp(source, target) == 0)) {
+        end_with(state, DE_SAMEFILE, cannot, source, SAME_FILE);
+        return;
+    }
+    if (itself && renames) {
+        /* Its name in other letters; with FOF_RENAMEONCOLLISION the one it has will do. */
+        if ((flags & FOF_RENAMEONCOLLISION) != 0) {
+            return;
+        }
+    } else if (!settle_target(state, source, folder, flags, target, &replaces)) {
+        return;
+    }
+
+    error = transfer_one(source, target, state->function, replaces, &of_target);
+    if (error == ERROR_SUCCESS) {
+        return;
+    }
+    if (of_target && !renames) {
+        end_at_target(state, error, target);
+    } else {
+        end_with(state, state->function == FO_COPY ? DE_OPCANCELLED : error, cannot, source,
+                 reason_of(error));
+    }
+}
+
+/*
+ * A move, a copy or a rename, by Windows 95's answers to some 75 of each
+ * (Q138OVER, shell.replace): a name after the other until one cannot be done.
+ * A file that is there is asked about (1014, SB4:111) unless the call says not
+ * to, or, with FOF_RENAMEONCOLLISION, the one that comes takes another name.
+ */
+static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to, uint32_t flags)
+{
+    bool each = (flags & FOF_MULTIDESTFILES) != 0 && to->count >= from->count;
+    char source[FILE_PATH_MAX];
+    char target[FILE_PATH_MAX];
+    uint32_t attributes = 0;
 
     if (to->count == 0) {
         return ERROR_INVALID_PARAMETER;
     }
-    for (uint32_t i = 0; i < from->count && !state->cancelled; i++) {
-        char target[FILE_PATH_MAX];
-        uint32_t attributes = 0;
-        bool into = false;
+    if (state->function == FO_RENAME && from->count > 1) {
+        end_with(state, DE_MANYSRC1DEST, CANNOT_RENAME, from->names[0], RENAME_ONE);
+        return state->answer;
+    }
+    for (uint32_t i = 0; i < from->count && !state->cancelled && !state->ended; i++) {
+        uint32_t to_which = each ? i : 0;
 
-        if ((flags & FOF_MULTIDESTFILES) != 0 && i < to->count) {
-            memcpy(target, to->full[i], strlen(to->full[i]) + 1);
-        } else {
-            into = function != FO_RENAME &&
-                   kernel32_served_attributes(to->full[0], &attributes) == ERROR_SUCCESS &&
-                   (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-            if (into) {
-                if (!join(target, to->full[0], last_name(from->full[i]))) {
-                    return ERROR_FILENAME_EXCED_RANGE;
-                }
-            } else {
-                memcpy(target, to->full[0], strlen(to->full[0]) + 1);
-            }
-        }
-        if (function != FO_RENAME && same_file(from->full[i], target) &&
-            (function == FO_MOVE || (flags & FOF_RENAMEONCOLLISION) == 0)) {
-            same_file_box(state, from->full[i], function);
-            error = DE_SAMEFILE;
-            break;
-        }
-        if (kernel32_served_attributes(target, &attributes) == ERROR_SUCCESS &&
-            (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && function != FO_RENAME) {
-            if ((flags & FOF_RENAMEONCOLLISION) != 0) {
-                OpRename *renamed = &work.renames[state->renamed];
-
-                if (!collision_name(target, renamed->now)) {
-                    error = error == ERROR_SUCCESS ? ERROR_FILENAME_EXCED_RANGE : error;
-                    continue;
-                }
-                memcpy(renamed->was, target, strlen(target) + 1);
-                memcpy(target, renamed->now, strlen(renamed->now) + 1);
-                state->renamed++;
-            } else {
-                if ((flags & FOF_NOCONFIRMATION) == 0 &&
-                    confirm_replace(state, target, from->full[i]) != IDYES) {
-                    state->aborted = true;
-                    continue;
-                }
-                (void) kernel32_named(FS_OP_SET_ATTRIBUTES, target, NULL, FILE_ATTRIBUTE_ARCHIVE);
-                (void) kernel32_named(FS_OP_DELETE, target, NULL, 0);
-            }
-        }
-
-        bool across = (from->full[i][0] | 0x20) != (target[0] | 0x20);
-        DWORD one;
-
-        if (function == FO_COPY) {
-            one = across ? kernel32_file_copy_across(from->full[i], target, FS_COPY_REPLACES)
-                         : kernel32_named(FS_OP_COPY, from->full[i], target, 0);
-        } else if (across) {
-            one = kernel32_file_copy_across(from->full[i], target, FS_COPY_REPLACES);
-            if (one == ERROR_SUCCESS) {
-                one = kernel32_named(FS_OP_DELETE, from->full[i], NULL, 0);
-            }
-        } else {
-            one = kernel32_named(FS_OP_MOVE, from->full[i], target, 0);
-        }
-        if (one != ERROR_SUCCESS && error == ERROR_SUCCESS) {
-            error = one;
+        if (take_named(state, from->names[i], from->full[i], source, &attributes) &&
+            find_target(state, source, to->names[to_which], to->full[to_which], each,
+                        !each && from->count > 1, target)) {
+            transfer_named(state, source, attributes, target, flags);
         }
     }
 
-    return error;
+    return state->answer;
 }
 
 /*
@@ -1369,7 +1610,7 @@ void WINAPI sh32_SHFreeNameMappings(DWORD hNameMappings)
  * writes fAnyOperationsAborted (R9:1206-1208; R11 section 4). There is no
  * progress window: none showed for 1, 2 or 12 files (98S3:297-328). Not
  * built (PROVISIONAL): copying a folder; a pattern for the files; the box of
- * a file that could not be deleted, copied or moved; undo.
+ * a file that could not be deleted; undo.
  */
 DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
 {
@@ -1403,7 +1644,7 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
     state.function = op.wFunc;
     state.silent = (op.fFlags & FOF_SILENT) != 0;
     error = op.wFunc == FO_DELETE ? op_delete(&state, &work.from, op.fFlags)
-                                  : op_transfer(&state, &work.from, &work.to, op.wFunc, op.fFlags);
+                                  : op_transfer(&state, &work.from, &work.to, op.fFlags);
     if (error == ERROR_SUCCESS && work.from.more && !state.aborted) {
         error = ERROR_NOT_ENOUGH_MEMORY;
     }
@@ -1601,24 +1842,6 @@ static bool read_request(DWORD pointer, BinRequest *request)
 
     return process_copy_in(request->picks, (const void *) (uintptr_t) (pointer + 8),
                            request->count * sizeof(BinPick));
-}
-
-/* Every folder of @p full's path that is gone made again, with no box (SB4:102-104). */
-static void make_folders_of(const char *full)
-{
-    char prefix[FILE_PATH_MAX];
-    uint32_t attributes = 0;
-
-    for (size_t at = 3; full[at] != '\0'; at++) {
-        if (full[at] != '\\') {
-            continue;
-        }
-        memcpy(prefix, full, at);
-        prefix[at] = '\0';
-        if (kernel32_served_attributes(prefix, &attributes) != ERROR_SUCCESS) {
-            (void) kernel32_named(FS_OP_MAKE_DIRECTORY, prefix, NULL, 0);
-        }
-    }
 }
 
 DWORD shell32_bin_list(DWORD buffer, DWORD capacity)
