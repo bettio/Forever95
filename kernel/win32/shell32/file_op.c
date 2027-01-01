@@ -11,6 +11,7 @@
 #include "shell32.h"
 
 #include "file.h"
+#include "file_named.h"
 #include "fs_protocol.h"
 #include "global_memory.h"
 #include "gui_gateway.h"
@@ -33,6 +34,7 @@
 #define FO_RENAME 4U
 
 #define FOF_MULTIDESTFILES 0x0001U
+#define FOF_SILENT 0x0004U
 #define FOF_RENAMEONCOLLISION 0x0008U
 #define FOF_NOCONFIRMATION 0x0010U
 #define FOF_WANTMAPPINGHANDLE 0x0020U
@@ -107,6 +109,12 @@ typedef struct
     bool cancelled;
     bool aborted;
     uint32_t renamed;
+    /* FO_*, and whether FOF_SILENT leaves out the box that could own an error's. */
+    uint32_t function;
+    bool silent;
+    /* The list ends here, and what the call answers: 0 too, where Windows 95 only tells. */
+    bool ended;
+    DWORD answer;
 } OpState;
 
 /* A name a collision changed: the path the file would have had, and the one it got. */
@@ -174,7 +182,12 @@ static bool read_names(DWORD pointer, OpNames *names)
         names->list[length] = '\0';
     }
     for (; *name != '\0' && names->count < OP_NAMES_MAX; name += strlen(name) + 1) {
-        if (process_path_full(name, names->full[names->count], &part) != FilePathOk) {
+        file_path_error_t made = process_path_full(name, names->full[names->count], &part);
+
+        /* What is no path, or another computer's, is not found when its turn comes. */
+        if (made == FilePathBad || made == FilePathRemote) {
+            names->full[names->count][0] = '\0';
+        } else if (made != FilePathOk) {
             return false;
         }
         names->names[names->count] = name;
@@ -313,7 +326,16 @@ static void append_grouped(char *out, size_t size, uint32_t value)
 #define REPLACE_DESCRIBED "%s\nlast changed %s, %s"
 #define CANNOT_COPY "'%2' was not copied: %1"
 #define CANNOT_MOVE "'%2' was not moved: %1"
+#define CANNOT_RENAME "'%2' was not renamed: %1"
+#define CANNOT_DELETE "'%2' was not deleted: %1"
 #define SAME_FILE "its source and its target are one file."
+#define NAME_TAKEN "that name is taken."
+#define BAD_NAME "nothing can have that name."
+#define REASON_MISSING "it is not there."
+#define REASON_DENIED "it may be in use, or the disk may be full or protected."
+#define REASON_IN_USE "a program is using it."
+#define REASON_DISK_FULL "there is no room left on the disk."
+#define REASON_FAILED "the disk could not do it."
 #endif
 
 /*
@@ -962,43 +984,168 @@ static DWORD delete_tree(OpState *state, const char *full, bool recycle, bool co
     return error;
 }
 
+/* What an operation is called in its boxes. */
+typedef struct
+{
+    const char *error_title;
+    const char *cannot;
+} OpWords;
+
+static const OpWords op_words[] = {
+    [FO_MOVE] = {"Error Moving File", CANNOT_MOVE},
+    [FO_COPY] = {"Error Copying File", CANNOT_COPY},
+    [FO_DELETE] = {"Error Deleting File", CANNOT_DELETE},
+    [FO_RENAME] = {"Error Renaming File", CANNOT_RENAME},
+};
+
+static const char *reason_of(DWORD error)
+{
+    switch (error) {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+        return REASON_MISSING;
+    case ERROR_ACCESS_DENIED:
+        return REASON_DENIED;
+    case ERROR_SHARING_VIOLATION:
+        return REASON_IN_USE;
+    case ERROR_DISK_FULL:
+        return REASON_DISK_FULL;
+    case ERROR_ALREADY_EXISTS:
+        return NAME_TAKEN;
+    case ERROR_BAD_PATHNAME:
+        return BAD_NAME;
+    default:
+        return REASON_FAILED;
+    }
+}
+
+/* A name as an error's box tells it: as the other boxes do, but with a '\' it ends in. */
+static void told_name(const char *given, char *out, size_t size)
+{
+    size_t length = strlen(given);
+    size_t start = length;
+
+    if (length == 0 || given[length - 1] != '\\') {
+        shown_name(given, out, size);
+        return;
+    }
+    while (start != 0 && given[start - 1] == '\\') {
+        start--;
+    }
+    while (start != 0 && given[start - 1] != '\\') {
+        start--;
+    }
+    out[0] = '\0';
+    append_text(out, size, given + start);
+}
+
+/*
+ * The list ends here, and the box says why: one OK and a stop sign, owned by
+ * the caller's window. Without one it belongs to the box that says how far a
+ * call is, so that a call with FOF_SILENT and no window shows none (Q100BINC
+ * missq, Q138NAME).
+ */
+static void end_with(OpState *state, DWORD answer, const char *form, const char *given,
+                     const char *reason)
+{
+    DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;
+    char name[FILE_PATH_MAX];
+    char text[FILE_PATH_MAX + 256];
+    GuiCall gateway;
+
+    state->ended = true;
+    state->answer = answer;
+    if (state->silent && owner == 0) {
+        return;
+    }
+    told_name(given, name, sizeof(name));
+    fill(text, sizeof(text), form, (const char *const[3]) {reason, name, NULL});
+    gui_gateway_enter(&gateway, GuiOpMessageBox);
+    (void) user32_message_box(&gateway, owner, text, op_words[state->function].error_title,
+                              MB_ICONHAND);
+    gui_gateway_leave(&gateway);
+}
+
+/*
+ * What a name of the list names, by the one way to write it that everything
+ * after this goes by; false when it is nothing to work on, and the list has
+ * ended with it: where nothing is there, Windows 95 tells and answers 0. A root
+ * is refused, where Windows 95 begins to delete what is in it (Q138NAME wipe).
+ */
+static bool take_named(OpState *state, const char *given, const char *full,
+                       char plain[FILE_PATH_MAX], uint32_t *attributes)
+{
+    const char *cannot = op_words[state->function].cannot;
+    DWORD error;
+
+    switch (file_named(given, full, plain)) {
+    case FileNamedEntry:
+        error = kernel32_served_attributes(plain, attributes);
+        if (error == ERROR_SUCCESS) {
+            return true;
+        }
+        break;
+    case FileNamedNothing:
+        error = ERROR_FILE_NOT_FOUND;
+        break;
+    case FileNamedHere:
+        error = ERROR_BAD_PATHNAME;
+        break;
+    case FileNamedPattern:
+        end_with(state, ERROR_INVALID_NAME, cannot, given, BAD_NAME);
+        return false;
+    case FileNamedRoot:
+    case FileNamedAbove:
+    default:
+        error = ERROR_ACCESS_DENIED;
+        break;
+    }
+    end_with(state,
+             error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? ERROR_SUCCESS : error,
+             cannot, given, reason_of(error));
+
+    return false;
+}
+
+/* The first name is looked for before anything is asked (Q138NAME). */
 static DWORD op_delete(OpState *state, const OpNames *from, uint32_t flags)
 {
     bool recycle = (flags & FOF_ALLOWUNDO) != 0;
     bool confirming = (flags & FOF_NOCONFIRMATION) == 0;
+    char plain[FILE_PATH_MAX];
     uint32_t attributes = 0;
 
     if (from->count == 0) {
         return ERROR_SUCCESS;
     }
+    if (!take_named(state, from->names[0], from->full[0], plain, &attributes)) {
+        return state->answer;
+    }
     if (confirming) {
         char name[FILE_PATH_MAX];
-        op_box_t kind = BoxMany;
+        op_box_t kind = from->count != 1                               ? BoxMany
+                        : (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ? BoxFolder
+                                                                       : BoxFile;
 
-        if (from->count == 1) {
-            bool folder = kernel32_served_attributes(from->full[0], &attributes) == ERROR_SUCCESS &&
-                          (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-
-            kind = folder ? BoxFolder : BoxFile;
-        }
-        shown_name(from->full[0], name, sizeof(name));
+        shown_name(plain, name, sizeof(name));
         if (confirm(state, kind, recycle, name, from->count) != IDYES) {
             state->aborted = true;
             return ERROR_SUCCESS;
         }
     }
+    for (uint32_t i = 0; i < from->count && !state->cancelled && !state->ended; i++) {
+        if (!take_named(state, from->names[i], from->full[i], plain, &attributes)) {
+            break;
+        }
 
-    DWORD error = ERROR_SUCCESS;
+        DWORD error = delete_tree(state, plain, recycle, confirming, 0);
 
-    for (uint32_t i = 0; i < from->count && !state->cancelled; i++) {
-        DWORD one = delete_tree(state, from->full[i], recycle, confirming, 0);
-
-        if (one != ERROR_SUCCESS && error == ERROR_SUCCESS) {
-            error = one;
+        if (error != ERROR_SUCCESS && state->answer == ERROR_SUCCESS) {
+            state->answer = error;
         }
     }
 
-    return error;
+    return state->answer;
 }
 
 /* Whether @p one and @p other name one file: the short forms the file system finds the same. */
@@ -1221,13 +1368,13 @@ void WINAPI sh32_SHFreeNameMappings(DWORD hNameMappings)
  * Windows 95 answers 0 with the last error 0 whatever the boxes said, and
  * writes fAnyOperationsAborted (R9:1206-1208; R11 section 4). There is no
  * progress window: none showed for 1, 2 or 12 files (98S3:297-328). Not
- * built (PROVISIONAL): copying a folder; the boxes of errors but a file
- * onto itself (FOF_NOERRORUI's opposite); undo.
+ * built (PROVISIONAL): copying a folder; a pattern for the files; the box of
+ * a file that could not be deleted, copied or moved; undo.
  */
 DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
 {
     SHFILEOPSTRUCTA op;
-    OpState state = {0, false, false, false, false, 0};
+    OpState state = {0};
     DWORD error;
 
     if (lpFileOp == NULL || !process_copy_in(&op, lpFileOp, sizeof(op))) {
@@ -1253,6 +1400,8 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
         return ERROR_NOT_ENOUGH_MEMORY;
     }
     state.owner = op.hwnd;
+    state.function = op.wFunc;
+    state.silent = (op.fFlags & FOF_SILENT) != 0;
     error = op.wFunc == FO_DELETE ? op_delete(&state, &work.from, op.fFlags)
                                   : op_transfer(&state, &work.from, &work.to, op.wFunc, op.fFlags);
     if (error == ERROR_SUCCESS && work.from.more && !state.aborted) {
@@ -1527,7 +1676,7 @@ DWORD shell32_bin_list(DWORD buffer, DWORD capacity)
 DWORD shell32_bin_restore(DWORD pointer)
 {
     BinRequest request;
-    OpState state = {0, false, false, false, false, 0};
+    OpState state = {0};
     DWORD error = ERROR_SUCCESS;
 
     if (!read_request(pointer, &request)) {
@@ -1593,7 +1742,7 @@ static bool bin_confirmed(OpState *state, const BinRequest *request)
 DWORD shell32_bin_delete(DWORD pointer)
 {
     BinRequest request;
-    OpState state = {0, false, false, false, false, 0};
+    OpState state = {0};
     DWORD error = ERROR_SUCCESS;
 
     if (!read_request(pointer, &request) || request.count == 0) {
@@ -1636,7 +1785,7 @@ DWORD shell32_bin_delete(DWORD pointer)
  */
 DWORD shell32_bin_empty(DWORD owner)
 {
-    OpState state = {owner, false, false, false, false, 0};
+    OpState state = {.owner = owner};
     BinRequest only = {owner, 1, {{0, 0}}};
     uint32_t total;
 

@@ -466,6 +466,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_shell_hook.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_switch.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_switch.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/file_named.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_file_named.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/recycle.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_recycle.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/change_watch.c"
@@ -657,7 +659,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_next_active gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_path gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_system w16_lz w16_entry w16_float w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg section_code)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_next_active gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_path gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch file_named recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_system w16_lz w16_entry w16_float w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg section_code)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -28713,6 +28715,46 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # SHFileOperationA deleting by every way to write a name, for good and into
+    # the bin, and with its question, answered No: what is where after each call
+    # is as on Windows 95 (Q138NAME), or less goes. Then a drive's root in ten
+    # ways, in earnest, and patterns: nothing goes.
+    forever95_build_pe_fixture(
+        NAME app_shell_delete_names
+        SOURCE app_shell_delete_names.c
+        DEF kernel32_shell_delete_names.def
+        LIBRARIES user32_shell_delete_names.def shell32_shell_delete_names.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_delete_names_fixture)
+    set(shell_held_REJECT
+        "APP: fault"
+        "PANIC:"
+        "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME shell.delete_names
+        SUITE w95t.run
+        APP "${shell_delete_names_fixture}"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_delete_names.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+    forever95_add_qemu_test(
+        NAME shell.delete_roots
+        SUITE w95t.run
+        APP "${shell_delete_names_fixture}"
+        ARGS "roots wipe all wild"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_delete_roots.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
 
     # The calls that take a file's name on their way to something else, to look for
     # it, load it, start it, read its settings or say its title, by names that no

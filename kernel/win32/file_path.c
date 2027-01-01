@@ -219,6 +219,55 @@ bool file_path_elsewhere(const char *full)
            full[4] != '\0';
 }
 
+bool file_path_letter(char letter)
+{
+    static const char never[] = "\\/:*?\"<>|";
+
+    for (const char *at = never; *at != '\0'; at++) {
+        if (*at == letter) {
+            return false;
+        }
+    }
+
+    return (unsigned char) letter >= ' ';
+}
+
+bool file_path_plain(const char *full, char *out)
+{
+    const uint32_t root = 3;
+    uint32_t length = root;
+    const char *at = full + root;
+
+    memcpy(out, full, root);
+    while (*at != '\0') {
+        uint32_t given = 0;
+        uint32_t kept = 0;
+
+        if (*at == '\\') {
+            at++;
+            continue;
+        }
+        for (; at[given] != '\0' && at[given] != '\\'; given++) {
+            if (!file_path_letter(at[given])) {
+                return false;
+            }
+            kept = at[given] != '.' && at[given] != ' ' ? given + 1 : kept;
+        }
+        if (kept == 0) {
+            return false;
+        }
+        if (length != root) {
+            out[length++] = '\\';
+        }
+        memcpy(out + length, at, kept);
+        length += kept;
+        at += given;
+    }
+    out[length] = '\0';
+
+    return true;
+}
+
 static bool is_blank(char c)
 {
     return c == ' ' || c == '\t';

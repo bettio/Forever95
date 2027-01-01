@@ -1,0 +1,303 @@
+==bin "C:\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\FO": 0 0 ----LNOKDkR
+==asked "C:\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\": 0 0 F1S2LNOKDkR
+==good "C:\FO\": 0 0 F1S2LNOKDkR
+==asked "C:\FO\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\\": 0 0 F1S2LNOKDkR
+==good "C:\FO\\": 0 0 F1S2LNOKDkR
+==asked "C:\FO\\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\\FO": 0 0 F1S2LNOKDkR
+==good "C:\\FO": 0 0 F1S2LNOKDkR
+==asked "C:\\FO": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\\\FO": 0 0 F1S2LNOKDkR
+==good "C:\\\FO": 0 0 F1S2LNOKDkR
+==asked "C:\\\FO": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\\SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\\SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO\\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\\\SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\\\SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO\\\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\SUB\": 0 0 F1S2LNOKDkR
+==good "C:\FO\SUB\": 0 0 F1S2LNOKDkR
+==asked "C:\FO\SUB\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\SUB\\TWO.TXT": 0 0 F1S-LNOKDkR bin 2
+==good "C:\FO\SUB\\TWO.TXT": 0 0 F1S-LNOKDkR
+==asked "C:\FO\SUB\\TWO.TXT": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:/FO": 0 0 ----LNOKDkR bin 12
+==good "C:/FO": 0 0 ----LNOKDkR
+==asked "C:/FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:/FO/": 0 0 F1S2LNOKDkR
+==good "C:/FO/": 0 0 F1S2LNOKDkR
+==asked "C:/FO/": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C://FO": 0 0 F1S2LNOKDkR
+==good "C://FO": 0 0 F1S2LNOKDkR
+==asked "C://FO": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO/SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO/SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO/SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO/\SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO/\SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO/\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\ROOT.TXT": 0 0 F1S2LNOKDk- bin R
+==good "C:\ROOT.TXT": 0 0 F1S2LNOKDk-
+==asked "C:\ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:\ROOT.TXT\": 0 0 F1S2LNOKDkR
+==good "C:\ROOT.TXT\": 0 0 F1S2LNOKDkR
+==asked "C:\ROOT.TXT\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\\ROOT.TXT": 0 0 F1S2LNOKDkR
+==good "C:\\ROOT.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\\ROOT.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\ROOT.TXT\.": 0 0 F1S2LNOKDk- bin R
+==good "C:\ROOT.TXT\.": 0 0 F1S2LNOKDk-
+==asked "C:\ROOT.TXT\.": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:\ROOT.TXT\NONE": 0 0 F1S2LNOKDkR
+==good "C:\ROOT.TXT\NONE": 0 0 F1S2LNOKDkR
+==asked "C:\ROOT.TXT\NONE": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "c:\fo": 0 0 ----LNOKDkR bin 12
+==good "c:\fo": 0 0 ----LNOKDkR
+==asked "c:\fo": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\fO\oNE.tXT": 0 0 F-S2LNOKDkR bin 1
+==good "C:\fO\oNE.tXT": 0 0 F-S2LNOKDkR
+==asked "C:\fO\oNE.tXT": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:\LONG FOLDER": 0 0 F1S2--OKDkR bin N
+==good "C:\LONG FOLDER": 0 0 F1S2--OKDkR
+==asked "C:\LONG FOLDER": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\LONGFO~1": 0 0 F1S2--OKDkR bin N
+==good "C:\LONGFO~1": 0 0 F1S2--OKDkR
+==asked "C:\LONGFO~1": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\longfo~1\alongn~1.txt": 0 0 F1S2L-OKDkR bin N
+==good "C:\longfo~1\alongn~1.txt": 0 0 F1S2L-OKDkR
+==asked "C:\longfo~1\alongn~1.txt": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:\Long Folder\ALONGN~1.TXT": 0 0 F1S2L-OKDkR bin N
+==good "C:\Long Folder\ALONGN~1.TXT": 0 0 F1S2L-OKDkR
+==asked "C:\Long Folder\ALONGN~1.TXT": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "FO": 0 0 ----LNOKDkR bin 12
+==good "FO": 0 0 ----LNOKDkR
+==asked "FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "FO\": 0 0 F1S2LNOKDkR
+==good "FO\": 0 0 F1S2LNOKDkR
+==asked "FO\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "FO\SUB": 0 0 F1--LNOKDkR bin 2
+==good "FO\SUB": 0 0 F1--LNOKDkR
+==asked "FO\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "ROOT.TXT": 0 0 F1S2LNOKDk- bin R
+==good "ROOT.TXT": 0 0 F1S2LNOKDk-
+==asked "ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "SUB" in C:\FO: 0 0 F1--LNOKDkR bin 2
+==good "SUB" in C:\FO: 0 0 F1--LNOKDkR
+==asked "SUB" in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO": 0 0 ----LNOKDkR bin 12
+==good "\FO": 0 0 ----LNOKDkR
+==asked "\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO" in C:\OTHER: 0 0 ----LNOKDkR bin 12
+==good "\FO" in C:\OTHER: 0 0 ----LNOKDkR
+==asked "\FO" in C:\OTHER: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO\SUB" in C:\OTHER: 0 0 F1--LNOKDkR bin 2
+==good "\FO\SUB" in C:\OTHER: 0 0 F1--LNOKDkR
+==asked "\FO\SUB" in C:\OTHER: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:FO": 0 0 ----LNOKDkR bin 12
+==good "C:FO": 0 0 ----LNOKDkR
+==asked "C:FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:SUB" in C:\FO: 0 0 F1--LNOKDkR bin 2
+==good "C:SUB" in C:\FO: 0 0 F1--LNOKDkR
+==asked "C:SUB" in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "." in C:\FO\SUB: 161 0 F1S2LNOKDkR
+==good "." in C:\FO\SUB: 161 0 F1S2LNOKDkR
+==asked "." in C:\FO\SUB: 161 0 F1S2LNOKDkR [Error Deleting File]
+==bin ".." in C:\FO\SUB: 5 0 F1S2LNOKDkR
+==good ".." in C:\FO\SUB: 5 0 F1S2LNOKDkR
+==asked ".." in C:\FO\SUB: 5 0 F1S2LNOKDkR [Error Deleting File]
+==bin ".\TWO.TXT" in C:\FO\SUB: 0 0 F1S-LNOKDkR bin 2
+==good ".\TWO.TXT" in C:\FO\SUB: 0 0 F1S-LNOKDkR
+==asked ".\TWO.TXT" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "..\ONE.TXT" in C:\FO\SUB: 0 0 F-S2LNOKDkR bin 1
+==good "..\ONE.TXT" in C:\FO\SUB: 0 0 F-S2LNOKDkR
+==asked "..\ONE.TXT" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "..\..\FO" in C:\FO\SUB: 0 0 ----LNOKDkR bin 12
+==good "..\..\FO" in C:\FO\SUB: 0 0 ----LNOKDkR
+==asked "..\..\FO" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "..\SUB" in C:\FO\SUB: 0 0 F1--LNOKDkR bin 2
+==good "..\SUB" in C:\FO\SUB: 0 0 F1--LNOKDkR
+==asked "..\SUB" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "SUB\.." in C:\FO: 5 0 F1S2LNOKDkR
+==good "SUB\.." in C:\FO: 5 0 F1S2LNOKDkR
+==asked "SUB\.." in C:\FO: 5 0 F1S2LNOKDkR [Error Deleting File]
+==bin "SUB\." in C:\FO: 0 0 F1--LNOKDkR bin 2
+==good "SUB\." in C:\FO: 0 0 F1--LNOKDkR
+==asked "SUB\." in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "..\." in C:\FO\SUB: 5 0 F1S2LNOKDkR
+==good "..\." in C:\FO\SUB: 5 0 F1S2LNOKDkR
+==asked "..\." in C:\FO\SUB: 5 0 F1S2LNOKDkR [Error Deleting File]
+==bin "..\OTHER" in C:\FO: 0 0 F1S2LN----R bin Kk
+==good "..\OTHER" in C:\FO: 0 0 F1S2LN----R
+==asked "..\OTHER" in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO\SUB\..": 0 0 ----LNOKDkR bin 12
+==good "\FO\SUB\..": 0 0 ----LNOKDkR
+==asked "\FO\SUB\..": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO\.": 0 0 ----LNOKDkR bin 12
+==good "\FO\.": 0 0 ----LNOKDkR
+==asked "\FO\.": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:SUB\.." in C:\FO: 0 0 ----LNOKDkR bin 12
+==good "C:SUB\.." in C:\FO: 0 0 ----LNOKDkR
+==asked "C:SUB\.." in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:.." in C:\FO\SUB: 0 0 ----LNOKDkR bin 12
+==good "C:.." in C:\FO\SUB: 0 0 ----LNOKDkR
+==asked "C:.." in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO" in C:\FO: 0 0 ----LNOKDkR bin 12
+==good "C:\FO" in C:\FO: 0 0 ----LNOKDkR
+==asked "C:\FO" in C:\FO: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO" in C:\FO\SUB: 0 0 ----LNOKDkR bin 12
+==good "C:\FO" in C:\FO\SUB: 0 0 ----LNOKDkR
+==asked "C:\FO" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\SUB" in C:\FO\SUB: 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\SUB" in C:\FO\SUB: 0 0 F1--LNOKDkR
+==asked "C:\FO\SUB" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "\FO" in C:\FO\SUB: 0 0 ----LNOKDkR bin 12
+==good "\FO" in C:\FO\SUB: 0 0 ----LNOKDkR
+==asked "\FO" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\ONE.TXT" in C:\FO\SUB: 0 0 F-S2LNOKDkR bin 1
+==good "C:\FO\ONE.TXT" in C:\FO\SUB: 0 0 F-S2LNOKDkR
+==asked "C:\FO\ONE.TXT" in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:" in C:\FO\SUB: 0 0 F1S2LNOKDkR
+==good "C:" in C:\FO\SUB: 0 0 F1S2LNOKDkR
+==asked "C:" in C:\FO\SUB: 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:." in C:\FO\SUB: 0 0 F1--LNOKDkR bin 2
+==good "C:." in C:\FO\SUB: 0 0 F1--LNOKDkR
+==asked "C:." in C:\FO\SUB: 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\.": 0 0 ----LNOKDkR bin 12
+==good "C:\FO\.": 0 0 ----LNOKDkR
+==asked "C:\FO\.": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\SUB\..": 0 0 ----LNOKDkR bin 12
+==good "C:\FO\SUB\..": 0 0 ----LNOKDkR
+==asked "C:\FO\SUB\..": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\OTHER\..\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\OTHER\..\FO": 0 0 ----LNOKDkR
+==asked "C:\OTHER\..\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\NONE\..\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\NONE\..\FO": 0 0 ----LNOKDkR
+==asked "C:\NONE\..\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\.\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\.\FO": 0 0 ----LNOKDkR
+==asked "C:\.\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\..\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\..\FO": 0 0 ----LNOKDkR
+==asked "C:\..\FO": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\.\SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\.\SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO\.\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\SUB\TWO.TXT\..": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\SUB\TWO.TXT\..": 0 0 F1--LNOKDkR
+==asked "C:\FO\SUB\TWO.TXT\..": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO\\..\OTHER": 0 0 F1S2LNOKDkR
+==good "C:\FO\\..\OTHER": 0 0 F1S2LNOKDkR
+==asked "C:\FO\\..\OTHER": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO.": 0 0 ----LNOKDkR bin 12
+==good "C:\FO.": 0 0 ----LNOKDkR
+==asked "C:\FO.": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO..": 0 0 ----LNOKDkR bin 12
+==good "C:\FO..": 0 0 ----LNOKDkR
+==asked "C:\FO..": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO ": 0 0 ----LNOKDkR bin 12
+==good "C:\FO ": 0 0 ----LNOKDkR
+==asked "C:\FO ": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO. ": 0 0 ----LNOKDkR bin 12
+==good "C:\FO. ": 0 0 ----LNOKDkR
+==asked "C:\FO. ": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO .": 0 0 ----LNOKDkR bin 12
+==good "C:\FO .": 0 0 ----LNOKDkR
+==asked "C:\FO .": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO \SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO \SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO \SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\FO.\SUB": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO.\SUB": 0 0 F1--LNOKDkR
+==asked "C:\FO.\SUB": 0 1 F1S2LNOKDkR [Confirm Folder Delete]
+==bin "C:\ROOT.TXT.": 0 0 F1S2LNOKDk- bin R
+==good "C:\ROOT.TXT.": 0 0 F1S2LNOKDk-
+==asked "C:\ROOT.TXT.": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin "C:\ROOT.TXT ": 0 0 F1S2LNOKDk- bin R
+==good "C:\ROOT.TXT ": 0 0 F1S2LNOKDk-
+==asked "C:\ROOT.TXT ": 0 1 F1S2LNOKDkR [Confirm File Delete]
+==bin " C:\FO": 0 0 F1S2LNOKDkR
+==good " C:\FO": 0 0 F1S2LNOKDkR
+==asked " C:\FO": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin ""C:\FO"": 0 0 F1S2LNOKDkR
+==good ""C:\FO"": 0 0 F1S2LNOKDkR
+==asked ""C:\FO"": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\NONE": 0 0 F1S2LNOKDkR
+==good "C:\NONE": 0 0 F1S2LNOKDkR
+==asked "C:\NONE": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\NONE\ONE.TXT": 0 0 F1S2LNOKDkR
+==good "C:\NONE\ONE.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\NONE\ONE.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\NONE.TXT": 0 0 F1S2LNOKDkR
+==good "C:\FO\NONE.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\FO\NONE.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "Q:\FO": 21 0 F1S2LNOKDkR
+==good "Q:\FO": 21 0 F1S2LNOKDkR
+==asked "Q:\FO": 21 0 F1S2LNOKDkR [Error Deleting File]
+==bin "": 0 0 F1S2LNOKDkR
+==good "": 0 0 F1S2LNOKDkR
+==asked "": 0 0 F1S2LNOKDkR
+==bin "C:\FO^ISUB": 0 0 F1S2LNOKDkR
+==good "C:\FO^ISUB": 0 0 F1S2LNOKDkR
+==asked "C:\FO^ISUB": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\^ISUB": 0 0 F1S2LNOKDkR
+==good "C:\FO\^ISUB": 0 0 F1S2LNOKDkR
+==asked "C:\FO\^ISUB": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO^J": 0 0 F1S2LNOKDkR
+==good "C:\FO^J": 0 0 F1S2LNOKDkR
+==asked "C:\FO^J": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO^A": 0 0 F1S2LNOKDkR
+==good "C:\FO^A": 0 0 F1S2LNOKDkR
+==asked "C:\FO^A": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\ROOT.TXT^J": 0 0 F1S2LNOKDkR
+==good "C:\ROOT.TXT^J": 0 0 F1S2LNOKDkR
+==asked "C:\ROOT.TXT^J": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO|": 0 0 F1S2LNOKDkR
+==good "C:\FO|": 0 0 F1S2LNOKDkR
+==asked "C:\FO|": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO<": 0 0 F1S2LNOKDkR
+==good "C:\FO<": 0 0 F1S2LNOKDkR
+==asked "C:\FO<": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO:X": 0 0 F1S2LNOKDkR
+==good "C:\FO:X": 0 0 F1S2LNOKDkR
+==asked "C:\FO:X": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO", "C:\FO": 0 0 ----LNOKDkR bin 12
+==good "C:\FO", "C:\FO": 0 0 ----LNOKDkR
+==asked "C:\FO", "C:\FO": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\FO", "C:\FO\SUB": 0 0 ----LNOKDkR bin 12
+==good "C:\FO", "C:\FO\SUB": 0 0 ----LNOKDkR
+==asked "C:\FO", "C:\FO\SUB": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\FO\SUB", "C:\FO": 0 0 ----LNOKDkR bin 21
+==good "C:\FO\SUB", "C:\FO": 0 0 ----LNOKDkR
+==asked "C:\FO\SUB", "C:\FO": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\ROOT.TXT", "C:\FO": 0 0 ----LNOKDk- bin R12
+==good "C:\ROOT.TXT", "C:\FO": 0 0 ----LNOKDk-
+==asked "C:\ROOT.TXT", "C:\FO": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\FO", "C:\ROOT.TXT": 0 0 ----LNOKDk- bin 12R
+==good "C:\FO", "C:\ROOT.TXT": 0 0 ----LNOKDk-
+==asked "C:\FO", "C:\ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\ROOT.TXT", "C:\ROOT.TXT": 0 0 F1S2LNOKDk- bin R
+==good "C:\ROOT.TXT", "C:\ROOT.TXT": 0 0 F1S2LNOKDk-
+==asked "C:\ROOT.TXT", "C:\ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\NONE", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==good "C:\NONE", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\NONE", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\SUB", "C:\NONE", "C:\ROOT.TXT": 0 0 F1--LNOKDkR bin 2
+==good "C:\FO\SUB", "C:\NONE", "C:\ROOT.TXT": 0 0 F1--LNOKDkR
+==asked "C:\FO\SUB", "C:\NONE", "C:\ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\FO\", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==good "C:\FO\", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\FO\", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\\FO", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==good "C:\\FO", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR
+==asked "C:\\FO", "C:\ROOT.TXT": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "FO", "C:\ROOT.TXT": 0 0 ----LNOKDk- bin 12R
+==good "FO", "C:\ROOT.TXT": 0 0 ----LNOKDk-
+==asked "FO", "C:\ROOT.TXT": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]
+==bin "C:\FO\ONE.TXT", "C:\FO\\SUB": 0 0 F---LNOKDkR bin 12
+==good "C:\FO\ONE.TXT", "C:\FO\\SUB": 0 0 F---LNOKDkR
+==asked "C:\FO\ONE.TXT", "C:\FO\\SUB": 0 1 F1S2LNOKDkR [Confirm Multiple File Delete]

@@ -76,6 +76,29 @@ typedef struct
     const char *program;
 } ProgramCase;
 
+/* One way to write a path, out of all that a file system takes for the same. */
+static void test_plain(void)
+{
+    static const char *const same[] = {"C:\\A b\\C.d",   "C:\\A b\\\\C.d",   "C:\\\\A b\\C.d",
+                                       "C:\\A b.\\C.d.", "C:\\A b  .\\C.d ", "C:\\A b\\C.d\\"};
+    static const char *const never[] = {
+        "C:\\A\\ \\B", "C:\\..", "C:\\A\\. .", "C:\\A*",  "C:\\A?",  "C:\\A:B",  "C:\\A|",
+        "C:\\A<",      "C:\\A>", "C:\\A\"",    "C:\\A/B", "C:\\A\n", "C:\\\x1F", "C:\\A\tB\\C"};
+    char plain[FILE_PATH_MAX];
+
+    for (size_t at = 0; at < sizeof(same) / sizeof(same[0]); at++) {
+        host_expect(same[at], file_path_plain(same[at], plain));
+        host_expect_string(same[at], plain, "C:\\A b\\C.d");
+    }
+    for (size_t at = 0; at < sizeof(never) / sizeof(never[0]); at++) {
+        host_expect(never[at], !file_path_plain(never[at], plain));
+    }
+    host_expect("a root", file_path_plain("d:\\", plain));
+    host_expect_string("stays one", plain, "d:\\");
+    host_expect("letters past the plain ones are a name's", file_path_letter((char) 0xE9));
+    host_expect("a blank is too", file_path_letter(' ') && !file_path_letter('\0'));
+}
+
 /* How a command line names its program (Q54PROC's quoted path, WinExec's bare ones). */
 static void test_program_names(void)
 {
@@ -215,6 +238,7 @@ static void test_bad_letters(void)
 void test_file_path(void)
 {
     test_program_names();
+    test_plain();
     test_bad_letters();
     test_lengths();
     test_other_drives();

@@ -156,7 +156,16 @@ def main():
         '#define REPLACE_BYTES "%s B"',
         '#define CANNOT_COPY "No copy of %2: %1"',
         '#define CANNOT_MOVE "No move of %2: %1"',
+        '#define CANNOT_RENAME "No rename of %2: %1"',
+        '#define CANNOT_DELETE "No delete of %2: %1"',
         '#define SAME_FILE "One file."',
+        '#define NAME_TAKEN "Taken."',
+        '#define BAD_NAME "No name.\\x0AOther."',
+        '#define REASON_MISSING "None there."',
+        '#define REASON_DENIED "Denied.\\x0ALook."',
+        '#define REASON_IN_USE "Shared."',
+        '#define REASON_DISK_FULL "Full."',
+        '#define REASON_FAILED "No write."',
     ])
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -167,8 +176,13 @@ def main():
         completing = {4: table, 5: strings({0: "%s\nchanged %s, %s", 1: "Delete it?",
                                             2: "all inside?", 3: "Bin it?", 4: "bin all inside?"}),
                       258: strings({1: "%s B"}),
-                      377: strings({1: "No move of %2: %1", 2: "No copy of %2: %1"}),
-                      392: strings({1: "One file."})}
+                      377: strings({1: "No move of %2: %1", 2: "No copy of %2: %1",
+                                    3: "No delete of %2: %1", 4: "No rename of %2: %1"}),
+                      385: strings({2: "None there.", 5: "Denied.\nLook."}),
+                      386: strings({13: "No write."}),
+                      387: strings({0: "Shared."}),
+                      392: strings({0: "Full.", 1: "One file.", 11: "Taken.",
+                                    12: "No name.\nOther."})}
         buttons = ([6, 12807, 7, 2], ["&Yes", "Yes to &All", "&No", "Cancel"])
         confirms = {
             1011: dialog(buttons[0] + [12291, 12292, 12293, 12294, 12295],

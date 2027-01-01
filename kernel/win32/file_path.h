@@ -91,6 +91,25 @@ file_path_error_t file_path_full_from(const char *current, const char *started, 
 bool file_path_elsewhere(const char *full);
 
 /**
+ * @brief Whether a file's or a folder's name can have a character in it
+ */
+bool file_path_letter(char letter);
+
+/**
+ * @brief A full path as a file system reads it: one '\' between two names, and
+ *        each name without the blanks and dots at its end
+ *
+ * Two ways to write one path are the same then, but for its letters' case and
+ * its short names.
+ *
+ * @param full A path as file_path_full makes it
+ * @param out FILE_PATH_MAX bytes; "X:\" for a root
+ * @return false when one of its names is none: blanks and dots alone, or with a
+ *         character that no name has, such as a pattern's
+ */
+bool file_path_plain(const char *full, char *out);
+
+/**
  * @brief The program a command line names, as CreateProcessA and WinExec read it
  *
  * Blanks before the name are skipped. A name in quotes runs to the closing

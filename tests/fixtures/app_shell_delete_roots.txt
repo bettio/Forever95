@@ -1,0 +1,63 @@
+==good "C:\": 5 0 F1S2LNOKDkR
+==asked "C:\": 5 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\": 5 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:\\": 0 0 F1S2LNOKDkR
+==asked "C:\\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:": 0 0 F1S2LNOKDkR
+==asked "C:": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:": 0 0 F1S2LNOKDkR [Error Deleting File]
+==good "\": 5 0 F1S2LNOKDkR
+==asked "\": 5 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "\": 5 0 F1S2LNOKDkR [Error Deleting File]
+==good ".": 161 0 F1S2LNOKDkR
+==asked ".": 161 0 F1S2LNOKDkR [Error Deleting File]
+==asked good ".": 161 0 F1S2LNOKDkR [Error Deleting File]
+==good ".." in C:\FO: 5 0 F1S2LNOKDkR
+==asked ".." in C:\FO: 5 0 F1S2LNOKDkR [Error Deleting File]
+==asked good ".." in C:\FO: 5 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:\.": 0 0 F1S2LNOKDkR
+==asked "C:\.": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\.": 0 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:\..": 0 0 F1S2LNOKDkR
+==asked "C:\..": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\..": 0 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:\FO\..": 0 0 F1S2LNOKDkR
+==asked "C:\FO\..": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\FO\..": 0 0 F1S2LNOKDkR [Error Deleting File]
+==good "C:\FO\..\": 0 0 F1S2LNOKDkR
+==asked "C:\FO\..\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==asked good "C:\FO\..\": 0 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\*.*": 123 0 F1S2LNOKDkR
+==good "C:\FO\*.*": 123 0 F1S2LNOKDkR
+==asked "C:\FO\*.*": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\*": 123 0 F1S2LNOKDkR
+==good "C:\FO\*": 123 0 F1S2LNOKDkR
+==asked "C:\FO\*": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\*.TXT": 123 0 F1S2LNOKDkR
+==good "C:\FO\*.TXT": 123 0 F1S2LNOKDkR
+==asked "C:\FO\*.TXT": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\S*": 123 0 F1S2LNOKDkR
+==good "C:\FO\S*": 123 0 F1S2LNOKDkR
+==asked "C:\FO\S*": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\*.": 123 0 F1S2LNOKDkR
+==good "C:\FO\*.": 123 0 F1S2LNOKDkR
+==asked "C:\FO\*.": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\O?E.TXT": 123 0 F1S2LNOKDkR
+==good "C:\FO\O?E.TXT": 123 0 F1S2LNOKDkR
+==asked "C:\FO\O?E.TXT": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\F?": 123 0 F1S2LNOKDkR
+==good "C:\F?": 123 0 F1S2LNOKDkR
+==asked "C:\F?": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\F?\ONE.TXT": 123 0 F1S2LNOKDkR
+==good "C:\F?\ONE.TXT": 123 0 F1S2LNOKDkR
+==asked "C:\F?\ONE.TXT": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\N*": 123 0 F1S2LNOKDkR
+==good "C:\FO\N*": 123 0 F1S2LNOKDkR
+==asked "C:\FO\N*": 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "*.*" in C:\FO: 123 0 F1S2LNOKDkR
+==good "*.*" in C:\FO: 123 0 F1S2LNOKDkR
+==asked "*.*" in C:\FO: 123 0 F1S2LNOKDkR [Error Deleting File]
+==bin "C:\FO\*.*\": 0 0 F1S2LNOKDkR
+==good "C:\FO\*.*\": 0 0 F1S2LNOKDkR
+==asked "C:\FO\*.*\": 0 0 F1S2LNOKDkR [Error Deleting File]
