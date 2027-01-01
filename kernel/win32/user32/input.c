@@ -312,69 +312,6 @@ uint32_t user32_input_waiting_kinds(uint32_t tid)
 }
 
 /*
- * The oldest of the system's input that the filter lets through, as the
- * message it is claimed as, when it is for one of the caller's own windows;
- * @p index_out receives its place. What the filter refuses stays where it is
- * for a look that asks for it, and what is behind it is looked at
- * (PROVISIONAL): a program that asks for keys alone has them, whatever moves
- * of the pointer came before. One let through that is under no window is
- * dropped on the way; one refused is not, since a press in front of it may yet
- * take the capture and make it a window's. One let through that is another
- * thread's waits for that thread, which is woken when nothing is in front of
- * it.
- */
-static bool next_for_caller(const GuiCall *call, const GuiFilter *filter, uint32_t *index_out,
-                            MSG *claimed_out)
-{
-    GuiInputQueue *input = &user32_desktop()->input;
-    const GuiInputRecord *record;
-    uint32_t index = 0;
-
-    while ((record = gui_input_queue_at(input, index)) != NULL) {
-        uint32_t message = 0;
-        const GuiWindow *target = target_of(record, &message);
-
-        bool own = target != NULL && target->owner_tid == call->context.tid;
-
-        if (target != NULL && !own && index == 0) {
-            user32_queue_changed(target->owner_tid);
-        }
-        if (!gui_filter_allows(filter, target != NULL ? target->hwnd : 0, message)) {
-            index++;
-            continue;
-        }
-        if (target == NULL) {
-            /* The pointer over the bare desktop shows the desktop's arrow. */
-            if (is_placed(message)) {
-                user32_pointer_on_desktop();
-            }
-            gui_input_queue_remove(input, index);
-            continue;
-        }
-        if (!own) {
-            return false;
-        }
-
-        MSG claimed = {
-            target->hwnd,           message, record->keys, pack(record->x, record->y), record->time,
-            {record->x, record->y},
-        };
-
-        if (gui_keyboard_is_key_message(message)) {
-            claimed.wParam = record->vk;
-            claimed.lParam = record->lparam;
-        } else if (message == WM_MOUSEWHEEL) {
-            claimed.wParam = pack((int32_t) record->keys, record->turn);
-        }
-        *claimed_out = claimed;
-        *index_out = index;
-        return true;
-    }
-
-    return false;
-}
-
-/*
  * A button's state as the program reads it with GetKeyState follows the
  * records it is given, as a key's does: down from its press, up from its
  * release, and its toggle bit flipped by each of its own presses (Q26RBTN).
@@ -669,6 +606,29 @@ static void give_pointer(MSG *message, const GuiWindow *window, uint32_t hit, bo
 }
 
 /*
+ * Where a record of the pointer's goes, the window and its part. It is known
+ * before the record is taken where a filter had to have it (hold_to_filter).
+ */
+typedef struct PointerPlace
+{
+    bool known;
+    uint32_t hwnd;
+    uint32_t hit;
+} PointerPlace;
+
+static bool find_place(const GuiCall *call, const MSG *message, const PointerPlace *place,
+                       uint32_t *hwnd_out, uint32_t *hit_out)
+{
+    if (!place->known) {
+        return ask_where(call, message, hwnd_out, hit_out);
+    }
+    *hwnd_out = place->hwnd;
+    *hit_out = place->hit;
+
+    return true;
+}
+
+/*
  * What Windows 95 sends on the way to delivering a mouse message (Q11CLICK,
  * Q12BUTN): WM_NCHITTEST; for a press, WM_PARENTNOTIFY to a child's parents,
  * then WM_MOUSEACTIVATE and the activation it asks for; then WM_SETCURSOR. A
@@ -677,7 +637,7 @@ static void give_pointer(MSG *message, const GuiWindow *window, uint32_t hit, bo
  * the non-client one, with the hit test in wParam and the point on the
  * screen.
  */
-static bool cook_input(const GuiCall *call, MSG *message)
+static bool cook_input(const GuiCall *call, MSG *message, const PointerPlace *place)
 {
     User32Desktop *state = user32_desktop();
     uint32_t hwnd = message->hwnd;
@@ -709,7 +669,7 @@ static bool cook_input(const GuiCall *call, MSG *message)
     user32_pointer_taken(call);
 
     if (state->capture != hwnd) {
-        if (!ask_where(call, message, &hwnd, &hit)) {
+        if (!find_place(call, message, place, &hwnd, &hit)) {
             return false;
         }
 
@@ -747,21 +707,207 @@ static bool cook_input(const GuiCall *call, MSG *message)
     return true;
 }
 
+/* A record of the pointer's that nobody is told of goes, and counts as given. */
+static void drop_pointer(const GuiCall *call, uint32_t index)
+{
+    User32Desktop *state = user32_desktop();
+
+    button_state(state->key_state, gui_input_queue_at(&state->input, index)->message);
+    gui_input_queue_remove(&state->input, index);
+    user32_pointer_taken(call);
+}
+
+/* Whether a press is the second of a double click there, while it is only looked at. */
+static bool second_ahead(const MSG *message, uint32_t hwnd, uint32_t hit)
+{
+    return gui_pointer_is_press(message->message) &&
+           gui_double_click_ahead(&user32_desktop()->double_click, message->message, hwnd, hit,
+                                  message->time, message->pt.x, message->pt.y,
+                                  gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK));
+}
+
+/* Whether a filter lets through whatever the pointer's records become. */
+static bool takes_any_pointer(const GuiFilter *filter)
+{
+    return filter->hwnd == 0 &&
+           ((filter->first == 0 && filter->last == 0) ||
+            (filter->first <= WM_NCMOUSEMOVE && filter->last >= WM_MBUTTONDBLCLK));
+}
+
+/* Whether input of a kind the filter asks for waits for the caller, wherever it is. */
+static bool wanted_waits(const GuiCall *call, const GuiFilter *filter)
+{
+    const GuiInputQueue *input = &user32_desktop()->input;
+    const GuiInputRecord *record;
+    uint32_t kinds = gui_filter_input_kinds(filter);
+
+    for (uint32_t index = 0; kinds != 0 && (record = gui_input_queue_at(input, index)) != NULL;
+         index++) {
+        uint32_t message = 0;
+        const GuiWindow *target = target_of(record, &message);
+
+        if (target != NULL && target->owner_tid == call->context.tid &&
+            (kinds & gui_queue_input_kind(message)) != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * What a filter says to the record @p index places behind the front, claimed
+ * as @p claimed. Whether it is the client's message or the frame's, and which
+ * window's, only the window under the pointer can say, so it is asked, each
+ * time; with the capture held it is the holder's client's. A press that is the
+ * second of two is a double click and no press. What it is then is held to the
+ * filter (user.mouse_filter). InputLookNothing is a refusal: the record stays.
+ */
+static input_look_t hold_to_filter(const GuiCall *call, const GuiFilter *filter, uint32_t index,
+                                   const MSG *claimed, PointerPlace *place_out)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiInputRecord *record = gui_input_queue_at(&state->input, index);
+    GuiInputRecord asked = *record;
+    uint32_t capture = state->capture;
+    PointerPlace place = {.known = true, .hwnd = claimed->hwnd, .hit = HTCLIENT};
+    MSG given = *claimed;
+
+    if (capture != claimed->hwnd) {
+        bool told = ask_where(call, claimed, &place.hwnd, &place.hit);
+
+        /* The window may have taken the record itself, or the capture. */
+        record = gui_input_queue_at(&state->input, index);
+        if (record == NULL || memcmp(record, &asked, sizeof(asked)) != 0 ||
+            state->capture != capture) {
+            return InputLookAgain;
+        }
+        if (!told) {
+            drop_pointer(call, index);
+            return InputLookAgain;
+        }
+    }
+
+    const GuiWindow *window = user32_window(place.hwnd);
+
+    if (window == NULL) {
+        return InputLookAgain;
+    }
+    give_pointer(&given, window, place.hit, second_ahead(claimed, place.hwnd, place.hit));
+    if (!gui_filter_allows(&state->windows, filter, given.hwnd, given.message)) {
+        return InputLookNothing;
+    }
+    *place_out = place;
+
+    return InputLookFound;
+}
+
+static MSG claim(const GuiInputRecord *record, uint32_t hwnd, uint32_t message)
+{
+    MSG claimed = {
+        hwnd,         message,
+        record->keys, pack(record->x, record->y),
+        record->time, {record->x, record->y},
+    };
+
+    if (gui_keyboard_is_key_message(message)) {
+        claimed.wParam = record->vk;
+        claimed.lParam = record->lparam;
+    } else if (message == WM_MOUSEWHEEL) {
+        claimed.wParam = pack((int32_t) record->keys, record->turn);
+    }
+
+    return claimed;
+}
+
+/*
+ * The oldest of the system's input that the filter lets through, as the
+ * message it is claimed as, when it is for one of the caller's own windows;
+ * @p index_out receives its place. What the filter refuses stays where it is
+ * for a look that asks for it, and what is behind it is looked at
+ * (user.mouse_filter): a program that asks for keys alone has them, whatever
+ * moves of the pointer came before. Each record of the pointer's on the way is
+ * asked for what it is, unless nothing waits of a kind the filter asks for.
+ *
+ * One let through that is under no window is dropped on the way; one refused is
+ * not, since a press in front of it may yet take the capture and make it a
+ * window's. One let through that is another thread's waits for that thread,
+ * which is woken when nothing is in front of it. Both of these are held to the
+ * filter as a client's message (PROVISIONAL).
+ *
+ * InputLookAgain says that a window asked has changed what waits.
+ */
+static input_look_t next_for_caller(const GuiCall *call, const GuiFilter *filter,
+                                    uint32_t *index_out, MSG *claimed_out, PointerPlace *place_out)
+{
+    User32Desktop *state = user32_desktop();
+    GuiInputQueue *input = &state->input;
+    const GuiInputRecord *record;
+    bool any_pointer = takes_any_pointer(filter);
+    bool asks = !any_pointer && wanted_waits(call, filter);
+    uint32_t index = 0;
+
+    *place_out = (PointerPlace) {.known = false};
+    while ((record = gui_input_queue_at(input, index)) != NULL) {
+        uint32_t message = 0;
+        const GuiWindow *target = target_of(record, &message);
+
+        bool own = target != NULL && target->owner_tid == call->context.tid;
+        bool undecided = own && !any_pointer && is_placed(message);
+
+        if (target != NULL && !own && index == 0) {
+            user32_queue_changed(target->owner_tid);
+        }
+        if (undecided ? !asks
+                      : !gui_filter_allows(&state->windows, filter,
+                                           target != NULL ? target->hwnd : 0, message)) {
+            index++;
+            continue;
+        }
+        if (target == NULL) {
+            /* The pointer over the bare desktop shows the desktop's arrow. */
+            if (is_placed(message)) {
+                user32_pointer_on_desktop();
+            }
+            gui_input_queue_remove(input, index);
+            continue;
+        }
+        if (!own) {
+            return InputLookNothing;
+        }
+
+        *claimed_out = claim(record, target->hwnd, message);
+        *index_out = index;
+
+        input_look_t held = undecided ? hold_to_filter(call, filter, index, claimed_out, place_out)
+                                      : InputLookFound;
+
+        if (held != InputLookNothing) {
+            return held;
+        }
+        index++;
+    }
+
+    return InputLookNothing;
+}
+
 /*
  * One record at a time: a thread that takes its record and acts on it, taking
  * the capture say, has done so before the next one is placed (ADR-083).
  */
 input_look_t user32_take_input(const GuiCall *call, const GuiFilter *filter, MSG *out)
 {
+    PointerPlace place;
     uint32_t index;
+    input_look_t seen = next_for_caller(call, filter, &index, out, &place);
 
-    if (!next_for_caller(call, filter, &index, out)) {
-        return InputLookNothing;
+    if (seen != InputLookFound) {
+        return seen;
     }
     gui_input_queue_remove(&user32_desktop()->input, index);
     wake_head_owner();
 
-    return cook_input(call, out) ? InputLookFound : InputLookAgain;
+    return cook_input(call, out, &place) ? InputLookFound : InputLookAgain;
 }
 
 static bool look_at_key(const GuiCall *call, MSG *message)
@@ -771,7 +917,15 @@ static bool look_at_key(const GuiCall *call, MSG *message)
     return user32_switch_look(message) && window != NULL && window->owner_tid == call->context.tid;
 }
 
-static bool look_at_pointer(const GuiCall *call, MSG *message)
+/* The MK_ bits before what a button's message tells of: that counts once it is taken. */
+static uint32_t keys_before(uint32_t message, uint32_t keys)
+{
+    static const uint32_t key_of[] = {MK_LBUTTON, MK_RBUTTON, MK_MBUTTON};
+
+    return gui_pointer_is_button(message) ? keys ^ key_of[(message - WM_LBUTTONDOWN) / 3U] : keys;
+}
+
+static bool look_at_pointer(const GuiCall *call, MSG *message, const PointerPlace *place)
 {
     const User32Desktop *state = user32_desktop();
     const GuiWindow *window = user32_window(message->hwnd);
@@ -779,7 +933,7 @@ static bool look_at_pointer(const GuiCall *call, MSG *message)
     uint32_t hit = HTCLIENT;
 
     if (window == NULL || window->owner_tid != call->context.tid ||
-        (state->capture != hwnd && !ask_where(call, message, &hwnd, &hit))) {
+        (state->capture != hwnd && !find_place(call, message, place, &hwnd, &hit))) {
         return false;
     }
 
@@ -788,12 +942,9 @@ static bool look_at_pointer(const GuiCall *call, MSG *message)
         return false;
     }
 
-    bool second =
-        gui_pointer_is_press(message->message) &&
-        gui_double_click_ahead(&state->double_click, message->message, hwnd, hit, message->time,
-                               message->pt.x, message->pt.y, gui_metric(GUI_SM_CXDOUBLECLK),
-                               gui_metric(GUI_SM_CYDOUBLECLK));
+    bool second = second_ahead(message, hwnd, hit);
 
+    message->wParam = keys_before(message->message, message->wParam);
     give_pointer(message, window, hit, second);
 
     return true;
@@ -801,12 +952,12 @@ static bool look_at_pointer(const GuiCall *call, MSG *message)
 
 /*
  * PeekMessageA without PM_REMOVE is told of a key as it is (Q100WORD, peek),
- * and of the pointer as on Windows 95 (PROVISIONAL): the window is asked where
- * the pointer is, and nothing more happens until the message is taken. No
- * parent hears of a press, nothing is activated, no cursor is set, and
- * GetKeyState and the next double click do not change. The record stays in the
- * system's queue, its window decided again as it is taken, since what is done
- * meanwhile may move the capture or the focus.
+ * and of the pointer as on Windows 95 (user.mouse_filter): the window is asked
+ * where the pointer is, and nothing more happens until the message is taken. No
+ * parent hears of a press, nothing is activated, no cursor is set, and the
+ * message's keys, GetKeyState and the next double click do not count it yet.
+ * The record stays in the system's queue, its window decided again as it is
+ * taken, since what is done meanwhile may move the capture or the focus.
  *
  * What would come to nothing is taken at once, or it would hide what is
  * behind it: a key that switches windows, the pointer over a disabled window.
@@ -815,12 +966,15 @@ input_look_t user32_look_at_input(const GuiCall *call, const GuiFilter *filter, 
 {
     MSG next;
     MSG still;
+    PointerPlace place;
+    PointerPlace place_still;
     uint32_t index;
     bool key;
     bool found;
+    input_look_t seen = next_for_caller(call, filter, &index, &next, &place);
 
-    if (!next_for_caller(call, filter, &index, &next)) {
-        return InputLookNothing;
+    if (seen != InputLookFound) {
+        return seen;
     }
 
     *out = next;
@@ -828,23 +982,23 @@ input_look_t user32_look_at_input(const GuiCall *call, const GuiFilter *filter, 
         return InputLookFound;
     }
     key = gui_keyboard_is_key_message(next.message);
-    found = key ? look_at_key(call, out) : look_at_pointer(call, out);
+    found = key ? look_at_key(call, out) : look_at_pointer(call, out, &place);
 
-    /* The window that was asked may have taken the record itself, or moved things about. */
-    if (!next_for_caller(call, filter, &index, &still) ||
-        memcmp(&next, &still, sizeof(next)) != 0) {
+    /* The window asked just now may have taken the record itself, or moved things about. */
+    if (!key && !place.known &&
+        (next_for_caller(call, filter, &index, &still, &place_still) != InputLookFound ||
+         memcmp(&next, &still, sizeof(next)) != 0)) {
         return InputLookAgain;
     }
     if (found) {
         return InputLookFound;
     }
 
-    gui_input_queue_remove(&user32_desktop()->input, index);
     if (key) {
-        (void) cook_input(call, &next);
+        gui_input_queue_remove(&user32_desktop()->input, index);
+        (void) cook_input(call, &next, &place);
     } else {
-        button_state(user32_desktop()->key_state, next.message);
-        user32_pointer_taken(call);
+        drop_pointer(call, index);
     }
 
     return InputLookAgain;

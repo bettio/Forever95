@@ -451,6 +451,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_SYSKEYDOWN 0x0104U
 #define WM_SYSKEYUP 0x0105U
 #define WM_SYSCHAR 0x0106U
+#define WM_KEYLAST 0x0108U
 #define WM_SYSCOMMAND 0x0112U
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U

@@ -10,10 +10,12 @@
  * What PeekMessageA sees of input it is not to remove. An MFC program waits
  * this way: it calls GetMessageA only once such a look has found something.
  *   - A press on a child of a window that is not active is seen as the message
- *     it will be, as often as it is looked at; the child is asked where the
- *     pointer is and nothing more happens.
+ *     it will be, as often as it is looked at, the button itself not among the
+ *     keys held; the child is asked where the pointer is and nothing more
+ *     happens.
  *   - It is still there to be taken, and only then are the parent and the
- *     activation asked, the cursor set and the button down for GetKeyState.
+ *     activation asked, the cursor set and the button down, in the message and
+ *     for GetKeyState.
  *   - A second press is seen as the double click it will be taken as.
  *   - A press on the frame is seen as the frame's message.
  *   - Its window is decided again as it is taken: a capture set after the look
@@ -234,9 +236,9 @@ static unsigned int peek(MSG *message, unsigned int remove)
     return peek_for(message, 0, 0, remove);
 }
 
-static int is_place(const MSG *message, void *hwnd, unsigned int kind)
+static int is_place(const MSG *message, void *hwnd, unsigned int kind, unsigned int keys)
 {
-    return message->hwnd == hwnd && message->message == kind && message->wParam == MK_LBUTTON &&
+    return message->hwnd == hwnd && message->message == kind && message->wParam == keys &&
            message->lParam == PLACE;
 }
 
@@ -258,14 +260,14 @@ static unsigned long check_press(void)
     clear_counts();
     peek(&looked, PM_NOREMOVE);
     peek(&again, PM_NOREMOVE);
-    if (is_place(&looked, kid, WM_LBUTTONDOWN) && is_place(&again, kid, WM_LBUTTONDOWN) &&
+    if (is_place(&looked, kid, WM_LBUTTONDOWN, 0) && is_place(&again, kid, WM_LBUTTONDOWN, 0) &&
         hit_tests == 2 && others == 0 && GetActiveWindow() == first && !button_down()) {
         checks |= APP_GUI_PEEK_PRESS;
     }
 
     clear_counts();
     peek(&taken, PM_REMOVE);
-    if (is_place(&taken, kid, WM_LBUTTONDOWN) && hit_tests == 1 && others >= 3 &&
+    if (is_place(&taken, kid, WM_LBUTTONDOWN, MK_LBUTTON) && hit_tests == 1 && others >= 3 &&
         GetActiveWindow() == second && button_down()) {
         checks |= APP_GUI_PEEK_TAKEN;
     }
@@ -276,7 +278,8 @@ static unsigned long check_press(void)
     press();
     peek(&looked, PM_NOREMOVE);
     peek(&taken, PM_REMOVE);
-    if (is_place(&looked, kid, WM_LBUTTONDBLCLK) && is_place(&taken, kid, WM_LBUTTONDBLCLK)) {
+    if (is_place(&looked, kid, WM_LBUTTONDBLCLK, 0) &&
+        is_place(&taken, kid, WM_LBUTTONDBLCLK, MK_LBUTTON)) {
         checks |= APP_GUI_PEEK_DOUBLE;
     }
     let_go();

@@ -28339,6 +28339,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Which of the mouse's waiting messages the filter of PeekMessageA and
+    # GetMessageA lets through: the window is asked where the pointer is first,
+    # and what the message then is, a client's or the frame's, is held to the
+    # kinds asked for. What is refused stays, and what is behind it is looked at.
+    # The lines are Windows 95's.
+    forever95_build_pe_fixture(
+        NAME app_user_mouse_filter
+        SOURCE app_user_mouse_filter.c
+        DEF kernel32_user_mouse_filter.def
+        LIBRARIES user32_user_mouse_filter.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE FOREVER95_APP_USER_MOUSE_FILTER_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME user.mouse_filter
+        SUITE w95t.run
+        APP "${FOREVER95_APP_USER_MOUSE_FILTER_FIXTURE}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_mouse_filter.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What such a call borrows while it tells a family where it goes: given back
     # each time, and gone with a thread that ends meanwhile.
     forever95_build_pe_fixture(

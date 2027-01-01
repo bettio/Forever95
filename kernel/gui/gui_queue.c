@@ -290,23 +290,66 @@ static bool in_range(const GuiFilter *filter, uint32_t message)
            (message >= filter->first && message <= filter->last);
 }
 
-/* A window filter takes that window's messages only, and no thread message. */
-static bool allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message)
+/* A window filter takes that window's messages and those of all inside it, no thread message. */
+static bool names_window(GuiWindows *windows, const GuiFilter *filter, uint32_t hwnd)
 {
-    return (filter->hwnd == 0 || filter->hwnd == hwnd) && in_range(filter, message);
+    if (filter->hwnd == 0 || filter->hwnd == hwnd) {
+        return true;
+    }
+    for (const GuiWindow *at = gui_window_find(windows, hwnd); at != NULL;
+         at = gui_window_parent(windows, at)) {
+        if (at->hwnd == filter->hwnd) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
-bool gui_filter_allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message)
+static bool allows(GuiWindows *windows, const GuiFilter *filter, uint32_t hwnd, uint32_t message)
 {
-    return allows(filter, hwnd, message);
+    return in_range(filter, message) && names_window(windows, filter, hwnd);
 }
 
-static bool take_posted(GuiQueue *queue, const GuiFilter *filter, bool remove, MSG *out)
+bool gui_filter_allows(GuiWindows *windows, const GuiFilter *filter, uint32_t hwnd,
+                       uint32_t message)
+{
+    return allows(windows, filter, hwnd, message);
+}
+
+/* Whether a filter asks for any message from @p first to @p last. */
+static bool reaches(const GuiFilter *filter, uint32_t first, uint32_t last)
+{
+    return (filter->first == 0 && filter->last == 0) ||
+           (filter->first <= last && filter->last >= first);
+}
+
+uint32_t gui_filter_input_kinds(const GuiFilter *filter)
+{
+    uint32_t kinds = 0;
+
+    if (reaches(filter, WM_KEYDOWN, WM_KEYLAST)) {
+        kinds |= QS_KEY;
+    }
+    if (reaches(filter, WM_MOUSEMOVE, WM_MOUSEMOVE) ||
+        reaches(filter, WM_NCMOUSEMOVE, WM_NCMOUSEMOVE)) {
+        kinds |= QS_MOUSEMOVE;
+    }
+    if (reaches(filter, WM_LBUTTONDOWN, WM_MOUSEWHEEL) ||
+        reaches(filter, WM_NCLBUTTONDOWN, WM_NCMBUTTONDBLCLK)) {
+        kinds |= QS_MOUSEBUTTON;
+    }
+
+    return kinds;
+}
+
+static bool take_posted(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, bool remove,
+                        MSG *out)
 {
     for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
         uint32_t slot = (queue->posted_head + offset) % GUI_QUEUE_POSTED_CAPACITY;
 
-        if (!allows(filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
+        if (!allows(windows, filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
             continue;
         }
 
@@ -343,7 +386,7 @@ static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
     for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
          window = gui_window_next_in_paint_order(windows, window)) {
         if (window->owner_tid == queue->tid && gui_paint_wanted(window) &&
-            allows(filter, window->hwnd, WM_PAINT) && gui_window_drawn(windows, window)) {
+            allows(windows, filter, window->hwnd, WM_PAINT) && gui_window_drawn(windows, window)) {
             return window;
         }
     }
@@ -351,14 +394,16 @@ static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
     return NULL;
 }
 
-static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t now)
+static GuiTimer *due_timer(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter,
+                           uint32_t now)
 {
     GuiTimer *best = NULL;
 
     for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
         GuiTimer *timer = &queue->timers[index];
 
-        if (timer->used && has_passed(timer->due, now) && allows(filter, timer->hwnd, WM_TIMER) &&
+        if (timer->used && has_passed(timer->due, now) &&
+            allows(windows, filter, timer->hwnd, WM_TIMER) &&
             (best == NULL || (int32_t) (timer->due - best->due) < 0)) {
             best = timer;
         }
@@ -373,15 +418,15 @@ bool gui_queue_take_posted(GuiQueue *queue, MSG *out)
 
     memset(out, 0, sizeof(*out));
 
-    return take_posted(queue, &anything, true, out);
+    return take_posted(queue, NULL, &anything, true, out);
 }
 
-bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter)
+bool gui_queue_ahead_of_input(const GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter)
 {
     for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
         uint32_t slot = (queue->posted_head + offset) % GUI_QUEUE_POSTED_CAPACITY;
 
-        if (allows(filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
+        if (allows(windows, filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
             return true;
         }
     }
@@ -401,7 +446,7 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
 {
     memset(out, 0, sizeof(*out));
 
-    if (take_posted(queue, filter, remove, out)) {
+    if (take_posted(queue, windows, filter, remove, out)) {
         return true;
     }
 
@@ -426,7 +471,7 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
         return true;
     }
 
-    GuiTimer *timer = due_timer(queue, filter, now);
+    GuiTimer *timer = due_timer(queue, windows, filter, now);
 
     if (timer != NULL) {
         if (remove) {

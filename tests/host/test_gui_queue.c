@@ -366,6 +366,74 @@ static void test_arrived(void)
     host_expect("then one is", gui_queue_paint_pending(&queue, &windows));
 }
 
+/*
+ * A window filter takes what the windows inside that window are owed too,
+ * however deep, and nothing of its parent's or of another's (user.mouse_filter).
+ */
+static void test_window_filter_reaches_inside(void)
+{
+    MSG message;
+    uint32_t id;
+
+    reset();
+
+    GuiWindow *outer = visible_window(TID);
+    GuiWindow *child = gui_window_create_child(&windows, PID, TID, outer);
+    GuiWindow *deep = gui_window_create_child(&windows, PID, TID, child);
+    GuiWindow *beside = gui_window_create_child(&windows, PID, TID, outer);
+    GuiFilter of_outer = {outer->hwnd, 0, 0};
+    GuiFilter of_child = {child->hwnd, 0, 0};
+
+    host_expect("the filter of a window lets a window deep inside it through",
+                gui_filter_allows(&windows, &of_outer, deep->hwnd, MARK));
+    host_expect("but not its parent's", !gui_filter_allows(&windows, &of_child, outer->hwnd, MARK));
+    host_expect("nor what is beside it",
+                !gui_filter_allows(&windows, &of_child, beside->hwnd, MARK));
+    host_expect("nor a thread message", !gui_filter_allows(&windows, &of_child, 0, MARK));
+
+    post(beside->hwnd, MARK, 1);
+    post(deep->hwnd, MARK, 2);
+    host_expect("a message posted deep inside comes past one beside",
+                gui_queue_ahead_of_input(&queue, &windows, &of_child) &&
+                    take(&of_child, 0, &message) == MARK && message.wParam == 2);
+    host_expect("which stays", take(&of_child, 0, &message) == 0 &&
+                                   take(&of_outer, 0, &message) == MARK && message.wParam == 1);
+
+    gui_queue_set_timer(&queue, deep->hwnd, 1, 0, 50, 0, &id);
+    host_expect("a timer deep inside is its timer",
+                take(&of_child, 10, &message) == WM_TIMER && message.hwnd == deep->hwnd);
+}
+
+/* What the mouse did is asked for by the client's name and by the frame's. */
+static void test_filter_input_kinds(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint32_t first;
+        uint32_t last;
+        uint32_t kinds;
+    } cases[] = {
+        {"no range asks for all input", 0, 0, QS_INPUT},
+        {"the keys", WM_KEYDOWN, WM_KEYLAST, QS_KEY},
+        {"a move in the client", WM_MOUSEMOVE, WM_MOUSEMOVE, QS_MOUSEMOVE},
+        {"a move on the frame", WM_NCMOUSEMOVE, WM_NCMOUSEMOVE, QS_MOUSEMOVE},
+        {"the client's buttons", WM_LBUTTONDOWN, WM_MBUTTONDBLCLK, QS_MOUSEBUTTON},
+        {"the frame's buttons", WM_NCLBUTTONDOWN, WM_NCMBUTTONDBLCLK, QS_MOUSEBUTTON},
+        {"the wheel's turns with the buttons", WM_MOUSEWHEEL, WM_MOUSEWHEEL, QS_MOUSEBUTTON},
+        {"all before the mouse is no input", 1, WM_NCMOUSEMOVE - 1, 0},
+        {"what is between the frame's and the keys is none", WM_NCMBUTTONDBLCLK + 1, WM_KEYDOWN - 1,
+         0},
+        {"a range over keys and moves", WM_KEYDOWN, WM_MOUSEMOVE, QS_KEY | QS_MOUSEMOVE},
+    };
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        GuiFilter filter = {0, cases[index].first, cases[index].last};
+
+        host_expect(cases[index].what, gui_filter_input_kinds(&filter) == cases[index].kinds);
+    }
+}
+
 /* What is posted, or a quit, keeps the system's input waiting, as far as the filter takes it. */
 static void test_ahead_of_input(void)
 {
@@ -374,20 +442,22 @@ static void test_ahead_of_input(void)
     MSG message;
 
     reset();
-    host_expect("an empty queue lets input be taken", !gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("an empty queue lets input be taken",
+                !gui_queue_ahead_of_input(&queue, &windows, &anything));
 
     post(0, MARK, 1);
-    host_expect("a posted message comes first", gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("a posted message comes first",
+                gui_queue_ahead_of_input(&queue, &windows, &anything));
     host_expect("unless the filter passes over it",
-                !gui_queue_ahead_of_input(&queue, &painting) &&
-                    gui_queue_ahead_of_input(&queue, &mark_only));
+                !gui_queue_ahead_of_input(&queue, &windows, &painting) &&
+                    gui_queue_ahead_of_input(&queue, &windows, &mark_only));
     (void) take(&anything, 0, &message);
-    host_expect("taken, input is next", !gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("taken, input is next", !gui_queue_ahead_of_input(&queue, &windows, &anything));
 
     gui_queue_quit(&queue, 0);
-    host_expect("a quit comes first", gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("a quit comes first", gui_queue_ahead_of_input(&queue, &windows, &anything));
     host_expect("unless the filter passes over it too",
-                !gui_queue_ahead_of_input(&queue, &painting));
+                !gui_queue_ahead_of_input(&queue, &windows, &painting));
 }
 
 /* A full queue refuses the next post and loses nothing it holds. */
@@ -602,6 +672,8 @@ void test_gui_queue(void)
     test_timers();
     test_forget();
     test_filters();
+    test_window_filter_reaches_inside();
+    test_filter_input_kinds();
     test_child_paint();
     test_arrived();
     test_look();

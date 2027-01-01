@@ -1346,7 +1346,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         }
 
         gui_lock();
-        bool posted_first = gui_queue_ahead_of_input(queue, filter);
+        bool posted_first = gui_queue_ahead_of_input(queue, &user32_desktop()->windows, filter);
         gui_unlock();
 
         /*

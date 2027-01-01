@@ -128,7 +128,10 @@ typedef struct GuiQueue
     bool input_idle;
 } GuiQueue;
 
-/* What GetMessageA's last three arguments ask for; all zero asks for anything. */
+/*
+ * What GetMessageA's last three arguments ask for; all zero asks for anything.
+ * A window stands for all that are inside it too, however deep.
+ */
 typedef struct GuiFilter
 {
     uint32_t hwnd;
@@ -191,7 +194,7 @@ bool gui_queue_last_notice(const GuiQueue *queue, uint32_t hwnd, uint32_t messag
  * when it is the thread's next message (Windows 95 decides it then; a
  * posted command may change the focus first).
  */
-bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter);
+bool gui_queue_ahead_of_input(const GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter);
 
 /**
  * @brief Take the oldest message posted, whatever it is, and nothing else
@@ -290,7 +293,16 @@ bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
 /**
  * @brief Whether a filter lets a message through
  */
-bool gui_filter_allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message);
+bool gui_filter_allows(GuiWindows *windows, const GuiFilter *filter, uint32_t hwnd,
+                       uint32_t message);
+
+/**
+ * @brief The QS_ kinds of input that a filter asks for
+ *
+ * What the mouse did is asked for by either name, the client's or the frame's:
+ * which of them it is, its window alone can say.
+ */
+uint32_t gui_filter_input_kinds(const GuiFilter *filter);
 
 /**
  * @brief Find what gui_queue_take would take next, and leave it there
