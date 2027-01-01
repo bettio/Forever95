@@ -93,6 +93,38 @@ static bool has_bad_letter(const char *name)
     return false;
 }
 
+/* Whether two names follow the two '\' that a name begins with: a computer's and a share's. */
+static bool names_share(const char *name)
+{
+    uint32_t at = 2;
+
+    while (name[at] != '\0' && !is_separator(name[at])) {
+        at++;
+    }
+
+    return at != 2 && name[at] != '\0' && name[at + 1] != '\0' && !is_separator(name[at + 1]);
+}
+
+static file_path_error_t remote(const char *name, char *out, uint32_t size, int32_t *part_out)
+{
+    uint32_t length = 0;
+
+    *part_out = -1;
+    for (; name[length] != '\0'; length++) {
+        if (length + 1 >= size) {
+            return FilePathTooLong;
+        }
+        out[length] = name[length];
+        if (is_separator(name[length])) {
+            out[length] = '\\';
+            *part_out = name[length + 1] != '\0' ? (int32_t) length + 1 : -1;
+        }
+    }
+    out[length] = '\0';
+
+    return FilePathRemote;
+}
+
 static bool on_drive(const char *path, char letter)
 {
     return path != NULL && (path[0] | 0x20) == (letter | 0x20);
@@ -111,6 +143,9 @@ file_path_error_t file_path_full_from(const char *current, const char *started, 
     }
     if (has_bad_letter(name)) {
         return FilePathBad;
+    }
+    if (is_separator(name[0]) && is_separator(name[1])) {
+        return names_share(name) ? remote(name, out, size, part_out) : FilePathBad;
     }
 
     if (name[0] != '\0' && name[1] == ':') {
@@ -176,6 +211,12 @@ file_path_error_t file_path_full_from(const char *current, const char *started, 
     }
 
     return FilePathOk;
+}
+
+bool file_path_elsewhere(const char *full)
+{
+    return full[0] != '\0' && full[1] == ':' && full[2] == '\\' && full[3] == '\\' &&
+           full[4] != '\0';
 }
 
 static bool is_blank(char c)

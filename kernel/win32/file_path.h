@@ -33,9 +33,15 @@ typedef enum
     /*
      * A control character in it, or '<', '>' or '|': no call of Windows 95's
      * takes such a name, whatever it does with one (Q138ODD). A file system
-     * that ends the name there would do it to another file.
+     * that ends the name there would do it to another file. And two '\' at its
+     * start with one name after them.
      */
-    FilePathBad
+    FilePathBad,
+    /*
+     * On another computer: two '\' at its start, then that one's name and a
+     * share's. It comes out as it is.
+     */
+    FilePathRemote
 } file_path_error_t;
 
 /**
@@ -75,6 +81,14 @@ file_path_error_t file_path_full_sized(const char *current, const char *name, ch
  */
 file_path_error_t file_path_full_from(const char *current, const char *started, const char *name,
                                       char *out, uint32_t size, int32_t *part_out);
+
+/**
+ * @brief Whether a full path has two '\' right after its drive, and a name after them
+ *
+ * GetFullPathNameA makes such a path, and every other call looks for it on
+ * another computer (Q138ODD). "X:\\" alone is the root.
+ */
+bool file_path_elsewhere(const char *full);
 
 /**
  * @brief The program a command line names, as CreateProcessA and WinExec read it

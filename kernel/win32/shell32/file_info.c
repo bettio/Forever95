@@ -514,23 +514,47 @@ static uint32_t program_picture(const ExtractRead *read)
     }
 }
 
+static bool is_separator(char c)
+{
+    return c == '\\' || c == '/';
+}
+
 /*
  * The path find_target goes by; false, its error said, when there is none. One
  * that no file can have has a title all the same where its attributes are given,
- * for nobody looks for it then (Q138ODD, Q86FIND gft lt).
+ * for nobody looks for it then (Q138ODD, Q86FIND gft lt); but of a name that
+ * ends in a '\\' nothing is said then, as never of another computer's, and no
+ * error either.
  */
 static bool resolve_target(const char *path, bool use_given, InfoTarget *target, bool *nowhere_out)
 {
     int32_t part;
     file_path_error_t made = process_path_full(path, target->full, &part);
 
+    *nowhere_out = false;
+    if (is_separator(path[0]) && is_separator(path[1])) {
+        return false;
+    }
     *nowhere_out = use_given && made == FilePathBad;
     if (*nowhere_out) {
         memcpy(target->full, path, strlen(path) + 1);
         return true;
     }
+
     if (made != FilePathOk) {
         thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_PATH_NOT_FOUND);
+        return false;
+    }
+
+    size_t length = strlen(target->full);
+
+    if (use_given && length > 3 && target->full[length - 1] == '\\') {
+        return false;
+    }
+    if (file_path_elsewhere(target->full)) {
+        if (!use_given) {
+            thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        }
         return false;
     }
 

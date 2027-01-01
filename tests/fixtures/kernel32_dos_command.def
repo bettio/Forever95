@@ -12,3 +12,4 @@ CloseHandle@4
 CreateFileA@28
 ReadFile@20
 CreateDirectoryA@8
+SetEnvironmentVariableA@8

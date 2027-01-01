@@ -143,10 +143,15 @@ static bool searched(const char *name, char full[FILE_PATH_MAX])
 }
 
 /* Why a name with a directory in it names nothing that is there; ERROR_SUCCESS where it does. */
-static DWORD named_error(const char *full)
+static DWORD named_error(file_path_error_t made, const char *full)
 {
     uint32_t attributes = 0;
     size_t length = strlen(full);
+
+    if (made == FilePathRemote || file_path_elsewhere(full)) {
+        return ERROR_ACCESS_DENIED;
+    }
+
     DWORD error = volume_exists((uint8_t) full[0]) ? kernel32_served_attributes(full, &attributes)
                                                    : ERROR_FILE_NOT_FOUND;
 
@@ -168,7 +173,8 @@ static DWORD named_error(const char *full)
  * a dot is refused, 87 (ext_nodot). A buffer too small for the path gets the
  * size that would do, with 111, and neither it nor the file part is written
  * (short5, exact). A name not found is 2, or 3 where the directory it has is not
- * there, and one that no file can have 161 (Q138ODD).
+ * there; one that no file can have is 161, and one on another computer 5
+ * (Q138ODD).
  */
 DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const char *lpExtension,
                              DWORD nBufferLength, char *lpBuffer, DWORD *lpFilePart)
@@ -214,7 +220,7 @@ DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const c
     if (made == FilePathBad) {
         error = ERROR_BAD_PATHNAME;
     } else if (has_directory(name)) {
-        error = made == FilePathOk ? named_error(full) : ERROR_FILE_NOT_FOUND;
+        error = made != FilePathTooLong ? named_error(made, full) : ERROR_FILE_NOT_FOUND;
     } else if (lpPath != NULL ? !found_in_list(path, name, full) : !searched(name, full)) {
         error = ERROR_FILE_NOT_FOUND;
     }
@@ -298,7 +304,7 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
         if (!searched(name, full)) {
             return open_failed(info, ERROR_FILE_NOT_FOUND);
         }
-    } else if (refused != ERROR_SUCCESS) {
+    } else if (refused == ERROR_FILENAME_EXCED_RANGE) {
         return open_failed(info, refused);
     }
 
@@ -342,7 +348,9 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
         static const char nothing = '\0';
 
         (void) process_copy_out(info->szPathName, &nothing, sizeof(nothing));
-        return open_failed(info, thread_last_error());
+        return open_failed(info, (uStyle & OF_CREATE) != 0
+                                     ? thread_last_error()
+                                     : kernel32_asked_first(thread_last_error()));
     }
 
     FileObject *file = (uStyle & OF_DELETE) != 0 ? NULL : kernel32_file_of(result);

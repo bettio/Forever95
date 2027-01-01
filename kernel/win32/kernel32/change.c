@@ -230,7 +230,16 @@ DWORD WINAPI k32_FindFirstChangeNotificationA(const char *lpPathName, BOOL bWatc
             bare = false;
         }
     }
-    if (bare || process_path_full(name, full, &part) != FilePathOk) {
+
+    file_path_error_t made = process_path_full(name, full, &part);
+
+    /* Another computer's, whether a share follows its name or not (Q138ODD). */
+    if (made == FilePathRemote || (made == FilePathOk && file_path_elsewhere(full)) ||
+        ((name[0] == '\\' || name[0] == '/') && (name[1] == '\\' || name[1] == '/'))) {
+        thread_set_last_error(ERROR_BAD_NETPATH);
+        return INVALID_HANDLE_VALUE;
+    }
+    if (bare || made != FilePathOk) {
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
         return INVALID_HANDLE_VALUE;
     }

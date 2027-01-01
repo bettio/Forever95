@@ -8,10 +8,11 @@
  * the API it calls.
  *
  * KERNEL32's calls by names that could be taken for another file's (Q138ODD):
- * with a character in them that no name has, and with a '\' at the end. A line
- * for each call says its answer, the last error, and what is where after it,
- * each file by the letter it holds (app_tree.h). Windows 95 prints the same
- * lines, but 32 for a copy onto the file's own short name, which is 80 here.
+ * with a character in them that no name has, a '\' at the end, or two at the
+ * beginning. A line for each call says its answer, the last error, and what is
+ * where after it, each file by the letter it holds (app_tree.h). Windows 95
+ * prints the same lines, but 32 for a copy onto the file's own short name, which
+ * is 80 here.
  */
 
 #include "app_tree.h"
@@ -125,6 +126,47 @@ static const OddCase cases[] = {
     {Copy, "C:\\ROOT.TXT", "C:\\ROOT.TXT."},
     {Copy, "C:\\ROOT.TXT", "C:\\OTHER\\\\NEW.TXT"},
     {Copy, "C:\\Long Folder\\A Long Name.txt", "C:\\LONGFO~1\\ALONGN~1.TXT"},
+    /* Two '\' after the drive, or where a name begins: another computer's. */
+    {Delete, "C:\\\\ROOT.TXT", 0},
+    {Delete, "\\\\ROOT.TXT", 0},
+    {Delete, "\\\\FO\\ONE.TXT", 0},
+    {Delete, "\\\\FO\\SUB\\TWO.TXT", 0},
+    {Remove, "C:\\\\NEW", 0},
+    {Remove, "\\\\FO\\SUB\\NEW", 0},
+    {Make, "C:\\\\NEW", 0},
+    {Make, "\\\\FO\\SUB\\NEW", 0},
+    {Attributes, "C:\\\\FO", 0},
+    {Attributes, "C:\\\\ROOT.TXT", 0},
+    {Attributes, "C:\\\\", 0},
+    {Attributes, "\\\\ROOT.TXT", 0},
+    {Attributes, "\\\\FO\\SUB", 0},
+    {Attributes, "\\\\FO\\SUB\\TWO.TXT", 0},
+    {SetAttributes, "C:\\\\ROOT.TXT", 0},
+    {Find, "\\\\FO\\SUB\\*.*", 0},
+    {Find, "\\\\FO\\*.*", 0},
+    {Find, "C:\\\\FO", 0},
+    {Find, "C:\\\\FO\\*.*", 0},
+    {Open, "C:\\\\ROOT.TXT", 0},
+    {Open, "C:\\\\FO\\ONE.TXT", 0},
+    {Open, "\\\\ROOT.TXT", 0},
+    {Open, "\\\\FO\\ONE.TXT", 0},
+    {Open, "\\\\FO\\SUB\\TWO.TXT", 0},
+    {Full, "\\\\FO\\SUB\\TWO.TXT", 0},
+    {Full, "\\\\ROOT.TXT", 0},
+    {Full, "C:\\\\FO", 0},
+    {Enter, "\\\\FO\\SUB", 0},
+    {Enter, "C:\\\\FO", 0},
+    {Short, "\\\\FO\\SUB\\TWO.TXT", 0},
+    {Short, "C:\\\\FO", 0},
+    {Move, "\\\\FO\\SUB\\TWO.TXT", "C:\\NEW.TXT"},
+    {Move, "C:\\ROOT.TXT", "\\\\FO\\SUB\\NEW.TXT"},
+    {Move, "C:\\\\ROOT.TXT", "C:\\\\NEW.TXT"},
+    {Move, "C:\\ROOT.TXT", "C:\\\\NEW.TXT"},
+    {Copy, "\\\\FO\\SUB\\TWO.TXT", "C:\\NEW.TXT"},
+    {Copy, "C:\\ROOT.TXT", "\\\\FO\\SUB\\NEW.TXT"},
+    {Copy, "C:\\ROOT.TXT", "\\\\NEW.TXT"},
+    {Copy, "C:\\ROOT.TXT", "C:\\\\ROOT.TXT"},
+    {Copy, "C:\\\\ROOT.TXT", "C:\\NEW.TXT"},
 };
 
 #define CASES (sizeof(cases) / sizeof(cases[0]))

@@ -11,8 +11,7 @@
  * viewer asks for the names its folder tree starts with. On Windows 95 the
  * backslash adds no item to a path (Q113PARS, windows_slash), so the folder is
  * named as it is without one. Given the file's attributes, the path is only
- * read, and what follows its last backslash is the name: nothing (Q86FIND, gft
- * root).
+ * read, and one that ends so is refused, with nothing said (Q138ODD).
  *
  * Its attributes say that it holds folders only where one is there, and a
  * search that finds none leaves its last error, 18 (Q85SHL2). One line a path.

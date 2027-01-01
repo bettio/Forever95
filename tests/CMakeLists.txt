@@ -28831,7 +28831,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # A folder named by a path that ends in a backslash, as a picture viewer
     # asks for the names its folder tree starts with: the backslash adds
-    # nothing where the path is looked up, and leaves no name where the
+    # nothing where the path is looked up, and is refused where the
     # attributes are given. Its attributes say whether a folder is in it.
     forever95_build_pe_fixture(
         NAME app_shell_file_info_folder
@@ -28860,7 +28860,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: C:\\NOWHERE\\ refused <> <> 00000000 error\r"
             "APP_STDOUT: C:\\ < (C:)> <File Folder> 00000000 kept\r"
             "APP_STDOUT: C:\\FOLD as a folder <Fold> <File Folder> 00000000 kept\r"
-            "APP_STDOUT: C:\\FOLD\\ as a folder <> <File Folder> 00000000 kept\r"
+            "APP_STDOUT: C:\\FOLD\\ as a folder refused <> <> 00000000 kept\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT
@@ -41009,7 +41009,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             ARGS --title "D2 Batch Title" --program "C:\\WINDOWS\\COMMAND.COM"
                  --params "/C C:\\D2\\BAT\\ARGS.BAT V17")
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
-            CONTENT "dir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir D2\\DATA\ndir D2\\BAT\nfile D2\\BAT\\ARGS.BAT ${dos_batch_data}/ARGS.BAT\ndir D2\\PIF\nfile D2\\PIF\\V02.PIF ${dos_pif_v02}\nfile D2\\PIF\\V03.PIF ${dos_pif_v03}\nfile D2\\PIF\\V04.PIF ${dos_pif_v04}\nfile D2\\PIF\\V21.PIF ${dos_pif_v21}\nfile D2\\PIF\\BATCH.PIF ${dos_pif_batch}\nfile D2\\PIF\\NONE.PIF ${dos_pif_none}\nfile D2\\PIF\\V17.PIF ${dos_pif_v17}\nfile D2\\PIF\\PATHED.PIF ${dos_pif_pathed}\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_showtail_program}\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\PATHAPP.EXE ${dos_d2report_program}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "file PATHAPP.EXE ${dos_d2report_program}\ndir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir D2\\DATA\ndir D2\\BAT\nfile D2\\BAT\\ARGS.BAT ${dos_batch_data}/ARGS.BAT\ndir D2\\PIF\nfile D2\\PIF\\V02.PIF ${dos_pif_v02}\nfile D2\\PIF\\V03.PIF ${dos_pif_v03}\nfile D2\\PIF\\V04.PIF ${dos_pif_v04}\nfile D2\\PIF\\V21.PIF ${dos_pif_v21}\nfile D2\\PIF\\BATCH.PIF ${dos_pif_batch}\nfile D2\\PIF\\NONE.PIF ${dos_pif_none}\nfile D2\\PIF\\V17.PIF ${dos_pif_v17}\nfile D2\\PIF\\PATHED.PIF ${dos_pif_pathed}\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_showtail_program}\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\PATHAPP.EXE ${dos_d2report_program}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d2app
@@ -41047,8 +41047,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # file's directory) and V02 given a tail of its own; then a PIF that
         # names a batch file (through COMSPEC, SHOWTAIL here), one that
         # names no file there is, and one whose bare name is found on the
-        # PATH, which ends with the code its parameters give (PROVISIONAL
-        # all three).
+        # PATH, in a folder of it and in a drive's root, which ends with the
+        # code its parameters give (PROVISIONAL all three).
         forever95_add_qemu_test(
             NAME k32.dos_pif_start
             SUITE k32.dos_command
@@ -44407,9 +44407,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "PANIC:")
 
     # KERNEL32's calls by names that could be taken for another file's: with a
-    # character in them that no name has, or a '\' at the end. The lines are
-    # Windows 95's (Q138ODD), and the file that is meant at first sight is where
-    # it was.
+    # character in them that no name has, a '\' at the end, or two at the
+    # beginning. The lines are Windows 95's (Q138ODD), and the file that is meant
+    # at first sight is where it was.
     forever95_build_pe_fixture(
         NAME app_fs_odd_names
         SOURCE app_fs_odd_names.c

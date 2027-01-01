@@ -57,6 +57,7 @@
 #define CLASS_MAX SHELL32_CLASS_MAX
 #define KEY_PATH_MAX 160U
 #define COMMAND_MAX PROCESS_COMMAND_LINE_SIZE
+#define ERROR_NO_NETWORK 1222U
 #define ERROR_OUTOFMEMORY 14U
 
 /* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
@@ -461,7 +462,9 @@ static uint32_t find_executable(ShellTexts *texts)
     file_path_error_t made = process_path_full(joined, full, &part);
 
     if (made != FilePathOk) {
-        thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_FILE_NOT_FOUND);
+        thread_set_last_error(made == FilePathBad      ? ERROR_BAD_PATHNAME
+                              : made == FilePathRemote ? ERROR_ACCESS_DENIED
+                                                       : ERROR_FILE_NOT_FOUND);
         return SE_ERR_FNF;
     }
 
@@ -770,6 +773,10 @@ static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how, bool 
 
     if (how->class_name != NULL || how->class_key != 0) {
         return open_document(texts, how, NULL, file);
+    }
+    /* On another computer, and no network to look there (Q138ODD). */
+    if ((file[0] == '\\' || file[0] == '/') && (file[1] == '\\' || file[1] == '/')) {
+        return shell32_failed(ERROR_NO_NETWORK);
     }
     if (file[0] == '\0') {
         memcpy(texts->file, NO_FILE_FOLDER, sizeof(NO_FILE_FOLDER));

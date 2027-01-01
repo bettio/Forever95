@@ -100,6 +100,7 @@ void dos_os_stub(void *context, const char *name)
 
 /* Win32's errors past DOS's last, 5Ah, that a DOS call can meet. */
 #define DOS_ERROR_LAST 0x5AU
+#define WIN32_ERROR_BAD_NETPATH 53U
 #define WIN32_ERROR_INVALID_NAME 123U
 #define WIN32_ERROR_DIR_NOT_EMPTY 145U
 #define WIN32_ERROR_BAD_PATHNAME 161U
@@ -112,7 +113,8 @@ void dos_os_stub(void *context, const char *name)
  * name that is empty or cannot be one is not found (2: Windows 95's
  * COMMAND.COM said "File not found" at "echo y <", D2's T10), a directory
  * that is there already or not empty is refused (5), a name too long is a
- * path not found; any other is refused (PROVISIONAL but for T10's).
+ * path not found; any other is refused (PROVISIONAL but for T10's), and so is
+ * one on another computer, 53 though that number is DOS's too (Q138ODD).
  */
 uint16_t dos_os_error(DWORD error)
 {
@@ -122,6 +124,7 @@ uint16_t dos_os_error(DWORD error)
         return DOS_ERROR_FILE_NOT_FOUND;
     case WIN32_ERROR_FILENAME_EXCED_RANGE:
         return DOS_ERROR_PATH_NOT_FOUND;
+    case WIN32_ERROR_BAD_NETPATH:
     case WIN32_ERROR_DIR_NOT_EMPTY:
     case WIN32_ERROR_ALREADY_EXISTS:
         return DOS_ERROR_ACCESS_DENIED;

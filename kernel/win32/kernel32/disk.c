@@ -83,6 +83,8 @@ static path_kind_t resolve(const char *name)
         return PathEmpty;
     case FilePathTooLong:
         return PathRefused;
+    case FilePathRemote:
+        return PathDeeper;
     case FilePathOk:
     default:
         break;
@@ -111,6 +113,8 @@ DWORD kernel32_path_error(file_path_error_t made)
     case FilePathEmpty:
     case FilePathBad:
         return ERROR_BAD_PATHNAME;
+    case FilePathRemote:
+        return ERROR_BAD_NETPATH;
     case FilePathTooLong:
     default:
         return ERROR_FILENAME_EXCED_RANGE;
@@ -152,8 +156,8 @@ typedef enum
  * A name resolved against the current directory, and whether it is on a
  * drive a server offers. An empty name, and one with a character that no path
  * has, is 161 and one too long 206 there, whatever the call (Q55FILE, Q56DIR,
- * Q69NAME, Q138ODD); a name the program cannot be read from is left to the old
- * rules.
+ * Q69NAME, Q138ODD), and one on another computer 53, none being there; a name
+ * the program cannot be read from is left to the old rules.
  */
 static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWORD *error_out)
 {
@@ -188,8 +192,17 @@ static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWO
         *error_out = ERROR_FILENAME_EXCED_RANGE;
         return NameRefused;
     }
+    if (resolved == FilePathRemote || file_path_elsewhere(full)) {
+        *error_out = ERROR_BAD_NETPATH;
+        return NameRefused;
+    }
 
     return NameServed;
+}
+
+DWORD kernel32_asked_first(DWORD error)
+{
+    return error == ERROR_BAD_NETPATH ? ERROR_ACCESS_DENIED : error;
 }
 
 /*
@@ -1047,7 +1060,7 @@ UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixStr
 
     file_path_error_t made = process_path_full(given, directory, &part);
 
-    if (made != FilePathOk) {
+    if (made != FilePathOk && made != FilePathRemote) {
         thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_PATH_NOT_FOUND);
         return 0;
     }
@@ -1061,7 +1074,7 @@ UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixStr
         thread_set_last_error(ERROR_NOACCESS);
         return 0;
     }
-    if (!volume_exists((uint8_t) directory[0]) ||
+    if (!volume_exists((uint8_t) directory[0]) || file_path_elsewhere(directory) ||
         kernel32_served_attributes(directory, &attributes) != ERROR_SUCCESS ||
         (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
         thread_set_last_error(ERROR_PATH_NOT_FOUND);
@@ -1196,7 +1209,7 @@ BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName)
 
     switch (served_name(lpPathName, full, &error)) {
     case NameRefused:
-        return answered(error);
+        return answered(kernel32_asked_first(error));
     case NameServed:
         return answered(change_served(full));
     case NameUnserved:
@@ -1249,6 +1262,7 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
         thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
         return 0;
     case FilePathOk:
+    case FilePathRemote:
     default:
         break;
     }
@@ -1328,7 +1342,7 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
 
     /* Q77DRV lat: on a served drive, a full path of 260 or more is 206, as CreateFileA's is. */
     if (served_name(lpFileName, path, &refused) == NameRefused) {
-        thread_set_last_error(refused);
+        thread_set_last_error(kernel32_asked_first(refused));
         return INVALID_FILE_ATTRIBUTES;
     }
 
@@ -1393,7 +1407,7 @@ BOOL WINAPI k32_SetFileAttributesA(const char *lpFileName, DWORD dwFileAttribute
 
     switch (served_name(lpFileName, full, &error)) {
     case NameRefused:
-        return answered(error);
+        return answered(kernel32_asked_first(error));
     case NameServed:
         return answered(ask_named(FS_OP_SET_ATTRIBUTES, full, NULL, dwFileAttributes, NULL));
     case NameUnserved:
@@ -1437,7 +1451,7 @@ BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttribu
 
     switch (served_name(lpPathName, full, &error)) {
     case NameRefused:
-        return answered(error);
+        return answered(kernel32_asked_first(error));
     case NameServed:
         if (given_length(lpPathName) > DIRECTORY_NAME_MAX) {
             return answered(ERROR_FILENAME_EXCED_RANGE);
@@ -1606,7 +1620,7 @@ BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
 
     switch (served_name(lpFileName, full, &error)) {
     case NameRefused:
-        return answered(error);
+        return answered(kernel32_asked_first(error));
     case NameServed:
         return answered(ask_named(FS_OP_DELETE, full, NULL, 0, NULL));
     case NameUnserved:
@@ -1836,7 +1850,7 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
 
     switch (served_name(lpExistingFileName, from, &error)) {
     case NameRefused:
-        return answered(error);
+        return answered(kernel32_asked_first(error));
     case NameUnserved:
         return answered(ERROR_FILE_NOT_FOUND);
     case NameServed:

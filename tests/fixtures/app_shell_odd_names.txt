@@ -7,6 +7,12 @@
 ==exists "C:\FO^J\ONE.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==exists "A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==exists "A<B": 4294967295 161 161| F1S2LNOKDkR
+==exists "C:\FO\NONE.TXT\": 4294967295 3 3| F1S2LNOKDkR
+==exists "\\FO\SUB\TWO.TXT": 4294967295 5 5| F1S2LNOKDkR
+==exists "\\FO\SUB": 4294967295 5 5| F1S2LNOKDkR
+==exists "\\FO": 4294967295 161 161| F1S2LNOKDkR
+==exists "C:\\FO": 4294967295 5 5| F1S2LNOKDkR
+==exists "C:\\NONE.TXT": 4294967295 5 5| F1S2LNOKDkR
 ==parse "C:\NONE.TXT": 0 77 0|C:\NONE.TXT F1S2LNOKDkR
 ==parse "C:\NONE\X.TXT": 0 77 0|C:\NONE\X.TXT F1S2LNOKDkR
 ==parse "C:\FO\A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
@@ -16,6 +22,12 @@
 ==parse "C:\FO^J\ONE.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==parse "A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==parse "A<B": 4294967295 161 161| F1S2LNOKDkR
+==parse "C:\FO\NONE.TXT\": 0 77 0|C:\FO\NONE.TXT\ F1S2LNOKDkR
+==parse "\\FO\SUB\TWO.TXT": 0 77 0|\\FO\SUB\TWO.TXT F1S2LNOKDkR
+==parse "\\FO\SUB": 0 77 0|\\FO\SUB F1S2LNOKDkR
+==parse "\\FO": 4294967295 161 161| F1S2LNOKDkR
+==parse "C:\\FO": 0 77 0|C:\\FO F1S2LNOKDkR
+==parse "C:\\NONE.TXT": 0 77 0|C:\\NONE.TXT F1S2LNOKDkR
 ==old delete "C:\NONE.TXT": 4294967295 2 2| F1S2LNOKDkR
 ==old delete "C:\NONE\X.TXT": 4294967295 3 3| F1S2LNOKDkR
 ==old delete "C:\FO\A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
@@ -25,6 +37,12 @@
 ==old delete "C:\FO^J\ONE.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==old delete "A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==old delete "A<B": 4294967295 161 161| F1S2LNOKDkR
+==old delete "C:\FO\NONE.TXT\": 4294967295 3 3| F1S2LNOKDkR
+==old delete "\\FO\SUB\TWO.TXT": 4294967295 5 5| F1S2LNOKDkR
+==old delete "\\FO\SUB": 4294967295 5 5| F1S2LNOKDkR
+==old delete "\\FO": 4294967295 161 161| F1S2LNOKDkR
+==old delete "C:\\FO": 4294967295 5 5| F1S2LNOKDkR
+==old delete "C:\\NONE.TXT": 4294967295 5 5| F1S2LNOKDkR
 ==old create "C:\NONE.TXT": 1 0 0|C:\NONE.TXT F1S2LNOKDkR +NONE.TXT=!
 ==old create "C:\NONE\X.TXT": 4294967295 3 3| F1S2LNOKDkR
 ==old create "C:\FO\A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
@@ -34,6 +52,12 @@
 ==old create "C:\FO^J\ONE.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==old create "A<B.TXT": 4294967295 161 161| F1S2LNOKDkR
 ==old create "A<B": 4294967295 161 161| F1S2LNOKDkR
+==old create "C:\FO\NONE.TXT\": 4294967295 3 3| F1S2LNOKDkR
+==old create "\\FO\SUB\TWO.TXT": 4294967295 53 53| F1S2LNOKDkR
+==old create "\\FO\SUB": 4294967295 53 53| F1S2LNOKDkR
+==old create "\\FO": 4294967295 161 161| F1S2LNOKDkR
+==old create "C:\\FO": 4294967295 53 53| F1S2LNOKDkR
+==old create "C:\\NONE.TXT": 4294967295 53 53| F1S2LNOKDkR
 ==temp "C:\NONE.TXT": 0 3 C:\NONE.TXT F1S2LNOKDkR
 ==temp "C:\NONE\X.TXT": 0 3 C:\NONE\X.TXT F1S2LNOKDkR
 ==temp "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -43,6 +67,12 @@
 ==temp "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==temp "A<B.TXT": 0 161  F1S2LNOKDkR
 ==temp "A<B": 0 161  F1S2LNOKDkR
+==temp "C:\FO\NONE.TXT\": 0 3 C:\FO\NONE.TXT\ F1S2LNOKDkR
+==temp "\\FO\SUB\TWO.TXT": 0 3 \\FO\SUB\TWO.TXT F1S2LNOKDkR
+==temp "\\FO\SUB": 0 3 \\FO\SUB F1S2LNOKDkR
+==temp "\\FO": 0 161  F1S2LNOKDkR
+==temp "C:\\FO": 0 3 C:\\FO F1S2LNOKDkR
+==temp "C:\\NONE.TXT": 0 3 C:\\NONE.TXT F1S2LNOKDkR
 ==temp 1 "C:\NONE.TXT": 0 3 C:\NONE.TXT F1S2LNOKDkR
 ==temp 1 "C:\NONE\X.TXT": 0 3 C:\NONE\X.TXT F1S2LNOKDkR
 ==temp 1 "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -52,6 +82,12 @@
 ==temp 1 "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==temp 1 "A<B.TXT": 0 161  F1S2LNOKDkR
 ==temp 1 "A<B": 0 161  F1S2LNOKDkR
+==temp 1 "C:\FO\NONE.TXT\": 0 3 C:\FO\NONE.TXT\ F1S2LNOKDkR
+==temp 1 "\\FO\SUB\TWO.TXT": 0 3 \\FO\SUB\TWO.TXT F1S2LNOKDkR
+==temp 1 "\\FO\SUB": 0 3 \\FO\SUB F1S2LNOKDkR
+==temp 1 "\\FO": 0 161  F1S2LNOKDkR
+==temp 1 "C:\\FO": 0 3 C:\\FO F1S2LNOKDkR
+==temp 1 "C:\\NONE.TXT": 0 3 C:\\NONE.TXT F1S2LNOKDkR
 ==search "C:\NONE.TXT": 0 2  F1S2LNOKDkR
 ==search "C:\NONE\X.TXT": 0 3  F1S2LNOKDkR
 ==search "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -61,6 +97,12 @@
 ==search "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==search "A<B.TXT": 0 161  F1S2LNOKDkR
 ==search "A<B": 0 161  F1S2LNOKDkR
+==search "C:\FO\NONE.TXT\": 0 3  F1S2LNOKDkR
+==search "\\FO\SUB\TWO.TXT": 0 5  F1S2LNOKDkR
+==search "\\FO\SUB": 0 5  F1S2LNOKDkR
+==search "\\FO": 0 161  F1S2LNOKDkR
+==search "C:\\FO": 0 5  F1S2LNOKDkR
+==search "C:\\NONE.TXT": 0 5  F1S2LNOKDkR
 ==load "C:\NONE.TXT": 0 1157  F1S2LNOKDkR
 ==load "C:\NONE\X.TXT": 0 1157  F1S2LNOKDkR
 ==load "C:\FO\A<B.TXT": 0 1157  F1S2LNOKDkR
@@ -70,6 +112,12 @@
 ==load "C:\FO^J\ONE.TXT": 0 1157  F1S2LNOKDkR
 ==load "A<B.TXT": 0 1157  F1S2LNOKDkR
 ==load "A<B": 0 1157  F1S2LNOKDkR
+==load "C:\FO\NONE.TXT\": 0 1157  F1S2LNOKDkR
+==load "\\FO\SUB\TWO.TXT": 0 1157  F1S2LNOKDkR
+==load "\\FO\SUB": 0 1157  F1S2LNOKDkR
+==load "\\FO": 0 1157  F1S2LNOKDkR
+==load "C:\\FO": 0 1157  F1S2LNOKDkR
+==load "C:\\NONE.TXT": 0 1157  F1S2LNOKDkR
 ==run "C:\NONE.TXT": 2 2  F1S2LNOKDkR
 ==run "C:\NONE\X.TXT": 2 2  F1S2LNOKDkR
 ==run "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -79,6 +127,12 @@
 ==run "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==run "A<B.TXT": 0 161  F1S2LNOKDkR
 ==run "A<B": 0 161  F1S2LNOKDkR
+==run "C:\FO\NONE.TXT\": 2 2  F1S2LNOKDkR
+==run "\\FO\SUB\TWO.TXT": 2 2  F1S2LNOKDkR
+==run "\\FO\SUB": 2 2  F1S2LNOKDkR
+==run "\\FO": 0 161  F1S2LNOKDkR
+==run "C:\\FO": 2 2  F1S2LNOKDkR
+==run "C:\\NONE.TXT": 2 2  F1S2LNOKDkR
 ==start "C:\NONE.TXT": 0 2  F1S2LNOKDkR
 ==start "C:\NONE\X.TXT": 0 2  F1S2LNOKDkR
 ==start "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -88,6 +142,12 @@
 ==start "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==start "A<B.TXT": 0 161  F1S2LNOKDkR
 ==start "A<B": 0 161  F1S2LNOKDkR
+==start "C:\FO\NONE.TXT\": 0 2  F1S2LNOKDkR
+==start "\\FO\SUB\TWO.TXT": 0 2  F1S2LNOKDkR
+==start "\\FO\SUB": 0 2  F1S2LNOKDkR
+==start "\\FO": 0 161  F1S2LNOKDkR
+==start "C:\\FO": 0 2  F1S2LNOKDkR
+==start "C:\\NONE.TXT": 0 2  F1S2LNOKDkR
 ==read ini "C:\NONE.TXT": 4 2 none F1S2LNOKDkR
 ==read ini "C:\NONE\X.TXT": 4 3 none F1S2LNOKDkR
 ==read ini "C:\FO\A<B.TXT": 4 161 none F1S2LNOKDkR
@@ -97,6 +157,12 @@
 ==read ini "C:\FO^J\ONE.TXT": 4 161 none F1S2LNOKDkR
 ==read ini "A<B.TXT": 4 161 none F1S2LNOKDkR
 ==read ini "A<B": 4 161 none F1S2LNOKDkR
+==read ini "C:\FO\NONE.TXT\": 4 3 none F1S2LNOKDkR
+==read ini "\\FO\SUB\TWO.TXT": 4 5 none F1S2LNOKDkR
+==read ini "\\FO\SUB": 4 5 none F1S2LNOKDkR
+==read ini "\\FO": 4 161 none F1S2LNOKDkR
+==read ini "C:\\FO": 4 5 none F1S2LNOKDkR
+==read ini "C:\\NONE.TXT": 4 5 none F1S2LNOKDkR
 ==write ini "C:\NONE.TXT": 1 2  F1S2LNOKDkR +NONE.TXT=!
 ==write ini "C:\NONE\X.TXT": 0 3  F1S2LNOKDkR +NONE.TXT=!
 ==write ini "C:\FO\A<B.TXT": 0 161  F1S2LNOKDkR
@@ -106,6 +172,12 @@
 ==write ini "C:\FO^J\ONE.TXT": 0 161  F1S2LNOKDkR
 ==write ini "A<B.TXT": 0 161  F1S2LNOKDkR
 ==write ini "A<B": 0 161  F1S2LNOKDkR
+==write ini "C:\FO\NONE.TXT\": 0 3  F1S2LNOKDkR
+==write ini "\\FO\SUB\TWO.TXT": 0 53  F1S2LNOKDkR
+==write ini "\\FO\SUB": 0 53  F1S2LNOKDkR
+==write ini "\\FO": 0 161  F1S2LNOKDkR
+==write ini "C:\\FO": 0 53  F1S2LNOKDkR
+==write ini "C:\\NONE.TXT": 0 53  F1S2LNOKDkR
 ==watch "C:\NONE.TXT": 0 2  F1S2LNOKDkR
 ==watch "C:\NONE\X.TXT": 0 2  F1S2LNOKDkR
 ==watch "C:\FO\A<B.TXT": 0 2  F1S2LNOKDkR
@@ -115,6 +187,12 @@
 ==watch "C:\FO^J\ONE.TXT": 0 2  F1S2LNOKDkR
 ==watch "A<B.TXT": 0 2  F1S2LNOKDkR
 ==watch "A<B": 0 2  F1S2LNOKDkR
+==watch "C:\FO\NONE.TXT\": 0 3  F1S2LNOKDkR
+==watch "\\FO\SUB\TWO.TXT": 0 53  F1S2LNOKDkR
+==watch "\\FO\SUB": 0 53  F1S2LNOKDkR
+==watch "\\FO": 0 53  F1S2LNOKDkR
+==watch "C:\\FO": 0 53  F1S2LNOKDkR
+==watch "C:\\NONE.TXT": 0 53  F1S2LNOKDkR
 ==info "C:\NONE.TXT": 0 2 | F1S2LNOKDkR
 ==info "C:\NONE\X.TXT": 0 2 | F1S2LNOKDkR
 ==info "C:\FO\A<B.TXT": 0 161 | F1S2LNOKDkR
@@ -124,6 +202,12 @@
 ==info "C:\FO^J\ONE.TXT": 0 161 | F1S2LNOKDkR
 ==info "A<B.TXT": 0 161 | F1S2LNOKDkR
 ==info "A<B": 0 161 | F1S2LNOKDkR
+==info "C:\FO\NONE.TXT\": 0 2 | F1S2LNOKDkR
+==info "\\FO\SUB\TWO.TXT": 0 77 | F1S2LNOKDkR
+==info "\\FO\SUB": 0 77 | F1S2LNOKDkR
+==info "\\FO": 0 77 | F1S2LNOKDkR
+==info "C:\\FO": 0 2 | F1S2LNOKDkR
+==info "C:\\NONE.TXT": 0 2 | F1S2LNOKDkR
 ==given file "C:\NONE.TXT": 1 77 None|Text Document F1S2LNOKDkR
 ==given file "C:\NONE\X.TXT": 1 77 X|Text Document F1S2LNOKDkR
 ==given file "C:\FO\A<B.TXT": 1 77 A<b|Text Document F1S2LNOKDkR
@@ -133,6 +217,12 @@
 ==given file "C:\FO^J\ONE.TXT": 1 77 One|Text Document F1S2LNOKDkR
 ==given file "A<B.TXT": 1 77 A<b|Text Document F1S2LNOKDkR
 ==given file "A<B": 1 77 A<b|File F1S2LNOKDkR
+==given file "C:\FO\NONE.TXT\": 0 77 | F1S2LNOKDkR
+==given file "\\FO\SUB\TWO.TXT": 0 77 | F1S2LNOKDkR
+==given file "\\FO\SUB": 0 77 | F1S2LNOKDkR
+==given file "\\FO": 0 77 | F1S2LNOKDkR
+==given file "C:\\FO": 0 77 | F1S2LNOKDkR
+==given file "C:\\NONE.TXT": 0 77 | F1S2LNOKDkR
 ==given folder "C:\NONE.TXT": 1 77 None.txt|File Folder F1S2LNOKDkR
 ==given folder "C:\NONE\X.TXT": 1 77 X.txt|File Folder F1S2LNOKDkR
 ==given folder "C:\FO\A<B.TXT": 1 77 A<b.txt|File Folder F1S2LNOKDkR
@@ -142,6 +232,12 @@
 ==given folder "C:\FO^J\ONE.TXT": 1 77 One.txt|File Folder F1S2LNOKDkR
 ==given folder "A<B.TXT": 1 77 A<b.txt|File Folder F1S2LNOKDkR
 ==given folder "A<B": 1 77 A<b|File Folder F1S2LNOKDkR
+==given folder "C:\FO\NONE.TXT\": 0 77 | F1S2LNOKDkR
+==given folder "\\FO\SUB\TWO.TXT": 0 77 | F1S2LNOKDkR
+==given folder "\\FO\SUB": 0 77 | F1S2LNOKDkR
+==given folder "\\FO": 0 77 | F1S2LNOKDkR
+==given folder "C:\\FO": 0 77 | F1S2LNOKDkR
+==given folder "C:\\NONE.TXT": 0 77 | F1S2LNOKDkR
 ==find program "C:\NONE.TXT": 2 2  F1S2LNOKDkR
 ==find program "C:\NONE\X.TXT": 2 3  F1S2LNOKDkR
 ==find program "C:\FO\A<B.TXT": 2 161  F1S2LNOKDkR
@@ -151,6 +247,11 @@
 ==find program "C:\FO^J\ONE.TXT": 2 161  F1S2LNOKDkR
 ==find program "A<B.TXT": 2 161  F1S2LNOKDkR
 ==find program "A<B": 2 161  F1S2LNOKDkR
+==find program "C:\FO\NONE.TXT\": 2 2  F1S2LNOKDkR
+==find program "\\FO\SUB\TWO.TXT": 2 5  F1S2LNOKDkR
+==find program "\\FO\SUB": 2 5  F1S2LNOKDkR
+==find program "\\FO": 2 161  F1S2LNOKDkR
+==find program "C:\\NONE.TXT": 2 2  F1S2LNOKDkR
 ==execute "C:\NONE.TXT": 2 2  F1S2LNOKDkR
 ==execute "C:\NONE\X.TXT": 2 2  F1S2LNOKDkR
 ==execute "C:\FO\A<B.TXT": 2 2  F1S2LNOKDkR
@@ -160,3 +261,8 @@
 ==execute "C:\FO^J\ONE.TXT": 2 2  F1S2LNOKDkR
 ==execute "A<B.TXT": 2 2  F1S2LNOKDkR
 ==execute "A<B": 2 2  F1S2LNOKDkR
+==execute "C:\FO\NONE.TXT\": 2 2  F1S2LNOKDkR
+==execute "\\FO\SUB\TWO.TXT": 5 1222  F1S2LNOKDkR
+==execute "\\FO\SUB": 5 1222  F1S2LNOKDkR
+==execute "\\FO": 5 1222  F1S2LNOKDkR
+==execute "C:\\NONE.TXT": 2 2  F1S2LNOKDkR

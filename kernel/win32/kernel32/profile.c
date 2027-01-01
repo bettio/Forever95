@@ -224,9 +224,10 @@ static void upper(char *text)
 /*
  * The full path a file name names, in capitals (Q71INI names): a bare name is
  * in the Windows directory, anything else is found from the current
- * directory, and NULL is WIN.INI. One that no file can have is 161 (Q138ODD).
+ * directory, and NULL is WIN.INI. One that no file can have is 161, and one on
+ * another computer 53 to a call that @p writes and 5 to the others (Q138ODD).
  */
-static bool path_of(const char *name, char *path)
+static bool path_of(const char *name, bool writes, char *path)
 {
     int32_t part;
     bool bare = true;
@@ -249,6 +250,10 @@ static bool path_of(const char *name, char *path)
 
     if (made == FilePathBad) {
         thread_set_last_error(ERROR_BAD_PATHNAME);
+    }
+    if (made == FilePathRemote || (made == FilePathOk && file_path_elsewhere(path))) {
+        thread_set_last_error(writes ? ERROR_BAD_NETPATH : ERROR_ACCESS_DENIED);
+        return false;
     }
     if (made != FilePathOk) {
         return false;
@@ -556,7 +561,7 @@ static UINT get_int(const char *lpAppName, const char *lpKeyName, LONG nDefault,
     ProfileSpan value;
 
     if (!copy_name(profiles.scratch->section, lpAppName) ||
-        !copy_name(profiles.scratch->key, lpKeyName) || !path_of(lpFileName, path)) {
+        !copy_name(profiles.scratch->key, lpKeyName) || !path_of(lpFileName, false, path)) {
         return (UINT) nDefault;
     }
     say(load(path));
@@ -584,7 +589,7 @@ static DWORD get_string(const char *lpAppName, const char *lpKeyName, const char
     if (size == 0) {
         return 0;
     }
-    if (!path_of(lpFileName, path)) {
+    if (!path_of(lpFileName, false, path)) {
         return copy_default(lpDefault, lpReturnedString, size);
     }
     say(load(path));
@@ -626,7 +631,7 @@ static BOOL flush(const char *lpFileName)
 {
     char path[FILE_PATH_MAX];
 
-    if (path_of(lpFileName, path) && profiles.cached && strcmp(profiles.path, path) == 0) {
+    if (path_of(lpFileName, true, path) && profiles.cached && strcmp(profiles.path, path) == 0) {
         say(write_back());
         profiles.cached = false;
     }
@@ -669,7 +674,7 @@ static BOOL write_value(const char *lpAppName, const char *lpKeyName, const Prof
     if (lpAppName == NULL && lpKeyName == NULL && from->bytes == NULL) {
         return flush(lpFileName);
     }
-    if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, path)) {
+    if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, true, path)) {
         return FALSE;
     }
     say(load(path));
@@ -712,7 +717,7 @@ bool k32_win_ini_write(const char *section, const char *key, const char *value)
     bool kept = false;
 
     if (strlen(section) >= PROFILE_NAME_SIZE || strlen(key) >= PROFILE_NAME_SIZE ||
-        strlen(value) >= sizeof(profiles.scratch->rest) || !path_of(NULL, path)) {
+        strlen(value) >= sizeof(profiles.scratch->rest) || !path_of(NULL, true, path)) {
         return false;
     }
 
@@ -737,7 +742,7 @@ bool k32_win_ini_read(const char *section, const char *key, char *out, uint32_t 
     bool found = false;
 
     if (size == 0 || strlen(section) >= PROFILE_NAME_SIZE || strlen(key) >= PROFILE_NAME_SIZE ||
-        !path_of(NULL, path)) {
+        !path_of(NULL, false, path)) {
         return false;
     }
 
@@ -883,7 +888,7 @@ static BOOL get_struct(const char *lpszSection, const char *lpszKey, void *lpStr
     ProfileSpan value;
 
     if (!copy_name(profiles.scratch->section, lpszSection) ||
-        !copy_name(profiles.scratch->key, lpszKey) || !path_of(szFile, path)) {
+        !copy_name(profiles.scratch->key, lpszKey) || !path_of(szFile, false, path)) {
         return FALSE;
     }
     say(load(path));
@@ -939,7 +944,7 @@ static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nS
         return copy_out(lpReturnedString, "", 1, 0);
     }
     if (nSize == 0 || !copy_name(profiles.scratch->section, lpAppName) ||
-        !path_of(lpFileName, path)) {
+        !path_of(lpFileName, false, path)) {
         return 0;
     }
     say(load(path));
@@ -967,7 +972,7 @@ static BOOL write_section(const char *lpAppName, const char *lpString, const cha
     if (lpString == NULL) {
         return write_string(lpAppName, NULL, NULL, lpFileName);
     }
-    if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, path)) {
+    if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, true, path)) {
         return FALSE;
     }
     for (;;) {

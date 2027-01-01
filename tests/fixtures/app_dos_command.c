@@ -16,6 +16,7 @@
  * - "red" gives it ID.OUT and ID.ERR apart;
  * - "in=FILE" gives it FILE as its input, and ID.OUT as with "out";
  * - "cwd=DIR" starts it in DIR;
+ * - "path=LIST" gives it, and the steps after it, LIST for a PATH;
  * - "stays" expects it still running at its time, as a window that stays
  *   "Finished" keeps its program: it is ended then, and printed "ID|stayed".
  * Like D2's runner it has no console of its own, so a DOS program gets a
@@ -73,6 +74,7 @@ typedef struct
 } SECURITY_ATTRIBUTES;
 
 __declspec(dllimport) int __stdcall FreeConsole(void);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName, const char *lpValue);
 __declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
                                                    char *lpCommandLine, void *lpProcessAttributes,
                                                    void *lpThreadAttributes, int bInheritHandles,
@@ -226,6 +228,8 @@ static int parse(const char *line, Step *step)
             }
         } else if (app_text_equal(one, "stays")) {
             step->stays = 1;
+        } else if (starts(one, "path=")) {
+            (void) SetEnvironmentVariableA("PATH", one + 5);
         } else if (starts(one, "cwd=")) {
             copy(step->directory, one + 4, sizeof(step->directory));
         }

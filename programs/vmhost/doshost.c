@@ -1386,11 +1386,16 @@ static BOOL find_named(const char *named, char *found_out, DWORD size)
             length++;
         }
         if (length != 0 && length + 1 + named_length < sizeof(tried)) {
-            for (DWORD i = 0; i < length; i++) {
-                tried[i] = at[i];
+            DWORD folder = 0;
+
+            for (; folder < length; folder++) {
+                tried[folder] = at[folder];
             }
-            tried[length] = '\\';
-            lstrcpyA(tried + length + 1, named);
+            /* A drive's root ends in one; with two it would be another computer's. */
+            if (tried[folder - 1] != '\\') {
+                tried[folder++] = '\\';
+            }
+            lstrcpyA(tried + folder, named);
             if (file_there(tried)) {
                 return GetFullPathNameA(tried, size, found_out, &part) != 0;
             }

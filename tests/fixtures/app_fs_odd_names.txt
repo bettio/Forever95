@@ -73,3 +73,43 @@
 ==copy "C:\ROOT.TXT" to "C:\ROOT.TXT.": 0 80 F1S2LNOKDkR
 ==copy "C:\ROOT.TXT" to "C:\OTHER\\NEW.TXT": 1 0 F1S2LNOKDkR +OTHER\NEW.TXT=R
 ==copy "C:\Long Folder\A Long Name.txt" to "C:\LONGFO~1\ALONGN~1.TXT": 0 80 F1S2LNOKDkR
+==delete "C:\\ROOT.TXT": 0 5 F1S2LNOKDkR
+==delete "\\ROOT.TXT": 0 161 F1S2LNOKDkR
+==delete "\\FO\ONE.TXT": 0 5 F1S2LNOKDkR
+==delete "\\FO\SUB\TWO.TXT": 0 5 F1S2LNOKDkR
+==remove "C:\\NEW": 0 53 F1S2LNOKDkR +NEW/
+==remove "\\FO\SUB\NEW": 0 53 F1S2LNOKDkR +NEW/
+==make "C:\\NEW": 0 5 F1S2LNOKDkR
+==make "\\FO\SUB\NEW": 0 5 F1S2LNOKDkR
+==attributes "C:\\FO": 0 5 F1S2LNOKDkR
+==attributes "C:\\ROOT.TXT": 0 5 F1S2LNOKDkR
+==attributes "C:\\": 16 77 F1S2LNOKDkR
+==attributes "\\ROOT.TXT": 0 161 F1S2LNOKDkR
+==attributes "\\FO\SUB": 0 5 F1S2LNOKDkR
+==attributes "\\FO\SUB\TWO.TXT": 0 5 F1S2LNOKDkR
+==set "C:\\ROOT.TXT": 0 5 F1S2LNOKDkR
+==find "\\FO\SUB\*.*": 0 53 F1S2LNOKDkR
+==find "\\FO\*.*": 0 53 F1S2LNOKDkR
+==find "C:\\FO": 0 53 F1S2LNOKDkR
+==find "C:\\FO\*.*": 0 53 F1S2LNOKDkR
+==open "C:\\ROOT.TXT": 0 53 F1S2LNOKDkR
+==open "C:\\FO\ONE.TXT": 0 53 F1S2LNOKDkR
+==open "\\ROOT.TXT": 0 161 F1S2LNOKDkR
+==open "\\FO\ONE.TXT": 0 53 F1S2LNOKDkR
+==open "\\FO\SUB\TWO.TXT": 0 53 F1S2LNOKDkR
+==full "\\FO\SUB\TWO.TXT": 16 77 \\FO\SUB\TWO.TXT F1S2LNOKDkR
+==full "\\ROOT.TXT": 0 161 F1S2LNOKDkR
+==full "C:\\FO": 6 77 C:\\FO F1S2LNOKDkR
+==enter "\\FO\SUB": 0 5 F1S2LNOKDkR
+==enter "C:\\FO": 0 5 F1S2LNOKDkR
+==short "\\FO\SUB\TWO.TXT": 0 53 F1S2LNOKDkR
+==short "C:\\FO": 0 53 F1S2LNOKDkR
+==move "\\FO\SUB\TWO.TXT" to "C:\NEW.TXT": 0 53 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "\\FO\SUB\NEW.TXT": 0 53 F1S2LNOKDkR
+==move "C:\\ROOT.TXT" to "C:\\NEW.TXT": 0 53 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\\NEW.TXT": 0 53 F1S2LNOKDkR
+==copy "\\FO\SUB\TWO.TXT" to "C:\NEW.TXT": 0 5 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "\\FO\SUB\NEW.TXT": 0 53 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "\\NEW.TXT": 0 161 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\\ROOT.TXT": 0 53 F1S2LNOKDkR
+==copy "C:\\ROOT.TXT" to "C:\NEW.TXT": 0 5 F1S2LNOKDkR

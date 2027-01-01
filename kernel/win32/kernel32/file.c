@@ -297,6 +297,12 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
 
     DWORD error = kernel32_name_error(name);
 
+    if (error == ERROR_SUCCESS && resolved == FilePathBad) {
+        error = ERROR_BAD_PATHNAME;
+    } else if (error == ERROR_SUCCESS &&
+               (resolved == FilePathRemote || file_path_elsewhere(full))) {
+        error = ERROR_BAD_NETPATH;
+    }
     if (error != ERROR_SUCCESS) {
         return refused(error, handle_out);
     }

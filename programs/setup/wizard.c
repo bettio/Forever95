@@ -528,12 +528,14 @@ static BOOL has_cabinets(const char *folder)
     char pattern[SETUP_PATH_SIZE];
     WIN32_FIND_DATAA found;
     HANDLE search;
+    int length = lstrlenA(folder);
 
-    if (lstrlenA(folder) + sizeof("\\*.CAB") > SETUP_PATH_SIZE) {
+    if (length + sizeof("\\*.CAB") > SETUP_PATH_SIZE) {
         return FALSE;
     }
     lstrcpyA(pattern, folder);
-    lstrcatA(pattern, "\\*.CAB");
+    /* A drive's root ends in a backslash; with two it would be another computer's. */
+    lstrcatA(pattern, length > 0 && folder[length - 1] == '\\' ? "*.CAB" : "\\*.CAB");
     search = FindFirstFileA(pattern, &found);
     if (search == INVALID_HANDLE_VALUE) {
         return FALSE;

@@ -23,9 +23,17 @@
 
 /**
  * @brief The error for a name that is no path here: 161 for one that no file
- *        can have (Q138ODD), 206 for one too long; ERROR_SUCCESS for a path
+ *        can have, 53 for one on another computer (Q138ODD), 206 for one too
+ *        long; ERROR_SUCCESS for a path
  */
 DWORD kernel32_path_error(file_path_error_t made);
+
+/**
+ * @brief The error as the calls say it that Windows 95 has ask for a name's
+ *        attributes first: 5 for one on a computer that is not there, where the
+ *        others say 53 (Q138ODD)
+ */
+DWORD kernel32_asked_first(DWORD error);
 
 /**
  * @brief The attributes of a full path on a drive a server offers

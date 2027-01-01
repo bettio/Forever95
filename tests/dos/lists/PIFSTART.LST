@@ -7,3 +7,4 @@ show D2APP.TXT C:\D2\OUT\D2APP.TXT
 run PB 8 out,cwd=C:\D2 C:\D2\PIF\BATCH.PIF
 run PN 8 cwd=C:\D2 C:\D2\PIF\NONE.PIF
 run PP 8 cwd=C:\D2 C:\D2\PIF\PATHED.PIF
+run PR 8 cwd=C:\D2,path=C:\;C:\NONE C:\D2\PIF\PATHED.PIF

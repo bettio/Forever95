@@ -134,6 +134,12 @@ static const char *const names[] = {
     "C:\\FO\n\\ONE.TXT",
     "A<B.TXT",
     "A<B",
+    "C:\\FO\\NONE.TXT\\",
+    "\\\\FO\\SUB\\TWO.TXT",
+    "\\\\FO\\SUB",
+    "\\\\FO",
+    "C:\\\\FO",
+    "C:\\\\NONE.TXT",
 };
 
 static void both(char *out, const char *one, const char *other)
@@ -264,12 +270,20 @@ static void ask(what_t what, const char *name)
     say_line();
 }
 
+static int is_folder(const char *name)
+{
+    return app_text_equal(name, "C:\\\\FO");
+}
+
 void mainCRTStartup(void)
 {
     SetErrorMode(SEM_NO_BOXES);
     for (int what = 0; what < WHATS; what++) {
         for (DWORD number = 0; number < sizeof(names) / sizeof(names[0]); number++) {
-            ask((what_t) what, names[number]);
+            /* A folder by such a name is opened all the same, where a shell is there to open it. */
+            if (!(what >= FindProgram && is_folder(names[number]))) {
+                ask((what_t) what, names[number]);
+            }
         }
     }
 

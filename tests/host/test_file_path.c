@@ -196,6 +196,20 @@ static void test_bad_letters(void)
     }
     host_expect("nothing is no name either",
                 file_path_full("C:\\", "", full, &part) == FilePathEmpty);
+
+    /* A computer's name and a share's, or none of this one's. */
+    host_expect("a share",
+                file_path_full("C:\\", "\\\\FO/SUB\\A.TXT", full, &part) == FilePathRemote);
+    host_expect_string("as it is", full, "\\\\FO\\SUB\\A.TXT");
+    host_expect("its last name", part == 9);
+    host_expect("a computer alone", file_path_full("C:\\", "\\\\FO", full, &part) == FilePathBad);
+    host_expect("and no share", file_path_full("C:\\", "\\\\FO\\", full, &part) == FilePathBad);
+    host_expect("two after a drive",
+                file_path_full("C:\\", "C:\\\\FO", full, &part) == FilePathOk &&
+                    file_path_elsewhere(full));
+    host_expect("a root with two", file_path_full("C:\\", "C:\\\\", full, &part) == FilePathOk &&
+                                       !file_path_elsewhere(full) &&
+                                       !file_path_elsewhere("C:\\FO"));
 }
 
 void test_file_path(void)
