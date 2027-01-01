@@ -563,12 +563,26 @@ static bool full_letters(void)
     return bench_names(FS_OP_MOVE, name, other, 0) != 0 && all_is_there();
 }
 
+/*
+ * One more folder is not made in it: the cluster that one had got by then is
+ * free again, on the disk as well, as a disk shows that is read and written
+ * past its files, or mounted again.
+ */
+static bool full_make(bool mounts)
+{
+    uint32_t names;
+    uint32_t bytes;
+
+    return full_folder(1, &names) && bench_name(FS_OP_MAKE_DIRECTORY, "\\FO\\NEW", 0) != 0 &&
+           (mounts ? mount_again() : raw_one()) && all_is_there() && bench_free(&bytes) == 1;
+}
+
 static bool full_round(uint32_t seed)
 {
     bench_seed(seed);
     any_disk();
 
-    bool right = full_letters();
+    bool right = seed % 3 == 0 ? full_letters() : full_make(seed % 3 == 1);
 
     if (!right) {
         printf("with a full folder, round %u\n", (unsigned int) seed);

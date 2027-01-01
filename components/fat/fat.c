@@ -23,6 +23,7 @@
 
 #include "ff.h"
 
+#include "diskio.h"
 #include "entries.h"
 #include "fat.h"
 #include "files.h"
@@ -347,6 +348,23 @@ static uint32_t unmounted_error(const FsSlot *slot)
     return fs_drive_error(slot->op, is_root(slot->name), unmounted_reason);
 }
 
+/*
+ * FatFs writes the sector of the FAT or of a folder that it has changed as its
+ * calls end, but for one that fails on the way: that one keeps it, to be
+ * dropped by an unmount or a write past the files. It is written here, the
+ * FAT's in both of its copies.
+ */
+static void put_down_window(void)
+{
+    if (volume.wflag == 0 || disk_write(0, volume.win, volume.winsect, 1) != RES_OK) {
+        return;
+    }
+    volume.wflag = 0;
+    if (volume.winsect - volume.fatbase < volume.fsize && volume.n_fats == 2) {
+        (void) disk_write(0, volume.win, volume.winsect + volume.fsize, 1);
+    }
+}
+
 static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
@@ -494,6 +512,9 @@ static void answer(FsSlot *slot)
     default:
         slot->error = ERROR_INVALID_FUNCTION;
         break;
+    }
+    if (mounted && slot->error != 0) {
+        put_down_window();
     }
     slot->state = FS_SLOT_ANSWERED;
 }
