@@ -36100,6 +36100,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_add_qemu_test(
                 NAME gui.w16_loadmod
                 SUITE gui.w16_run
+                REAL_TIME "its programs ask for the time two seconds on end, and never wait"
                 APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
                 SYSTEM c_drive
                 LIBRARIES "${FOREVER95_DISK_W16}" "${FOREVER95_VERSION_LIBRARY}"
