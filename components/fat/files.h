@@ -42,6 +42,23 @@ void files_open(FsSlot *slot, const char *path);
  */
 bool files_is_open(const char *path);
 
+/**
+ * @brief The path of an open file, by which it was opened first
+ *
+ * @param number Below FILES_MAX
+ * @return NULL where no file is open
+ */
+const char *files_open_path(uint32_t number);
+
+/**
+ * @brief A folder that an open file's path leads through has another name now
+ *
+ * @param number As files_open_path's
+ * @param way How much of the path led to the folder
+ * @param to The folder's path from here on
+ */
+void files_folder_moved(uint32_t number, uint32_t way, const char *to);
+
 void files_close(FsSlot *slot);
 
 /**

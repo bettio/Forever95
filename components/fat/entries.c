@@ -185,10 +185,13 @@ static uint32_t way_to(const char *path, DWORD folder)
 
 /*
  * A folder to another name, with all that is in it. Not into itself (Q138ODD):
- * FatFs does not ask, and no way would lead to it any more.
+ * FatFs does not ask, and no way would lead to it any more. A file in it that
+ * is open has another path from then on, by which it is deleted when it is to
+ * go with its last close.
  */
 static FRESULT move_folder(const char *path, const char *to)
 {
+    static uint32_t ways[FILES_MAX];
     static FILINFO there;
     DWORD folder = folder_cluster(path);
 
@@ -198,14 +201,30 @@ static FRESULT move_folder(const char *path, const char *to)
     if (f_stat(to, &there) == FR_OK && folder_cluster(to) != folder) {
         return FR_EXIST;
     }
+    if (way_to(to, folder) != 0) {
+        return FR_DENIED;
+    }
+    for (uint32_t number = 0; number < FILES_MAX; number++) {
+        const char *open = files_open_path(number);
 
-    return way_to(to, folder) != 0 ? FR_DENIED : f_rename(path, to);
+        ways[number] = open != NULL ? way_to(open, folder) : 0;
+    }
+
+    FRESULT moved = f_rename(path, to);
+
+    for (uint32_t number = 0; moved == FR_OK && number < FILES_MAX; number++) {
+        if (ways[number] != 0) {
+            files_folder_moved(number, ways[number], to);
+        }
+    }
+
+    return moved;
 }
 
 /*
  * Q56DIR mv: onto a name that is there 183, unless it is the same file, whose
  * name may change case; a file open 5; a directory moves with what it holds,
- * but not into itself (Q138ODD); a missing directory on either side 3; a
+ * its files open or not (Q138ODD); a missing directory on either side 3; a
  * wildcard in the new name 2 (mv_star_to).
  */
 void entries_move(FsSlot *slot, const char *path, const char *to)

@@ -813,6 +813,27 @@ static bool entry_of(const char *path, LBA_t *sector, uint32_t *offset)
     return true;
 }
 
+const char *files_open_path(uint32_t number)
+{
+    return files[number].in_use ? files[number].path : NULL;
+}
+
+void files_folder_moved(uint32_t number, uint32_t way, const char *to)
+{
+    static char moved[sizeof(files[0].path)];
+    FatFile *file = &files[number];
+    size_t folder = strlen(to);
+    size_t rest = strlen(file->path + way);
+
+    /* One that no name of ours reaches any more has none: what goes by it then does nothing. */
+    moved[0] = '\0';
+    if (folder + rest < sizeof(moved)) {
+        memcpy(moved, to, folder);
+        memcpy(moved + folder, file->path + way, rest + 1);
+    }
+    memcpy(file->path, moved, strlen(moved) + 1);
+}
+
 /* The bytes of a file, through the FIL a copy reads, into a file made for it. */
 static uint32_t copy_bytes(FIL *from, FIL *to, FSIZE_t size)
 {

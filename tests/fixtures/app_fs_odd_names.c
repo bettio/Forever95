@@ -8,14 +8,19 @@
  * the API it calls.
  *
  * KERNEL32's calls by names that could be taken for another file's (Q138ODD):
- * with a character in them that no name has, a '\' at the end, or two at the
- * beginning; and a folder moved into itself. A line for each call says its
- * answer, the last error, and what is where after it, each file by the letter it
- * holds (app_tree.h). Windows 95 prints the same lines, but 32 for a copy onto
- * the file's own short name, which is 80 here.
+ * with a character in them that no name has, a '\' at the end, two at the
+ * beginning; a folder moved into itself, or with a file of it open. A line for
+ * each call says its answer, the last error, and what is where after it, each
+ * file by the letter it holds (app_tree.h).
+ *
+ * Windows 95 prints the same lines but for two things. A file that goes as it is
+ * closed, after its folder was moved, goes here; there whatever has its old name
+ * by then goes. And a copy onto the file's own short name is 32 there, not 80.
  */
 
 #include "app_tree.h"
+
+#define FILE_FLAG_DELETE_ON_CLOSE 0x04000000UL
 
 IMPORTED int __stdcall MoveFileA(const char *from, const char *to);
 IMPORTED int __stdcall CopyFileA(const char *from, const char *to, int only_new);
@@ -38,6 +43,16 @@ typedef enum
     Copy
 } what_t;
 
+typedef enum
+{
+    SharedWithAll,
+    SharedWithNone,
+    /* It is deleted as it is closed, and by then another one has its old name. */
+    DeletedOnClose
+} how_held_t;
+
+static const char *const hows[] = {"", " alone", " to be deleted"};
+
 static const char *const whats[] = {"delete", "remove", "make", "attributes", "set", "find",
                                     "open",   "full",   "enter", "short", "move", "copy"};
 
@@ -47,6 +62,14 @@ typedef struct
     const char *from;
     const char *to;
 } OddCase;
+
+/* One with a file open meanwhile. */
+typedef struct
+{
+    OddCase asked;
+    const char *held;
+    how_held_t how;
+} HeldCase;
 
 static const OddCase cases[] = {
     /* A character that no name has. */
@@ -183,7 +206,23 @@ static const OddCase cases[] = {
     {Move, "C:\\ROOT.TXT", "C:\\OTHER\\KEEP.TXT"},
 };
 
+/* A file that is open, and a folder that it lies in. */
+static const HeldCase held_cases[] = {
+    {{Delete, "C:\\ROOT.TXT", 0}, "C:\\ROOT.TXT", SharedWithAll},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\ONE.TXT", SharedWithAll},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\SUB\\TWO.TXT", SharedWithAll},
+    {{Move, "C:\\FO", "C:\\OTHER\\NEW"}, "C:\\FO\\ONE.TXT", SharedWithAll},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\ONE.TXT", SharedWithNone},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\SUB\\TWO.TXT", SharedWithNone},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\ONE.TXT", DeletedOnClose},
+    {{Move, "C:\\FO", "C:\\NEW"}, "C:\\FO\\SUB\\TWO.TXT", DeletedOnClose},
+    {{Move, "C:\\Long Folder", "C:\\NEW"}, "C:\\LONGFO~1\\ALONGN~1.TXT", DeletedOnClose},
+    {{Move, "C:\\ROOT.TXT", "C:\\NEW.TXT"}, "C:\\ROOT.TXT", SharedWithAll},
+    {{Move, "C:\\ROOT.TXT", "C:\\NEW.TXT"}, "C:\\ROOT.TXT", DeletedOnClose},
+};
+
 #define CASES (sizeof(cases) / sizeof(cases[0]))
+#define HELD_CASES (sizeof(held_cases) / sizeof(held_cases[0]))
 
 /* The call of a case; its answer, and with @p text what a call wrote. */
 static DWORD call(const OddCase *one, char text[300])
@@ -279,10 +318,69 @@ static void ask(const OddCase *one)
     SetFileAttributesA("C:\\ROOT.TXT", FILE_ATTRIBUTE_ARCHIVE);
 }
 
+/*
+ * What becomes of the held file while it is open: one held alone is asked for
+ * by its new name, and where it is to be deleted as it is closed, another one
+ * comes to its old name first, with the letter 'x'.
+ */
+static void meanwhile(const HeldCase *one)
+{
+    int in_folder = one->held[6] != 'O';
+    void *again;
+
+    if (one->how == DeletedOnClose) {
+        CreateDirectoryA("C:\\FO", 0);
+        CreateDirectoryA("C:\\FO\\SUB", 0);
+        CreateDirectoryA("C:\\Long Folder", 0);
+        write_letter(one->held, 'x');
+    }
+    if (one->how == SharedWithNone) {
+        again = CreateFileA(in_folder ? "C:\\NEW\\SUB\\TWO.TXT" : "C:\\NEW\\ONE.TXT", GENERIC_READ,
+                            SHARE_ALL, 0, OPEN_EXISTING, 0, 0);
+        put("=  by its new name: ");
+        put_number(again == NO_HANDLE ? GetLastError() : 0);
+        say_line();
+        if (again != NO_HANDLE) {
+            CloseHandle(again);
+        }
+    }
+}
+
+static void ask_held(const HeldCase *one)
+{
+    static char text[300];
+    void *held;
+    DWORD answer;
+    DWORD error;
+
+    make_tree();
+    held = CreateFileA(one->held, GENERIC_READ, one->how == SharedWithNone ? 0 : SHARE_ALL, 0,
+                       OPEN_EXISTING, one->how == DeletedOnClose ? FILE_FLAG_DELETE_ON_CLOSE : 0,
+                       0);
+    SetLastError(77);
+    answer = call(&one->asked, text);
+    error = GetLastError();
+
+    say_call(&one->asked);
+    put(" held ");
+    put(one->held + 3);
+    put(hows[one->how]);
+    say_answer(answer, error, text);
+    say_line();
+    meanwhile(one);
+    CloseHandle(held);
+    put("=  ");
+    put_tree();
+    say_line();
+}
+
 void mainCRTStartup(void)
 {
     for (DWORD number = 0; number < CASES; number++) {
         ask(&cases[number]);
+    }
+    for (DWORD number = 0; number < HELD_CASES; number++) {
+        ask_held(&held_cases[number]);
     }
 
     ExitProcess(0);

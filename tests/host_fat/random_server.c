@@ -28,9 +28,10 @@ static Model model;
 /* The disk is nearly full in this round: what needs room may fail, and leaves all as it was. */
 static bool tight;
 
-/* A file held open for a while, or MODEL_NONE: it is not to move or to go. */
+/* A file held open, or MODEL_NONE: it is not to move or to go; and whether it goes after. */
 static int held = MODEL_NONE;
 static uint32_t held_open;
+static bool held_goes;
 
 static const uint8_t *bytes_of(const ModelEntry *entry)
 {
@@ -73,6 +74,9 @@ static void held_back(void)
 {
     if (held != MODEL_NONE) {
         (void) bench_ask(&(BenchAsk) {.op = FS_OP_CLOSE, .arguments = {held_open}});
+        if (held_goes) {
+            model_take(&model, held);
+        }
         held = MODEL_NONE;
     }
 }
@@ -87,11 +91,13 @@ static void hold_one(void)
         return;
     }
     model_spell(&model, file, ModelSpellServed, MODEL_ROOT, path);
+    held_goes = !model.entries[file].read_only && bench_chance(40);
 
     const FsSlot *slot =
         bench_ask(&(BenchAsk) {.op = FS_OP_OPEN,
                                .name = path,
-                               .arguments = {FS_ACCESS_READ, FS_SHARE_READ | FS_SHARE_WRITE, 3}});
+                               .arguments = {FS_ACCESS_READ, FS_SHARE_READ | FS_SHARE_WRITE, 3, 0,
+                                             held_goes ? FS_OPEN_DELETE_ON_CLOSE : 0}});
 
     if (slot->error == 0) {
         held = file;
@@ -367,7 +373,7 @@ static bool mark_one(void)
     bool read_only = bench_chance(50);
     char name[MODEL_PATH];
 
-    if (target == MODEL_NONE) {
+    if (target == MODEL_NONE || (target == held && held_goes)) {
         return true;
     }
     model_spell(&model, target, ModelSpellServed, MODEL_ROOT, name);

@@ -126,3 +126,27 @@
 ==move "C:\Long Folder" to "C:\LONGFO~1\NEW": 0 5 F1S2LNOKDkR
 ==move "C:\FO\SUB" to "C:\FO\NEW": 1 77 F1--LNOKDkR +FO\NEW/ +FO\NEW\TWO.TXT=2
 ==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT": 0 183 F1S2LNOKDkR
+==delete "C:\ROOT.TXT" held ROOT.TXT: 0 5
+==   F1S2LNOKDkR
+==move "C:\FO" to "C:\NEW" held FO\ONE.TXT: 1 77
+==   ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\NEW" held FO\SUB\TWO.TXT: 1 77
+==   ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\OTHER\NEW" held FO\ONE.TXT: 1 77
+==   ----LNOKDkR +OTHER\NEW/ +OTHER\NEW\ONE.TXT=1 +OTHER\NEW\SUB/ +OTHER\NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\NEW" held FO\ONE.TXT alone: 1 77
+==  by its new name: 32
+==   ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\NEW" held FO\SUB\TWO.TXT alone: 1 77
+==  by its new name: 32
+==   ----LNOKDkR +NEW/ +NEW\ONE.TXT=1 +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\NEW" held FO\ONE.TXT to be deleted: 1 77
+==   FxS-LNOKDkR +NEW/ +NEW\SUB/ +NEW\SUB\TWO.TXT=2
+==move "C:\FO" to "C:\NEW" held FO\SUB\TWO.TXT to be deleted: 1 77
+==   F-SxLNOKDkR +NEW/ +NEW\SUB/ +NEW\ONE.TXT=1
+==move "C:\Long Folder" to "C:\NEW" held LONGFO~1\ALONGN~1.TXT to be deleted: 1 77
+==   F1S2L-OKDkR +NEW/ +Long Folder\ALONGN~1.TXT=x
+==move "C:\ROOT.TXT" to "C:\NEW.TXT" held ROOT.TXT: 0 5
+==   F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\NEW.TXT" held ROOT.TXT to be deleted: 0 5
+==   F1S2LNOKDk-
