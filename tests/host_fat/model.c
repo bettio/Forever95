@@ -11,9 +11,17 @@
 
 #include "bench.h"
 
+/* A letter with an accent, in code page 1252, has its capital as far away as the others. */
+static bool is_small(char letter)
+{
+    uint8_t byte = (uint8_t) letter;
+
+    return (byte >= 'a' && byte <= 'z') || (byte >= 0xE0 && byte <= 0xFE && byte != 0xF7);
+}
+
 static char upper(char letter)
 {
-    return letter >= 'a' && letter <= 'z' ? (char) (letter - 'a' + 'A') : letter;
+    return is_small(letter) ? (char) ((uint8_t) letter - ('a' - 'A')) : letter;
 }
 
 static bool same_name(const char *one, const char *other)
@@ -165,9 +173,21 @@ static const char *const file_names[] = {
     "one more.and.more",
     /* What the server calls a file that another takes the place of, until that is done. */
     "~REP000.TMP",
+    /* In code page 1252; in UTF-8 their short names take more than twelve bytes. */
+    "\xDC"
+    "berstunden 2026.txt",
+    "\xC4\xD6\xDC\xC4\xD6\xDC\xC4\xD6.\xC4\xD6\xDC",
 };
 static const char *const folder_names[] = {
-    "FO", "FOLD", "SUB", "B", "Long name of a folder", "Long name of another", "low", "DEEP.DIR",
+    "FO",
+    "FOLD",
+    "SUB",
+    "B",
+    "Long name of a folder",
+    "Long name of another",
+    "low",
+    "DEEP.DIR",
+    "\xDC\xD6\xC4\xDC\xD6\xC4",
 };
 
 void model_new_name(const Model *model, int folder, bool is_folder, char out[MODEL_NAME])
@@ -285,6 +305,12 @@ typedef struct
     bool differs;
 } Comparing;
 
+/* Whether what is found has to have a short name too. */
+static bool is_long(const char *name)
+{
+    return strlen(name) > 12 || strchr(name, ' ') != NULL;
+}
+
 /* What a folder's listing gave, held to the model; a folder's own is listed then. */
 static void compare_one(const FsFindEntry *found, void *context)
 {
@@ -319,6 +345,10 @@ static void compare_one(const FsFindEntry *found, void *context)
         printf("%s is not what it is to be: attributes %X, %u bytes for %u\n", path,
                (unsigned int) found->attributes, (unsigned int) found->size,
                (unsigned int) entry->size);
+        return;
+    }
+    if (is_long(found->name) && found->alias[0] == '\0') {
+        printf("%s has no short name\n", path);
         return;
     }
     if (entry->folder) {
@@ -402,10 +432,10 @@ static void put_name(const ModelEntry *entry, model_spell_t how, char *out, size
         bool other = cases == 1 || (cases == 2 && bench_chance(50));
         char letter = *name;
 
-        if (other && letter >= 'a' && letter <= 'z') {
-            letter = (char) (letter - 'a' + 'A');
-        } else if (other && letter >= 'A' && letter <= 'Z') {
-            letter = (char) (letter - 'A' + 'a');
+        if (other && is_small(letter)) {
+            letter = upper(letter);
+        } else if (other && is_small((char) ((uint8_t) letter + ('a' - 'A')))) {
+            letter = (char) ((uint8_t) letter + ('a' - 'A'));
         }
         put(out, at, letter);
     }

@@ -45,8 +45,9 @@
 #define FF_USE_LFN 1
 #define FF_MAX_LFN 255
 #define FF_LFN_UNICODE 2
-#define FF_LFN_BUF 255
-#define FF_SFN_BUF 12
+/* A name of 255 characters, and a short one, in UTF-8: up to three bytes for each. */
+#define FF_LFN_BUF 765
+#define FF_SFN_BUF 34
 #define FF_FS_RPATH 0
 #define FF_PATH_DEPTH 10
 
