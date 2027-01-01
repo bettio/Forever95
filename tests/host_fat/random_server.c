@@ -140,7 +140,7 @@ static void last_of(const char *path, char out[MODEL_NAME])
     snprintf(out, MODEL_NAME, "%.*s", (int) (length - from), path + from);
 }
 
-static void any_goal(bool is_folder, Goal *goal)
+static void any_goal(bool is_folder, int not_in, Goal *goal)
 {
     goal->there = bench_chance(35) ? model_any(&model, true, true) : MODEL_NONE;
     if (goal->there != MODEL_NONE) {
@@ -149,7 +149,12 @@ static void any_goal(bool is_folder, Goal *goal)
         last_of(goal->path, goal->name);
         return;
     }
+    /* Into what is to move, now and then: a folder into itself. */
     goal->folder = any_folder();
+    for (int tries = 0; not_in >= 0 && tries < 20 && !model_lies_in(&model, goal->folder, not_in);
+         tries++) {
+        goal->folder = any_folder();
+    }
     model_new_name(&model, goal->folder, is_folder, goal->name);
     name_in(goal->folder, goal->name, goal->path);
 }
@@ -180,7 +185,7 @@ static bool make_one(void)
     Goal goal;
     uint32_t error;
 
-    any_goal(true, &goal);
+    any_goal(true, MODEL_NONE, &goal);
 
     bool room = has_room(1);
 
@@ -202,7 +207,7 @@ static bool store_one(void)
     ModelEntry fresh = {.size = bench_any(5000), .made_of = bench_any(0x10000)};
     Goal goal;
 
-    any_goal(false, &goal);
+    any_goal(false, MODEL_NONE, &goal);
 
     ModelEntry *there = goal.there != MODEL_NONE ? &model.entries[goal.there] : NULL;
     bool wanted = there == NULL || (!there->folder && !there->read_only);
@@ -287,18 +292,14 @@ static bool move_one(void)
 
     ModelEntry *entry = &model.entries[from];
 
-    any_goal(entry->folder, &goal);
+    any_goal(entry->folder, entry->folder && bench_chance(25) ? from : MODEL_NONE, &goal);
     model_spell(&model, from, ModelSpellServed, MODEL_ROOT, name);
 
     bool itself = goal.there == from;
-    /* A file that is open stays; a folder takes it along. */
-    bool wanted = from != held && (goal.there == MODEL_NONE || itself);
-
-    /* Nothing keeps a folder out of itself, where no way would lead to it any more. */
-    if (entry->folder && !itself && model_lies_in(&model, goal.folder, from)) {
-        return true;
-    }
-
+    /* A file that is open stays; a folder takes it along, and does not go into itself. */
+    bool wanted =
+        from != held && (itself || (goal.there == MODEL_NONE &&
+                                    !(entry->folder && model_lies_in(&model, goal.folder, from))));
     bool room = has_room(1);
     uint32_t error = bench_names(FS_OP_MOVE, name, goal.path, 0);
 
@@ -321,7 +322,7 @@ static bool copy_one(void)
     if (from == MODEL_NONE) {
         return true;
     }
-    any_goal(false, &goal);
+    any_goal(false, MODEL_NONE, &goal);
     model_spell(&model, from, ModelSpellServed, MODEL_ROOT, name);
 
     const ModelEntry *there = goal.there != MODEL_NONE ? &model.entries[goal.there] : NULL;

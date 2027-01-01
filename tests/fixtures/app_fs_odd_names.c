@@ -9,10 +9,10 @@
  *
  * KERNEL32's calls by names that could be taken for another file's (Q138ODD):
  * with a character in them that no name has, a '\' at the end, or two at the
- * beginning. A line for each call says its answer, the last error, and what is
- * where after it, each file by the letter it holds (app_tree.h). Windows 95
- * prints the same lines, but 32 for a copy onto the file's own short name, which
- * is 80 here.
+ * beginning; and a folder moved into itself. A line for each call says its
+ * answer, the last error, and what is where after it, each file by the letter it
+ * holds (app_tree.h). Windows 95 prints the same lines, but 32 for a copy onto
+ * the file's own short name, which is 80 here.
  */
 
 #include "app_tree.h"
@@ -167,6 +167,20 @@ static const OddCase cases[] = {
     {Copy, "C:\\ROOT.TXT", "\\\\NEW.TXT"},
     {Copy, "C:\\ROOT.TXT", "C:\\\\ROOT.TXT"},
     {Copy, "C:\\\\ROOT.TXT", "C:\\NEW.TXT"},
+    /* A folder into itself, and names that are there or are the same. */
+    {Remove, "C:\\FO", 0},
+    {Remove, "C:\\FO\\SUB\\..\\..\\NEW", 0},
+    {Move, "C:\\ROOT.TXT", "C:\\root.txt"},
+    {Move, "C:\\FO", "C:\\fo"},
+    {Move, "C:\\ROOT.TXT", "C:\\ROOT.TXT."},
+    {Move, "C:\\FO", "C:\\FO\\NEW"},
+    {Move, "C:\\FO", "C:\\FO\\SUB\\NEW"},
+    {Move, "C:\\FO", "C:\\FO\\SUB"},
+    {Move, "C:\\FO", "c:\\fo\\sub\\NEW"},
+    {Move, "C:\\FO", "C:\\FO\\SUB\\..\\NEW"},
+    {Move, "C:\\Long Folder", "C:\\LONGFO~1\\NEW"},
+    {Move, "C:\\FO\\SUB", "C:\\FO\\NEW"},
+    {Move, "C:\\ROOT.TXT", "C:\\OTHER\\KEEP.TXT"},
 };
 
 #define CASES (sizeof(cases) / sizeof(cases[0]))

@@ -44408,8 +44408,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
     # KERNEL32's calls by names that could be taken for another file's: with a
     # character in them that no name has, a '\' at the end, or two at the
-    # beginning. The lines are Windows 95's (Q138ODD), and the file that is meant
-    # at first sight is where it was.
+    # beginning; and a folder moved into itself. The lines are Windows 95's
+    # (Q138ODD), and nothing goes but what is meant.
     forever95_build_pe_fixture(
         NAME app_fs_odd_names
         SOURCE app_fs_odd_names.c

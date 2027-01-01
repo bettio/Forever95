@@ -20,6 +20,7 @@
 #include "entries.h"
 #include "fat.h"
 #include "files.h"
+#include "names.h"
 #include "search.h"
 #include "win32_errors.h"
 
@@ -68,6 +69,22 @@ void entries_make_directory(FsSlot *slot, const char *path)
     }
 }
 
+/* Where a folder begins on the disk, which tells it from every other; 0 for none, and the root. */
+static DWORD folder_cluster(const char *path)
+{
+    static DIR folder;
+
+    if (f_opendir(&folder, path) != FR_OK) {
+        return 0;
+    }
+
+    DWORD cluster = folder.obj.sclust;
+
+    f_closedir(&folder);
+
+    return cluster;
+}
+
 /*
  * Q56DIR rm: one that is not there 3, a file 5, one that holds anything 5;
  * a read-only or hidden directory goes as any other (rm_ro, rm_hidden).
@@ -91,14 +108,7 @@ void entries_remove_directory(FsSlot *slot, const char *path)
         f_chmod(path, 0, AM_RDO);
     }
 
-    static DIR doomed;
-    DWORD cluster = 0;
-
-    if (f_opendir(&doomed, path) == FR_OK) {
-        cluster = doomed.obj.sclust;
-        f_closedir(&doomed);
-    }
-
+    DWORD cluster = folder_cluster(path);
     FRESULT removed = f_unlink(path);
 
     if (removed == FR_OK) {
@@ -155,11 +165,48 @@ static bool last_name_is_wild(const char *path)
     return strchr(last, '*') != NULL || strchr(last, '?') != NULL;
 }
 
+/* How much of a path leads to a folder, whatever that is called there; 0 when none of it does. */
+static uint32_t way_to(const char *path, DWORD folder)
+{
+    static char way[NAMES_UTF8_SIZE];
+
+    for (uint32_t at = 0; path[at] != '\0'; at++) {
+        if (at != 0 && (path[at] == '\\' || path[at] == '/')) {
+            memcpy(way, path, at);
+            way[at] = '\0';
+            if (folder_cluster(way) == folder) {
+                return at;
+            }
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * A folder to another name, with all that is in it. Not into itself (Q138ODD):
+ * FatFs does not ask, and no way would lead to it any more.
+ */
+static FRESULT move_folder(const char *path, const char *to)
+{
+    static FILINFO there;
+    DWORD folder = folder_cluster(path);
+
+    if (folder == 0) {
+        return FR_DENIED;
+    }
+    if (f_stat(to, &there) == FR_OK && folder_cluster(to) != folder) {
+        return FR_EXIST;
+    }
+
+    return way_to(to, folder) != 0 ? FR_DENIED : f_rename(path, to);
+}
+
 /*
  * Q56DIR mv: onto a name that is there 183, unless it is the same file, whose
- * name may change case; a file open 5; a directory moves with what it holds;
- * a missing directory on either side 3; a wildcard in the new name 2
- * (mv_star_to).
+ * name may change case; a file open 5; a directory moves with what it holds,
+ * but not into itself (Q138ODD); a missing directory on either side 3; a
+ * wildcard in the new name 2 (mv_star_to).
  */
 void entries_move(FsSlot *slot, const char *path, const char *to)
 {
@@ -177,11 +224,14 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
                                                                         : ERROR_GEN_FAILURE;
         return;
     }
-    if ((info.fattrib & AM_DIR) == 0 && files_is_open(path)) {
+
+    bool folder = (info.fattrib & AM_DIR) != 0;
+
+    if (!folder && files_is_open(path)) {
         slot->error = ERROR_ACCESS_DENIED;
         return;
     }
-    switch (f_rename(path, to)) {
+    switch (folder ? move_folder(path, to) : f_rename(path, to)) {
     case FR_OK:
         return;
     case FR_EXIST:

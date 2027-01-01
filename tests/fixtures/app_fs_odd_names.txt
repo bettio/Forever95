@@ -113,3 +113,16 @@
 ==copy "C:\ROOT.TXT" to "\\NEW.TXT": 0 161 F1S2LNOKDkR
 ==copy "C:\ROOT.TXT" to "C:\\ROOT.TXT": 0 53 F1S2LNOKDkR
 ==copy "C:\\ROOT.TXT" to "C:\NEW.TXT": 0 5 F1S2LNOKDkR
+==remove "C:\FO": 0 5 F1S2LNOKDkR +NEW/
+==remove "C:\FO\SUB\..\..\NEW": 1 77 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\root.txt": 1 77 F1S2LNOKDkR
+==move "C:\FO" to "C:\fo": 1 77 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\ROOT.TXT.": 1 77 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\NEW": 0 5 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\SUB\NEW": 0 5 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\SUB": 0 183 F1S2LNOKDkR
+==move "C:\FO" to "c:\fo\sub\NEW": 0 5 F1S2LNOKDkR
+==move "C:\FO" to "C:\FO\SUB\..\NEW": 0 5 F1S2LNOKDkR
+==move "C:\Long Folder" to "C:\LONGFO~1\NEW": 0 5 F1S2LNOKDkR
+==move "C:\FO\SUB" to "C:\FO\NEW": 1 77 F1--LNOKDkR +FO\NEW/ +FO\NEW\TWO.TXT=2
+==move "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT": 0 183 F1S2LNOKDkR
