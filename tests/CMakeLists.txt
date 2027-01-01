@@ -28849,6 +28849,28 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
         REJECT ${shell_held_REJECT})
 
+    # A list whose second NUL the program has left out: what lies behind a source,
+    # behind a target, and behind a target that is one file's own.
+    forever95_build_pe_fixture(
+        NAME app_shell_list_ends
+        SOURCE app_shell_list_ends.c
+        DEF kernel32_shell_list_ends.def
+        LIBRARIES shell32_shell_list_ends.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_list_ends_fixture)
+    forever95_add_qemu_test(
+        NAME shell.list_ends
+        SUITE w95t.run
+        APP "${shell_list_ends_fixture}"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_list_ends.txt"
+        LABELS "gui;component"
+        TIMEOUT 60
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+
     # Files thrown into the Recycle Bin when the disk is full, where its list of
     # them has no room to grow, and an INI file there; then with a list that is
     # open to nobody else, damaged, or gone. And the same on a disk in memory,

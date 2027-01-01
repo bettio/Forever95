@@ -1,0 +1,10 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4
+CreateFileA@28
+CloseHandle@4
+CreateDirectoryA@8
+DeleteFileA@4
+GetFileAttributesA@4

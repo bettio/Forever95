@@ -165,32 +165,43 @@ bool shell32_file_op_boot(PhysAllocator *allocator)
 }
 
 /*
- * A double-NUL list of names from the program, each made full, as far as there
- * is room for whole ones. The name that the room cuts is left out: what there
- * is of it may be the name of the folder that it lies in.
+ * The names of a double-NUL list of the program's, @p most of them, each made
+ * full, as far as there is room for whole ones. What lies behind them is not read:
+ * a program may have left out the list's end. The name that the room cuts is left
+ * out: what there is of it may be the name of the folder that it lies in.
+ *
+ * @return ERROR_INVALID_PARAMETER for a list that cannot be read; 5 for one with
+ *         a name longer than a path, of which nothing is done (Q138BEHIND)
  */
-static bool read_names(DWORD pointer, OpNames *names)
+static DWORD read_names(DWORD pointer, uint32_t most, OpNames *names)
 {
     const char *name = names->list;
     uint32_t length = 0;
+    uint32_t begun = 0;
+    uint32_t whole = 0;
     bool ended = false;
     int32_t part;
 
     names->count = 0;
     names->more = false;
     if (pointer == 0) {
-        return true;
+        return ERROR_SUCCESS;
     }
     memset(names->list, 0, sizeof(names->list));
     while (!ended && length + 1 < sizeof(names->list)) {
         if (!process_copy_in(names->list + length, (const void *) (uintptr_t) (pointer + length),
                              1)) {
-            return false;
+            return ERROR_INVALID_PARAMETER;
         }
-        ended = names->list[length] == '\0' && (length == 0 || names->list[length - 1] == '\0');
+        if (names->list[length] == '\0') {
+            ended = length == begun || ++whole == most;
+            begun = length + 1;
+        } else if (length - begun + 1 >= FILE_PATH_MAX) {
+            return ERROR_ACCESS_DENIED;
+        }
         length++;
     }
-    while (!ended && length != 0 && names->list[length - 1] != '\0') {
+    while (!ended && length != begun) {
         length--;
         names->list[length] = '\0';
     }
@@ -201,14 +212,14 @@ static bool read_names(DWORD pointer, OpNames *names)
         if (made == FilePathBad || made == FilePathRemote) {
             names->full[names->count][0] = '\0';
         } else if (made != FilePathOk) {
-            return false;
+            return made == FilePathTooLong ? ERROR_ACCESS_DENIED : ERROR_INVALID_PARAMETER;
         }
         names->names[names->count] = name;
         names->count++;
     }
     names->more = !ended || *name != '\0';
 
-    return true;
+    return ERROR_SUCCESS;
 }
 
 static const char *last_name(const char *full)
@@ -1745,10 +1756,14 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
         return ERROR_INVALID_PARAMETER;
     }
     work_busy = true;
-    if (!read_names(op.pFrom, &work.from) ||
-        (op.wFunc != FO_DELETE && !read_names(op.pTo, &work.to))) {
+    error = read_names(op.pFrom, UINT32_MAX, &work.from);
+    if (error == ERROR_SUCCESS && op.wFunc != FO_DELETE) {
+        error = read_names(op.pTo, (op.fFlags & FOF_MULTIDESTFILES) != 0 ? work.from.count : 1U,
+                           &work.to);
+    }
+    if (error != ERROR_SUCCESS) {
         work_busy = false;
-        return ERROR_INVALID_PARAMETER;
+        return error;
     }
     /*
      * STAND-IN until a call has memory of its own: Windows 95 has room for any
@@ -1765,7 +1780,7 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
     state.silent = (op.fFlags & FOF_SILENT) != 0;
     error = op.wFunc == FO_DELETE ? op_delete(&state, &work.from, op.fFlags)
                                   : op_transfer(&state, &work.from, &work.to, op.fFlags);
-    if (error == ERROR_SUCCESS && work.from.more && !state.aborted) {
+    if (error == ERROR_SUCCESS && work.from.more && !state.ended && !state.aborted) {
         error = ERROR_NOT_ENOUGH_MEMORY;
     }
 

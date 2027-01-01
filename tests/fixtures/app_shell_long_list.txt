@@ -8,6 +8,10 @@
 =files in all after a move of sixty pairs: 60
 =done by its answer and not by the disk: no
 =failed by its answer and yet begun: no
+=seventy names behind the only target, and the move answers 0
+=the file has come there: yes
+=one without an end behind the only target, and the move answers 0
+=the file has come there: yes
 =names that end before the cut: 45
 =the folder the program is in keeps its file: yes
 =done by its answer and not by the disk: no

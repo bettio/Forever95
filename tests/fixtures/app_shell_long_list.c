@@ -304,11 +304,46 @@ static void pairs_moved(void)
                 files_in("C:\\PAIRED\\*.*"));
 }
 
+/* A file moved into one folder, with no FOF_MULTIDESTFILES. */
+static void moved_into_one(const char *behind)
+{
+    make_file("C:\\ONE\\FILE.TXT");
+
+    int answer = operate(FO_MOVE, 0);
+
+    say(behind);
+    say_number(" behind the only target, and the move answers ", (unsigned long) answer);
+    say_whether("the file has come there: ", is_there("C:\\INTO\\FILE.TXT"));
+}
+
+/*
+ * A call that has one target does not look at what lies behind its name, which
+ * is anything where a program leaves out the second NUL: here more names than
+ * there is room for, then a name that never ends within it.
+ */
+static void one_target_alone(void)
+{
+    begin();
+    CreateDirectoryA("C:\\ONE", 0);
+    CreateDirectoryA("C:\\INTO", 0);
+    add_text(from_list, &from_length, "C:\\ONE\\FILE.TXT");
+    add_text(to_list, &to_length, "C:\\INTO");
+    for (int number = 0; number < 70; number++) {
+        add_text(to_list, &to_length, "MORE");
+    }
+    moved_into_one("seventy names");
+    for (unsigned int at = sizeof("C:\\INTO"); at < sizeof(to_list) - 2U; at++) {
+        to_list[at] = 'x';
+    }
+    moved_into_one("one without an end");
+}
+
 void mainCRTStartup(void)
 {
     cut_to_a_folder();
     many_moved();
     pairs_moved();
+    one_target_alone();
     CreateDirectoryA("C:\\HERE", 0);
     SetCurrentDirectoryA("C:\\HERE");
     cut_before_the_count(89, "C:\\HERE\\KEPT.TXT",

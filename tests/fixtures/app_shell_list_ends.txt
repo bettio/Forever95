@@ -1,0 +1,42 @@
+==delete, behind the file two ends: answer 0, it went, it did not come
+==delete into the bin, behind the file two ends: answer 0, it went, it did not come
+==move, behind the file two ends: answer 0, it went, it came
+==copy, behind the file two ends: answer 0, it stayed, it came
+==move, behind the target two ends: answer 0, it went, it came
+==copy, behind the target two ends: answer 0, it stayed, it came
+==move to its own, behind the target two ends: answer 0, it went, it came
+==delete, behind the file a word: answer 0, it went, it did not come
+==delete into the bin, behind the file a word: answer 0, it went, it did not come
+==move, behind the file a word: answer 0, it went, it came
+==copy, behind the file a word: answer 0, it stayed, it came
+==move, behind the target a word: answer 0, it went, it came
+==copy, behind the target a word: answer 0, it stayed, it came
+==move to its own, behind the target a word: answer 0, it went, it came
+==delete, behind the file 300 letters: answer 5, it stayed, it did not come
+==delete into the bin, behind the file 300 letters: answer 5, it stayed, it did not come
+==move, behind the file 300 letters: answer 5, it stayed, it did not come
+==copy, behind the file 300 letters: answer 5, it stayed, it did not come
+==move, behind the target 300 letters: answer 0, it went, it came
+==copy, behind the target 300 letters: answer 0, it stayed, it came
+==move to its own, behind the target 300 letters: answer 0, it went, it came
+==delete, behind the file 8,000 letters: answer 5, it stayed, it did not come
+==delete into the bin, behind the file 8,000 letters: answer 5, it stayed, it did not come
+==move, behind the file 8,000 letters: answer 5, it stayed, it did not come
+==copy, behind the file 8,000 letters: answer 5, it stayed, it did not come
+==move, behind the target 8,000 letters: answer 0, it went, it came
+==copy, behind the target 8,000 letters: answer 0, it stayed, it came
+==move to its own, behind the target 8,000 letters: answer 0, it went, it came
+==delete, behind the file a name of nothing: answer 0, it went, it did not come
+==delete into the bin, behind the file a name of nothing: answer 0, it went, it did not come
+==move, behind the file a name of nothing: answer 0, it went, it came
+==copy, behind the file a name of nothing: answer 0, it stayed, it came
+==move, behind the target a name of nothing: answer 0, it went, it came
+==copy, behind the target a name of nothing: answer 0, it stayed, it came
+==move to its own, behind the target a name of nothing: answer 0, it went, it came
+==delete, behind the file seventy names: answer 0, it went, it did not come
+==delete into the bin, behind the file seventy names: answer 0, it went, it did not come
+==move, behind the file seventy names: answer 8, it stayed, it did not come
+==copy, behind the file seventy names: answer 8, it stayed, it did not come
+==move, behind the target seventy names: answer 0, it went, it came
+==copy, behind the target seventy names: answer 0, it stayed, it came
+==move to its own, behind the target seventy names: answer 0, it went, it came
