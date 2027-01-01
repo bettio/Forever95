@@ -1,0 +1,6 @@
+==sixty at once: none is gone, and the bin knows all it has
+==the rest, one by one: none is gone, and the bin knows all it has
+==an INI file with no room to grow: it has what it had
+==an INI file that is new: it is not there
+==the rest at once, and the bin has no list: none is gone, and the bin knows all it has
+==their folder, and the bin has no list: none is gone, and the bin knows all it has

@@ -776,6 +776,8 @@ static void bin_folder(const char *bin)
  */
 static char info_letter;
 static uint32_t info_size;
+/* How much of it is on the disk, whose clusters it has. */
+static uint32_t info_stored;
 static bool info_was_empty;
 /* The bin turned full during the call: the shell is told once the call is done with it. */
 static bool bin_turned_full;
@@ -789,21 +791,57 @@ static bool info_path_of(char letter, char *out)
     return join(out, bin, "INFO");
 }
 
-static DWORD info_flush(void)
+static DWORD info_store(uint32_t size)
 {
     char path[FILE_PATH_MAX];
     bool existed = false;
     KernelFile file;
-    DWORD error = ERROR_SUCCESS;
+    DWORD error = info_path_of(info_letter, path)
+                      ? kernel32_file_store(path, work.info, size, &existed, &file)
+                      : ERROR_FILENAME_EXCED_RANGE;
 
-    if (info_letter == '\0' || !info_path_of(info_letter, path)) {
-        info_letter = '\0';
-        return ERROR_SUCCESS;
-    }
-    error = kernel32_file_store(path, work.info, info_size, &existed, &file);
     if (error == ERROR_SUCCESS) {
         kernel32_file_forget(&file);
         (void) kernel32_named(FS_OP_SET_ATTRIBUTES, path, NULL, RECYCLE_FILE_ATTRIBUTES);
+        info_stored = size;
+    }
+
+    return error;
+}
+
+static void make_folders_of(const char *full);
+static bool bin_file_of(const RecycleRecord *record, char out[FILE_PATH_MAX]);
+
+/*
+ * The files of this call that the list could not take go back to where they were,
+ * into folders made again where theirs have gone: the bin would have them and not
+ * know it. Where there is no list at all, no other file goes after that.
+ */
+static void take_back(void)
+{
+    RecycleRecord record;
+    char file[FILE_PATH_MAX];
+
+    for (uint32_t position = recycle_count(info_stored);
+         recycle_record(work.info, info_size, position, &record); position++) {
+        if (bin_file_of(&record, file)) {
+            make_folders_of(record.path);
+            (void) kernel32_named(FS_OP_MOVE, file, record.path, 0);
+        }
+    }
+    info_size = recycle_whole(info_stored);
+}
+
+static DWORD info_flush(void)
+{
+    DWORD error;
+
+    if (info_letter == '\0') {
+        return ERROR_SUCCESS;
+    }
+    error = info_size != 0 ? info_store(info_size) : ERROR_SUCCESS;
+    if (error != ERROR_SUCCESS) {
+        take_back();
     }
     /*
      * Full only once a record is in it: a delete that failed into an empty bin
@@ -820,7 +858,11 @@ static DWORD info_flush(void)
     return error;
 }
 
-static void info_take(char letter)
+/*
+ * A list that is there and cannot be read now, or not as a whole, is not written
+ * anew: the bin would know nothing of what it has.
+ */
+static DWORD info_take(char letter)
 {
     char path[FILE_PATH_MAX];
     uint32_t length = 0;
@@ -828,13 +870,26 @@ static void info_take(char letter)
     RecycleHeader header;
 
     if (info_letter == letter) {
-        return;
+        return ERROR_SUCCESS;
     }
-    (void) info_flush();
+
+    DWORD error = info_flush();
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
     info_size = 0;
-    if (info_path_of(letter, path)) {
-        (void) kernel32_file_load(path, work.info, sizeof(work.info), &info_size, &length, &file);
+    error = info_path_of(letter, path)
+                ? kernel32_file_load(path, work.info, sizeof(work.info), &info_size, &length, &file)
+                : ERROR_FILE_NOT_FOUND;
+    if (error != ERROR_SUCCESS && error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
+        return error;
     }
+    if (length > sizeof(work.info)) {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    info_stored = length;
+    info_size = recycle_whole(info_size);
     if (!recycle_header_read(work.info, info_size, &header)) {
         recycle_header_init(work.info);
         info_size = RECYCLE_HEADER_SIZE;
@@ -842,6 +897,26 @@ static void info_take(char letter)
     }
     info_was_empty = header.count == 0;
     info_letter = letter;
+
+    return ERROR_SUCCESS;
+}
+
+/* The numbers that files there have already, which no record names, after a list was lost. */
+static void pass_taken_over(const char *full, const char *bin)
+{
+    char target[FILE_PATH_MAX];
+    char name[16];
+    uint32_t attributes;
+    RecycleHeader header;
+
+    while (recycle_header_read(work.info, info_size, &header)) {
+        recycle_file_name(full[0], header.next, last_name(full), name);
+        if (!join(target, bin, name) ||
+            kernel32_served_attributes(target, &attributes) != ERROR_SUCCESS) {
+            return;
+        }
+        recycle_pass_over(work.info);
+    }
 }
 
 /*
@@ -862,7 +937,12 @@ static DWORD recycle_one(const char *full)
 
     bin[0] = full[0];
     bin_folder(bin);
-    info_take(full[0]);
+
+    DWORD error = info_take(full[0]);
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
     (void) kernel32_file_load(full, NULL, 0, &length, &file_size, &file);
 
     FILETIME now = kernel32_now_filetime();
@@ -874,6 +954,8 @@ static DWORD recycle_one(const char *full)
     record.time_high = now.dwHighDateTime;
     record.size = recycle_rounded_size(file_size, kernel32_cluster_bytes((uint8_t) full[0]));
 
+    pass_taken_over(full, bin);
+
     /* The record is counted as it is added: a file that does not move takes it back. */
     uint8_t header[RECYCLE_HEADER_SIZE];
 
@@ -884,19 +966,34 @@ static DWORD recycle_one(const char *full)
     if (grown == 0) {
         return ERROR_DISK_FULL;
     }
+    /*
+     * INFO lands after the files there (85:152-157). But once it is there, a record
+     * that takes a cluster more is noted before its file goes. What the disk says of
+     * its room is not asked: one in memory that is used up tells of plenty.
+     */
+    if (info_stored != 0 &&
+        recycle_takes_more(info_stored, grown, kernel32_disk_cluster(full[0]))) {
+        error = info_store(grown);
+        if (error != ERROR_SUCCESS) {
+            memcpy(work.info, header, sizeof(header));
+            return error;
+        }
+    }
     recycle_file_name(full[0], record.index, last_name(full), name);
-
-    DWORD error = ERROR_FILENAME_EXCED_RANGE;
-
+    error = ERROR_FILENAME_EXCED_RANGE;
     if (join(target, bin, name)) {
         uint32_t attributes = 0;
+        bool unlocked = kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+                        (attributes & FILE_ATTRIBUTE_READONLY) != 0;
 
-        if (kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
-            (attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+        if (unlocked) {
             (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL,
                                   attributes & ~FILE_ATTRIBUTE_READONLY);
         }
         error = kernel32_named(FS_OP_MOVE, full, target, 0);
+        if (error != ERROR_SUCCESS && unlocked) {
+            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL, attributes);
+        }
     }
     if (error == ERROR_SUCCESS) {
         info_size = grown;
@@ -952,6 +1049,25 @@ static bool special_allowed(OpState *state, const char *full, uint32_t attribute
 }
 
 /*
+ * A bin that had no list gets it before the first folder goes whose files it has:
+ * they have to find it when there is no room for a list and they come back.
+ */
+static DWORD info_begin(void)
+{
+    if (info_letter == '\0' || info_stored != 0 || recycle_count(info_size) == 0) {
+        return ERROR_SUCCESS;
+    }
+
+    DWORD error = info_store(info_size);
+
+    if (error != ERROR_SUCCESS) {
+        take_back();
+    }
+
+    return error;
+}
+
+/*
  * A folder goes file by file, into the bin or for good, then its folders,
  * then itself; an empty folder is simply removed (R9:1215-1217).
  */
@@ -997,7 +1113,10 @@ static DWORD delete_tree(OpState *state, const char *full, bool recycle, bool co
         error = delete_tree(state, child, recycle, confirm_special, depth + 1);
     }
     if (error == ERROR_SUCCESS && !state->cancelled && !state->aborted) {
-        error = kernel32_named(FS_OP_REMOVE_DIRECTORY, full, NULL, 0);
+        error = info_begin();
+        if (error == ERROR_SUCCESS) {
+            error = kernel32_named(FS_OP_REMOVE_DIRECTORY, full, NULL, 0);
+        }
     }
 
     return error;
@@ -1730,6 +1849,9 @@ static bool bin_file_of(const RecycleRecord *record, char out[FILE_PATH_MAX])
     return join(out, bin, name);
 }
 
+/* The one loaded last has more than there is room for. */
+static bool bin_longer;
+
 /* A drive's INFO into work.info, its size; 0 when it has none this layout knows. */
 static uint32_t bin_load(char letter)
 {
@@ -1745,6 +1867,9 @@ static uint32_t bin_load(char letter)
         return 0;
     }
 
+    bin_longer = length > size;
+    size = recycle_whole(size);
+
     return recycle_header_read(work.info, size, &header) ? size : 0;
 }
 
@@ -1757,6 +1882,10 @@ static DWORD bin_store(char letter, uint32_t size)
 
     if (!info_path_of(letter, path)) {
         return ERROR_FILENAME_EXCED_RANGE;
+    }
+    /* What was not loaded would be gone from it. */
+    if (bin_longer) {
+        return ERROR_NOT_ENOUGH_MEMORY;
     }
     error = kernel32_file_store(path, work.info, size, &existed, &file);
     if (error == ERROR_SUCCESS) {

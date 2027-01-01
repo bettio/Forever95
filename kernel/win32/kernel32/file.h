@@ -150,6 +150,13 @@ void kernel32_file_forget(KernelFile *file);
 DWORD kernel32_file_copy_across(const char *from, const char *to, uint32_t how);
 
 /**
+ * @brief The bytes of a drive's cluster as the disk has it, 0 when its server
+ *        cannot say: GetDiskFreeSpaceA tells of a larger one on a large drive
+ *        (Q56DIR free)
+ */
+uint32_t kernel32_disk_cluster(char letter);
+
+/**
  * @brief The open file a handle names, or NULL for any other handle
  */
 FileObject *kernel32_file_of(DWORD handle);

@@ -76,6 +76,36 @@ static void test_q85(void)
     host_expect_u32("nothing to remove", recycle_remove(info, size, 0), 20);
 }
 
+/* A call that was stopped, or a disk that was full, left a part of a record, or one not counted. */
+static void test_cut(void)
+{
+    uint32_t size = RECYCLE_HEADER_SIZE;
+    RecycleHeader header;
+
+    recycle_header_init(info);
+    size = add(size, "C:\\ONE.TXT", 1);
+    size = add(size, "C:\\TWO.TXT", 1);
+    host_expect_u32("a whole one", recycle_whole(size), size);
+    host_expect_u32("one that ends within a record", recycle_whole(size - 1), size - 280);
+    host_expect_u32("within its first", recycle_whole(20 + 279), 20);
+    host_expect_u32("within its header", recycle_whole(19), 19);
+    host_expect_u32("one whole one", recycle_count(size - 1), 1);
+    host_expect_u32("none in a header", recycle_count(20), 0);
+    host_expect_u32("none in less", recycle_count(19), 0);
+    host_expect("its size tells how many", recycle_header_read(info, size - 280, &header) &&
+                                               header.count == 1 && header.next == 2);
+
+    host_expect("a new one takes a cluster", recycle_takes_more(0, 300, 4096));
+    host_expect("the fourteenth has room", !recycle_takes_more(20 + 13 * 280, 20 + 14 * 280, 4096));
+    host_expect("the fifteenth has not", recycle_takes_more(20 + 14 * 280, 20 + 15 * 280, 4096));
+    host_expect("a cluster to its last byte", !recycle_takes_more(4000, 4096, 4096));
+    host_expect("nobody can say", recycle_takes_more(300, 580, 0));
+
+    recycle_pass_over(info);
+    host_expect("a number passed over",
+                recycle_header_read(info, size, &header) && header.next == 3 && header.count == 2);
+}
+
 /* Run 11's sizes and names (SHOTSB5, Q98SHL3). */
 static void test_names_and_sizes(void)
 {
@@ -100,5 +130,6 @@ static void test_names_and_sizes(void)
 void test_recycle(void)
 {
     test_q85();
+    test_cut();
     test_names_and_sizes();
 }

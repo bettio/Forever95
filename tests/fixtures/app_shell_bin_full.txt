@@ -1,0 +1,20 @@
+==sixty at once: none is gone, and the bin knows all it has
+==sixty, one by one: none is gone, and the bin knows all it has
+==sixty at once, with a cluster left: none is gone, and the bin knows all it has
+==sixty that are read-only, with a cluster left: none is gone, and the bin knows all it has
+==their folder, with a cluster left: none is gone, and the bin knows all it has
+==an INI file with no room to grow: it has what it had
+==an INI file that is new: it is not there
+==sixty at once, while another one writes: none is gone, and the bin knows all it has
+==sixty, one by one, while another one writes: none is gone, and the bin knows all it has
+==an INI file, while another one writes: it has what it had
+==sixty at once, with a cluster left and no list: none is gone, and the bin knows all it has
+==their folder, with a cluster left and no list: none is gone, and the bin knows all it has
+==the list is open to nobody else: the file stays, the list is what it was
+==it ends within a record: the file is in the bin, with one more in the list
+==another version's: the file is in the bin, with one more in the list
+==its first bytes are others: the file is in the bin, with one more in the list
+==it is too short: the file is in the bin, the list begins anew
+==nobody can write it: the file stays, the list is what it was
+==it is gone: the file is in the bin, the list begins anew
+==it has 300 files: the file stays, the list is what it was

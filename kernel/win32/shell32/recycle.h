@@ -63,9 +63,33 @@ void recycle_header_init(uint8_t *info);
 /**
  * @brief Read INFO's header
  *
+ * How many records it has is told by its size: a call that was stopped may have
+ * written one more, or one less, than its header says.
+ *
  * @return false when the bytes are not an INFO this layout knows
  */
 bool recycle_header_read(const uint8_t *info, uint32_t size, RecycleHeader *out);
+
+/**
+ * @brief How many records an INFO of a size has, one written in part not counted
+ */
+uint32_t recycle_count(uint32_t size);
+
+/**
+ * @brief INFO's size without a record at its end that was written in part
+ */
+uint32_t recycle_whole(uint32_t size);
+
+/**
+ * @brief Whether INFO takes a cluster more as it grows; true for a cluster of 0,
+ *        which nobody could tell
+ */
+bool recycle_takes_more(uint32_t size, uint32_t grown, uint32_t cluster);
+
+/**
+ * @brief The next file gets the number after the one it was to have
+ */
+void recycle_pass_over(uint8_t *info);
 
 /**
  * @brief Add a record at INFO's end, taking the next index and counting it

@@ -28849,6 +28849,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
         REJECT ${shell_held_REJECT})
 
+    # Files thrown into the Recycle Bin when the disk is full, where its list of
+    # them has no room to grow, and an INI file there; then with a list that is
+    # open to nobody else, damaged, or gone. And the same on a disk in memory,
+    # which is used up and tells of plenty of room.
+    forever95_build_pe_fixture(
+        NAME app_shell_bin_full
+        SOURCE app_shell_bin_full.c
+        DEF kernel32_shell_bin_full.def
+        LIBRARIES user32_shell_bin_full.def shell32_shell_bin_full.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_bin_full_fixture)
+    forever95_add_qemu_test(
+        NAME shell.bin_full
+        SUITE w95t.run
+        APP "${shell_bin_full_fixture}"
+        ARGS odd
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_bin_full.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+    forever95_add_qemu_test(
+        NAME shell.bin_used_up
+        SUITE w95t.run
+        APP "${shell_bin_full_fixture}"
+        ARGS memory
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_bin_used_up.txt"
+        LABELS "gui;component"
+        TIMEOUT 90
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT ${shell_held_REJECT})
+
     # The calls that take a file's name on their way to something else, to look for
     # it, load it, start it, read its settings or say its title, by names that no
     # file has: each answers as on Windows 95 (Q138ODD).

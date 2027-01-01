@@ -599,26 +599,39 @@ typedef enum
     RoomBeside
 } room_t;
 
-/* When the server cannot say, the copy itself finds out; and a disc answers 5, room or not. */
-static room_t room_over(char letter, uint32_t size, uint32_t size_there)
+/* A drive's cluster in bytes, and how many are free; both 0 when its server cannot say. */
+static uint32_t cluster_of(char letter, uint32_t *free_out)
 {
-    if (volume_is_cd_rom((uint8_t) letter)) {
-        return RoomInPlace;
-    }
-
     FsSlot *slot = begin((uint8_t) letter, FS_OP_FREE_SPACE);
     uint32_t cluster = 0;
-    uint32_t free_clusters = 0;
 
+    *free_out = 0;
     if (slot == NULL) {
-        return RoomInPlace;
+        return 0;
     }
     if (ask(slot) == ERROR_SUCCESS) {
         cluster = slot->results[0] * slot->results[1];
-        free_clusters = slot->results[2];
+        *free_out = slot->results[2];
     }
     volume_end(slot);
-    if (cluster == 0) {
+
+    return cluster;
+}
+
+uint32_t kernel32_disk_cluster(char letter)
+{
+    uint32_t free_clusters;
+
+    return cluster_of(letter, &free_clusters);
+}
+
+/* When the server cannot say, the copy itself finds out; and a disc answers 5, room or not. */
+static room_t room_over(char letter, uint32_t size, uint32_t size_there)
+{
+    uint32_t free_clusters;
+    uint32_t cluster = cluster_of(letter, &free_clusters);
+
+    if (cluster == 0 || volume_is_cd_rom((uint8_t) letter)) {
         return RoomInPlace;
     }
     /* Beside it, the folder may have to grow for one name more. */
@@ -793,48 +806,116 @@ DWORD kernel32_file_load(const char *full, uint8_t *bytes, uint32_t capacity, ui
     return error;
 }
 
-DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t length,
-                          bool *existed_out, KernelFile *file)
+/* Whether a file may be written over with so many bytes: what it has is given up first. */
+static bool has_room_for(const char *full, uint32_t length)
 {
-    uint32_t size;
-    DWORD error = open_kernel(full, FS_ACCESS_READ | FS_ACCESS_WRITE, CREATE_ALWAYS, file,
-                              existed_out, &size);
-    uint32_t done = 0;
+    FsFindEntry there;
+    uint32_t size_there = kernel32_entry_of(full, &there) == ERROR_SUCCESS ? there.size : 0;
 
-    if (error != ERROR_SUCCESS) {
-        return error;
+    return length <= size_there || room_over(full[0], length, size_there) != RoomNone;
+}
+
+/* And everything written so far goes down to the disk. */
+static DWORD set_end(const KernelFile *file, uint32_t end)
+{
+    FsSlot *slot = begin_kernel(file, FS_OP_SET_END);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
     }
-    while (error == ERROR_SUCCESS && done < length) {
-        uint32_t count = length - done < FS_DATA_SIZE ? length - done : FS_DATA_SIZE;
+    slot->arguments[1] = end;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+
+    return error;
+}
+
+/* What the file is to have from one place to another. */
+static DWORD put_part(const KernelFile *file, const uint8_t *bytes, uint32_t from, uint32_t to)
+{
+    DWORD error = ERROR_SUCCESS;
+
+    while (error == ERROR_SUCCESS && from < to) {
+        uint32_t count = to - from < FS_DATA_SIZE ? to - from : FS_DATA_SIZE;
         FsSlot *slot = begin_kernel(file, FS_OP_WRITE);
 
         if (slot == NULL) {
-            error = ERROR_NOT_READY;
-            break;
+            return ERROR_NOT_READY;
         }
-        memcpy(slot->data, bytes + done, count);
-        slot->arguments[1] = done;
-        slot->arguments[2] = length - done;
+        memcpy(slot->data, bytes + from, count);
+        slot->arguments[1] = from;
+        slot->arguments[2] = to - from;
         slot->data_length = count;
         error = ask(slot);
         if (error == ERROR_SUCCESS && slot->results[0] != count) {
             error = ERROR_GEN_FAILURE;
         }
         volume_end(slot);
-        done += count;
+        from += count;
     }
-    if (error == ERROR_SUCCESS) {
-        FsSlot *slot = begin_kernel(file, FS_OP_SET_END);
 
-        if (slot == NULL) {
-            error = ERROR_NOT_READY;
-        } else {
-            slot->arguments[1] = length;
-            error = ask(slot);
-            volume_end(slot);
+    return error;
+}
+
+/* Through an opening of its own: one whose write has failed takes nothing any more. */
+static void cut_back(const char *full, uint32_t size)
+{
+    KernelFile file;
+    bool existed;
+    uint32_t size_there;
+
+    if (open_kernel(full, FS_ACCESS_READ | FS_ACCESS_WRITE, OPEN_EXISTING, &file, &existed,
+                    &size_there) == ERROR_SUCCESS) {
+        (void) set_end(&file, size);
+        kernel32_file_forget(&file);
+    }
+}
+
+/*
+ * The file is not emptied first: on a disk that is full, or one in memory that is
+ * used up and does not say so, what it had would be gone and nothing would come
+ * in its place. What needs more room than it had goes first, down to the disk,
+ * and when that fails the rest is as it was; of one that was not there nothing
+ * stays.
+ */
+DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t length,
+                          bool *existed_out, KernelFile *file)
+{
+    uint32_t size;
+
+    if (!has_room_for(full, length)) {
+        return ERROR_DISK_FULL;
+    }
+
+    DWORD error =
+        open_kernel(full, FS_ACCESS_READ | FS_ACCESS_WRITE, OPEN_ALWAYS, file, existed_out, &size);
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    if (length > size) {
+        error = set_end(file, length);
+        if (error == ERROR_SUCCESS) {
+            error = put_part(file, bytes, size, length);
+        }
+        if (error == ERROR_SUCCESS) {
+            error = set_end(file, length);
         }
     }
+    if (error == ERROR_SUCCESS) {
+        error = put_part(file, bytes, 0, size < length ? size : length);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = set_end(file, length);
+    }
     kernel32_file_forget(file);
+    if (error != ERROR_SUCCESS && !*existed_out) {
+        (void) kernel32_named(FS_OP_DELETE, full, NULL, 0);
+    } else if (error != ERROR_SUCCESS && length > size) {
+        cut_back(full, size);
+    }
 
     /*
      * Watches hear what the system writes as they hear a program's writes

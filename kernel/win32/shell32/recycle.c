@@ -48,11 +48,32 @@ bool recycle_header_read(const uint8_t *info, uint32_t size, RecycleHeader *out)
         (size - RECYCLE_HEADER_SIZE) % RECYCLE_RECORD_SIZE != 0) {
         return false;
     }
-    out->count = get(info + HEADER_COUNT);
+    out->count = recycle_count(size);
     out->next = get(info + HEADER_NEXT);
     out->sizes = get(info + HEADER_SIZES);
 
     return true;
+}
+
+uint32_t recycle_count(uint32_t size)
+{
+    return size < RECYCLE_HEADER_SIZE ? 0 : (size - RECYCLE_HEADER_SIZE) / RECYCLE_RECORD_SIZE;
+}
+
+uint32_t recycle_whole(uint32_t size)
+{
+    return size < RECYCLE_HEADER_SIZE ? size
+                                      : size - (size - RECYCLE_HEADER_SIZE) % RECYCLE_RECORD_SIZE;
+}
+
+bool recycle_takes_more(uint32_t size, uint32_t grown, uint32_t cluster)
+{
+    return cluster == 0 || (grown + cluster - 1) / cluster > (size + cluster - 1) / cluster;
+}
+
+void recycle_pass_over(uint8_t *info)
+{
+    put(info + HEADER_NEXT, get(info + HEADER_NEXT) + 1);
 }
 
 uint32_t recycle_add(uint8_t *info, uint32_t size, uint32_t capacity, RecycleRecord *record)
