@@ -4999,10 +4999,15 @@ static void put_unseen(const GuiCall *call, GuiWindow *window, Placement *placem
  * uncovered repainted. Where the same call puts it, in place and in order,
  * it goes while it does not show: before it is shown (Q36RGN ncpaint: o
  * shown at a new place each time, over m), and after it is hidden.
+ *
+ * With SWP_NOREDRAW nothing of that is painted or given back, and the screen
+ * keeps what it has: the window hidden so, its own pixels too, is there as it
+ * was for a program that only makes it visible again (user.hidden_unpainted).
  */
 static void make_shown(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
     GuiWindow *window = user32_window(placement->hwnd);
+    bool draws = (placement->flags & SWP_NOREDRAW) == 0;
 
     if (window == NULL) {
         return;
@@ -5015,10 +5020,15 @@ static void make_shown(const GuiCall *call, Placement *placement, User32Repairs 
      * with nothing under them painted (Q49CCB tip1, Q50CCC tc_unhov).
      */
     if (!window->visible) {
-        user32_save_bits(window);
+        if (draws) {
+            user32_save_bits(window);
+        }
         user32_shell_tell_listed(HSHELL_WINDOWCREATED, window);
     }
     window->visible = true;
+    if (!draws) {
+        return;
+    }
     user32_invalidate(window, window->window, true, true);
     /*
      * A child shown under a parent not shown itself is only marked shown, as
@@ -5049,10 +5059,15 @@ static void make_hidden(const GuiCall *call, Placement *placement, User32Repairs
         user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
     }
     window->visible = false;
-    if (shown) {
-        (void) user32_restore_bits(window, &seen, &owed);
+    if ((placement->flags & SWP_NOREDRAW) != 0) {
+        /* What it kept of the screen under it is not put back any more. */
+        user32_saved_bits_placed(window, window->window);
+    } else {
+        if (shown) {
+            (void) user32_restore_bits(window, &seen, &owed);
+        }
+        user32_uncover_window_into(call, window, owed, repairs);
     }
-    user32_uncover_window_into(call, window, owed, repairs);
     put_unseen(call, window, placement, repairs);
 }
 

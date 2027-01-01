@@ -28398,6 +28398,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SetWindowPos that hides a window or shows one with SWP_NOREDRAW paints
+    # nothing: what the screen shows after each step, and who heard of it. The
+    # lines are Windows 95's.
+    forever95_build_pe_fixture(
+        NAME app_user_hidden_unpainted
+        SOURCE app_user_hidden_unpainted.c
+        DEF kernel32_user_hidden_unpainted.def
+        LIBRARIES user32_user_hidden_unpainted.def gdi32_user_hidden_unpainted.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE FOREVER95_APP_USER_HIDDEN_UNPAINTED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME user.hidden_unpainted
+        SUITE w95t.run
+        APP "${FOREVER95_APP_USER_HIDDEN_UNPAINTED_FIXTURE}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_user_hidden_unpainted.txt"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What such a call borrows while it tells a family where it goes: given back
     # each time, and gone with a thread that ends meanwhile.
     forever95_build_pe_fixture(

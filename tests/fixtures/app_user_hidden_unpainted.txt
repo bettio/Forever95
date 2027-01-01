@@ -1,0 +1,10 @@
+=made: inside FFFFFF, over the lower window FFFFFF, caption 800000, visible /
+=hidden, not to be painted: inside FFFFFF, over the lower window FFFFFF, caption 800000, hidden / O< O>
+=WM_SETREDRAW: inside FFFFFF, over the lower window FFFFFF, caption 800000, visible /
+=hidden: inside 808000, over the lower window 800000, caption 808000, hidden / O< UN UE O> UP
+=shown, not to be painted: inside 808000, over the lower window 800000, caption 808000, visible / O< O>
+=hidden and shown: inside FFFFFF, over the lower window FFFFFF, caption 800000, visible / O< UN UE O> O< ON OE O> OP UP
+=the child hidden, not to be painted: FFFFFF, hidden / C< C>
+=its parent painted: 800000, hidden / UP UE
+=the child shown, not to be painted: 800000, visible / C< C>
+=moved, not to be painted: inside FFFFFF, over the lower window FFFFFF, caption 800000, visible / O< O>
