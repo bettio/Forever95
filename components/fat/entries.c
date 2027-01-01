@@ -221,10 +221,7 @@ static FRESULT move_folder(const char *path, const char *to)
     return moved;
 }
 
-/* A path and one of a file beside it. */
-#define BESIDE_SIZE (2U * NAMES_UTF8_SIZE)
-
-static void beside(const char *path, const char *name, char out[BESIDE_SIZE])
+static void beside(const char *path, const char *name, char out[ENTRIES_BESIDE_SIZE])
 {
     size_t folder = strlen(path);
 
@@ -235,8 +232,7 @@ static void beside(const char *path, const char *name, char out[BESIDE_SIZE])
     memcpy(out + folder, name, strlen(name) + 1);
 }
 
-/* A name beside another that nothing has, for a file that is on its way out. */
-static FRESULT name_aside(const char *path, char aside[BESIDE_SIZE])
+FRESULT entries_name_aside(const char *path, char aside[ENTRIES_BESIDE_SIZE])
 {
     char name[] = "~REP000.TMP";
     FILINFO info;
@@ -265,16 +261,16 @@ static FRESULT name_aside(const char *path, char aside[BESIDE_SIZE])
  */
 static FRESULT move_over(const char *path, const char *to, const char *name_there)
 {
-    static char aside[BESIDE_SIZE];
-    static char home[BESIDE_SIZE];
-    static char back[BESIDE_SIZE];
+    static char aside[ENTRIES_BESIDE_SIZE];
+    static char home[ENTRIES_BESIDE_SIZE];
+    static char back[ENTRIES_BESIDE_SIZE];
     static FILINFO info;
     FRESULT result = f_stat(path, &info);
 
     if (result == FR_OK) {
         beside(path, info.fname, home);
         beside(to, name_there, back);
-        result = name_aside(to, aside);
+        result = entries_name_aside(to, aside);
     }
     if (result != FR_OK) {
         return result;
@@ -298,17 +294,21 @@ static FRESULT move_over(const char *path, const char *to, const char *name_ther
     return FR_OK;
 }
 
-/* A file to another name; with @p replaces, to that of another file that is there. */
-static FRESULT move_file(const char *path, const char *to, bool replaces)
+/* A file to another name; with FS_MOVE_REPLACES, to that of another file that is there. */
+static FRESULT move_file(const char *path, const char *to, uint32_t how)
 {
     static FILINFO there;
 
-    if (!replaces || f_stat(to, &there) != FR_OK || (there.fattrib & AM_DIR) != 0 ||
-        files_are_one(path, to)) {
+    if ((how & FS_MOVE_REPLACES) == 0 || f_stat(to, &there) != FR_OK ||
+        (there.fattrib & AM_DIR) != 0 || files_are_one(path, to)) {
         return f_rename(path, to);
     }
 
-    return files_is_open(to) ? FR_LOCKED : move_over(path, to, there.fname);
+    if (files_is_open(to)) {
+        return FR_LOCKED;
+    }
+
+    return (how & FS_MOVE_CONTENTS) != 0 ? files_give(path, to) : move_over(path, to, there.fname);
 }
 
 /*
@@ -340,8 +340,7 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
         slot->error = ERROR_ACCESS_DENIED;
         return;
     }
-    switch (folder ? move_folder(path, to)
-                   : move_file(path, to, (slot->arguments[0] & FS_MOVE_REPLACES) != 0)) {
+    switch (folder ? move_folder(path, to) : move_file(path, to, slot->arguments[0])) {
     case FR_OK:
         return;
     case FR_EXIST:

@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 
+#include "ff.h"
 #include "forever95/fs_protocol.h"
 
 /*
@@ -46,6 +47,16 @@ bool files_is_open(const char *path);
  * @brief Whether two names, FatFs's spelling, are one file's
  */
 bool files_are_one(const char *path, const char *other);
+
+/**
+ * @brief All that a file is but its names, given to another one that is there
+ *
+ * That one keeps its entry and its place in the folder; what it was goes with
+ * the first one's entry. Whatever ends it on its way leaves one of the two
+ * under the name of the second, whole. When it fails the first one is still
+ * there. Neither may be open.
+ */
+FRESULT files_give(const char *from, const char *to);
 
 /**
  * @brief The path of an open file, by which it was opened first

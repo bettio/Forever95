@@ -30,6 +30,7 @@ typedef struct
 static const Test tests[] = {
     {"operations", random_operations, 300},
     {"cut", random_cut, 1000},
+    {"copy", random_copy, 1000},
     {"full", random_full, 20},
 };
 

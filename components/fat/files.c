@@ -20,6 +20,7 @@
 #include "calendar.h"
 #include "ff.h"
 
+#include "entries.h"
 #include "fat.h"
 #include "files.h"
 #include "names.h"
@@ -852,14 +853,28 @@ static uint32_t clusters_of(FSIZE_t size)
     return (uint32_t) (size / bytes) + (size % bytes != 0 ? 1U : 0U);
 }
 
-/* Whether a copy fits where the file it is written over is, that one's own clusters counted. */
-static bool fits_over(FSIZE_t size, FSIZE_t size_there)
+/* Where a copy over a file fits: beside it, in its place, its own clusters counted, or nowhere. */
+typedef enum
+{
+    RoomNone,
+    RoomInPlace,
+    RoomBeside
+} room_t;
+
+static room_t room_over(FSIZE_t size, FSIZE_t size_there)
 {
     DWORD free_clusters;
     FATFS *fs;
 
-    return f_getfree("", &free_clusters, &fs) != FR_OK ||
-           clusters_of(size) <= free_clusters + clusters_of(size_there);
+    if (f_getfree("", &free_clusters, &fs) != FR_OK) {
+        return RoomInPlace;
+    }
+    /* Beside it, the folder may have to grow for one name more. */
+    if (clusters_of(size) < free_clusters) {
+        return RoomBeside;
+    }
+
+    return clusters_of(size) <= free_clusters + clusters_of(size_there) ? RoomInPlace : RoomNone;
 }
 
 /* The bytes of a file, through the FIL a copy reads, into a file made for it. */
@@ -887,6 +902,70 @@ static uint32_t copy_bytes(FIL *from, FIL *to, FSIZE_t size)
     return 0;
 }
 
+/* A file's entry as it is to be from now on: a write of nothing marks it changed. */
+static bool put_entry(FIL *file, DWORD cluster, FSIZE_t size)
+{
+    UINT nothing;
+
+    file->obj.sclust = cluster;
+    file->obj.objsize = size;
+
+    return f_write(file, "", 0, &nothing) == FR_OK && f_sync(file) == FR_OK;
+}
+
+/*
+ * Both are whole on the disk before. The one that gives lets go of its chain
+ * first and the other takes it, so that at no write in between two entries have
+ * one chain; then it gets the other's, which is freed with it.
+ */
+FRESULT files_give(const char *from, const char *to)
+{
+    static FIL giver;
+    static FIL taker;
+    FILINFO info;
+    FILINFO there;
+    FRESULT result = f_stat(from, &info);
+
+    if (result == FR_OK) {
+        result = f_stat(to, &there);
+    }
+    if (result == FR_OK) {
+        f_chmod(from, 0, AM_RDO);
+        result = f_open(&giver, from, FA_OPEN_EXISTING | FA_READ | FA_WRITE);
+    }
+    if (result != FR_OK) {
+        return result;
+    }
+    f_chmod(to, 0, AM_RDO);
+    result = f_open(&taker, to, FA_OPEN_EXISTING | FA_READ | FA_WRITE);
+    if (result == FR_OK) {
+        DWORD comes = giver.obj.sclust;
+        DWORD goes = taker.obj.sclust;
+        FSIZE_t size = giver.obj.objsize;
+        FSIZE_t size_there = taker.obj.objsize;
+
+        if (put_entry(&giver, 0, 0) && put_entry(&taker, comes, size)) {
+            (void) put_entry(&giver, goes, size_there);
+        } else {
+            /* Only once the other has let go of it, or both would have it. */
+            (void) (put_entry(&taker, goes, size_there) && put_entry(&giver, comes, size));
+            result = FR_DISK_ERR;
+        }
+        f_close(&taker);
+    }
+    f_close(&giver);
+    if (result != FR_OK) {
+        f_chmod(to, there.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
+        return result;
+    }
+    f_unlink(from);
+    f_chmod(to, info.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
+    put_times(to, FU_WRITE | FU_CREATION | FU_ACCESS, ((DWORD) info.fdate << 16) | info.ftime,
+              ((DWORD) info.crdate << 16) | info.crtime, info.crtime10, info.acdate);
+
+    return FR_OK;
+}
+
 /*
  * Q56DIR copy: a copy has the file's bytes, attributes and write stamp, and a
  * creation time of its own (copy_new, copy_ro, cmp). A directory on either
@@ -897,13 +976,19 @@ static uint32_t copy_bytes(FIL *from, FIL *to, FSIZE_t size)
  * reads and writes would read it (src_excl 32, src_shr, src_w); a copy's name
  * that is there keeps its entry's place.
  *
- * One that has no room where the other file is leaves that one as it was. On
- * Windows 95 it is gone by then (Q138OVER full).
+ * A copy over a file is made beside it where the disk has room for both, and
+ * then given to it (files_give), so that one that cannot be read to its end
+ * costs nothing. Without that room it is written in the other's place, and the
+ * other is lost if it fails; but one that would not fit there either leaves it
+ * as it was. On Windows 95 it is gone by then (Q138OVER full), and when bytes of
+ * the file that is copied are locked, too, which is 33 (Q138LOCK).
  */
 void files_copy(FsSlot *slot, const char *from, const char *to)
 {
     static FIL reader;
     static FIL writer;
+    static char aside[ENTRIES_BESIDE_SIZE];
+    const char *made_at = to;
     FILINFO source;
     FILINFO target;
     FRESULT found = f_stat(from, &source);
@@ -942,9 +1027,15 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
             slot->error = ERROR_ACCESS_DENIED;
             return;
         }
-        if (!fits_over(size, target.fsize)) {
+
+        room_t room = room_over(size, target.fsize);
+
+        if (room == RoomNone) {
             slot->error = ERROR_DISK_FULL;
             return;
+        }
+        if (room == RoomBeside && entries_name_aside(to, aside) == FR_OK) {
+            made_at = aside;
         }
     }
 
@@ -955,17 +1046,26 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
             slot->error = ERROR_SHARING_VIOLATION;
             return;
         }
+        if (sharing_locked_by_other(&locks, NULL, open, 0, size)) {
+            slot->error = ERROR_LOCK_VIOLATION;
+            return;
+        }
         input = &open->file;
     } else if (f_open(&reader, from, FA_OPEN_EXISTING | FA_READ) != FR_OK) {
         slot->error = ERROR_ACCESS_DENIED;
         return;
     }
 
-    if (there == FR_OK && (target.fattrib & AM_RDO) != 0) {
-        f_chmod(to, 0, AM_RDO);
-    }
+    FRESULT made = made_at == aside ? f_open(&writer, aside, FA_CREATE_NEW | FA_WRITE) : FR_DENIED;
 
-    FRESULT made = f_open(&writer, to, FA_CREATE_ALWAYS | FA_WRITE);
+    /* A drive's own folder has room for so many names, and not always for one more. */
+    if (made == FR_DENIED) {
+        made_at = to;
+        if (there == FR_OK && (target.fattrib & AM_RDO) != 0) {
+            f_chmod(to, 0, AM_RDO);
+        }
+        made = f_open(&writer, to, FA_CREATE_ALWAYS | FA_WRITE);
+    }
     uint32_t error = made == FR_OK       ? 0U
                      : made == FR_DENIED ? ERROR_ACCESS_DENIED
                                          : fat_name_error(made);
@@ -977,15 +1077,21 @@ void files_copy(FsSlot *slot, const char *from, const char *to)
         }
         /* Nothing is left of a copy that did not fit (Q138OVER full). */
         if (error != 0) {
-            f_unlink(to);
+            f_unlink(made_at);
         }
     }
     if (input == &reader) {
         f_close(&reader);
     }
     if (error == 0) {
-        f_chmod(to, source.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
-        put_times(to, FU_WRITE, ((DWORD) source.fdate << 16) | source.ftime, 0, 0, 0);
+        f_chmod(made_at, source.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
+        put_times(made_at, FU_WRITE, ((DWORD) source.fdate << 16) | source.ftime, 0, 0, 0);
+        if (made_at == aside && files_give(aside, to) != FR_OK) {
+            f_chmod(aside, 0, AM_RDO);
+            f_unlink(aside);
+            slot->error = ERROR_GEN_FAILURE;
+            return;
+        }
         /* The copy's own read of the file is closed, which dates its access (Q56DIR cmp dst1). */
         if (open == NULL || !open->access_set) {
             put_times(from, FU_ACCESS, 0, 0, 0, (WORD) (get_fattime() >> 16));

@@ -135,12 +135,13 @@ void kernel32_file_forget(KernelFile *file);
  * Q77DRV xdrive: each drive's server does its own side, by the rules one
  * server keeps for a copy on its own drive (Q56DIR copy). The source is read
  * as an open sharing reads and writes would read it; the copy is made anew,
- * or over a file there as @p how allows (FS_COPY_*), which is not touched
- * before the source is open and has room in its place, and given the source's
+ * or over a file there as @p how allows (FS_COPY_*), and given the source's
  * bytes, its write stamp and, once closed, its attributes; then the source's
- * close dates its access. Nothing is left of a copy that fails midway, as of
- * one server's (Q138OVER full). It waits for the servers, so it runs on a
- * thread inside its call.
+ * close dates its access. The file that is there gets them once the copy is
+ * whole beside it, where the disk has room for both, and is lost by a copy
+ * that fails midway only where it has not. Nothing is left of one that fails,
+ * as of one server's (Q138OVER full). It waits for the servers, so it runs on
+ * a thread inside its call.
  *
  * @return The servers' error: the source's open's, the copy's open's (80 for
  *         a name there with FS_COPY_REFUSES, 5 for one that is read-only or

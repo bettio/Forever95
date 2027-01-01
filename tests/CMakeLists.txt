@@ -44619,6 +44619,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # A file copied over another while some of its bytes are locked, so that it
+    # cannot be read to its end, on C: and from C: to D:. The answers are Windows
+    # 95's (Q138LOCK), which loses the file that was there.
+    forever95_build_pe_fixture(
+        NAME app_fs_copy_over
+        SOURCE app_fs_copy_over.c
+        DEF kernel32_fs_copy_over.def
+        PROFILE minimal
+        OUT_VARIABLE fs_copy_over_fixture)
+    set(fs_copy_over_EXPECT
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_fs_copy_over.txt"
+        LABELS "component;win32"
+        EXPECT
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+    forever95_add_qemu_test(
+        NAME fs.copy_over
+        SUITE w95t.run
+        APP "${fs_copy_over_fixture}"
+        ARGS "C:"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        ${fs_copy_over_EXPECT})
+    forever95_add_qemu_test(
+        NAME fs.copy_over_d
+        SUITE w95t.run
+        APP "${fs_copy_over_fixture}"
+        ARGS "D:"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        SLAVE_DRIVE flop
+        TIMEOUT 30
+        ${fs_copy_over_EXPECT})
+
     # Files on C: (ADR-179): made, written and read back through seeks; every
     # disposition, and second opens beside a first, as Q55FILE answered;
     # ends cut and grown; a duplicate sharing the position; the file the

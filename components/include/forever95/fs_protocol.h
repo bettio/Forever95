@@ -65,7 +65,10 @@
  * FS_OP_MOVE: name, and the name it gets in name2; arguments[0]
  *   FS_MOVE_REPLACES for a file that is to take the place of one that is
  *   there, which goes only once the other has its name, so that whatever
- *   fails leaves both; one that is open is ERROR_SHARING_VIOLATION then.
+ *   fails leaves both; one that is open is ERROR_SHARING_VIOLATION then. With
+ *   FS_MOVE_CONTENTS as well the one that is there keeps its entry, its names
+ *   and its place in the folder, and gets all else of the file that comes:
+ *   for a copy that was made beside it.
  * FS_OP_SET_ATTRIBUTES: name; arguments[0] the attributes, as
  *   SetFileAttributesA was given them.
  * FS_OP_FIND_FIRST: name, a directory's path and, after its last '\', a
@@ -214,6 +217,7 @@ static inline bool fs_op_carries_moment(uint32_t op)
 
 /* What a move may do besides (bits). */
 #define FS_MOVE_REPLACES 1U
+#define FS_MOVE_CONTENTS 4U
 
 /* The file goes when its last open is closed. */
 #define FS_OPEN_DELETE_ON_CLOSE 1U

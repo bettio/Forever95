@@ -1400,9 +1400,10 @@ static DWORD delete_moved(const char *from)
 /*
  * One file, or a folder that moves, to its new name. A file that is there goes
  * only as this one takes its place, and only where that was agreed to: whatever
- * fails leaves both. Windows 95 deletes it first and loses it when the move
- * then fails (Q138OVER held). @p of_target says whose error it is: a copy's is
- * the source's when that is in use, a move's the target's.
+ * fails leaves both, but for a copy that has no room beside it and fails midway.
+ * Windows 95 deletes it first and loses it when the move then fails (Q138OVER
+ * held). @p of_target says whose error it is: a copy's is the source's when that
+ * is in use, a move's the target's.
  */
 static DWORD transfer_one(const char *from, const char *to, uint32_t function, bool replaces,
                           bool *of_target)

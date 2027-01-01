@@ -1,0 +1,9 @@
+==over: 1 0, A.TXT=A4 There it is.txt (THEREI~1.TXT)=C20000 Z.TXT=Z4
+==over by its short name: 1 0, A.TXT=A4 There it is.txt (THEREI~1.TXT)=C20000 Z.TXT=Z4
+==over, the last byte locked: 0 33, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4
+==over, a byte in the middle locked: 0 33, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4
+==over, the first byte locked: 0 33, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4
+==over by its short name, the last byte locked: 0 33, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4
+==over one that is read-only, the last byte locked: 0 5, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000r Z.TXT=Z4
+==to a new name, the last byte locked: 0 33, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4
+==over when it may not, the last byte locked: 0 80, A.TXT=A4 There it is.txt (THEREI~1.TXT)=T5000 Z.TXT=Z4

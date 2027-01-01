@@ -9,7 +9,7 @@
  * moved, copied and taken away by any way to write their names, each answer held
  * to the model's, and then the whole disk: what was not asked for is there, byte
  * for byte, and the volume is sound. And a file that takes the place of another,
- * with the power gone at any write on the way.
+ * or is copied over it, with the power gone at any write on the way.
  */
 
 #include "random_tests.h"
@@ -325,9 +325,20 @@ static bool move_one(void)
                              goal.there != held));
     /* A new name asks for room in its folder, and one that steps aside for another. */
     bool room = has_room(over ? 2000 : 1, NULL);
-    uint32_t error = bench_names(FS_OP_MOVE, name, goal.path, replaces ? FS_MOVE_REPLACES : 0);
+    bool gives = replaces && bench_chance(30);
+    uint32_t error =
+        bench_names(FS_OP_MOVE, name, goal.path,
+                    (replaces ? FS_MOVE_REPLACES : 0) | (gives ? FS_MOVE_CONTENTS : 0));
 
-    if (error == 0 && wanted) {
+    if (error == 0 && wanted && over && gives) {
+        ModelEntry *there = &model.entries[goal.there];
+
+        there->size = entry->size;
+        there->made_of = entry->made_of;
+        there->any_bytes = entry->any_bytes;
+        there->read_only = entry->read_only;
+        model_take(&model, from);
+    } else if (error == 0 && wanted) {
         if (over) {
             model_take(&model, goal.there);
         }
@@ -758,15 +769,71 @@ static bool full_growing(void)
            all_is_there();
 }
 
+/*
+ * A copy over a file when one more cluster is free than the copy takes, and its
+ * folder would need that one for a name more: in the other's place it has room.
+ */
+static bool full_beside(void)
+{
+    uint8_t byte = 'C';
+    int coming = model_add(&model, MODEL_ROOT, "COMES", false);
+    uint32_t names;
+
+    if (coming == MODEL_NONE || bench_store("\\COMES", &byte, 1) != 0 || !full_folder(1, &names)) {
+        return false;
+    }
+
+    int there = model_in(&model, model_in(&model, MODEL_ROOT, "FO"), "N9");
+
+    model.entries[coming].size = 1;
+    model.entries[coming].any_bytes = true;
+    model.entries[there].size = 1;
+    model.entries[there].any_bytes = true;
+
+    return bench_names(FS_OP_COPY, "\\COMES", "\\FO\\N9", FS_COPY_REPLACES) == 0 && all_is_there();
+}
+
+/* A copy over a file in a drive's own folder when that has no room for one name more. */
+static bool full_root(void)
+{
+    uint8_t byte = 'C';
+    int coming = model_add(&model, MODEL_ROOT, "COMES", false);
+    int there = model_add(&model, MODEL_ROOT, "THERE", false);
+    char name[MODEL_NAME];
+    char path[MODEL_PATH];
+
+    if (bench_store("\\COMES", &byte, 1) != 0 || bench_store("\\THERE", NULL, 0) != 0) {
+        return false;
+    }
+    /* Five entries each, then one: a FAT32's root grows, and has room for all. */
+    for (uint32_t number = 0; number < 110; number++) {
+        snprintf(name, sizeof(name),
+                 number < 102 ? "%03u is a name that takes five entries there" : "S%u",
+                 (unsigned int) number);
+        snprintf(path, sizeof(path), "\\%s", name);
+        if (bench_store(path, NULL, 0) == 0) {
+            model_learn(&model, model_add(&model, MODEL_ROOT, name, false));
+        }
+    }
+    model.entries[coming].size = 1;
+    model.entries[coming].any_bytes = true;
+    model.entries[there].size = 1;
+    model.entries[there].any_bytes = true;
+
+    return bench_names(FS_OP_COPY, "\\COMES", "\\THERE", FS_COPY_REPLACES) == 0 && all_is_there();
+}
+
 static bool full_round(uint32_t seed)
 {
     bench_seed(seed);
     any_disk();
 
-    bool right = seed % 5 == 0   ? full_letters()
-                 : seed % 5 == 3 ? full_over()
-                 : seed % 5 == 4 ? full_growing()
-                                 : full_make(seed % 5 == 1);
+    bool right = seed % 7 == 0   ? full_letters()
+                 : seed % 7 == 3 ? full_over()
+                 : seed % 7 == 4 ? full_growing()
+                 : seed % 7 == 5 ? full_beside()
+                 : seed % 7 == 6 ? full_root()
+                                 : full_make(seed % 7 == 1);
 
     if (!right) {
         printf("with a full folder, round %u\n", (unsigned int) seed);
@@ -1009,4 +1076,60 @@ static bool cut_round(uint32_t seed)
 bool random_cut(uint32_t seed)
 {
     return bench_apart(cut_round, seed);
+}
+
+/*
+ * A file copied over another (FS_COPY_REPLACES_ANY), or all that a copy made
+ * beside it is, given to it (FS_MOVE_CONTENTS). Whatever stops it on the way,
+ * one of the two has the other's name, whole, and the one that was there loses
+ * it only to one that is whole. What is copied from is never touched.
+ */
+static bool copy_round(uint32_t seed)
+{
+    bench_seed(seed);
+    any_disk();
+
+    const char *from = comes_from[bench_any(3)];
+    const char *to = cut_target();
+    bool gives = bench_chance(40);
+    cut_t cut = (cut_t) bench_any(CUTS);
+    uint32_t nth = 1 + bench_any(60);
+    uint32_t error;
+
+    if (!cut_files(from, to)) {
+        printf("the files of round %u were not made\n", (unsigned int) seed);
+        return false;
+    }
+
+    bool came =
+        gives ? cut_ask(FS_OP_MOVE, from, to, FS_MOVE_REPLACES | FS_MOVE_CONTENTS, cut, nth, &error)
+              : cut_ask(FS_OP_COPY, from, to, FS_COPY_REPLACES_ANY, cut, nth, &error);
+
+    see_all(to + 4);
+
+    char there = letter_of(to);
+    bool is_crossed = bench_crossed();
+    bool right = seen_named && there != 0 && !is_crossed;
+
+    if (!gives) {
+        right = right && letter_of(from) == 'C';
+    } else if (cut != CutPower && cut_more == 0) {
+        right = right && seen_coming && (error == 0 || (there == 'T' && letter_of(from) == 'C'));
+    }
+    /* One that was over before the nth is done. */
+    right = right && (came || (error == 0 && there == 'C' && !seen_there));
+    if (!right) {
+        printf("round %u: %s %s %.24s, %s at the %uth: %u, the one that comes is%s there,"
+               " '%c' has the name%s\n",
+               (unsigned int) seed, from, gives ? "given to" : "copied over", to, cut_words[cut],
+               (unsigned int) nth, (unsigned int) error, seen_coming ? "" : " not",
+               there != 0 ? there : '-', is_crossed ? ", two share a cluster" : "");
+    }
+
+    return right;
+}
+
+bool random_copy(uint32_t seed)
+{
+    return bench_apart(copy_round, seed);
 }
