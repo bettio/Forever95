@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "gui_frame.h"
+#include "gui_screen.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -102,7 +103,9 @@ MINMAXINFO user32_proposed_limits(const GuiWindow *window)
 {
     const GuiWindow *parent =
         window != NULL ? gui_window_parent(&user32_desktop()->windows, window) : NULL;
-    RECT area = user32_desktop()->work_area;
+    /* One without a caption fills the screen, a taskbar or not (user.made_maximized). */
+    bool captioned = window != NULL && (window->style & WS_CAPTION) == WS_CAPTION;
+    RECT area = captioned ? user32_desktop()->work_area : gui_screen_rect();
 
     if (parent != NULL) {
         area = gui_rect_offset(parent->client, -parent->client.left, -parent->client.top);

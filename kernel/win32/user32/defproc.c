@@ -411,13 +411,16 @@ static void focus_opened(const GuiCall *call, uint32_t hwnd)
  * before it moves (Q15NCWIN, maximize). It fills the work area, which is the
  * whole screen unless a shell set one aside for its taskbar (ADR-185). A
  * child fills its parent's client, its frame just outside, and the caption
- * too of an MDI client's (Q41MDIB max).
+ * too of an MDI client's (Q41MDIB max). With SWP_SHOWWINDOW in @p more_flags
+ * it is shown there, and one that is maximized already is asked and placed
+ * again (Q121MADE).
  */
 static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
 {
     GuiWindow *window = user32_window(hwnd);
+    bool shows = (more_flags & SWP_SHOWWINDOW) != 0;
 
-    if (window == NULL || (window->style & WS_MAXIMIZE) != 0) {
+    if (window == NULL || ((window->style & WS_MAXIMIZE) != 0 && !shows)) {
         return;
     }
 
@@ -440,8 +443,9 @@ static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
 
     /* A minimized window keeps the place it had before (PROVISIONAL: never measured). */
     bool minimized = (window->style & WS_MINIMIZE) != 0;
+    bool maximized = (window->style & WS_MAXIMIZE) != 0;
 
-    if (!minimized) {
+    if (!minimized && !maximized) {
         window->restored = window->window;
     }
     window->maximized_from_icon = minimized;
@@ -449,7 +453,14 @@ static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
     placed = on_screen(window, placed);
     window->style = (window->style & ~WS_MINIMIZE) | WS_MAXIMIZE;
     user32_paint_nonclient(call, hwnd, true);
-    if (minimized) {
+    if (shows) {
+        user32_place_window_shown(call, hwnd, placed,
+                                  SWP_FRAMECHANGED | (maximized ? 0U : SWP_STATECHANGED) |
+                                      more_flags);
+        if (minimized) {
+            focus_opened(call, hwnd);
+        }
+    } else if (minimized) {
         user32_place_window_active(call, hwnd, placed,
                                    SWP_FRAMECHANGED | SWP_STATECHANGED | more_flags);
         focus_opened(call, hwnd);
@@ -515,6 +526,68 @@ static void minimize_child(const GuiCall *call, uint32_t hwnd, uint32_t flags)
         user32_place_window(call, hwnd, placed, flags | SWP_NOZORDER);
     } else {
         user32_place_window_low(call, hwnd, placed, flags);
+    }
+}
+
+/*
+ * A top-level window becomes a minimized one: what it goes back to is kept,
+ * and the answer is where it goes, 160x24 in the first free place from the
+ * bottom left of the work area, or off the screen for a shell that asked for
+ * ARW_HIDE (ADR-188).
+ */
+static RECT become_icon(GuiWindow *window)
+{
+    User32Desktop *state = user32_desktop();
+    bool maximized = (window->style & WS_MAXIMIZE) != 0;
+
+    if (!maximized) {
+        window->restored = window->window;
+    }
+    window->restore_maximized = maximized;
+    window->style = (window->style & ~WS_MAXIMIZE) | WS_MINIMIZE;
+
+    POINT place = {HIDDEN_ICON_PLACE, HIDDEN_ICON_PLACE};
+
+    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0) {
+        place = gui_window_icon_place(&state->windows, state->work_area, window);
+    }
+    window->minimized_at = place;
+
+    return (RECT) {place.x, place.y, place.x + GUI_MINIMIZED_WIDTH, place.y + GUI_MINIMIZED_HEIGHT};
+}
+
+/*
+ * A top-level window made minimized or maximized is so in name alone until it
+ * has heard WM_CREATE. Then, still unseen, it goes where that puts it, and its
+ * place until then is the one it goes back to; or it is neither, where the
+ * thread's WH_CBT hook refuses (Q121MADE). One made both is minimized, and
+ * maximized when it is opened.
+ */
+void user32_zoom_new_window(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t zoomed = window != NULL ? window->style & (WS_MINIMIZE | WS_MAXIMIZE) : 0;
+    bool minimizes = (zoomed & WS_MINIMIZE) != 0;
+
+    if (zoomed == 0) {
+        return;
+    }
+
+    uint32_t command = minimizes ? SW_SHOWMINNOACTIVE : SW_SHOWMAXIMIZED;
+    bool refused = user32_cbt(call, USER32_HCBT_MINMAX, hwnd, command, NULL, 0) != 0;
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    if (refused) {
+        window->style &= ~zoomed;
+    } else if (minimizes) {
+        user32_place_window_low(call, hwnd, become_icon(window), SWP_MINIMIZING & ~SWP_SHOWWINDOW);
+    } else {
+        window->style &= ~WS_MAXIMIZE;
+        maximize(call, hwnd, SWP_NOACTIVATE);
     }
 }
 
@@ -717,25 +790,8 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    bool maximized = (window->style & WS_MAXIMIZE) != 0;
-
-    if (!maximized) {
-        window->restored = window->window;
-    }
-    window->restore_maximized = maximized;
-    window->style = (window->style & ~WS_MAXIMIZE) | WS_MINIMIZE;
     window->size_told = true;
-
-    POINT place = {HIDDEN_ICON_PLACE, HIDDEN_ICON_PLACE};
-
-    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0) {
-        place = gui_window_icon_place(&state->windows, state->work_area, window);
-    }
-    window->minimized_at = place;
-    user32_place_window_low(
-        call, hwnd,
-        (RECT) {place.x, place.y, place.x + GUI_MINIMIZED_WIDTH, place.y + GUI_MINIMIZED_HEIGHT},
-        SWP_MINIMIZING);
+    user32_place_window_low(call, hwnd, become_icon(window), SWP_MINIMIZING);
     user32_minimized_gives_way(call, hwnd);
 }
 
@@ -748,10 +804,15 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
  * Q113ACT restored). A maximized one goes back where it was. Without
  * @p as_it_was a minimized one opens at its normal size, though it was
  * maximized before, as Windows 95 opens one shown with SW_SHOWNORMAL.
+ *
+ * @p more_flags are added to those of its placement: with SWP_SHOWWINDOW it is
+ * shown where it goes, and with SWP_NOACTIVATE not activated on the way
+ * (Q121MADE).
  */
-static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
+static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was, uint32_t more_flags)
 {
     GuiWindow *window = user32_window(hwnd);
+    bool shows = (more_flags & SWP_SHOWWINDOW) != 0;
 
     if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
         uint32_t open = TRUE;
@@ -771,7 +832,7 @@ static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
             return;
         }
         if (as_it_was && window->restore_maximized) {
-            user32_maximize_window(call, hwnd);
+            maximize(call, hwnd, more_flags);
             return;
         }
 
@@ -779,7 +840,11 @@ static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
         user32_paint_nonclient(call, hwnd, true);
 
         window = user32_window(hwnd);
-        if (window != NULL) {
+        if (window != NULL && shows) {
+            user32_place_window_shown(call, hwnd, window->restored, SWP_OPENING | more_flags);
+        } else if (window != NULL && (more_flags & SWP_NOACTIVATE) != 0) {
+            user32_place_window(call, hwnd, window->restored, SWP_OPENING | more_flags);
+        } else if (window != NULL) {
             user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
         }
         user32_tell_owned_popups(call, hwnd, true);
@@ -799,19 +864,33 @@ static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
     user32_paint_nonclient(call, hwnd, true);
 
     window = user32_window(hwnd);
-    if (window != NULL) {
-        user32_place_window(call, hwnd, window->restored, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    if (window != NULL && shows) {
+        user32_place_window_shown(call, hwnd, window->restored,
+                                  SWP_FRAMECHANGED | SWP_STATECHANGED | more_flags);
+    } else if (window != NULL) {
+        user32_place_window(call, hwnd, window->restored,
+                            SWP_FRAMECHANGED | SWP_STATECHANGED | more_flags);
     }
 }
 
 void user32_restore_window(const GuiCall *call, uint32_t hwnd)
 {
-    restore(call, hwnd, true);
+    restore(call, hwnd, true, 0);
 }
 
-void user32_normal_window(const GuiCall *call, uint32_t hwnd)
+void user32_show_zoomed(const GuiCall *call, uint32_t hwnd, LONG command)
 {
-    restore(call, hwnd, false);
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t more_flags = command == SW_SHOWNOACTIVATE ? SWP_NOACTIVATE : 0;
+
+    if (window != NULL && !window->visible) {
+        more_flags |= SWP_SHOWWINDOW;
+    }
+    if (command == SW_SHOWMAXIMIZED) {
+        maximize(call, hwnd, more_flags);
+    } else {
+        restore(call, hwnd, command != SW_SHOWNORMAL, more_flags);
+    }
 }
 
 void user32_restore_for_new(const GuiCall *call, uint32_t hwnd)
@@ -1046,7 +1125,9 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
  * whether it is maximized, both a child's in its parent's client (Q15NCWIN,
  * where they come from inside WM_WINDOWPOSCHANGED). It is the client that
  * counts: a scroll bar shown or hidden changes the client of a window that
- * stays where it is, and WM_SIZE follows (Q23SCROL, pagebig).
+ * stays where it is, and WM_SIZE follows (Q23SCROL, pagebig). It follows too
+ * where the window is now minimized, maximized or neither, and its client is as
+ * large as before: one made minimized never had any (Q121MADE).
  */
 static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
                                 uint32_t lparam)
@@ -1061,9 +1142,9 @@ static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, ui
     int32_t origin_x = parent != NULL ? parent->client.left : 0;
     int32_t origin_y = parent != NULL ? parent->client.top : 0;
     RECT client = window->client;
-    uint32_t size_type = (window->style & WS_MINIMIZE) != 0   ? SIZE_MINIMIZED
-                         : (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED
-                                                              : SIZE_RESTORED;
+    uint32_t size_type = user32_size_type(window->style);
+    bool sized =
+        (position.flags & SWP_NOCLIENTSIZE) == 0 || (position.flags & SWP_STATECHANGED) != 0;
 
     if ((position.flags & SWP_NOCLIENTMOVE) == 0) {
         user32_send(call, hwnd, WM_MOVE, 0, pack(client.left - origin_x, client.top - origin_y),
@@ -1071,7 +1152,7 @@ static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, ui
     }
 
     window = user32_window(hwnd);
-    if (window != NULL && (position.flags & SWP_NOCLIENTSIZE) == 0) {
+    if (window != NULL && sized) {
         user32_send(call, hwnd, WM_SIZE, size_type,
                     pack(client.right - client.left, client.bottom - client.top), NULL);
     }

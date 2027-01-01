@@ -1674,8 +1674,9 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
                          window->client.bottom - window->client.top);
     uint32_t origin = pack(window->client.left, window->client.top);
 
+    /* One made maximized or minimized hears it again, as it heard it then (Q121MADE). */
     window->size_told = true;
-    user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
+    user32_send(call, hwnd, WM_SIZE, user32_size_type(window->style), size, NULL);
     user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
 }
 
@@ -2791,9 +2792,8 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
     window->client = user32_client_of(window, placed);
     /*
      * Where it was made is where it goes back to: a window made minimized or
-     * maximized is restored to it, as Windows documents for CreateWindow's
-     * rectangle. WinMine makes its frame minimized, sizes it and only then
-     * shows it normal (PROVISIONAL: never measured).
+     * maximized is restored to it (Q121MADE). WinMine makes its frame
+     * minimized, sizes it and only then shows it normal.
      */
     window->restored = placed;
 
@@ -2878,6 +2878,9 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
         announce_child(call, hwnd, created_client);
     } else if (user32_window(hwnd) != NULL && (dwStyle & WS_POPUP) != 0) {
         tell_size(call, hwnd);
+    }
+    if (parent == NULL) {
+        user32_zoom_new_window(call, hwnd);
     }
 
     /*
@@ -3036,19 +3039,26 @@ static gui_op_t show_operation(LONG command)
     return zooms ? GuiOpShowWindowWait : GuiOpShowWindow;
 }
 
+static bool is_zoomed(const GuiWindow *window)
+{
+    return window != NULL && (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0;
+}
+
 BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
 {
     BOOL was_visible = FALSE;
     GuiWindow *window = user32_window(hWnd);
+    bool puts_back =
+        nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL || nCmdShow == SW_SHOWNOACTIVATE;
 
     /*
      * A command that minimizes, maximizes or restores is the thread's WH_CBT
-     * hook's to refuse first (ADR-248; which of SW_SHOWNORMAL's are asked is
-     * PROVISIONAL).
+     * hook's to refuse first (ADR-248). One that would put a window back is
+     * none on a window that is neither minimized nor maximized (Q100CBT).
      */
     bool changes_size = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
                         nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_SHOWMAXIMIZED ||
-                        nCmdShow == SW_RESTORE;
+                        (puts_back && is_zoomed(window));
 
     if (window != NULL && changes_size &&
         user32_cbt(call, USER32_HCBT_MINMAX, hWnd, (uint32_t) nCmdShow, NULL, 0) != 0) {
@@ -3074,6 +3084,12 @@ BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
             if (window != NULL && !window->visible && was_visible == FALSE) {
                 show(call, hWnd);
             }
+        } else if (!window->visible && is_zoomed(window) && window->parent == 0 &&
+                   window->owner_tid == call->context.tid &&
+                   (puts_back || nCmdShow == SW_SHOWMAXIMIZED)) {
+            /* All of it in one step: one that opens maximized is not put back after that. */
+            user32_show_zoomed(call, hWnd, nCmdShow);
+            return was_visible;
         } else if (inactive && !window->visible) {
             show_inactive(call, hWnd);
         } else if (nCmdShow != SW_HIDE && !window->visible) {
@@ -3085,15 +3101,8 @@ BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
         /* A shown maximized or minimized window goes back where it was (Q23SCROL, restore_window).
          */
         window = user32_window(hWnd);
-        if (window != NULL && window->visible &&
-            (((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
-              (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) ||
-             (nCmdShow == SW_SHOWNOACTIVATE && (window->style & WS_MAXIMIZE) != 0))) {
-            if (nCmdShow == SW_SHOWNORMAL) {
-                user32_normal_window(call, hWnd);
-            } else {
-                user32_restore_window(call, hWnd);
-            }
+        if (window != NULL && window->visible && puts_back && is_zoomed(window)) {
+            user32_show_zoomed(call, hWnd, nCmdShow);
         }
         window = user32_window(hWnd);
         if (window != NULL && window->visible && nCmdShow == SW_SHOWMAXIMIZED &&
@@ -6624,6 +6633,18 @@ void user32_place_window_active(const GuiCall *call, uint32_t hwnd, RECT placed,
     };
 
     place_all(call, &placement, 1, hwnd);
+}
+
+void user32_place_window_shown(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
+{
+    Placement placement = {
+        .hwnd = hwnd,
+        .kind = PlaceShow,
+        .flags = flags | SWP_SHOWWINDOW,
+        .placed = placed,
+    };
+
+    place_all(call, &placement, 1, (flags & SWP_NOACTIVATE) == 0 ? hwnd : 0);
 }
 
 void user32_reframe(const GuiCall *call, uint32_t hwnd)

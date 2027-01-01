@@ -597,6 +597,14 @@ static inline bool user32_child_style(uint32_t style)
     return (style & (WS_CHILD | WS_POPUP)) == WS_CHILD;
 }
 
+/** @brief How WM_SIZE says that a window of a style is: minimized, maximized or neither */
+static inline uint32_t user32_size_type(uint32_t style)
+{
+    return (style & WS_MINIMIZE) != 0   ? SIZE_MINIMIZED
+           : (style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED
+                                        : SIZE_RESTORED;
+}
+
 /**
  * @brief Send a message to a window and wait for its procedure's answer
  *
@@ -843,6 +851,9 @@ void user32_place_window_low(const GuiCall *call, uint32_t hwnd, RECT placed, ui
 
 /* Placed as user32_place_window() places it, then activated before it is told where it went. */
 void user32_place_window_active(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
+
+/* The same for a window that does not show, shown there; activated unless SWP_NOACTIVATE. */
+void user32_place_window_shown(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
 
 /**
  * @brief The window's frame changed where it is, as showing or hiding a
@@ -1412,8 +1423,15 @@ void user32_text_changed(const GuiCall *call, uint32_t hwnd);
 /** @brief A maximized or minimized window back where it was, as SC_RESTORE and SW_RESTORE put it */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd);
 
-/** @brief The same at the window's normal size, whatever a minimized one was: SW_SHOWNORMAL's */
-void user32_normal_window(const GuiCall *call, uint32_t hwnd);
+/**
+ * @brief What SW_SHOWMAXIMIZED, SW_RESTORE, SW_SHOWNORMAL or SW_SHOWNOACTIVATE
+ *        makes of a maximized or minimized window
+ *
+ * One that does not show is shown where it goes, in the same step and with no
+ * WM_SHOWWINDOW (Q121MADE). SW_SHOWNORMAL opens a minimized one at its normal
+ * size, whatever it was before; the others as it was.
+ */
+void user32_show_zoomed(const GuiCall *call, uint32_t hwnd, LONG command);
 
 /** @brief A maximized MDI child back where it was as a new one is made, its caption drawn once */
 void user32_restore_for_new(const GuiCall *call, uint32_t hwnd);
@@ -1705,6 +1723,9 @@ void user32_hide_quietly(const GuiCall *call, uint32_t hwnd);
 
 /** @brief ShowWindow's work, WH_CBT's leave asked too; its answer */
 BOOL user32_show_command(const GuiCall *call, uint32_t hwnd, LONG command);
+
+/** @brief A top-level window made minimized or maximized becomes that, before it is shown */
+void user32_zoom_new_window(const GuiCall *call, uint32_t hwnd);
 
 /** @brief A child made minimized or maximized becomes that, before it is shown */
 void user32_zoom_new_child(const GuiCall *call, uint32_t hwnd);

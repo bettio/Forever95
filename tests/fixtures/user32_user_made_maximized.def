@@ -1,0 +1,16 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DefWindowProcA@16
+ShowWindow@8
+DestroyWindow@4
+GetWindowRect@8
+GetClientRect@8
+GetWindowLongA@8
+GetWindowPlacement@8
+MoveWindow@24
+SystemParametersInfoA@16
+IsWindowVisible@4
+SetWindowsHookExA@16
+GetActiveWindow@0
