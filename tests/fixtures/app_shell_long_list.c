@@ -11,7 +11,9 @@
  * cuts must not be taken for the shorter one that is left of it: here that is
  * the name of the folder that all the files are in. No file may be lost by a
  * move whose list of targets is cut, and a call that answers 0 has done all it
- * was asked. Windows 95, which does all of it, prints the same lines.
+ * was asked. And the kernel's count of the names, which lay right behind its
+ * list, is none of them: 46 is a "." and 47 a "/". Windows 95, which does all of
+ * it, prints the same lines.
  */
 
 #include "app_support.h"
@@ -49,6 +51,7 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  void *hTemplateFile);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName, void *lpSecurity);
+__declspec(dllimport) int __stdcall SetCurrentDirectoryA(const char *lpPathName);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName,
                                                     WIN32_FIND_DATAA *lpFindFileData);
@@ -245,6 +248,28 @@ static void cut_to_a_folder(void)
     say_whether("done by its answer and not by the disk: ", answer == 0 && left != 0);
 }
 
+/*
+ * The list is cut in its 46th name, or in its 47th, by how long the names are.
+ * A walk that goes on behind the cut name into the count finds "." there, the
+ * folder that the program is in, or "/", the whole drive.
+ */
+static void cut_before_the_count(unsigned int long_as, const char *kept, const char *what)
+{
+    begin();
+    CreateDirectoryA(FOLDER, 0);
+    make_file(kept);
+    for (int number = 0; number < LONG_NAMES; number++) {
+        make_file(add_name(from_list, &from_length, FOLDER, number, long_as));
+    }
+    say_number("names that end before the cut: ", READ_OF_A_LIST / (long_as + 1U));
+
+    int answer = operate(FO_DELETE, 0);
+    unsigned long left = there_of(from_list, LONG_NAMES);
+
+    say_whether(what, is_there(kept));
+    say_whether("done by its answer and not by the disk: ", answer == 0 && left != 0);
+}
+
 /* As many files as a folder's window may have chosen, by short names. */
 static void many_moved(void)
 {
@@ -284,5 +309,13 @@ void mainCRTStartup(void)
     cut_to_a_folder();
     many_moved();
     pairs_moved();
+    CreateDirectoryA("C:\\HERE", 0);
+    SetCurrentDirectoryA("C:\\HERE");
+    cut_before_the_count(89, "C:\\HERE\\KEPT.TXT",
+                         "the folder the program is in keeps its file: ");
+    SetCurrentDirectoryA("C:\\");
+    CreateDirectoryA("C:\\BESIDE", 0);
+    cut_before_the_count(87, "C:\\BESIDE\\KEPT.TXT",
+                         "another folder of the drive keeps its file: ");
     ExitProcess(0);
 }

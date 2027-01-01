@@ -3,6 +3,7 @@ EXPORTS
 CreateFileA@28
 CloseHandle@4
 CreateDirectoryA@8
+SetCurrentDirectoryA@4
 GetFileAttributesA@4
 FindFirstFileA@8
 FindNextFileA@8
