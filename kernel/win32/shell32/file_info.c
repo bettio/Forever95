@@ -434,7 +434,7 @@ static bool is_link(const InfoTarget *target)
     return marked;
 }
 
-static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool names,
+static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool asks,
                         InfoTarget *target);
 
 /*
@@ -514,12 +514,35 @@ static uint32_t program_picture(const ExtractRead *read)
     }
 }
 
-/* Where the target is and what it is, looked up on its drive unless the caller said. */
-static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool names,
-                        InfoTarget *target)
+/*
+ * The path find_target goes by; false, its error said, when there is none. One
+ * that no file can have has a title all the same where its attributes are given,
+ * for nobody looks for it then (Q138ODD, Q86FIND gft lt).
+ */
+static bool resolve_target(const char *path, bool use_given, InfoTarget *target, bool *nowhere_out)
 {
     int32_t part;
+    file_path_error_t made = process_path_full(path, target->full, &part);
+
+    *nowhere_out = use_given && made == FilePathBad;
+    if (*nowhere_out) {
+        memcpy(target->full, path, strlen(path) + 1);
+        return true;
+    }
+    if (made != FilePathOk) {
+        thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_PATH_NOT_FOUND);
+        return false;
+    }
+
+    return true;
+}
+
+/* Where the target is and what it is, looked up on its drive unless the caller said. */
+static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool asks,
+                        InfoTarget *target)
+{
     uint32_t attributes = given_attributes;
+    bool nowhere;
 
     target->given_mismatch = false;
     target->missing = false;
@@ -546,11 +569,10 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
     }
     target->nameless = use_given && (given[0] == '\0' || colon);
 
-    if (process_path_full(path, target->full, &part) != FilePathOk) {
-        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+    if (!resolve_target(path, use_given, target, &nowhere)) {
         return false;
     }
-    if (target->full[3] == '\0') {
+    if (!nowhere && target->full[3] == '\0') {
         target->kind = InfoDrive;
         target->name[0] = '\0';
         target->extension = NULL;
@@ -559,15 +581,16 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
     }
     if (use_given) {
         /*
-         * What is there is still asked for the last error when a name is: 2
-         * for nothing, 3 for a file given as a folder (85:492-539); and a
-         * missing folder given as a system one is refused (dsys, 85:540-541).
+         * What is there is still asked for the last error when its attributes
+         * are, 2 for nothing and 3 for a file given as a folder (85:492-539),
+         * but not for its names alone (Q138ODD); and a missing folder given as
+         * a system one is refused (dsys, 85:540-541).
          */
         uint32_t found = 0;
 
-        if (kernel32_served_attributes(target->full, &found) != ERROR_SUCCESS) {
+        if (nowhere || kernel32_served_attributes(target->full, &found) != ERROR_SUCCESS) {
             target->missing = true;
-            if (names) {
+            if (asks) {
                 thread_set_last_error(ERROR_FILE_NOT_FOUND);
             }
             if ((given_attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_SYSTEM)) ==
@@ -577,7 +600,7 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
             }
         } else if ((given_attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
                    (found & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-            if (names) {
+            if (asks) {
                 thread_set_last_error(ERROR_PATH_NOT_FOUND);
             }
             target->given_mismatch = true;
@@ -768,8 +791,8 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
     info.hIcon = 0;
     info.szDisplayName[0] = '\0';
     info.szTypeName[0] = '\0';
-    if (!find_target(path, dwFileAttributes, use_given,
-                     (uFlags & (SHGFI_DISPLAYNAME | SHGFI_TYPENAME)) != 0, &target)) {
+    if (!find_target(path, dwFileAttributes, use_given, (uFlags & SHGFI_ATTRIBUTES) != 0,
+                     &target)) {
         (void) process_copy_out(psfi, &info, sizeof(info));
         return 0;
     }

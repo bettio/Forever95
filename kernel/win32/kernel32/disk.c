@@ -35,7 +35,6 @@
 #define NORMAL_ATTRIBUTES 0x00000080U /* FILE_ATTRIBUTE_NORMAL */
 
 #define ERROR_BUFFER_OVERFLOW 111
-#define ERROR_BAD_PATHNAME 161
 
 /*
  * Q56DIR free: past 2 GB, Windows 95 OSR2 answers 64 sectors of 512 bytes a
@@ -61,6 +60,7 @@ static char full_copy[FILE_PATH_MAX];
 typedef enum
 {
     PathRefused,
+    /* Empty, or with a character that no path has. */
     PathEmpty,
     PathRoot,
     PathInRoot,
@@ -79,6 +79,7 @@ static path_kind_t resolve(const char *name)
 
     switch (process_path_full(name_copy, full_copy, &part)) {
     case FilePathEmpty:
+    case FilePathBad:
         return PathEmpty;
     case FilePathTooLong:
         return PathRefused;
@@ -100,6 +101,20 @@ static path_kind_t resolve(const char *name)
     }
 
     return PathInRoot;
+}
+
+DWORD kernel32_path_error(file_path_error_t made)
+{
+    switch (made) {
+    case FilePathOk:
+        return ERROR_SUCCESS;
+    case FilePathEmpty:
+    case FilePathBad:
+        return ERROR_BAD_PATHNAME;
+    case FilePathTooLong:
+    default:
+        return ERROR_FILENAME_EXCED_RANGE;
+    }
 }
 
 /*
@@ -135,9 +150,10 @@ typedef enum
 
 /*
  * A name resolved against the current directory, and whether it is on a
- * drive a server offers. An empty name is 161 and one too long 206 there,
- * whatever the call (Q55FILE, Q56DIR, Q69NAME); a name the program cannot
- * be read from is left to the old rules.
+ * drive a server offers. An empty name, and one with a character that no path
+ * has, is 161 and one too long 206 there, whatever the call (Q55FILE, Q56DIR,
+ * Q69NAME, Q138ODD); a name the program cannot be read from is left to the old
+ * rules.
  */
 static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWORD *error_out)
 {
@@ -164,7 +180,7 @@ static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWO
     if (!volume_exists(letter)) {
         return NameUnserved;
     }
-    if (copied == UserAccessOk && copy[0] == '\0') {
+    if (copied == UserAccessOk && (copy[0] == '\0' || resolved == FilePathBad)) {
         *error_out = ERROR_BAD_PATHNAME;
         return NameRefused;
     }
@@ -1005,7 +1021,8 @@ static void temp_name(char *out, const char *directory, const char *prefix, uint
  * characters of the prefix as given, the number's low sixteen bits in capital
  * hexadecimal without padding, and ".TMP". The resolved path is in the buffer
  * before its directory is looked for, so a missing one leaves it there with
- * 0 and error 3 (nodir), whether a number was given or not. A number given
+ * 0 and error 3 (nodir), whether a number was given or not; one that no
+ * directory can have is 161 before that (Q138ODD). A number given
  * makes no file, leaves the last error alone and is the answer; with none,
  * the file is made, the next number tried while a name is taken, and the
  * answer is the number used, with error 0 from the file's close.
@@ -1022,9 +1039,15 @@ UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixStr
     int32_t part;
 
     if (lpPathName == NULL ||
-        process_user_string(given, sizeof(given), lpPathName) != UserAccessOk ||
-        process_path_full(given, directory, &part) != FilePathOk) {
+        process_user_string(given, sizeof(given), lpPathName) != UserAccessOk) {
         thread_set_last_error(ERROR_PATH_NOT_FOUND);
+        return 0;
+    }
+
+    file_path_error_t made = process_path_full(given, directory, &part);
+
+    if (made != FilePathOk) {
+        thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_PATH_NOT_FOUND);
         return 0;
     }
     while (lpPrefixString != NULL && length < TEMP_PREFIX_MAX &&
@@ -1214,6 +1237,7 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
     }
     switch (process_path_full_sized(name_copy, full, sizeof(full), &part)) {
     case FilePathEmpty:
+    case FilePathBad:
         thread_set_last_error(ERROR_BAD_PATHNAME);
         return 0;
     case FilePathTooLong:

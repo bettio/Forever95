@@ -1,0 +1,5 @@
+LIBRARY SHELL32.dll
+EXPORTS
+SHGetFileInfoA@20
+FindExecutableA@12
+ShellExecuteA@24

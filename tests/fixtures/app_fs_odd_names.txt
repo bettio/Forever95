@@ -1,0 +1,35 @@
+==delete "C:\ROOT.TXT^J": 0 161 F1S2LNOKDkR
+==delete "C:\ROOT.TXT^IX": 0 161 F1S2LNOKDkR
+==delete "C:\ROOT.TXT^A": 0 161 F1S2LNOKDkR
+==delete "C:\ROOT.TXT^J\X": 0 161 F1S2LNOKDkR
+==delete "C:\ROOT.TXT|": 0 161 F1S2LNOKDkR
+==delete "C:\ROOT.TXT:X": 0 2 F1S2LNOKDkR
+==remove "C:\NEW^J": 0 161 F1S2LNOKDkR +NEW/
+==remove "C:\NEW^IX": 0 161 F1S2LNOKDkR +NEW/
+==remove "C:\NEW^J\X": 0 161 F1S2LNOKDkR +NEW/
+==make "C:\NEW^J": 0 161 F1S2LNOKDkR
+==make "C:\NEW^IX": 0 161 F1S2LNOKDkR
+==make "C:\FO^J\NEW": 0 161 F1S2LNOKDkR
+==attributes "C:\FO^J": 0 161 F1S2LNOKDkR
+==attributes "C:\FO^IX": 0 161 F1S2LNOKDkR
+==attributes "C:\FO^J\ONE.TXT": 0 161 F1S2LNOKDkR
+==attributes "C:\FO\ONE.TXT^A": 0 161 F1S2LNOKDkR
+==set "C:\ROOT.TXT^J": 0 161 F1S2LNOKDkR
+==find "C:\FO^J": 0 161 F1S2LNOKDkR
+==find "C:\FO^IX": 0 161 F1S2LNOKDkR
+==find "C:\FO^J\*.*": 0 161 F1S2LNOKDkR
+==open "C:\ROOT.TXT^J": 0 161 F1S2LNOKDkR
+==open "C:\FO^J\ONE.TXT": 0 161 F1S2LNOKDkR
+==full "C:\FO|": 0 161 F1S2LNOKDkR
+==full "C:\FO^J": 0 161 F1S2LNOKDkR
+==enter "C:\FO^J": 0 161 F1S2LNOKDkR
+==enter "C:\FO^IX": 0 161 F1S2LNOKDkR
+==enter "C:\FO|": 0 161 F1S2LNOKDkR
+==short "C:\FO^J": 0 161 F1S2LNOKDkR
+==move "C:\ROOT.TXT^J" to "C:\NEW.TXT": 0 161 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\NEW.TXT^J": 0 161 F1S2LNOKDkR
+==move "C:\ROOT.TXT" to "C:\NEW^IX": 0 161 F1S2LNOKDkR
+==move "C:\FO^J" to "C:\NEW": 0 161 F1S2LNOKDkR
+==copy "C:\ROOT.TXT^J" to "C:\NEW.TXT": 0 161 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\OTHER\KEEP.TXT^J": 0 161 F1S2LNOKDkR
+==copy "C:\ROOT.TXT" to "C:\NEW^IX": 0 161 F1S2LNOKDkR

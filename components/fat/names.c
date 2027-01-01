@@ -25,7 +25,8 @@ bool names_to_utf8(const char *ansi, char *out, uint32_t size)
         uint8_t encoded[3];
         uint32_t count;
 
-        if (byte >= 0x80 && !codepage_to_unicode(CODEPAGE_ANSI, byte, &character)) {
+        /* FatFs ends a path at a control character: what comes before would be another's name. */
+        if (byte < ' ' || (byte >= 0x80 && !codepage_to_unicode(CODEPAGE_ANSI, byte, &character))) {
             return false;
         }
         if (character < 0x80) {

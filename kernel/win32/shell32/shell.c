@@ -58,7 +58,6 @@
 #define KEY_PATH_MAX 160U
 #define COMMAND_MAX PROCESS_COMMAND_LINE_SIZE
 #define ERROR_OUTOFMEMORY 14U
-#define ERROR_BAD_PATHNAME 161U
 
 /* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
 #define CLASSES "SOFTWARE\\Classes\\"
@@ -454,9 +453,15 @@ static uint32_t find_executable(ShellTexts *texts)
             return SE_ERR_FNF;
         }
     }
-    if (!append(joined, FILE_PATH_MAX, file) ||
-        process_path_full(joined, full, &part) != FilePathOk) {
+    if (!append(joined, FILE_PATH_MAX, file)) {
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_FNF;
+    }
+
+    file_path_error_t made = process_path_full(joined, full, &part);
+
+    if (made != FilePathOk) {
+        thread_set_last_error(made == FilePathBad ? ERROR_BAD_PATHNAME : ERROR_FILE_NOT_FOUND);
         return SE_ERR_FNF;
     }
 
@@ -809,8 +814,10 @@ static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how, bool 
             k32_start_program(file, texts->parameters, directory, (UINT) how->show, how->process));
     }
 
-    if (process_path_full(file, full, &part) != FilePathOk) {
-        return shell32_failed(ERROR_NO_ASSOCIATION);
+    file_path_error_t made = process_path_full(file, full, &part);
+
+    if (made != FilePathOk) {
+        return shell32_failed(made == FilePathBad ? ERROR_FILE_NOT_FOUND : ERROR_NO_ASSOCIATION);
     }
     if (volume_exists((uint8_t) full[0]) &&
         kernel32_served_attributes(full, &attributes) != ERROR_SUCCESS) {

@@ -82,6 +82,17 @@ file_path_error_t file_path_full_sized(const char *current, const char *name, ch
     return file_path_full_from(current, NULL, name, out, size, part_out);
 }
 
+static bool has_bad_letter(const char *name)
+{
+    for (; *name != '\0'; name++) {
+        if ((unsigned char) *name < ' ' || *name == '<' || *name == '>' || *name == '|') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static bool on_drive(const char *path, char letter)
 {
     return path != NULL && (path[0] | 0x20) == (letter | 0x20);
@@ -97,6 +108,9 @@ file_path_error_t file_path_full_from(const char *current, const char *started, 
 
     if (name_length == 0) {
         return FilePathEmpty;
+    }
+    if (has_bad_letter(name)) {
+        return FilePathBad;
     }
 
     if (name[0] != '\0' && name[1] == ':') {

@@ -142,6 +142,24 @@ static bool searched(const char *name, char full[FILE_PATH_MAX])
                            has_path ? path : NULL, name, full);
 }
 
+/* Why a name with a directory in it names nothing that is there; ERROR_SUCCESS where it does. */
+static DWORD named_error(const char *full)
+{
+    uint32_t attributes = 0;
+    size_t length = strlen(full);
+    DWORD error = volume_exists((uint8_t) full[0]) ? kernel32_served_attributes(full, &attributes)
+                                                   : ERROR_FILE_NOT_FOUND;
+
+    if (error == ERROR_SUCCESS) {
+        return error;
+    }
+
+    /* With a '\' at its end it is a directory's. */
+    return error == ERROR_PATH_NOT_FOUND || (length > 3 && full[length - 1] == '\\')
+               ? ERROR_PATH_NOT_FOUND
+               : ERROR_FILE_NOT_FOUND;
+}
+
 /*
  * Q70FIO sp: a name with a directory in it is resolved where it says; a bare
  * one is looked for in the path given (given, given_dot; given_none found
@@ -149,7 +167,8 @@ static bool searched(const char *name, char full[FILE_PATH_MAX])
  * added only to a name without one (ext_ignored), and one not starting with
  * a dot is refused, 87 (ext_nodot). A buffer too small for the path gets the
  * size that would do, with 111, and neither it nor the file part is written
- * (short5, exact). A name not found is 2.
+ * (short5, exact). A name not found is 2, or 3 where the directory it has is not
+ * there, and one that no file can have 161 (Q138ODD).
  */
 DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const char *lpExtension,
                              DWORD nBufferLength, char *lpBuffer, DWORD *lpFilePart)
@@ -159,7 +178,7 @@ DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const c
     char path[FILE_PATH_MAX];
     char full[FILE_PATH_MAX];
     int32_t part;
-    bool found;
+    DWORD error = ERROR_SUCCESS;
 
     if (lpFileName == NULL || process_user_string(name, sizeof(name), lpFileName) != UserAccessOk ||
         (lpPath != NULL && process_user_string(path, sizeof(path), lpPath) != UserAccessOk) ||
@@ -190,19 +209,17 @@ DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const c
         memcpy(name + name_length, extension, extension_length + 1);
     }
 
-    if (has_directory(name)) {
-        uint32_t attributes = 0;
+    file_path_error_t made = process_path_full(name, full, &part);
 
-        found = process_path_full(name, full, &part) == FilePathOk &&
-                volume_exists((uint8_t) full[0]) &&
-                kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS;
-    } else if (lpPath != NULL) {
-        found = found_in_list(path, name, full);
-    } else {
-        found = searched(name, full);
+    if (made == FilePathBad) {
+        error = ERROR_BAD_PATHNAME;
+    } else if (has_directory(name)) {
+        error = made == FilePathOk ? named_error(full) : ERROR_FILE_NOT_FOUND;
+    } else if (lpPath != NULL ? !found_in_list(path, name, full) : !searched(name, full)) {
+        error = ERROR_FILE_NOT_FOUND;
     }
-    if (!found) {
-        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
         return 0;
     }
 
@@ -249,7 +266,8 @@ static DWORD open_failed(OFSTRUCT *info, DWORD error)
  * and writing whatever access the style asks (create, create_rw, as _lcreat
  * does); anything else opens it as _lopen would with the style's access and
  * share bits. OF_REOPEN takes the name from the struct (reopen). A bare name
- * is looked for as SearchPathA looks for one, except to be made or named.
+ * is looked for as SearchPathA looks for one, except to be made or named; one
+ * that no file can have is 161, only to be named too (Q138ODD).
  * Success fills the struct, cBytes 136, fFixedDisk 1 on the fixed disks every
  * drive here is, the full path, and the file's write time as FAT stamps it,
  * the date in Reserved1 and the time in Reserved2 (Q75FIO2 ofr), and keeps
@@ -270,12 +288,18 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
     if (given == NULL || process_user_string(name, sizeof(name), given) != UserAccessOk) {
         return open_failed(info, ERROR_INVALID_PARAMETER);
     }
+
+    DWORD refused = kernel32_path_error(process_path_full(name, full, &part));
+
+    if (refused == ERROR_BAD_PATHNAME) {
+        return open_failed(info, refused);
+    }
     if (!has_directory(name) && (uStyle & (OF_PARSE | OF_CREATE)) == 0) {
         if (!searched(name, full)) {
             return open_failed(info, ERROR_FILE_NOT_FOUND);
         }
-    } else if (process_path_full(name, full, &part) != FilePathOk) {
-        return open_failed(info, ERROR_FILENAME_EXCED_RANGE);
+    } else if (refused != ERROR_SUCCESS) {
+        return open_failed(info, refused);
     }
 
     size_t length = strlen(full);

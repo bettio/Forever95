@@ -1,0 +1,191 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * KERNEL32's calls by names with a character in them that no name has (Q138ODD),
+ * which a file system could take for the end of another file's. A line for each
+ * call says its answer, the last error, and what is where after it, each file by
+ * the letter it holds (app_tree.h). Windows 95 prints the same lines.
+ */
+
+#include "app_tree.h"
+
+IMPORTED int __stdcall MoveFileA(const char *from, const char *to);
+IMPORTED int __stdcall CopyFileA(const char *from, const char *to, int only_new);
+IMPORTED DWORD __stdcall GetShortPathNameA(const char *name, char *out, DWORD size);
+IMPORTED DWORD __stdcall GetFullPathNameA(const char *name, DWORD size, char *out, char **part);
+
+typedef enum
+{
+    Delete,
+    Remove,
+    Make,
+    Attributes,
+    SetAttributes,
+    Find,
+    Open,
+    Full,
+    Enter,
+    Short,
+    Move,
+    Copy
+} what_t;
+
+static const char *const whats[] = {"delete", "remove", "make", "attributes", "set", "find",
+                                    "open",   "full",   "enter", "short", "move", "copy"};
+
+typedef struct
+{
+    what_t what;
+    const char *from;
+    const char *to;
+} OddCase;
+
+static const OddCase cases[] = {
+    /* A character that no name has. */
+    {Delete, "C:\\ROOT.TXT\n", 0},
+    {Delete, "C:\\ROOT.TXT\tX", 0},
+    {Delete, "C:\\ROOT.TXT\001", 0},
+    {Delete, "C:\\ROOT.TXT\n\\X", 0},
+    {Delete, "C:\\ROOT.TXT|", 0},
+    {Delete, "C:\\ROOT.TXT:X", 0},
+    {Remove, "C:\\NEW\n", 0},
+    {Remove, "C:\\NEW\tX", 0},
+    {Remove, "C:\\NEW\n\\X", 0},
+    {Make, "C:\\NEW\n", 0},
+    {Make, "C:\\NEW\tX", 0},
+    {Make, "C:\\FO\n\\NEW", 0},
+    {Attributes, "C:\\FO\n", 0},
+    {Attributes, "C:\\FO\tX", 0},
+    {Attributes, "C:\\FO\n\\ONE.TXT", 0},
+    {Attributes, "C:\\FO\\ONE.TXT\001", 0},
+    {SetAttributes, "C:\\ROOT.TXT\n", 0},
+    {Find, "C:\\FO\n", 0},
+    {Find, "C:\\FO\tX", 0},
+    {Find, "C:\\FO\n\\*.*", 0},
+    {Open, "C:\\ROOT.TXT\n", 0},
+    {Open, "C:\\FO\n\\ONE.TXT", 0},
+    {Full, "C:\\FO|", 0},
+    {Full, "C:\\FO\n", 0},
+    {Enter, "C:\\FO\n", 0},
+    {Enter, "C:\\FO\tX", 0},
+    {Enter, "C:\\FO|", 0},
+    {Short, "C:\\FO\n", 0},
+    {Move, "C:\\ROOT.TXT\n", "C:\\NEW.TXT"},
+    {Move, "C:\\ROOT.TXT", "C:\\NEW.TXT\n"},
+    {Move, "C:\\ROOT.TXT", "C:\\NEW\tX"},
+    {Move, "C:\\FO\n", "C:\\NEW"},
+    {Copy, "C:\\ROOT.TXT\n", "C:\\NEW.TXT"},
+    {Copy, "C:\\ROOT.TXT", "C:\\OTHER\\KEEP.TXT\n"},
+    {Copy, "C:\\ROOT.TXT", "C:\\NEW\tX"},
+};
+
+#define CASES (sizeof(cases) / sizeof(cases[0]))
+
+/* The call of a case; its answer, and with @p text what a call wrote. */
+static DWORD call(const OddCase *one, char text[300])
+{
+    static WIN32_FIND_DATAA found;
+    DWORD answer;
+    char *part;
+    void *handle;
+
+    text[0] = '\0';
+    switch (one->what) {
+    case Delete:
+        return (DWORD) DeleteFileA(one->from);
+    case Remove:
+        return (DWORD) RemoveDirectoryA(one->from);
+    case Make:
+        return (DWORD) CreateDirectoryA(one->from, 0);
+    case Attributes:
+        answer = GetFileAttributesA(one->from);
+        return answer == NO_ATTRIBUTES ? 0 : answer;
+    case SetAttributes:
+        return (DWORD) SetFileAttributesA(one->from, FILE_ATTRIBUTE_READONLY);
+    case Find:
+        handle = FindFirstFileA(one->from, &found);
+        if (handle == NO_HANDLE) {
+            return 0;
+        }
+        FindClose(handle);
+        join(text, "found", found.cFileName);
+        return 1;
+    case Open:
+        handle = CreateFileA(one->from, GENERIC_READ, SHARE_ALL, 0, OPEN_EXISTING, 0, 0);
+        return handle != NO_HANDLE && CloseHandle(handle);
+    case Full:
+        return GetFullPathNameA(one->from, 300, text, &part);
+    case Enter:
+        answer = (DWORD) SetCurrentDirectoryA(one->from);
+        return answer;
+    case Short:
+        return GetShortPathNameA(one->from, text, 300);
+    case Move:
+        return (DWORD) MoveFileA(one->from, one->to);
+    case Copy:
+    default:
+        return (DWORD) CopyFileA(one->from, one->to, 0);
+    }
+}
+
+static void say_call(const OddCase *one)
+{
+    put("=");
+    put(whats[one->what]);
+    put(" \"");
+    put_name(one->from);
+    put("\"");
+    if (one->to != 0) {
+        put(" to \"");
+        put_name(one->to);
+        put("\"");
+    }
+}
+
+static void say_answer(DWORD answer, DWORD error, const char *text)
+{
+    put(": ");
+    put_number(answer);
+    put(" ");
+    put_number(error);
+    if (text[0] != '\0') {
+        put(" ");
+        put_name(text);
+    }
+}
+
+static void ask(const OddCase *one)
+{
+    static char text[300];
+    DWORD answer;
+    DWORD error;
+
+    make_tree();
+    if (one->what == Remove) {
+        CreateDirectoryA("C:\\NEW", 0);
+    }
+    SetLastError(77);
+    answer = call(one, text);
+    error = GetLastError();
+
+    say_call(one);
+    say_answer(answer, error, text);
+    put_tree();
+    say_line();
+    SetFileAttributesA("C:\\ROOT.TXT", FILE_ATTRIBUTE_ARCHIVE);
+}
+
+void mainCRTStartup(void)
+{
+    for (DWORD number = 0; number < CASES; number++) {
+        ask(&cases[number]);
+    }
+
+    ExitProcess(0);
+}

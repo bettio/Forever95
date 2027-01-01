@@ -28713,6 +28713,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The calls that take a file's name on their way to something else, to look for
+    # it, load it, start it, read its settings or say its title, by names that no
+    # file has: each answers as on Windows 95 (Q138ODD).
+    forever95_build_pe_fixture(
+        NAME app_shell_odd_names
+        SOURCE app_shell_odd_names.c
+        DEF kernel32_shell_odd_names.def
+        LIBRARIES shell32_shell_odd_names.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_odd_names_fixture)
+    forever95_add_qemu_test(
+        NAME shell.odd_names
+        SUITE w95t.run
+        APP "${shell_odd_names_fixture}"
+        SYSTEM c_ide
+        DRIVE mount
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_shell_odd_names.txt"
+        LABELS "gui;component"
+        TIMEOUT 60
+        EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ShellExecuteA finding a program by App Paths, as Windows 95's WRITE.EXE
     # starts "wordpad.exe" (PROVISIONAL): by its name with .EXE and alone,
     # with App Paths' Path before the child's PATH; and the entries Windows
@@ -44376,6 +44402,33 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "kept for this boot only"
             "cannot be mounted"
             "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # KERNEL32's calls by names with a character in them that no name has: the
+    # lines are Windows 95's (Q138ODD), and the file whose name such a one begins
+    # with is where it was.
+    forever95_build_pe_fixture(
+        NAME app_fs_odd_names
+        SOURCE app_fs_odd_names.c
+        DEF kernel32_fs_odd_names.def
+        PROFILE minimal
+        OUT_VARIABLE fs_odd_names_fixture)
+
+    forever95_add_qemu_test(
+        NAME fs.odd_names
+        SUITE w95t.run
+        APP "${fs_odd_names_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_fs_odd_names.txt"
+        LABELS "component;win32"
+        TIMEOUT 60
+        EXPECT
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

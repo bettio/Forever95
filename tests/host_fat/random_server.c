@@ -378,6 +378,33 @@ static bool mark_one(void)
     return same_answer("mark", name, NULL, error, true, true);
 }
 
+/* A name that something has, and a character after it that no name has: it names nothing. */
+static bool cut_one(void)
+{
+    static const uint32_t ops[] = {FS_OP_DELETE,
+                                   FS_OP_REMOVE_DIRECTORY,
+                                   FS_OP_MAKE_DIRECTORY,
+                                   FS_OP_SET_ATTRIBUTES,
+                                   FS_OP_ATTRIBUTES,
+                                   FS_OP_MOVE,
+                                   FS_OP_COPY};
+    static const char *const ends[] = {"\t", "\n", "\x01X", "\r\n", "\n\\X", "\x1F\\FILE.TXT"};
+    uint32_t op = ops[bench_any(sizeof(ops) / sizeof(ops[0]))];
+    int target = model_any(&model, true, true);
+    char name[MODEL_PATH];
+    char other[MODEL_PATH];
+    bool second = (op == FS_OP_MOVE || op == FS_OP_COPY) && bench_chance(50);
+
+    if (target == MODEL_NONE) {
+        return true;
+    }
+    model_path(&model, target, name);
+    name_in(MODEL_ROOT, "NEW.TXT", other);
+    strcat(second ? other : name, ends[bench_any(sizeof(ends) / sizeof(ends[0]))]);
+
+    return same_answer("a cut name", name, other, bench_names(op, name, other, 0), false, true);
+}
+
 /* The volume's sectors read and written back as they were, past its files. */
 static bool raw_one(void)
 {
@@ -410,7 +437,7 @@ static bool mount_again(void)
 
 static bool step(void)
 {
-    switch (bench_any(19)) {
+    switch (bench_any(20)) {
     case 0:
     case 1:
     case 2:
@@ -436,6 +463,8 @@ static bool step(void)
         return copy_one();
     case 17:
         return mark_one();
+    case 18:
+        return cut_one();
     default:
         break;
     }

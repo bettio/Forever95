@@ -178,9 +178,30 @@ static void test_other_drives(void)
     expect_from("up from the start", "D:\\SUB", "C:\\W95T", "C:..\\X", "C:\\X");
 }
 
+/* No path has one of these in it, whatever is asked of it (Q138ODD); a pattern has its own. */
+static void test_bad_letters(void)
+{
+    static const char *const bad[] = {"C:\\FO\n",   "C:\\FO\tX", "C:\\FO\n\\*.*", "FO\x01", "\n",
+                                      "C:\\FO\x1F", "C:\\FO|",   "C:\\<FO",       ">"};
+    static const char *const good[] = {"C:\\FO \\*.*",  "C:\\FO?",  "FO\x7F",
+                                       "C:\\\xE9t\xE9", "C:\\FO:X", "\"C:\\FO\""};
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    for (size_t at = 0; at < sizeof(bad) / sizeof(bad[0]); at++) {
+        host_expect(bad[at], file_path_full("C:\\", bad[at], full, &part) == FilePathBad);
+    }
+    for (size_t at = 0; at < sizeof(good) / sizeof(good[0]); at++) {
+        host_expect(good[at], file_path_full("C:\\", good[at], full, &part) == FilePathOk);
+    }
+    host_expect("nothing is no name either",
+                file_path_full("C:\\", "", full, &part) == FilePathEmpty);
+}
+
 void test_file_path(void)
 {
     test_program_names();
+    test_bad_letters();
     test_lengths();
     test_other_drives();
 

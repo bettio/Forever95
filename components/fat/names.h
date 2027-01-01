@@ -25,7 +25,7 @@
  * @brief An ANSI name as UTF-8
  *
  * @param size The room at out, its terminator included
- * @return false when it does not fit
+ * @return false when it does not fit, or has a character in it that no name has
  */
 bool names_to_utf8(const char *ansi, char *out, uint32_t size);
 

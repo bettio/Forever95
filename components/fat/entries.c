@@ -28,6 +28,14 @@
 /* What SetFileAttributesA may set; FILE_ATTRIBUTE_NORMAL alone means none of them. */
 #define SETTABLE_ATTRIBUTES (AM_RDO | AM_HID | AM_SYS | AM_ARC)
 
+/* f_stat, which reads what comes before a ':' as a drive: it is one more character no name has. */
+static FRESULT find_entry(const char *path, FILINFO *info)
+{
+    FRESULT found = f_stat(path, info);
+
+    return found == FR_INVALID_DRIVE ? FR_INVALID_NAME : found;
+}
+
 /* Q56DIR mk: one that is there, file or directory, 183; a wildcard, or no parent, 3. */
 void entries_make_directory(FsSlot *slot, const char *path)
 {
@@ -67,7 +75,7 @@ void entries_make_directory(FsSlot *slot, const char *path)
 void entries_remove_directory(FsSlot *slot, const char *path)
 {
     FILINFO info;
-    FRESULT found = f_stat(path, &info);
+    FRESULT found = find_entry(path, &info);
 
     if (found != FR_OK) {
         slot->error = found == FR_NO_FILE || found == FR_NO_PATH || found == FR_INVALID_NAME
@@ -112,7 +120,7 @@ void entries_remove_directory(FsSlot *slot, const char *path)
 void entries_delete(FsSlot *slot, const char *path)
 {
     FILINFO info;
-    FRESULT found = f_stat(path, &info);
+    FRESULT found = find_entry(path, &info);
 
     if (found != FR_OK) {
         slot->error = found == FR_NO_PATH                               ? ERROR_PATH_NOT_FOUND
@@ -156,7 +164,7 @@ static bool last_name_is_wild(const char *path)
 void entries_move(FsSlot *slot, const char *path, const char *to)
 {
     FILINFO info;
-    FRESULT found = f_stat(path, &info);
+    FRESULT found = find_entry(path, &info);
 
     if (last_name_is_wild(to)) {
         slot->error = ERROR_FILE_NOT_FOUND;
@@ -200,7 +208,7 @@ void entries_move(FsSlot *slot, const char *path, const char *to)
 void entries_set_attributes(FsSlot *slot, const char *path)
 {
     FILINFO info;
-    FRESULT found = f_stat(path, &info);
+    FRESULT found = find_entry(path, &info);
 
     if (found != FR_OK) {
         slot->error = fat_name_error(found);

@@ -224,7 +224,7 @@ static void upper(char *text)
 /*
  * The full path a file name names, in capitals (Q71INI names): a bare name is
  * in the Windows directory, anything else is found from the current
- * directory, and NULL is WIN.INI.
+ * directory, and NULL is WIN.INI. One that no file can have is 161 (Q138ODD).
  */
 static bool path_of(const char *name, char *path)
 {
@@ -243,8 +243,14 @@ static bool path_of(const char *name, char *path)
             bare = false;
         }
     }
-    if ((bare ? file_path_full("C:\\WINDOWS", file_name, path, &part)
-              : process_path_full(file_name, path, &part)) != FilePathOk) {
+
+    file_path_error_t made = bare ? file_path_full("C:\\WINDOWS", file_name, path, &part)
+                                  : process_path_full(file_name, path, &part);
+
+    if (made == FilePathBad) {
+        thread_set_last_error(ERROR_BAD_PATHNAME);
+    }
+    if (made != FilePathOk) {
         return false;
     }
     upper(path);

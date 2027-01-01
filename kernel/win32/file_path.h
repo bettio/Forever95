@@ -29,7 +29,13 @@ typedef enum
 {
     FilePathOk,
     FilePathEmpty,
-    FilePathTooLong
+    FilePathTooLong,
+    /*
+     * A control character in it, or '<', '>' or '|': no call of Windows 95's
+     * takes such a name, whatever it does with one (Q138ODD). A file system
+     * that ends the name there would do it to another file.
+     */
+    FilePathBad
 } file_path_error_t;
 
 /**

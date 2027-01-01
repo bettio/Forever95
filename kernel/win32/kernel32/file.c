@@ -57,7 +57,6 @@
 #define FILE_END 2U
 
 #define ERROR_FILE_EXISTS_ALREADY 183U
-#define ERROR_BAD_PATHNAME 161U
 #define ERROR_NEGATIVE_SEEK 131U
 
 /* A slot of the drive's ring for a request; NULL when its server has ended. */

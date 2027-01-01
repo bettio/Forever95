@@ -13,12 +13,19 @@
 #include "kernel32.h"
 
 #include "file_object.h"
+#include "file_path.h"
 #include "fs_protocol.h"
 
 /*
  * Files on a drive a server offers (ADR-178, ADR-179), for KERNEL32's bodies:
  * CreateFileA's open there, and what a handle to such a file does.
  */
+
+/**
+ * @brief The error for a name that is no path here: 161 for one that no file
+ *        can have (Q138ODD), 206 for one too long; ERROR_SUCCESS for a path
+ */
+DWORD kernel32_path_error(file_path_error_t made);
 
 /**
  * @brief The attributes of a full path on a drive a server offers

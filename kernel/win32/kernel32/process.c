@@ -483,6 +483,16 @@ static const BootObject *find_program(const char *name)
     return is_bare_name(name) ? process_spawn_find_program(name) : NULL;
 }
 
+/* Why a program is not found: 161 for a name that no file can have (Q138ODD), else 2. */
+static DWORD program_error(const char *name)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    return process_path_full(name, full, &part) == FilePathBad ? ERROR_BAD_PATHNAME
+                                                               : ERROR_FILE_NOT_FOUND;
+}
+
 const BootObject *k32_program_named(const char *name)
 {
     return find_program(name);
@@ -1084,7 +1094,7 @@ static BOOL create_process(SpawnArguments *arguments, LoadSet *set, const char *
     /* A program that is not there is 2 whatever else came with it. */
     if (lpApplicationName != NULL ? !locate(arguments->name, true, &located)
                                   : !locate_in_line(arguments, &located)) {
-        return refuse(ERROR_FILE_NOT_FOUND);
+        return refuse(program_error(arguments->name));
     }
 
     memset(&arguments->startup, 0, sizeof(arguments->startup));
@@ -1199,7 +1209,7 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
     DWORD error = read_names(NULL, lpCmdLine, arguments);
 
     if (error == ERROR_SUCCESS && !locate_in_line(arguments, &located)) {
-        error = ERROR_FILE_NOT_FOUND;
+        error = program_error(arguments->name);
     }
     if (error == ERROR_SUCCESS) {
         memset(&arguments->startup, 0, sizeof(arguments->startup));
