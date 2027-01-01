@@ -3,9 +3,10 @@ is (Q69NAME cased and mv_case, Q56DIR mv_case and its after listing): the
 long name takes the new case, the alias stays, and the entry keeps its
 slots, a long name being written in place over the old one's. An entry
 that had no long name and needs one (UPPER.TXT to upper.txt) is made again
-under the same alias. FatFs registered the new name first-fit and then
-removed the old, which renumbered the alias, dropped a long name the new
-case does not need, and moved the entry.
+under the same alias, and the old one goes once the new one is there: where
+there is no room for that one, the name stays as it was. FatFs registered
+the new name first-fit and then removed the old, which renumbered the
+alias, dropped a long name the new case does not need, and moved the entry.
 
 No rename sets the archive bit (Q56DIR mv_ro: a read-only file moved keeps
 0x01 alone); FatFs set it on every file renamed.
@@ -59,7 +60,7 @@ No rename sets the archive bit (Q56DIR mv_ro: a read-only file moved keeps
  	DEF_NAMEBUFF
  
  
-@@ -5321,14 +5354,27 @@
+@@ -5321,14 +5354,23 @@
  				res = follow_path(&djn, path_new);		/* Make sure if new object name is not in use */
  				if (res == FR_OK) {						/* Is new name already in use by another object? */
  					res = (djn.obj.sclust == djo.obj.sclust && djn.dptr == djo.dptr) ? FR_NO_FILE : FR_EXIST;
@@ -68,12 +69,8 @@ No rename sets the archive bit (Q56DIR mv_ro: a read-only file moved keeps
 +						res = rename_in_place(&djo);
 +						if (res == FR_OK) {
 +							inplace = 1;
-+						} else if (res == FR_DENIED) {	/* No LFN to rewrite: made again under the same alias */
-+							res = dir_remove(&djo);
-+							if (res == FR_OK) {
-+								inplace = 2;
-+								res = FR_NO_FILE;
-+							}
++						} else if (res == FR_DENIED) {	/* No LFN to rewrite: made again under the same alias, then removed */
++							res = FR_NO_FILE;
 +						}
 +					}
 +#endif
@@ -89,12 +86,12 @@ No rename sets the archive bit (Q56DIR mv_ro: a read-only file moved keeps
  						fs->wflag = 1;
  						if ((dir[DIR_Attr] & AM_DIR) && djo.obj.sclust != djn.obj.sclust) {	/* Update .. entry in the sub-directory being moved if needed */
  							LBA_t sect = clst2sect(fs, ld_clust(fs, dir));
-@@ -5349,7 +5395,7 @@
+@@ -5349,7 +5391,7 @@
  				}
  			}
  			if (res == FR_OK) {		/* New entry has been created */
 -				res = dir_remove(&djo);	/* Remove old entry */
-+				if (!inplace) res = dir_remove(&djo);	/* Remove old entry, unless it was renamed in place or removed first */
++				if (!inplace) res = dir_remove(&djo);	/* Remove old entry, unless it was renamed in place */
  				if (res == FR_OK) {
  					res = sync_fs(fs);
  				}

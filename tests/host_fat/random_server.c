@@ -516,3 +516,68 @@ bool random_operations(uint32_t seed)
 {
     return bench_apart(operations_round, seed);
 }
+
+/* A folder with no room for another name, on a disk with so many clusters for it to grow. */
+static bool full_folder(uint32_t few, uint32_t *names_out)
+{
+    char name[MODEL_PATH];
+    int folder = model_add(&model, MODEL_ROOT, "FO", true);
+    uint32_t bytes;
+
+    if (bench_name(FS_OP_MAKE_DIRECTORY, "\\FO", 0) != 0) {
+        return false;
+    }
+    (void) bench_free(&bytes);
+    /* As many names as its first cluster holds beside "." and "..". */
+    for (uint32_t number = 2; number < bytes / 32U; number++) {
+        snprintf(name, sizeof(name), "N%u", (unsigned int) number);
+        if (model_add(&model, folder, name, false) == MODEL_NONE) {
+            return false;
+        }
+        snprintf(name, sizeof(name), "\\FO\\N%u", (unsigned int) number);
+        if (bench_store(name, NULL, 0) != 0) {
+            return false;
+        }
+    }
+    *names_out = bytes / 32U - 2;
+
+    return fill_up(few);
+}
+
+/*
+ * A file whose name is to have other letters, which takes an entry more than
+ * it has, keeps the name.
+ */
+static bool full_letters(void)
+{
+    char name[MODEL_PATH];
+    char other[MODEL_PATH];
+    uint32_t names;
+
+    if (!full_folder(0, &names)) {
+        return false;
+    }
+    snprintf(name, sizeof(name), "\\FO\\N%u", (unsigned int) (2 + bench_any(names)));
+    snprintf(other, sizeof(other), "\\FO\\n%s", name + 5);
+
+    return bench_names(FS_OP_MOVE, name, other, 0) != 0 && all_is_there();
+}
+
+static bool full_round(uint32_t seed)
+{
+    bench_seed(seed);
+    any_disk();
+
+    bool right = full_letters();
+
+    if (!right) {
+        printf("with a full folder, round %u\n", (unsigned int) seed);
+    }
+
+    return right;
+}
+
+bool random_full(uint32_t seed)
+{
+    return bench_apart(full_round, seed);
+}
