@@ -1,0 +1,91 @@
+A rename that fails once the new entry is made leaves the old one alone
+there. FatFs left both: a disk that could not be read at that moment gave
+one file two names, and its clusters went with the first of the two that was
+deleted. The new entry is taken away again, and the ".." of a folder that
+was to move leads back to the folder it is in; each is tried again where the
+disk fails once more.
+
+--- a/ff.c
++++ b/ff.c
+@@ -5288,6 +5288,30 @@
+ }
+ #endif
+ 
++/* Update .. entry in the sub-directory being moved if needed */
++static FRESULT put_parent (
++	const DIR* from,	/* Entry it is moved from */
++	const DIR* to,		/* Entry it is moved to */
++	const BYTE* entry	/* The object's directory entry */
++)
++{
++	FRESULT res;
++	FATFS *fs = to->obj.fs;
++	LBA_t sect;
++	BYTE *dir;
++
++	if (!(entry[DIR_Attr] & AM_DIR) || from->obj.sclust == to->obj.sclust) return FR_OK;
++	sect = clst2sect(fs, ld_clust(fs, entry));
++	if (sect == 0) return FR_INT_ERR;
++	res = move_window(fs, sect);
++	dir = fs->win + SZDIRE * 1;	/* Pointer to .. entry */
++	if (res == FR_OK && dir[1] == '.') {
++		st_clust(fs, dir, to->obj.sclust);
++		fs->wflag = 1;
++	}
++	return res;
++}
++
+ FRESULT f_rename (
+ 	const TCHAR* path_old,	/* Pointer to the object name to be renamed */
+ 	const TCHAR* path_new	/* Pointer to the new name */
+@@ -5297,7 +5321,7 @@
+ 	FATFS *fs;
+ 	DIR djo, djn;
+ 	BYTE buf[FF_FS_EXFAT ? SZDIRE * 2 : SZDIRE], *dir;
+-	BYTE inplace = 0;
++	BYTE inplace = 0, twice = 0;
+ 	DEF_NAMEBUFF
+ 
+ 
+@@ -5374,33 +5398,27 @@
+ 				if (res == FR_NO_FILE) { 				/* It is a valid path and no name collision */
+ 					res = dir_register(&djn);			/* Register the new entry */
+ 					if (res == FR_OK) {
++						twice = 1;
+ 						dir = djn.dir;					/* Copy directory entry of the object except name */
+ 						memcpy(dir + 13, buf + 13, SZDIRE - 13);
+ 						dir[DIR_Attr] = buf[DIR_Attr];		/* Attributes kept, as Windows 95 keeps them */
+ 						fs->wflag = 1;
+-						if ((dir[DIR_Attr] & AM_DIR) && djo.obj.sclust != djn.obj.sclust) {	/* Update .. entry in the sub-directory being moved if needed */
+-							LBA_t sect = clst2sect(fs, ld_clust(fs, dir));
+-
+-							if (sect == 0) {
+-								res = FR_INT_ERR;
+-							} else {
+ /* Start of critical section where an interruption can cause a cross-link */
+-								res = move_window(fs, sect);
+-								dir = fs->win + SZDIRE * 1;	/* Pointer to .. entry */
+-								if (res == FR_OK && dir[1] == '.') {
+-									st_clust(fs, dir, djn.obj.sclust);
+-									fs->wflag = 1;
+-								}
+-							}
+-						}
++						res = put_parent(&djo, &djn, buf);
+ 					}
+ 				}
+ 			}
+ 			if (res == FR_OK) {		/* New entry has been created */
+ 				if (!inplace) res = dir_remove(&djo);	/* Remove old entry, unless it was renamed in place */
+ 				if (res == FR_OK) {
++					twice = 0;
+ 					res = sync_fs(fs);
+ 				}
++			}
++			if (twice) {			/* Both are there, for one chain: the new one goes, or the chain goes with either */
++				djn.blk_ofs = 0xFFFFFFFF;	/* By its SFN: LFN entries alone are nobody's name */
++				for (twice = 4; twice && dir_remove(&djn) != FR_OK; twice--) ;	/* A disk that failed may do it the next time */
++				for (twice = 4; twice && put_parent(&djn, &djo, buf) != FR_OK; twice--) ;
+ 			}
+ /* End of the critical section */
+ 		}

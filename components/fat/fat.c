@@ -170,6 +170,23 @@ static void answer_mount(FsSlot *slot)
     say("", volume.csize, " sectors a cluster\n");
 }
 
+/*
+ * FatFs writes the sector of the FAT or of a folder that it has changed as its
+ * calls end, but for one that fails on the way: that one keeps it, to be
+ * dropped by an unmount or a write past the files. It is written here, the
+ * FAT's in both of its copies.
+ */
+static void put_down_window(void)
+{
+    if (volume.wflag == 0 || disk_write(0, volume.win, volume.winsect, 1) != RES_OK) {
+        return;
+    }
+    volume.wflag = 0;
+    if (volume.winsect - volume.fatbase < volume.fsize && volume.n_fats == 2) {
+        (void) disk_write(0, volume.win, volume.winsect + volume.fsize, 1);
+    }
+}
+
 /* Init's unmount at shut down: nothing FatFs holds is lost with the machine. */
 void fat_unmount(void)
 {
@@ -178,6 +195,8 @@ void fat_unmount(void)
     }
     search_close_all();
     files_close_all();
+    /* Once more, where the disk would not take it when it was to be written. */
+    put_down_window();
     f_mount(NULL, "", 0);
     mounted = false;
     unmounted_reason = FS_DRIVE_NO_MEDIUM;
@@ -370,23 +389,6 @@ static bool answered_unmounted(uint32_t op)
 static uint32_t unmounted_error(const FsSlot *slot)
 {
     return fs_drive_error(slot->op, is_root(slot->name), unmounted_reason);
-}
-
-/*
- * FatFs writes the sector of the FAT or of a folder that it has changed as its
- * calls end, but for one that fails on the way: that one keeps it, to be
- * dropped by an unmount or a write past the files. It is written here, the
- * FAT's in both of its copies.
- */
-static void put_down_window(void)
-{
-    if (volume.wflag == 0 || disk_write(0, volume.win, volume.winsect, 1) != RES_OK) {
-        return;
-    }
-    volume.wflag = 0;
-    if (volume.winsect - volume.fatbase < volume.fsize && volume.n_fats == 2) {
-        (void) disk_write(0, volume.win, volume.winsect + volume.fsize, 1);
-    }
 }
 
 static void answer(FsSlot *slot)

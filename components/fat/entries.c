@@ -258,27 +258,38 @@ static FRESULT name_aside(const char *path, char aside[BESIDE_SIZE])
 }
 
 /*
- * A file to the name of another, which goes only once it has it: until then
- * that one has a name of its own beside it, and it gets its own back when the
- * move fails, as the disk has it, for which there is room where it was. So both
- * are there whatever happens, the power gone too.
+ * A file to the name of another one that is there, which steps aside first and
+ * is deleted last. Whatever fails leaves both, and by the names they had: a call
+ * that says it failed may have done its work all the same, where the last write
+ * of it was the one that went wrong.
  */
 static FRESULT move_over(const char *path, const char *to, const char *name_there)
 {
     static char aside[BESIDE_SIZE];
+    static char home[BESIDE_SIZE];
     static char back[BESIDE_SIZE];
-    FRESULT result = name_aside(to, aside);
+    static FILINFO info;
+    FRESULT result = f_stat(path, &info);
 
-    beside(to, name_there, back);
     if (result == FR_OK) {
-        result = f_rename(to, aside);
+        beside(path, info.fname, home);
+        beside(to, name_there, back);
+        result = name_aside(to, aside);
     }
     if (result != FR_OK) {
         return result;
     }
-    result = f_rename(path, to);
+    result = f_rename(to, aside);
+    if (result == FR_OK) {
+        result = f_rename(path, to);
+    }
     if (result != FR_OK) {
-        f_rename(aside, back);
+        if (f_stat(path, &info) == FR_NO_FILE) {
+            f_rename(to, home);
+        }
+        if (f_stat(to, &info) == FR_NO_FILE) {
+            f_rename(aside, back);
+        }
         return result;
     }
     f_chmod(aside, 0, AM_RDO);

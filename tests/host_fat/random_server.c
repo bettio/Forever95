@@ -801,20 +801,35 @@ static char letter_of(const char *path)
 }
 
 static const char *cut_folder;
+static const char *cut_name;
 static bool seen_coming;
 static bool seen_there;
+static bool seen_named;
 
 static void see_one(const FsFindEntry *entry, void *context)
 {
     char path[MODEL_PATH];
 
     (void) context;
-    snprintf(path, sizeof(path), "%s\\%s", cut_folder, entry->name);
+    snprintf(path, sizeof(path), "%.60s\\%s", cut_folder, entry->name);
 
     char letter = (entry->attributes & 0x10U) == 0 ? letter_of(path) : 0;
 
     seen_coming = seen_coming || letter == 'C';
     seen_there = seen_there || letter == 'T';
+    seen_named = seen_named || strcmp(entry->name, cut_name) == 0;
+}
+
+static void see_all(const char *name)
+{
+    seen_coming = false;
+    seen_there = false;
+    seen_named = false;
+    cut_name = name;
+    cut_folder = "";
+    (void) bench_list("\\", see_one, NULL);
+    cut_folder = "\\FO";
+    (void) bench_list("\\FO", see_one, NULL);
 }
 
 static bool store_letter(const char *path, char letter)
@@ -826,55 +841,166 @@ static bool store_letter(const char *path, char letter)
     return bench_store(path, bytes, sizeof(bytes)) == 0;
 }
 
+/* What stops a request on its way. */
+typedef enum
+{
+    CutPower,
+    CutWrite,
+    CutLie,
+    CutRead,
+    CUTS
+} cut_t;
+
+static const char *const cut_words[] = {"the power goes", "a write fails",
+                                        "a write is done and told as failed", "a read fails"};
+
+static const char *const comes_from[] = {"\\COMES.TXT", "\\FO\\COMES.TXT", "\\One that comes.txt"};
+
+/* The file that is there: a short name, a long one, and one that takes two sectors of its folder.
+ */
+static const char *cut_target(void)
+{
+    static char longest[220] = "\\FO\\";
+    const char *const names[] = {"\\FO\\THERE.TXT", "\\FO\\One that was there.txt", longest};
+
+    /* Each of these letters is two bytes long in UTF-8. */
+    memset(longest + 4, 0xFC, 200);
+    strcpy(longest + 204, ".txt");
+
+    return names[bench_any(3)];
+}
+
+static bool cut_files(const char *from, const char *to)
+{
+    return bench_name(FS_OP_MAKE_DIRECTORY, "\\FO", 0) == 0 && store_letter(from, 'C') &&
+           (to == NULL || (store_letter(to, 'T') &&
+                           (!bench_chance(30) || bench_name(FS_OP_SET_ATTRIBUTES, to, 0x21) == 0)));
+}
+
+/* How many writes more fail after the one that stops a request. */
+static uint32_t cut_more;
+
+/* One request, stopped at its nth write or read; whether it came so far. */
+static bool cut_ask(uint32_t op, const char *from, const char *to, uint32_t how, cut_t cut,
+                    uint32_t nth, uint32_t *error_out)
+{
+    bool came;
+
+    cut_more = 0;
+    if (cut == CutRead) {
+        bench_fail_read(nth);
+    } else {
+        bench_end_at(nth, cut == CutPower   ? BenchPowerGoes
+                          : cut == CutWrite ? BenchWriteFails
+                                            : BenchWriteLies);
+        /* One that fails may not be alone: then the way back fails too. */
+        cut_more = cut != CutPower ? bench_any(3) : 0;
+        bench_fail_after(cut_more);
+    }
+    *error_out = bench_names(op, from, to, how);
+    came = cut == CutRead ? bench_read_failed() : bench_ended();
+    bench_fail_read(0);
+    /* A disk that failed works again by now; where the power went nothing more is written. */
+    if (cut != CutPower) {
+        bench_end_at(0, BenchPowerGoes);
+    }
+    (void) bench_name(FS_OP_REMOUNT, NULL, 0);
+    bench_end_at(0, BenchPowerGoes);
+
+    return came;
+}
+
+/* A folder moved into another one, stopped the same way: its file is there, and its ".." is right.
+ */
+static bool cut_folder_round(uint32_t seed)
+{
+    cut_t cut = (cut_t) bench_any(CUTS);
+    uint32_t nth = 1 + bench_any(30);
+    uint32_t error;
+
+    if (bench_name(FS_OP_MAKE_DIRECTORY, "\\FO", 0) != 0 ||
+        bench_name(FS_OP_MAKE_DIRECTORY, "\\GOES", 0) != 0 ||
+        !store_letter("\\GOES\\IN.TXT", 'C')) {
+        printf("the folders of round %u were not made\n", (unsigned int) seed);
+        return false;
+    }
+
+    bool came = cut_ask(FS_OP_MOVE, "\\GOES", "\\FO\\It went here", 0, cut, nth, &error);
+    bool stayed = letter_of("\\GOES\\IN.TXT") == 'C';
+    bool went = letter_of("\\FO\\It went here\\IN.TXT") == 'C';
+    const char *fault = bench_fault();
+    bool right = cut == CutPower ? stayed || went
+                                 : stayed != went && !bench_crossed() &&
+                                       (fault == NULL || strstr(fault, "leads elsewhere") == NULL);
+
+    right = right && (came || (error == 0 && went));
+    if (!right) {
+        printf("round %u: a folder moved, %s at the %uth: %u, it%s stayed, it%s went; %s\n",
+               (unsigned int) seed, cut_words[cut], (unsigned int) nth, (unsigned int) error,
+               stayed ? "" : " has not", went ? "" : " has not", fault != NULL ? fault : "sound");
+    }
+
+    return right;
+}
+
 /*
- * A file moved over another (FS_MOVE_REPLACES), and its nth write is the last,
- * or fails: both are on the disk then, by whatever name, or the move is done
- * and only the one that came is.
+ * A file moved to another name, which another file may have (FS_MOVE_REPLACES),
+ * and the power goes at any write on the way, or a write or a read fails. Both
+ * are on the disk then, by whatever name when the power went or more than one
+ * write failed, and by their own when it was one; or the move is done. Only an
+ * entry that lies in two sectors may be left with its short name, where one of
+ * the two could not be reached.
  */
 static bool cut_round(uint32_t seed)
 {
-    static const char *const froms[] = {"\\COMES.TXT", "\\FO\\COMES.TXT", "\\One that comes.txt"};
-    static const char *const tos[] = {"\\FO\\THERE.TXT", "\\FO\\One that was there.txt"};
-
     bench_seed(seed);
     any_disk();
+    if (bench_chance(20)) {
+        return cut_folder_round(seed);
+    }
 
-    const char *from = froms[bench_any(3)];
-    const char *to = tos[bench_any(2)];
-    bench_end_t how = bench_chance(50) ? BenchPowerGoes : BenchWriteFails;
-    uint32_t nth = 1 + bench_any(30);
+    const char *from = comes_from[bench_any(3)];
+    const char *to = cut_target();
+    bool over = bench_chance(75);
+    cut_t cut = (cut_t) bench_any(CUTS);
+    uint32_t nth = 1 + bench_any(40);
+    uint32_t error;
 
-    if (bench_name(FS_OP_MAKE_DIRECTORY, "\\FO", 0) != 0 || !store_letter(from, 'C') ||
-        !store_letter(to, 'T') ||
-        (bench_chance(30) && bench_name(FS_OP_SET_ATTRIBUTES, to, 0x21) != 0)) {
+    if (!cut_files(from, over ? to : NULL)) {
         printf("the files of round %u were not made\n", (unsigned int) seed);
         return false;
     }
-    bench_end_at(nth, how);
 
-    uint32_t error = bench_names(FS_OP_MOVE, from, to, FS_MOVE_REPLACES);
-    bool ended = bench_ended();
+    bool came = cut_ask(FS_OP_MOVE, from, to, FS_MOVE_REPLACES, cut, nth, &error);
 
-    (void) bench_name(FS_OP_REMOUNT, NULL, 0);
-    bench_end_at(0, how);
-    seen_coming = false;
-    seen_there = false;
-    cut_folder = "";
-    (void) bench_list("\\", see_one, NULL);
-    cut_folder = "\\FO";
-    (void) bench_list("\\FO", see_one, NULL);
+    see_all(to + 4);
 
-    bool done = letter_of(to) == 'C';
-    bool right = seen_coming && (seen_there || done);
+    char there = letter_of(to);
+    bool done = there == 'C';
+    bool is_crossed = bench_crossed();
+    bool right = seen_coming && (seen_there || done || !over);
 
-    /* One that was over before the nth write is done. */
-    right = right && (ended || (error == 0 && done && !seen_there));
+    /* What goes on may use the disk, so no two names may lead to one file. */
+    if (cut != CutPower && cut_more != 0) {
+        right = right && !is_crossed;
+    } else if (cut != CutPower && over) {
+        right = right && !is_crossed && (there != 0 || (strlen(to) > 200 && seen_there));
+    } else if (cut != CutPower) {
+        right = right && !is_crossed && (done || letter_of(from) == 'C');
+    }
+    /* What failed has left both where they were. */
+    if (cut != CutPower && cut_more == 0 && over && error != 0) {
+        right = right && letter_of(from) == 'C' && there != 'C';
+    }
+    /* One that was over before the nth is done. */
+    right = right && (came || (error == 0 && done && !seen_there && seen_named));
     if (!right) {
-        printf("round %u: %s over %s, %s at write %u: %u, the one that comes is%s there, the other"
-               " is%s\n",
-               (unsigned int) seed, from, to,
-               how == BenchPowerGoes ? "the power goes" : "the disk fails", (unsigned int) nth,
-               (unsigned int) error, seen_coming ? "" : " not", seen_there ? "" : " not");
+        printf("round %u: %s moved to %.24s, %s at the %uth: %u, the one that comes is%s there,"
+               " the other is%s, '%c' has the name%s\n",
+               (unsigned int) seed, from, to, cut_words[cut], (unsigned int) nth,
+               (unsigned int) error, seen_coming ? "" : " not",
+               seen_there ? "" : (over ? " not" : " none"), there != 0 ? there : '-',
+               is_crossed ? ", two share a cluster" : "");
     }
 
     return right;

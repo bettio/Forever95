@@ -85,16 +85,33 @@ bool bench_list(const char *folder, void (*take)(const FsFindEntry *entry, void 
  */
 const char *bench_fault(void);
 
+/**
+ * @brief Whether two files have one cluster, so that either takes the other's
+ *        bytes along when it goes
+ */
+bool bench_crossed(void);
+
 typedef enum
 {
     /* Half of it is on the disk, the server is told, and the ones after it do. */
     BenchWriteFails,
     /* Half of it is on the disk, and nothing that is written after it. */
-    BenchPowerGoes
+    BenchPowerGoes,
+    /* All of it is on the disk, and the server is told that it failed. */
+    BenchWriteLies
 } bench_end_t;
 
 /** @brief What happens at the nth write from now on; 0 for nothing, and the power back */
 void bench_end_at(uint32_t nth, bench_end_t how);
+
+/** @brief So many writes after that one fail as well, and nothing of them is on the disk */
+void bench_fail_after(uint32_t count);
+
+/** @brief The nth read from now on fails, and no other; 0 for none */
+void bench_fail_read(uint32_t nth);
+
+/** @brief Whether that one has come */
+bool bench_read_failed(void);
 
 /** @brief Whether that many writes were made */
 bool bench_ended(void);

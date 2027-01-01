@@ -42,6 +42,11 @@ static uint32_t data_first;
 static uint32_t writes_left;
 static bench_end_t ending;
 static bool is_cut;
+/* How many after the one that ended fail too, with nothing of them on the disk. */
+static uint32_t fail_after;
+static bool has_ended;
+/* Until the one that fails. */
+static uint32_t reads_left;
 static uint32_t moment;
 static uint32_t chance;
 
@@ -104,6 +109,9 @@ static uint32_t block_answer(uint32_t label)
     uint8_t *at = disk + (size_t) first * BLOCK_SECTOR_SIZE;
 
     if (label == BLOCK_READ) {
+        if (reads_left != 0 && --reads_left == 0) {
+            return BLOCK_ERROR_IO;
+        }
         memcpy(window, at, count * BLOCK_SECTOR_SIZE);
         return BLOCK_OK;
     }
@@ -112,13 +120,19 @@ static uint32_t block_answer(uint32_t label)
         return BLOCK_OK;
     }
 
+    if (has_ended && fail_after != 0) {
+        fail_after--;
+        return BLOCK_ERROR_IO;
+    }
+
     bool last = writes_left != 0 && --writes_left == 0;
 
-    count = last ? count / 2 : count;
+    count = last && ending != BenchWriteLies ? count / 2 : count;
     memcpy(at, window, count * BLOCK_SECTOR_SIZE);
     is_cut = last && ending == BenchPowerGoes;
+    has_ended = has_ended || last;
 
-    return last && ending == BenchWriteFails ? BLOCK_ERROR_IO : BLOCK_OK;
+    return last && ending != BenchPowerGoes ? BLOCK_ERROR_IO : BLOCK_OK;
 }
 
 microkit_msginfo microkit_ppcall(microkit_channel ch, microkit_msginfo msginfo)
@@ -444,6 +458,8 @@ static bool is_end(uint32_t entry)
 }
 
 /* A chain's clusters taken; how many they are. */
+static const char crossed[] = "a cluster is in two chains, or twice in one";
+
 static uint32_t take_chain(uint32_t cluster)
 {
     uint32_t count = 0;
@@ -452,7 +468,7 @@ static uint32_t take_chain(uint32_t cluster)
         if (cluster < 2 || cluster >= shape.clusters + 2) {
             fault = "a chain leads off the volume, or into what is free";
         } else if (taken_by[cluster] != 0) {
-            fault = "a cluster is in two chains, or twice in one";
+            fault = crossed;
         } else {
             taken_by[cluster] = 1;
             count++;
@@ -571,6 +587,23 @@ void bench_end_at(uint32_t nth, bench_end_t how)
     writes_left = nth;
     ending = how;
     is_cut = false;
+    has_ended = false;
+    fail_after = 0;
+}
+
+void bench_fail_after(uint32_t count)
+{
+    fail_after = count;
+}
+
+void bench_fail_read(uint32_t nth)
+{
+    reads_left = nth;
+}
+
+bool bench_read_failed(void)
+{
+    return reads_left == 0;
 }
 
 bool bench_ended(void)
@@ -624,4 +657,9 @@ bool bench_apart(bool (*round)(uint32_t seed), uint32_t seed)
     }
 
     return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+bool bench_crossed(void)
+{
+    return bench_fault() == crossed;
 }
